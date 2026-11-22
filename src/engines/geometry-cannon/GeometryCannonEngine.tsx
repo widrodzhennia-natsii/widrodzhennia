@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { EngineProps } from '../adapter';
-import { useThemeStore } from '../../core/state/useThemeStore';
-import { createCanvasHatchPattern, readThemeColors } from '../../utils/themeColors';
+import { useVisualThemeKey } from '../../hooks/useVisualThemeKey';
+import { createCanvasHatchPattern, drawDualCodedMarker, readThemeColors } from '../../utils/themeColors';
 
 export interface GeometryCannonConfig {
   title?: string;
@@ -19,7 +19,7 @@ export const GeometryCannonEngine: React.FC<EngineProps<GeometryCannonConfig>> =
   onSubmitAnswer,
   isReadOnly = false,
 }) => {
-  const themeMode = useThemeStore((s) => s.themeMode);
+  const visualThemeKey = useVisualThemeKey();
   const targetAngle = config.correctAngle ?? 45;
   const tolerance = config.tolerance ?? 5;
   const distanceMeters = config.targetDistance ?? 450;
@@ -78,10 +78,16 @@ export const GeometryCannonEngine: React.FC<EngineProps<GeometryCannonConfig>> =
 
     const targetX = width - 140;
     const targetY = height - 40;
-    ctx.fillStyle = palette.errText;
-    ctx.beginPath();
-    ctx.arc(targetX, targetY, 8, 0, Math.PI * 2);
-    ctx.fill();
+    drawDualCodedMarker(
+      ctx,
+      palette.useDualCoding ? 'target' : 'circle',
+      targetX,
+      targetY,
+      9,
+      palette.errText,
+      palette.useDualCoding ? palette.surface : undefined,
+      2
+    );
     ctx.fillStyle = palette.text;
     ctx.fillText(`🎯 ${targetLabel}`, targetX - 45, targetY - 15);
 
@@ -141,16 +147,22 @@ export const GeometryCannonEngine: React.FC<EngineProps<GeometryCannonConfig>> =
       ctx.setLineDash([]);
 
       const tip = evalArc(shellProgress);
-      ctx.beginPath();
-      ctx.arc(tip.x, tip.y, 5, 0, Math.PI * 2);
-      ctx.fillStyle = isDirectMatch && shellProgress >= 0.98 ? palette.okBorder : palette.text;
-      ctx.fill();
+      drawDualCodedMarker(
+        ctx,
+        palette.useDualCoding ? 'diamond' : 'circle',
+        tip.x,
+        tip.y,
+        5,
+        isDirectMatch && shellProgress >= 0.98 ? palette.okBorder : palette.text,
+        palette.useDualCoding ? palette.surface : undefined,
+        1.5
+      );
     }
   };
 
   useEffect(() => {
     drawScene(angle, null);
-  }, [angle, targetLabel, launcherLabel, themeMode]);
+  }, [angle, targetLabel, launcherLabel, visualThemeKey]);
 
   const handleFire = () => {
     if (isReadOnly || isFiring) return;

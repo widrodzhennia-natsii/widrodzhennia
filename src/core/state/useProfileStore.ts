@@ -44,7 +44,7 @@ interface ProfileState {
 const createDefaultProfile = (): StudentProfile => ({
   id: 'default_student',
   profileSeed: generateProfileSeed(),
-  studentName: 'Молодий Дослідник',
+  studentName: 'Макові Коржики',
   avatarId: 'explorer',
   currentGrade: 5,
   selectedSubjectId: '',

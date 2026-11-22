@@ -24,6 +24,9 @@ export interface LiveThemePalette {
   primaryDark: string;
   isMono: boolean;
   isDark: boolean;
+  highContrast: boolean;
+  cvdMode: string;
+  useDualCoding: boolean;
 }
 
 const readVar = (style: CSSStyleDeclaration | null, name: string, fallback: string): string => {
@@ -60,6 +63,9 @@ export const readThemeColors = (): LiveThemePalette => {
       primaryDark: '#572b0c',
       isMono: false,
       isDark: false,
+      highContrast: false,
+      cvdMode: 'none',
+      useDualCoding: false,
     };
   }
 
@@ -72,7 +78,13 @@ export const readThemeColors = (): LiveThemePalette => {
     document.documentElement.classList.contains('dark') ||
     dataTheme === 'focus' ||
     dataTheme === 'cozy' ||
+    dataTheme === 'comfort-dark' ||
+    dataTheme === 'contrast-dark' ||
     dataTheme === 'mono-dark';
+  const highContrast = document.documentElement?.getAttribute('data-high-contrast') === 'true';
+  const cvdMode = document.documentElement?.getAttribute('data-cvd') || 'none';
+  const bodyDual = document.body?.getAttribute('data-dual-coding');
+  const useDualCoding = bodyDual === 'true' || (bodyDual !== 'false' && isMono);
 
   return {
     bg: readVar(style, '--bg', '#efe9dc'),
@@ -100,6 +112,9 @@ export const readThemeColors = (): LiveThemePalette => {
     primaryDark: readVar(style, '--primary-dark', '#572b0c'),
     isMono,
     isDark,
+    highContrast,
+    cvdMode,
+    useDualCoding,
   };
 };
 
@@ -134,4 +149,63 @@ export const createCanvasHatchPattern = (
   tctx.stroke();
 
   return ctx.createPattern(tile, 'repeat') || strokeColor;
+};
+
+export type DualMarkerShape = 'circle' | 'triangle' | 'square' | 'diamond' | 'target';
+
+/**
+ * Draws geometrically distinct Canvas markers so states never rely solely on color hue.
+ */
+export const drawDualCodedMarker = (
+  ctx: CanvasRenderingContext2D,
+  shape: DualMarkerShape,
+  x: number,
+  y: number,
+  radius: number,
+  fillColor: string,
+  strokeColor?: string,
+  lineWidth = 2
+) => {
+  ctx.save();
+  ctx.fillStyle = fillColor;
+  if (strokeColor) {
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = lineWidth;
+  }
+
+  ctx.beginPath();
+  if (shape === 'triangle') {
+    const h = radius * 1.15;
+    ctx.moveTo(x, y - h);
+    ctx.lineTo(x + radius, y + h * 0.78);
+    ctx.lineTo(x - radius, y + h * 0.78);
+    ctx.closePath();
+    ctx.fill();
+    if (strokeColor) ctx.stroke();
+  } else if (shape === 'square') {
+    ctx.rect(x - radius, y - radius, radius * 2, radius * 2);
+    ctx.fill();
+    if (strokeColor) ctx.stroke();
+  } else if (shape === 'diamond') {
+    ctx.moveTo(x, y - radius * 1.15);
+    ctx.lineTo(x + radius * 1.15, y);
+    ctx.lineTo(x, y + radius * 1.15);
+    ctx.lineTo(x - radius * 1.15, y);
+    ctx.closePath();
+    ctx.fill();
+    if (strokeColor) ctx.stroke();
+  } else if (shape === 'target') {
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    if (strokeColor) ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(2, radius * 0.45), 0, Math.PI * 2);
+    ctx.fillStyle = strokeColor || fillColor;
+    ctx.fill();
+  } else {
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    if (strokeColor) ctx.stroke();
+  }
+  ctx.restore();
 };

@@ -16,6 +16,18 @@ export function useAudioEngine() {
     musicalSynth.setVolume(volume);
   }, [volume]);
 
+  useEffect(() => {
+    const handleMuteSync = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ muted: boolean }>).detail;
+      if (detail && typeof detail.muted === 'boolean') {
+        setIsMuted(detail.muted);
+        setIsAmbientPlaying(soundEngine.getIsAmbientPlaying());
+      }
+    };
+    window.addEventListener('nush_audio_mute_sync', handleMuteSync);
+    return () => window.removeEventListener('nush_audio_mute_sync', handleMuteSync);
+  }, []);
+
   const toggleMute = useCallback(() => {
     const nextMuted = !isMuted;
     setIsMuted(nextMuted);

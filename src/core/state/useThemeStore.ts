@@ -5,8 +5,12 @@ export type ThemeMode =
   | 'sage'
   | 'nordic'
   | 'lavender'
+  | 'comfort-light'
+  | 'contrast-light'
   | 'focus'
   | 'cozy'
+  | 'comfort-dark'
+  | 'contrast-dark'
   | 'mono-light'
   | 'mono-dark';
 
@@ -14,6 +18,8 @@ export interface ThemeOption {
   id: ThemeMode;
   label: string;
   group: 'light' | 'dark' | 'mono';
+  isComfortSpecialty?: boolean;
+  isHighContrastSpecialty?: boolean;
 }
 
 export const THEME_OPTIONS: ThemeOption[] = [
@@ -21,15 +27,19 @@ export const THEME_OPTIONS: ThemeOption[] = [
   { id: 'sage', label: '🌿 Лісова шавлія', group: 'light' },
   { id: 'nordic', label: '❄️ Скандинавська', group: 'light' },
   { id: 'lavender', label: '🪻 М’яка лаванда', group: 'light' },
+  { id: 'comfort-light', label: '🪶 Комфорт Світла', group: 'light', isComfortSpecialty: true },
+  { id: 'contrast-light', label: '🔆 Контраст Світла', group: 'light', isHighContrastSpecialty: true },
   { id: 'focus', label: '🌌 Фокус (Темна)', group: 'dark' },
   { id: 'cozy', label: '🏡 Затишок (Темна)', group: 'dark' },
+  { id: 'comfort-dark', label: '🦉 Комфорт Темна', group: 'dark', isComfortSpecialty: true },
+  { id: 'contrast-dark', label: '⚡ Контраст Темна', group: 'dark', isHighContrastSpecialty: true },
   { id: 'mono-light', label: '📄 Ч/Б Папір E-Ink', group: 'mono' },
   { id: 'mono-dark', label: '🖤 Ч/Б Графіт OLED', group: 'mono' },
 ];
 
 const THEME_STORAGE_KEY = 'nush_theme_v1';
 const ALLOWED_THEMES = new Set<ThemeMode>(THEME_OPTIONS.map((t) => t.id));
-const DARK_THEMES = new Set<ThemeMode>(['focus', 'cozy', 'mono-dark']);
+const DARK_THEMES = new Set<ThemeMode>(['focus', 'cozy', 'comfort-dark', 'contrast-dark', 'mono-dark']);
 
 const getInitialTheme = (): ThemeMode => {
   if (typeof window === 'undefined') return 'cream';

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { EngineProps } from '../adapter';
-import { useThemeStore } from '../../core/state/useThemeStore';
-import { readThemeColors } from '../../utils/themeColors';
+import { useVisualThemeKey } from '../../hooks/useVisualThemeKey';
+import { drawDualCodedMarker, readThemeColors } from '../../utils/themeColors';
 
 export interface CoordinatePlaneConfig {
   title?: string;
@@ -17,7 +17,7 @@ export const CoordinatePlaneEngine: React.FC<EngineProps<CoordinatePlaneConfig>>
   onSubmitAnswer,
   isReadOnly = false,
 }) => {
-  const themeMode = useThemeStore((s) => s.themeMode);
+  const visualThemeKey = useVisualThemeKey();
   const target = config.targetPoint || { x: 6, y: 4 };
   const vesselSymbol = config.vesselSymbol || '📍';
   const targetLabel = config.targetLabel || 'Пункт призначення';
@@ -107,26 +107,39 @@ export const CoordinatePlaneEngine: React.FC<EngineProps<CoordinatePlaneConfig>>
     obstacles.forEach((obs) => {
       const obsX = margin + obs.x * stepX;
       const obsY = height - margin - obs.y * stepY;
+      drawDualCodedMarker(
+        ctx,
+        palette.useDualCoding ? 'triangle' : 'circle',
+        obsX,
+        obsY,
+        8,
+        palette.errText,
+        palette.useDualCoding ? palette.text : undefined,
+        1.5
+      );
       ctx.fillStyle = palette.errText;
-      ctx.beginPath();
-      ctx.arc(obsX, obsY, 8, 0, Math.PI * 2);
-      ctx.fill();
       ctx.font = '10px sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(obs.label, obsX + 10, obsY - 5);
+      ctx.fillText(obs.label, obsX + 11, obsY - 5);
     });
 
     // Draw Target Location
     const targetPxX = margin + target.x * stepX;
     const targetPxY = height - margin - target.y * stepY;
-    ctx.fillStyle = palette.okBorder;
-    ctx.beginPath();
-    ctx.arc(targetPxX, targetPxY, 10, 0, Math.PI * 2);
-    ctx.fill();
+    drawDualCodedMarker(
+      ctx,
+      palette.useDualCoding ? 'target' : 'circle',
+      targetPxX,
+      targetPxY,
+      10,
+      palette.okBorder,
+      palette.useDualCoding ? palette.surface : undefined,
+      2
+    );
     ctx.fillStyle = palette.okText;
     ctx.font = 'bold 10px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`🎯 ${targetLabel} (${target.x}, ${target.y})`, targetPxX + 12, targetPxY + 4);
+    ctx.fillText(`🎯 ${targetLabel} (${target.x}, ${target.y})`, targetPxX + 13, targetPxY + 4);
 
     // Draw Current Marker
     const currPxX = margin + coordX * stepX;
@@ -148,7 +161,7 @@ export const CoordinatePlaneEngine: React.FC<EngineProps<CoordinatePlaneConfig>>
 
   useEffect(() => {
     drawScene();
-  }, [coordX, coordY, target.x, target.y, vesselSymbol, targetLabel, themeMode]);
+  }, [coordX, coordY, target.x, target.y, vesselSymbol, targetLabel, visualThemeKey]);
 
   const isSuccess = coordX === target.x && coordY === target.y;
 

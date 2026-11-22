@@ -1,13 +1,16 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useId } from 'react';
 import { speechAudio } from '../../core/audio/formant-synth';
 import { useSettingsStore } from '../../core/state/useSettingsStore';
+import { useComfortStore } from '../../core/state/useComfortStore';
 import { ContentResolver } from '../../core/ingestion/content-resolver';
 import { RichBlockText } from '../../components/ui/RichBlockText';
 import { Button } from '../../components/ui/Button';
+import { ReadAloudBar } from '../../components/comfort/ReadAloudBar';
 import { stripInlineMarkup } from '../../core/utils/stripInlineMarkup';
 import { VarMap, interpolateVarTemplate } from '../../core/vars/var-engine';
 
 interface DialogueCardProps {
+  sourceId?: string;
   speaker: string;
   avatar: string;
   text: string;
@@ -20,6 +23,7 @@ interface DialogueCardProps {
 }
 
 export const DialogueCard: React.FC<DialogueCardProps> = ({
+  sourceId,
   speaker,
   avatar,
   text,
@@ -30,7 +34,12 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
   instantReveal = false,
   hideActionRow = false,
 }) => {
+  const autoId = useId();
+  const resolvedSourceId = sourceId || `dialogue_${autoId}`;
   const typingSpeed = useSettingsStore((s) => s.typingSpeedMs);
+  const dialogueRevealWithSound = useComfortStore((s) => s.dialogueRevealWithSound);
+  const setDialogueRevealWithSound = useComfortStore((s) => s.setDialogueRevealWithSound);
+
   const interpolatedText = useMemo(
     () => (vars ? interpolateVarTemplate(text, vars) : text),
     [text, vars]
@@ -40,9 +49,15 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
     [interpolatedText]
   );
 
-  const [displayedText, setDisplayedText] = useState(instantReveal ? typewriterPlainText : '');
-  const [isTyping, setIsTyping] = useState(!instantReveal);
-  const [isComplete, setIsComplete] = useState(instantReveal);
+  const [replayNonce, setReplayNonce] = useState(0);
+  const shouldRevealGradually =
+    replayNonce > 0 || (!instantReveal && dialogueRevealWithSound);
+
+  const [displayedText, setDisplayedText] = useState(
+    shouldRevealGradually ? '' : typewriterPlainText
+  );
+  const [isTyping, setIsTyping] = useState(shouldRevealGradually);
+  const [isComplete, setIsComplete] = useState(!shouldRevealGradually);
   const [resolvedAvatarUrl, setResolvedAvatarUrl] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -66,10 +81,14 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
     }
   }, [avatar, isImageAvatar]);
 
-  // Typewriter effect types clean plain text (never raw {{widget}} or [[tag]] syntax)
-  // Bypassed completely when instantReveal=true (e.g. document/cascade mode with autoplay off)
   useEffect(() => {
-    if (instantReveal) {
+    setReplayNonce(0);
+  }, [typewriterPlainText, instantReveal]);
+
+  // Typewriter effect types clean plain text (never raw {{widget}} or [[tag]] syntax)
+  // Bypassed when instantReveal=true or dialogueRevealWithSound=false unless user explicitly triggers replay.
+  useEffect(() => {
+    if (!shouldRevealGradually) {
       if (timerRef.current) clearTimeout(timerRef.current);
       speechAudio.stop();
       setDisplayedText(typewriterPlainText);
@@ -90,7 +109,7 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
         setDisplayedText((prev) => prev + nextChar);
 
         const isVowel = /[аоуіеиєюяїє]/i.test(nextChar);
-        if (isVowel || charIdx % 2 === 0) {
+        if (dialogueRevealWithSound && (isVowel || charIdx % 2 === 0)) {
           speechAudio.playSyllable(nextChar, speaker, emote);
         }
 
@@ -118,7 +137,15 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
       if (timerRef.current) clearTimeout(timerRef.current);
       speechAudio.stop();
     };
-  }, [typewriterPlainText, typingSpeed, speaker, emote, instantReveal]);
+  }, [
+    typewriterPlainText,
+    typingSpeed,
+    speaker,
+    emote,
+    shouldRevealGradually,
+    dialogueRevealWithSound,
+    replayNonce,
+  ]);
 
   const handleSkipOrNext = () => {
     if (!isComplete) {
@@ -131,6 +158,13 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
       speechAudio.stop();
       onNext();
     }
+  };
+
+  const handleReplayWithEffects = () => {
+    if (!dialogueRevealWithSound) {
+      setDialogueRevealWithSound(true);
+    }
+    setReplayNonce((n) => n + 1);
   };
 
   const getEmoteIcon = () => {
@@ -153,15 +187,24 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
   return (
     <div className="card space-y-4">
       {/* Compact Header */}
-      <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)] min-w-0 max-w-full">
         <span className="text-xs font-extrabold text-[var(--primary-dark)] uppercase tracking-wide truncate">
           💬 {speaker}
         </span>
-        {!isComplete && (
-          <Button type="button" variant="outline" size="sm" onClick={handleSkipOrNext}>
-            ⏩ Пропустити
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+          <ReadAloudBar
+            sourceId={resolvedSourceId}
+            text={`${speaker}. ${typewriterPlainText}`}
+            showRevealWithSoundButton={true}
+            isRevealWithSoundActive={isTyping || dialogueRevealWithSound}
+            onReplayRevealWithSound={handleReplayWithEffects}
+          />
+          {!isComplete && (
+            <Button type="button" variant="outline" size="sm" onClick={handleSkipOrNext}>
+              ⏩ Пропустити
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Main Dialogue Content */}
@@ -191,7 +234,7 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
 
         {/* Text Container */}
         <div className="space-y-2 flex-1 min-w-0">
-          <div className="p-3.5 sm:p-4 bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-sm)] shadow-xs">
+          <div className="reading-focus-item p-3.5 sm:p-4 bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-sm)] shadow-xs">
             {isComplete ? (
               <div className="text-sm font-semibold text-[var(--text)] leading-relaxed">
                 <RichBlockText text={interpolatedText} vars={vars} interactiveWidgets={true} />

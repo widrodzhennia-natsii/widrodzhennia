@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '../../components/ui/Button';
 import { StoredGlossaryTerm, StoredSrsCard } from '../../core/storage/db';
 import { GlossaryCategory, OfflineGlossaryService } from '../../services/offlineGlossaryService';
@@ -98,7 +99,7 @@ export const OfflineGlossaryModal: React.FC<OfflineGlossaryModalProps> = ({
     [srsCards]
   );
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const subjectOptions = [
     { id: 'all', name: 'Усі предмети' },
@@ -138,7 +139,7 @@ export const OfflineGlossaryModal: React.FC<OfflineGlossaryModalProps> = ({
     );
   };
 
-  return (
+  return createPortal(
     <div
       className="modal-overlay no-print"
       role="dialog"
@@ -147,19 +148,19 @@ export const OfflineGlossaryModal: React.FC<OfflineGlossaryModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="modal-content max-w-2xl max-h-[88dvh] flex flex-col gap-3 overflow-hidden p-4 sm:p-5"
+        className="modal-content w-full min-w-0 max-w-2xl max-h-[calc(100dvh-16px)] flex flex-col gap-3 overflow-hidden p-4 sm:p-5"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
-          <div>
-            <h2 className="text-base sm:text-lg font-extrabold text-[var(--primary-dark)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)] min-w-0">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base sm:text-lg font-extrabold text-[var(--primary-dark)] break-words">
               📚 Офлайн-довідник і Фейнман / SRS
             </h2>
             <p className="text-[11px] font-semibold text-[var(--text-muted)]">
               Працює 100% без інтернету · Локальний індекс IndexedDB
             </p>
           </div>
-          <Button type="button" variant="outline" size="sm" onClick={onClose} aria-label="Закрити довідник">
+          <Button type="button" variant="outline" size="sm" onClick={onClose} aria-label="Закрити довідник" className="shrink-0">
             ✕
           </Button>
         </div>
@@ -423,6 +424,7 @@ export const OfflineGlossaryModal: React.FC<OfflineGlossaryModalProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

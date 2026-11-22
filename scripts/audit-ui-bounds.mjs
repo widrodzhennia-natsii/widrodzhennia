@@ -19,25 +19,82 @@ function walk(dir) {
 
 const errors = [];
 
-// 1. Check Global CSS containment invariants
+// 1. Check Global CSS containment & modal/popover viewport invariants
 const componentsCss = fs.readFileSync(path.join(SRC_DIR, 'styles/components.css'), 'utf8');
 const resetCss = fs.readFileSync(path.join(SRC_DIR, 'styles/reset.css'), 'utf8');
 const layoutCss = fs.readFileSync(path.join(SRC_DIR, 'styles/layout.css'), 'utf8');
+const variablesCss = fs.readFileSync(path.join(SRC_DIR, 'styles/variables.css'), 'utf8');
+const comfortCss = fs.readFileSync(path.join(SRC_DIR, 'styles/comfort.css'), 'utf8');
 
-if (!/\.btn\s*\{[\s\S]*?white-space:\s*normal;[\s\S]*?max-width:\s*100%;/.test(componentsCss)) {
+if (!/\.btn\s*\{[^}]*?white-space:\s*normal;/.test(componentsCss) || !/\.btn\s*\{[^}]*?max-width:\s*100%;/.test(componentsCss)) {
   errors.push('src/styles/components.css: `.btn` must declare `white-space: normal` and `max-width: 100%` so buttons wrap inside narrow frames.');
 }
-if (!/\.card\s*\{[\s\S]*?min-width:\s*0;[\s\S]*?max-width:\s*100%;/.test(componentsCss)) {
+if (!/\.card\s*\{[^}]*?min-width:\s*0;/.test(componentsCss) || !/\.card\s*\{[^}]*?max-width:\s*100%;/.test(componentsCss)) {
   errors.push('src/styles/components.css: `.card` must declare `min-width: 0` and `max-width: 100%`.');
+}
+if (!/\.modal-overlay\s*\{[^}]*?overflow-y:\s*auto;/.test(componentsCss) || !/\.modal-overlay\s*\{[^}]*?max-width:\s*100vw;/.test(componentsCss)) {
+  errors.push('src/styles/components.css: `.modal-overlay` must declare `overflow-y: auto` and `max-width: 100vw`.');
+}
+if (
+  !/\.modal-content\s*\{[^}]*?min-width:\s*0;/.test(componentsCss) ||
+  !/\.modal-content\s*\{[^}]*?max-height:\s*calc\(100dvh\s*-\s*16px\);/.test(componentsCss) ||
+  !/\.modal-content\s*\{[^}]*?overflow-x:\s*hidden;/.test(componentsCss)
+) {
+  errors.push('src/styles/components.css: `.modal-content` must declare `min-width: 0`, `max-height: calc(100dvh - 16px)`, and `overflow-x: hidden`.');
+}
+if (
+  !/\.viewport-popover\s*\{[^}]*?position:\s*fixed;/.test(componentsCss) ||
+  !/\.viewport-popover\s*\{[^}]*?max-width:\s*calc\(100vw\s*-\s*16px\);/.test(componentsCss) ||
+  !/\.viewport-popover\s*\{[^}]*?max-height:\s*calc\(100dvh\s*-\s*16px\);/.test(componentsCss)
+) {
+  errors.push('src/styles/components.css: `.viewport-popover` must declare `position: fixed`, `max-width: calc(100vw - 16px)`, and `max-height: calc(100dvh - 16px)`.');
+}
+if (/\.(radial-theme-popover|settings-popover)\s*\{[^}]*?position:\s*absolute;/.test(componentsCss)) {
+  errors.push('src/styles/components.css: Popover classes must not use `position: absolute`; use `<ViewportPopover>` (`position: fixed` + viewport clamping).');
+}
+if (/html\[data-theme=["']mono-(?:light|dark)["']\]\s*\{[^}]*?filter:/.test(variablesCss)) {
+  errors.push('src/styles/variables.css: Do not apply `filter` directly on `html` (traps `position: fixed` modals/popovers); target `#root` and fixed portal layers.');
+}
+if (/(?:^|\n)\s*(?:html|body)[^{]*\{[^}]*?\bfilter\s*:/.test(comfortCss)) {
+  errors.push('src/styles/comfort.css: Do not apply `filter` directly on `html` or `body`; use `.irlen-tint-overlay` fixed non-blocking portal.');
+}
+if (
+  !/\[data-theme=["']contrast-light["']\]/.test(variablesCss) ||
+  !/\[data-theme=["']contrast-dark["']\]/.test(variablesCss)
+) {
+  errors.push('src/styles/variables.css: Missing high-contrast specialty theme blocks (`contrast-light` and `contrast-dark`).');
+}
+if (
+  !/\[data-cvd=["']deuteranopia-protanopia["']\]/.test(variablesCss) ||
+  !/\[data-high-contrast=["']true["']\]/.test(variablesCss)
+) {
+  errors.push('src/styles/variables.css: Missing orthogonal accessibility modifiers (`[data-cvd="deuteranopia-protanopia"]` or `[data-high-contrast="true"]`).');
+}
+if (!/prefers-contrast:\s*more/.test(comfortCss) || !/forced-colors:\s*active/.test(comfortCss)) {
+  errors.push('src/styles/comfort.css: Missing `@media (prefers-contrast: more)` or `@media (forced-colors: active)` accessibility rules.');
 }
 if (!/overflow-x:\s*clip/.test(resetCss)) {
   errors.push('src/styles/reset.css: root containers must declare `overflow-x: clip`.');
 }
-if (!/\.main-container\s*\{[\s\S]*?min-width:\s*0;/.test(layoutCss)) {
+if (!/\.main-container\s*\{[^}]*?min-width:\s*0;/.test(layoutCss)) {
   errors.push('src/styles/layout.css: `.main-container` must declare `min-width: 0`.');
 }
 
-// 2. Scan JSX/TSX for multi-button flex containers with shrink-0 or unwrappable inline-flex
+function extractBalancedDivBlock(lines, startIdx) {
+  let depth = 0;
+  const collected = [];
+  for (let i = startIdx; i < Math.min(lines.length, startIdx + 140); i += 1) {
+    const line = lines[i];
+    collected.push(line);
+    const opens = (line.match(/<div\b/g) || []).length;
+    const closes = (line.match(/<\/div>/g) || []).length;
+    depth += opens - closes;
+    if (i > startIdx && depth <= 0) break;
+  }
+  return collected.join('\n');
+}
+
+// 2. Scan JSX/TSX for multi-button flex containers with shrink-0 or unguarded popovers
 for (const file of walk(SRC_DIR)) {
   if (!file.endsWith('.tsx')) continue;
   const rel = path.relative(ROOT, file);
@@ -52,13 +109,18 @@ for (const file of walk(SRC_DIR)) {
       errors.push(`${rel}:${ln}: Avoid combining \`flex-wrap\` with \`shrink-0\` (blocks wrapping inside narrower parent frames).`);
     }
 
-    // Hero/multi-button row with shrink-0 holding >2 buttons
+    // Hero/multi-button row with shrink-0 holding >=3 interactive buttons/controls
     if (/<div[^>]*\bshrink-0\b/.test(t) && !/avatar|icon|dialogue-avatar|emote|w-\d+/.test(t)) {
-      const lookahead = lines.slice(idx, idx + 20).join('\n');
-      const btnMatches = lookahead.match(/<Button|<button/g) || [];
+      const block = extractBalancedDivBlock(lines, idx);
+      const btnMatches = block.match(/<Button|<button|<RadialThemeMenu/g) || [];
       if (btnMatches.length >= 3) {
-        errors.push(`${rel}:${ln}: Multi-button container (${btnMatches.length} buttons) should not use \`shrink-0\`; use \`flex-wrap min-w-0 max-w-full\`.`);
+        errors.push(`${rel}:${ln}: Multi-button container (${btnMatches.length} controls) should not use \`shrink-0\`; use \`flex-wrap min-w-0 max-w-full\`.`);
       }
+    }
+
+    // Guard against unportaled popover classes bypassing ViewportPopover
+    if ((/className=.*(radial-theme-popover|settings-popover)/.test(t)) && !file.endsWith('RadialThemeMenu.tsx') && !file.endsWith('HeaderSettingsMenu.tsx')) {
+      errors.push(`${rel}:${ln}: Use \`<ViewportPopover>\` for popovers instead of raw absolute popover classes.`);
     }
   });
 }
@@ -68,4 +130,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log('UI bounds audit passed: zero button-group shrink-0 overflow risks detected.');
+console.log('UI bounds audit passed: zero button-group shrink-0, modal, or popover viewport overflow risks detected.');

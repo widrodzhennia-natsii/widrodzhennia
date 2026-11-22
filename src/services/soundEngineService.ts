@@ -179,6 +179,36 @@ class SoundEngineService {
     osc.stop(ctx.currentTime + 0.25);
   }
 
+  /**
+   * Тихий тестовий відгук для перевірки звуку у режимі комфорту перед глобальним увімкненням.
+   * Працює на зниженій гучності навіть коли глобальний звук вимкнено.
+   */
+  public playQuietPreview(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const baseVol = Math.max(0.15, Math.min(0.45, this.volume * 0.45));
+    const freqs = [392.0, 493.88, 440.0];
+    freqs.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const startTime = ctx.currentTime + idx * 0.085;
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, startTime);
+
+      gain.gain.setValueAtTime(0.001, startTime);
+      gain.gain.linearRampToValueAtTime(0.04 * baseVol, startTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.14);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(startTime);
+      osc.stop(startTime + 0.14);
+    });
+  }
+
   public toggleAmbient(): boolean {
     if (this.isAmbientPlaying) {
       this.stopAmbient();

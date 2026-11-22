@@ -2,9 +2,9 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMe
 import { EngineProps } from '../adapter';
 import { soundEngine } from '../../services/soundEngineService';
 import { musicalSynth } from '../../core/audio/musical-synth';
-import { useThemeStore } from '../../core/state/useThemeStore';
+import { useVisualThemeKey } from '../../hooks/useVisualThemeKey';
 import { useLayoutPrefsStore } from '../../core/state/useLayoutPrefsStore';
-import { createCanvasHatchPattern, readThemeColors } from '../../utils/themeColors';
+import { createCanvasHatchPattern, drawDualCodedMarker, readThemeColors } from '../../utils/themeColors';
 import { ReactionZone } from '../../core/contracts/campaign.contract';
 import { ReactionBubble, evaluateReactionZones } from '../../components/widgets/ReactionBubble';
 import { SafeCanvasStage } from '../../components/canvas/SafeCanvasStage';
@@ -60,7 +60,7 @@ export const BallisticPhysicsEngine: React.FC<EngineProps<BallisticPhysicsConfig
   onSubmitAnswer,
   isReadOnly = false,
 }) => {
-  const themeMode = useThemeStore((s) => s.themeMode);
+  const visualThemeKey = useVisualThemeKey();
   const prolongedAnimations = useLayoutPrefsStore((s) => s.prolongedAnimations);
   const isStageVisibleRef = useRef<boolean>(true);
   const gravity = Number(config.gravity) > 0 ? Number(config.gravity) : 9.81;
@@ -343,6 +343,23 @@ export const BallisticPhysicsEngine: React.FC<EngineProps<BallisticPhysicsConfig
             ctx.textAlign = 'center';
             ctx.fillText('💥', targetX, targetY - 4);
           }
+        } else if (theme.useDualCoding) {
+          drawDualCodedMarker(
+            ctx,
+            isHit ? 'diamond' : 'target',
+            targetX,
+            GROUND_Y - 15,
+            14,
+            isHit ? theme.okBorder : theme.errBorder,
+            theme.surface,
+            2
+          );
+          if (isHit) {
+            ctx.fillStyle = theme.okText;
+            ctx.font = 'bold 11px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('✓', targetX, GROUND_Y - 11);
+          }
         } else {
           ctx.fillStyle = isHit ? theme.okBorder : theme.errBorder;
           ctx.beginPath();
@@ -464,6 +481,8 @@ export const BallisticPhysicsEngine: React.FC<EngineProps<BallisticPhysicsConfig
           ctx.font = '18px sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(config.projectileSymbol, activeBall.x, activeBall.y + 6);
+        } else if (!ballPos && theme.useDualCoding) {
+          drawDualCodedMarker(ctx, 'diamond', activeBall.x, activeBall.y, 6.5, theme.errText, theme.surface, 1.5);
         } else {
           ctx.beginPath();
           ctx.arc(activeBall.x, activeBall.y, 6, 0, Math.PI * 2);
@@ -486,7 +505,7 @@ export const BallisticPhysicsEngine: React.FC<EngineProps<BallisticPhysicsConfig
       metersToCanvasY,
       lastTrailMeters,
       lastImpactMeters,
-      themeMode,
+      visualThemeKey,
       BARREL_PIVOT_X,
       BARREL_PIVOT_Y,
     ]

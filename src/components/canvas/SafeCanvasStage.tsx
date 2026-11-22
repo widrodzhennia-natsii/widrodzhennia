@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 interface SafeCanvasStageProps {
   children: React.ReactNode;
@@ -117,38 +118,42 @@ export const SafeCanvasStage: React.FC<SafeCanvasStageProps> = ({
         </div>
       )}
 
-      {/* Mobile Bottom Sheet Drawer */}
-      {isSheetOpen && mobileFullHelp && (
-        <div
-          className="bottom-sheet-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Деталі симуляції"
-          onClick={() => setIsSheetOpen(false)}
-        >
+      {/* Mobile Bottom Sheet Drawer (portaled to body for guaranteed viewport containment) */}
+      {isSheetOpen &&
+        mobileFullHelp &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="bottom-sheet-panel"
-            onClick={(e) => e.stopPropagation()}
+            className="bottom-sheet-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Деталі симуляції"
+            onClick={() => setIsSheetOpen(false)}
           >
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
-              <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--primary-dark)]">
-                📋 Пояснення до сцени
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsSheetOpen(false)}
-                className="btn btn-outline btn-sm"
-                aria-label="Закрити пояснення"
-              >
-                ✕
-              </button>
+            <div
+              className="bottom-sheet-panel"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)] min-w-0">
+                <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--primary-dark)] min-w-0 flex-1">
+                  📋 Пояснення до сцени
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsSheetOpen(false)}
+                  className="btn btn-outline btn-sm shrink-0"
+                  aria-label="Закрити пояснення"
+                >
+                  ✕
+                </button>
+              </div>
+              <p className="text-sm leading-relaxed text-[var(--text)] font-medium pt-2">
+                {mobileFullHelp}
+              </p>
             </div>
-            <p className="text-sm leading-relaxed text-[var(--text)] font-medium pt-2">
-              {mobileFullHelp}
-            </p>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

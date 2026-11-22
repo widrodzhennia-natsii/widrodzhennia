@@ -4,11 +4,13 @@ import { parseIndentedDiagram } from './indentedDiagramParser';
 interface IndentedDiagramSvgProps {
   sourceText: string;
   title?: string;
+  ariaSummary?: string;
 }
 
 export const IndentedDiagramSvg: React.FC<IndentedDiagramSvgProps> = ({
   sourceText,
   title,
+  ariaSummary,
 }) => {
   const graph = useMemo(() => parseIndentedDiagram(sourceText), [sourceText]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -26,9 +28,15 @@ export const IndentedDiagramSvg: React.FC<IndentedDiagramSvgProps> = ({
 
   const boxW = 134;
   const boxH = 44;
+  const resolvedAriaSummary =
+    ariaSummary ||
+    `${title || 'Структурна схема'}. Вузли: ${graph.nodes
+      .map((n) => (n.note ? `${n.label} (${n.note})` : n.label))
+      .join(' → ')}`;
 
   return (
     <div className="w-full space-y-2">
+      <span className="sr-only-summary">{resolvedAriaSummary}</span>
       {title && (
         <div className="text-xs font-extrabold text-[var(--primary-dark)] text-center">{title}</div>
       )}
@@ -41,6 +49,7 @@ export const IndentedDiagramSvg: React.FC<IndentedDiagramSvgProps> = ({
           role="img"
           aria-label={title || 'Структурна схема'}
         >
+          <desc>{resolvedAriaSummary}</desc>
           <defs>
             <marker
               id="diagArrow"
@@ -92,7 +101,17 @@ export const IndentedDiagramSvg: React.FC<IndentedDiagramSvgProps> = ({
             return (
               <g
                 key={node.id}
+                tabIndex={0}
+                role="button"
+                aria-pressed={isSelected}
+                aria-label={node.note ? `${node.label}: ${node.note}` : node.label}
                 onClick={() => setSelectedId(node.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedId(node.id);
+                  }
+                }}
                 className="cursor-pointer"
               >
                 <rect

@@ -5,6 +5,7 @@ import { BottomDock } from './BottomDock';
 import { ActiveView } from '../../app/appTypes';
 import { useActiveLessonSession } from '../../hooks/useActiveLessonSession';
 import { useLayoutPrefsStore } from '../../core/state/useLayoutPrefsStore';
+import { IrlenTintOverlay } from '../comfort/IrlenTintOverlay';
 
 interface AppShellProps {
   resources: { wood: number; stone: number; energy: number };
@@ -76,6 +77,8 @@ export const AppShell: React.FC<AppShellProps> = ({
         onBackView={onOpenSelector}
         onOpenProfile={onOpenProfile}
       />
+
+      <IrlenTintOverlay />
     </div>
   );
 };

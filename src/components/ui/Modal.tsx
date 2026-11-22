@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 interface ModalProps {
   isOpen: boolean;
@@ -27,25 +28,25 @@ export const Modal: React.FC<ModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
-      className={`modal-overlay ${fullScreen ? 'modal-overlay--fullscreen' : 'p-3 sm:p-4'}`}
+      className={`modal-overlay ${fullScreen ? 'modal-overlay--fullscreen' : 'p-2 sm:p-4'}`}
       onClick={fullScreen ? undefined : onClose}
       role="dialog"
       aria-modal="true"
     >
       <div
-        className={`modal-content w-full ${
+        className={`modal-content w-full min-w-0 ${
           fullScreen
             ? 'modal-content--fullscreen'
-            : `${maxWidthClass} max-h-[90vh] overflow-y-auto`
+            : `${maxWidthClass} max-h-[calc(100dvh-16px)] overflow-y-auto overflow-x-hidden`
         }`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex flex-wrap items-center justify-between pb-3 mb-4 border-b border-[var(--color-border)] gap-2 min-w-0">
-          <h3 className="text-base sm:text-xl font-bold text-[var(--color-text)] min-w-0 flex-1">
+          <h3 className="text-base sm:text-xl font-bold text-[var(--color-text)] min-w-0 flex-1 break-words">
             {title}
           </h3>
           <button
@@ -58,10 +59,11 @@ export const Modal: React.FC<ModalProps> = ({
             {fullScreen && <span className="text-xs font-extrabold">Закрити</span>}
           </button>
         </div>
-        <div className={fullScreen ? 'flex-1 min-h-0 overflow-y-auto pr-0.5' : ''}>
+        <div className={fullScreen ? 'flex-1 min-h-0 overflow-y-auto pr-0.5' : 'min-w-0'}>
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

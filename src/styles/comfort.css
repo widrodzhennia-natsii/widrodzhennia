@@ -1,0 +1,321 @@
+/* ==========================================================================
+   СИСТЕМА «КОМФОРТ ЧИТАННЯ ТА УНІВЕРСАЛЬНИЙ ДИЗАЙН»
+   WCAG 1.4.12 · Локальні кириличні шрифти (Ґ, Є, І, Ї) · 0% стигматизації
+   ========================================================================== */
+
+:root {
+  --font-family-base: 'e-Ukraine', 'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-family-easy: 'Andika', 'Noto Sans', system-ui, -apple-system, sans-serif;
+  --font-family-body: var(--font-family-base);
+  --comfort-font-scale: 1;
+  --comfort-line-height: 1.55;
+  --comfort-letter-spacing: 0em;
+  --comfort-word-spacing: 0em;
+}
+
+/* Масштабування всього тексту без зламу верстки */
+html[data-font-scale='1'] {
+  --comfort-font-scale: 1;
+  font-size: 16px;
+}
+
+html[data-font-scale='1.15'] {
+  --comfort-font-scale: 1.15;
+  font-size: clamp(16.5px, 1.15rem, 18.4px);
+}
+
+html[data-font-scale='1.3'] {
+  --comfort-font-scale: 1.3;
+  font-size: clamp(17.5px, 1.3rem, 20.8px);
+}
+
+html[data-font-scale='1.5'] {
+  --comfort-font-scale: 1.5;
+  font-size: clamp(18.5px, 1.5rem, 24px);
+}
+
+/* Гарантоване масштабування дрібних підписів з фіксованими px (9px..14px) при укрупненні */
+html[data-font-scale]:not([data-font-scale='1']) .text-\[9px\] {
+  font-size: 0.5625rem;
+}
+
+html[data-font-scale]:not([data-font-scale='1']) .text-\[10px\] {
+  font-size: 0.625rem;
+}
+
+html[data-font-scale]:not([data-font-scale='1']) .text-\[10\.5px\] {
+  font-size: 0.65625rem;
+}
+
+html[data-font-scale]:not([data-font-scale='1']) .text-\[11px\] {
+  font-size: 0.6875rem;
+}
+
+html[data-font-scale]:not([data-font-scale='1']) .text-\[13px\] {
+  font-size: 0.8125rem;
+}
+
+html[data-font-scale]:not([data-font-scale='1']) .text-\[14px\] {
+  font-size: 0.875rem;
+}
+
+/* Шрифт легкого читання (Andika від SIL International, повна українська кирилиця) */
+body[data-easy-font='true'] {
+  --font-family-body: var(--font-family-easy);
+  --font-sans: var(--font-family-easy);
+  font-family: var(--font-family-easy);
+}
+
+body[data-easy-font='true'] .font-sans {
+  font-family: var(--font-family-easy);
+}
+
+/* Повітряність тексту (WCAG 1.4.12) */
+body[data-airiness='relaxed'] {
+  --comfort-line-height: 1.65;
+  --comfort-letter-spacing: 0.055em;
+  --comfort-word-spacing: 0.16em;
+}
+
+body[data-airiness='relaxed'] .card,
+body[data-airiness='relaxed'] .comfort-prose,
+body[data-airiness='relaxed'] p,
+body[data-airiness='relaxed'] li {
+  line-height: var(--comfort-line-height);
+  letter-spacing: var(--comfort-letter-spacing);
+  word-spacing: var(--comfort-word-spacing);
+}
+
+/* Режим комфорту читання: лівостороннє вирівнювання і комфортна ширина колонки (60–70ch) */
+body[data-comfort-preset='true'] .card p,
+body[data-comfort-preset='true'] .card li,
+body[data-comfort-preset='true'] .comfort-prose {
+  text-align: left !important;
+  max-width: min(70ch, 100%);
+}
+
+body[data-comfort-preset='true'] .card em,
+body[data-comfort-preset='true'] .card i {
+  font-style: normal;
+  font-weight: 700;
+}
+
+/* Спокійний режим (синхронізований із prefers-reduced-motion) */
+body[data-calm-mode='true'],
+body[data-calm-mode='true'] * {
+  scroll-behavior: auto !important;
+}
+
+body[data-calm-mode='true'] .sprite-speaking,
+body[data-calm-mode='true'] .emote-bubble-pop,
+body[data-calm-mode='true'] .animate-pulse,
+body[data-calm-mode='true'] .animate-bounce {
+  animation: none !important;
+  transform: none !important;
+}
+
+body[data-calm-mode='true'] *,
+body[data-calm-mode='true'] *::before,
+body[data-calm-mode='true'] *::after {
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse,
+  .animate-bounce {
+    animation: none !important;
+  }
+}
+
+/* Універсальні адаптивні сітки без горизонтального скролу на масштабах до 1.5× */
+.comfort-auto-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 0.75rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Сенсорна ергономіка: мінімальні зони торкання >= 44×44px для мобільних і грубих вказівників */
+@media (pointer: coarse), (max-width: 640px) {
+  .comfort-touch-target,
+  .btn,
+  .bottom-dock-btn,
+  .radial-theme-petal,
+  .theme-choice-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* Індикатор фокусу клавіатури для доступності */
+:is(button, a, input, select, textarea, [role='button'], [tabindex='0']):focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Посилені контрастні межі та подвійні фокус-кільця при data-high-contrast='true' або prefers-contrast: more */
+html[data-high-contrast='true'] :is(button, a, input, select, textarea, [role='button'], [tabindex='0']):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--surface), 0 0 0 7px var(--text);
+}
+
+html[data-high-contrast='true'] .card,
+html[data-high-contrast='true'] .btn,
+html[data-high-contrast='true'] .input-field,
+html[data-high-contrast='true'] .modal-content,
+html[data-high-contrast='true'] .viewport-popover,
+html[data-high-contrast='true'] .theme-choice-btn,
+html[data-high-contrast='true'] .radial-theme-petal,
+html[data-high-contrast='true'] .comfort-switch-control {
+  border-width: 2px;
+}
+
+@media (prefers-contrast: more) {
+  :is(button, a, input, select, textarea, [role='button'], [tabindex='0']):focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px var(--surface), 0 0 0 7px var(--text);
+  }
+}
+
+/* Системна підтримка Windows / OS High Contrast (forced-colors: active) */
+@media (forced-colors: active) {
+  .card,
+  .btn,
+  .input-field,
+  .modal-content,
+  .viewport-popover,
+  .theme-choice-btn,
+  .radial-theme-petal,
+  .comfort-switch-control,
+  .comfort-preset-chip,
+  .door-card {
+    border: 2px solid ButtonText;
+    forced-color-adjust: auto;
+  }
+
+  .btn-primary,
+  .btn-accent,
+  .theme-choice-btn--active,
+  .radial-theme-petal--active,
+  .comfort-preset-chip--active,
+  .comfort-switch-control--active {
+    border: 2px solid Highlight;
+    background-color: Highlight;
+    color: HighlightText;
+  }
+
+  :is(button, a, input, select, textarea, [role='button'], [tabindex='0']):focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+/* Опційне подвійне кодування для гуманітарного розбору й акцентних блоків */
+body[data-dual-coding='true'] .sem-subj {
+  text-decoration: underline solid var(--sem-subj) 2px;
+  text-underline-offset: 4px;
+}
+body[data-dual-coding='true'] .sem-pred {
+  text-decoration: underline double var(--sem-pred) 2px;
+  text-underline-offset: 4px;
+}
+body[data-dual-coding='true'] .sem-attr {
+  text-decoration: underline wavy var(--sem-attr) 2px;
+  text-underline-offset: 4px;
+}
+body[data-dual-coding='true'] .sem-obj {
+  text-decoration: underline dashed var(--sem-obj) 2px;
+  text-underline-offset: 4px;
+}
+body[data-dual-coding='true'] .sem-adv {
+  text-decoration: underline dotted var(--sem-adv) 2.5px;
+  text-underline-offset: 4px;
+}
+
+/* М'який неблокуючий оверлей при світлочутливості (без filter на html/body) */
+.irlen-tint-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9998;
+  opacity: var(--irlen-tint-opacity, 0.1);
+  mix-blend-mode: multiply;
+}
+
+html.dark .irlen-tint-overlay {
+  mix-blend-mode: screen;
+}
+
+html[data-tint='warm-amber'] .irlen-tint-overlay {
+  background-color: #ffcf70;
+}
+
+html[data-tint='cool-blue'] .irlen-tint-overlay {
+  background-color: #82c8ff;
+}
+
+html[data-tint='soft-mint'] .irlen-tint-overlay {
+  background-color: #8fe3b8;
+}
+
+html[data-tint='rose-peach'] .irlen-tint-overlay {
+  background-color: #ffb8a8;
+}
+
+/* ==========================================================================
+   ЛІНІЙКА ФОКУСУ ЧИТАННЯ (м'яке виділення активного абзацу / блоку)
+   ========================================================================== */
+
+.reading-ruler-scope--active .reading-focus-item {
+  transition: opacity 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.reading-ruler-scope--active[data-has-active='true'] .reading-focus-item:not(.reading-focus-item--active) {
+  opacity: 0.45;
+}
+
+.reading-ruler-scope--active .reading-focus-item--active {
+  opacity: 1;
+  position: relative;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 2px var(--hl-border);
+  background-color: var(--surface);
+}
+
+/* Резервний клас прихованого тексту для скрінрідерів (NVDA / VoiceOver / TalkBack) */
+.sr-only-summary {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Друк: гарантований перехід у чистий монохром без панелей інтерфейсу */
+@media print {
+  body[data-easy-font='true'],
+  body {
+    font-size: 11pt !important;
+    letter-spacing: normal !important;
+    word-spacing: normal !important;
+  }
+
+  .reading-ruler-scope--active .reading-focus-item {
+    opacity: 1 !important;
+    box-shadow: none !important;
+  }
+
+  .comfort-no-print,
+  .reading-ruler-bar,
+  .read-aloud-bar,
+  .irlen-tint-overlay {
+    display: none !important;
+  }
+}

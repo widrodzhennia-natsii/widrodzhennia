@@ -10,6 +10,7 @@ import { QuestionBankView } from '../question-bank/QuestionBankView';
 import { useActiveLessonSession } from '../../hooks/useActiveLessonSession';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { useProfileStore } from '../../core/state/useProfileStore';
+import { ReadingRuler } from '../../components/comfort/ReadingRuler';
 
 export const MainHubRouter: React.FC = () => {
   const { nav, steps } = useActiveLessonSession();
@@ -105,37 +106,39 @@ export const MainHubRouter: React.FC = () => {
             </span>
           </div>
 
-          <div className={isLeftPanelVisible ? 'two-zone-layout' : 'max-w-[960px] mx-auto w-full'}>
-            {isLeftPanelVisible && (
-              <div className="scene-column">
-                {nav.currentChapter?.islandStageName && (
-                  <IslandScene stageName={nav.currentChapter.islandStageName} />
-                )}
+          <ReadingRuler>
+            <div className={isLeftPanelVisible ? 'two-zone-layout' : 'max-w-[960px] mx-auto w-full'}>
+              {isLeftPanelVisible && (
+                <div className="scene-column">
+                  {nav.currentChapter?.islandStageName && (
+                    <IslandScene stageName={nav.currentChapter.islandStageName} />
+                  )}
 
-                <StoryPanel
-                  chapterTitle={nav.currentChapter?.title || 'Матеріали уроку'}
-                  chapterDescription={nav.currentChapter?.description}
-                  contextStory={nav.currentChapter?.lesson?.storyText}
+                  <StoryPanel
+                    chapterTitle={nav.currentChapter?.title || 'Матеріали уроку'}
+                    chapterDescription={nav.currentChapter?.description}
+                    contextStory={nav.currentChapter?.lesson?.storyText}
+                  />
+                </div>
+              )}
+
+              <div className="learning-column space-y-4 min-w-0">
+                <QuestPipeline
+                  questId={nav.currentChapter?.id || 'lesson'}
+                  questTitle={nav.currentChapter?.title}
+                  subjectId={nav.selectedSubjectId}
+                  steps={steps}
+                  hasNextChapter={hasNextChapter}
+                  nextChapterTitle={nextChapter?.title}
+                  onNextChapter={() => nav.goToNextChapter()}
+                  onBackToSubject={() => nav.navigateBack()}
+                  hasContext={hasLeftContent}
+                  showContextPanel={showLeftPanel}
+                  onToggleContextPanel={() => setShowLeftPanel(!showLeftPanel)}
                 />
               </div>
-            )}
-
-            <div className="learning-column space-y-4 min-w-0">
-              <QuestPipeline
-                questId={nav.currentChapter?.id || 'lesson'}
-                questTitle={nav.currentChapter?.title}
-                subjectId={nav.selectedSubjectId}
-                steps={steps}
-                hasNextChapter={hasNextChapter}
-                nextChapterTitle={nextChapter?.title}
-                onNextChapter={() => nav.goToNextChapter()}
-                onBackToSubject={() => nav.navigateBack()}
-                hasContext={hasLeftContent}
-                showContextPanel={showLeftPanel}
-                onToggleContextPanel={() => setShowLeftPanel(!showLeftPanel)}
-              />
             </div>
-          </div>
+          </ReadingRuler>
         </div>
       );
     }

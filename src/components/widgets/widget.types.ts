@@ -31,6 +31,7 @@ export interface WidgetDefinition {
   ) => React.ReactNode;
   getSliders?: (args: ParsedWidgetArgs) => WidgetSliderSpec[];
   getLiveSummary?: (args: ParsedWidgetArgs, overrides: Record<string, number>) => string | null;
+  getAriaSummary?: (args: ParsedWidgetArgs, overrides: Record<string, number>) => string | null;
 }
 
 function splitRespectingQuotes(input: string, delimiter: string): string[] {

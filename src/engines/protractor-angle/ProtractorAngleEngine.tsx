@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { EngineProps } from '../adapter';
-import { useThemeStore } from '../../core/state/useThemeStore';
-import { createCanvasHatchPattern, readThemeColors } from '../../utils/themeColors';
+import { useVisualThemeKey } from '../../hooks/useVisualThemeKey';
+import { createCanvasHatchPattern, drawDualCodedMarker, readThemeColors } from '../../utils/themeColors';
 
 export interface ProtractorAngleConfig {
   targetAngle?: number;
@@ -16,7 +16,7 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
   onSubmitAnswer,
   isReadOnly = false,
 }) => {
-  const themeMode = useThemeStore((s) => s.themeMode);
+  const visualThemeKey = useVisualThemeKey();
   const targetAngle = config.targetAngle || 60;
   const tolerance = config.toleranceDegrees || 3;
 
@@ -88,6 +88,11 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
     ctx.closePath();
     ctx.fillStyle = createCanvasHatchPattern(ctx, palette.okBorder, palette.okBg, 8, 1.5);
     ctx.fill();
+    if (palette.useDualCoding) {
+      ctx.strokeStyle = palette.okBorder;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
     ctx.restore();
 
     // 3. Base Ray OA
@@ -114,21 +119,31 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
     ctx.lineTo(endX, endY);
     ctx.stroke();
 
+    if (palette.useDualCoding) {
+      drawDualCodedMarker(ctx, 'diamond', endX, endY, 5, palette.accent, palette.surface, 1.5);
+    }
+
     ctx.fillStyle = palette.accent;
-    ctx.fillText('B', endX + Math.cos(radB) * 12, endY - Math.sin(radB) * 12);
+    ctx.fillText('B', endX + Math.cos(radB) * 14, endY - Math.sin(radB) * 14);
 
     // Vertex O
-    ctx.fillStyle = palette.errText;
-    ctx.beginPath();
-    ctx.arc(originX, originY, 5, 0, Math.PI * 2);
-    ctx.fill();
+    drawDualCodedMarker(
+      ctx,
+      palette.useDualCoding ? 'square' : 'circle',
+      originX,
+      originY,
+      5,
+      palette.errText,
+      palette.useDualCoding ? palette.surface : undefined,
+      1.5
+    );
     ctx.fillStyle = palette.text;
     ctx.fillText('O (Вершина)', originX - 30, originY + 18);
   };
 
   useEffect(() => {
     drawScene();
-  }, [angle, themeMode]);
+  }, [angle, visualThemeKey]);
 
   const getAngleTypeLabel = (a: number) => {
     if (a < 90) return 'Гострий кут (<90°)';

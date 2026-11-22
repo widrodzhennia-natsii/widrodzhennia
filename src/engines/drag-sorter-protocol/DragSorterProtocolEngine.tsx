@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
+import { useTapOrDrag } from '../../hooks/useTapOrDrag';
 
 export interface SorterBasketConfig {
   id: string;
@@ -105,8 +106,6 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
 
   // State for Baskets Mode: maps itemId -> basketId | null
   const [assignments, setAssignments] = useState<Record<string, string | null>>({});
-  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
-  const [draggedId, setDraggedId] = useState<string | null>(null);
   const [mismatchedIds, setMismatchedIds] = useState<string[]>([]);
 
   // State for Protocol Mode: ordered step IDs
@@ -114,9 +113,31 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
     deterministicShuffle(targetProtocolSteps, targetProtocolSteps.map((s) => s.id).join('|'))
   );
   const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
+  const [protocolDraggedId, setProtocolDraggedId] = useState<string | null>(null);
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isSuccessState, setIsSuccessState] = useState(false);
+
+  const moveItemToBasket = useCallback(
+    (itemId: string, basketId: string | null) => {
+      if (isReadOnly) return;
+      setAssignments((prev) => ({ ...prev, [itemId]: basketId }));
+      setMismatchedIds((prev) => prev.filter((id) => id !== itemId));
+      setFeedback(null);
+      setIsSuccessState(false);
+    },
+    [isReadOnly]
+  );
+
+  const {
+    selectedId: selectedItemId,
+    clearSelection: clearBasketSelection,
+    getDraggableProps: getBasketItemProps,
+    getDropZoneProps: getBasketZoneProps,
+  } = useTapOrDrag({
+    disabled: isReadOnly,
+    onPlaceItem: moveItemToBasket,
+  });
 
   useEffect(() => {
     const emptyMap: Record<string, string | null> = {};
@@ -124,25 +145,16 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
       emptyMap[it.id] = null;
     });
     setAssignments(emptyMap);
-    setSelectedItemId(null);
+    clearBasketSelection();
     setMismatchedIds([]);
     setOrderedSteps(
       deterministicShuffle(targetProtocolSteps, targetProtocolSteps.map((s) => s.id).join('|'))
     );
     setSelectedStepId(null);
+    setProtocolDraggedId(null);
     setFeedback(null);
     setIsSuccessState(false);
-  }, [resolvedMode, basketItems, targetProtocolSteps]);
-
-  const moveItemToBasket = (itemId: string, basketId: string | null) => {
-    if (isReadOnly) return;
-    setAssignments((prev) => ({ ...prev, [itemId]: basketId }));
-    setSelectedItemId(null);
-    setDraggedId(null);
-    setMismatchedIds((prev) => prev.filter((id) => id !== itemId));
-    setFeedback(null);
-    setIsSuccessState(false);
-  };
+  }, [resolvedMode, basketItems, targetProtocolSteps, clearBasketSelection]);
 
   const moveProtocolStep = (index: number, direction: -1 | 1) => {
     if (isReadOnly) return;
@@ -160,12 +172,12 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
 
   const handleProtocolDropOrSwap = (targetIdx: number, sourceStepId?: string | null) => {
     if (isReadOnly) return;
-    const srcId = sourceStepId ?? draggedId ?? selectedStepId;
+    const srcId = sourceStepId ?? protocolDraggedId ?? selectedStepId;
     if (!srcId) return;
     const srcIdx = orderedSteps.findIndex((s) => s.id === srcId);
     if (srcIdx === -1 || srcIdx === targetIdx) {
       setSelectedStepId(null);
-      setDraggedId(null);
+      setProtocolDraggedId(null);
       return;
     }
     setOrderedSteps((prev) => {
@@ -175,7 +187,7 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
       return next;
     });
     setSelectedStepId(null);
-    setDraggedId(null);
+    setProtocolDraggedId(null);
     setMismatchedIds([]);
     setFeedback(null);
     setIsSuccessState(false);
@@ -189,12 +201,13 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
         emptyMap[it.id] = null;
       });
       setAssignments(emptyMap);
-      setSelectedItemId(null);
+      clearBasketSelection();
     } else {
       setOrderedSteps(
         deterministicShuffle(targetProtocolSteps, targetProtocolSteps.map((s) => s.id).join('|'))
       );
       setSelectedStepId(null);
+      setProtocolDraggedId(null);
     }
     setMismatchedIds([]);
     setFeedback(null);
@@ -261,8 +274,8 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
         <p className="text-xs text-[var(--text-muted)] font-medium">
           {config.instruction ||
             (resolvedMode === 'baskets'
-              ? 'Перетягніть картку в потрібний кошик або торкніться картки, а потім — обраного кошика.'
-              : 'Вибудуйте кроки у правильній послідовності кнопками ↑ / ↓ або перетягуванням.')}
+              ? 'Перетягніть картку, натисніть «Клік ➔ Клік» або скористайтеся клавіатурою (Enter/Space).'
+              : 'Вибудуйте кроки кнопками ↑ / ↓, клавішами стрілок або перетягуванням.')}
         </p>
       </div>
 
@@ -271,17 +284,14 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
           {/* Item Pool */}
           <div
             className="p-3 bg-[var(--bg)] border border-dashed border-[var(--border-hover)] rounded-[var(--radius-sm)] space-y-2 min-h-[76px]"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              const id = e.dataTransfer.getData('text/plain') || draggedId;
-              if (id) moveItemToBasket(id, null);
-            }}
+            {...getBasketZoneProps(null)}
           >
-            <div className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--text-muted)] flex items-center justify-between gap-2">
+            <div className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--text-muted)] flex flex-wrap items-center justify-between gap-2">
               <span>Нерозподілені картки ({unassignedItems.length})</span>
               {selectedItemId && (
-                <span className="text-[var(--primary-dark)]">● Оберіть кошик нижче</span>
+                <span className="text-[var(--primary-dark)]">
+                  ● Картку обрано — оберіть кошик нижче (Esc для скасування)
+                </span>
               )}
             </div>
 
@@ -290,23 +300,16 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
                 Усі картки розміщено по кошиках. Натисніть «Перевірити розподіл».
               </p>
             ) : (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 min-w-0 max-w-full">
                 {unassignedItems.map((item) => {
                   const isSelected = selectedItemId === item.id;
+                  const dragProps = getBasketItemProps(item.id);
                   return (
                     <button
                       key={item.id}
                       type="button"
-                      draggable={!isReadOnly}
-                      onDragStart={(e) => {
-                        setDraggedId(item.id);
-                        e.dataTransfer.setData('text/plain', item.id);
-                      }}
-                      onClick={() => {
-                        if (isReadOnly) return;
-                        setSelectedItemId((prev) => (prev === item.id ? null : item.id));
-                      }}
-                      className={`px-3 py-1.5 rounded-[var(--radius-sm)] border-2 text-xs font-bold text-left transition-all cursor-pointer ${
+                      {...dragProps}
+                      className={`px-3 py-1.5 rounded-[var(--radius-sm)] border-2 text-xs font-bold text-left transition-all cursor-pointer min-w-0 max-w-full ${
                         isSelected
                           ? 'bg-[var(--hl-bg)] border-[var(--accent)] text-[var(--hl-text)] shadow-sm'
                           : 'bg-[var(--surface)] border-[var(--border-hover)] text-[var(--text)] hover:border-[var(--accent)]'
@@ -328,21 +331,14 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
               const sym = basket.symbol || DEFAULT_SYMBOLS[bIdx % DEFAULT_SYMBOLS.length];
               const borderStyle = BORDER_STYLES[bIdx % BORDER_STYLES.length];
               const isDropTargetActive = Boolean(selectedItemId);
+              const zoneProps = getBasketZoneProps(basket.id);
 
               return (
                 <div
                   key={basket.id}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    const id = e.dataTransfer.getData('text/plain') || draggedId;
-                    if (id) moveItemToBasket(id, basket.id);
-                  }}
-                  onClick={() => {
-                    if (selectedItemId) {
-                      moveItemToBasket(selectedItemId, basket.id);
-                    }
-                  }}
+                  {...zoneProps}
+                  role={isDropTargetActive ? 'button' : 'region'}
+                  aria-label={`Кошик ${basket.label} (${itemsHere.length} карток)`}
                   className={`p-3 rounded-[var(--radius-sm)] border-2 space-y-2.5 min-h-[120px] flex flex-col justify-between transition-colors ${
                     isDropTargetActive ? 'cursor-pointer hover:bg-[var(--hl-bg)]' : ''
                   }`}
@@ -365,22 +361,22 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
                   <div className="flex flex-col gap-1.5 flex-1">
                     {itemsHere.length === 0 ? (
                       <div className="text-[11px] text-[var(--text-muted)] italic m-auto text-center py-2">
-                        {isDropTargetActive ? 'Торкніться сюди, щоб покласти' : 'Порожній кошик'}
+                        {isDropTargetActive ? 'Торкніться або натисніть Enter, щоб покласти' : 'Порожній кошик'}
                       </div>
                     ) : (
                       itemsHere.map((item) => {
                         const hasWarn = mismatchedIds.includes(item.id);
+                        const isItemSelected = selectedItemId === item.id;
+                        const itemProps = getBasketItemProps(item.id);
                         return (
                           <div
                             key={item.id}
-                            draggable={!isReadOnly}
-                            onDragStart={(e) => {
-                              setDraggedId(item.id);
-                              e.dataTransfer.setData('text/plain', item.id);
-                            }}
-                            className={`px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-xs font-bold flex items-center justify-between gap-2 ${
+                            {...itemProps}
+                            className={`px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-xs font-bold flex items-center justify-between gap-2 cursor-pointer ${
                               hasWarn
                                 ? 'bg-[var(--warn-bg)] border-[var(--warn-border)] text-[var(--warn-text)]'
+                                : isItemSelected
+                                ? 'bg-[var(--hl-bg)] border-[var(--accent)] text-[var(--hl-text)]'
                                 : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text)]'
                             }`}
                           >
@@ -395,6 +391,7 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
                                   e.stopPropagation();
                                   moveItemToBasket(item.id, null);
                                 }}
+                                aria-label={`Повернути картку «${item.text}» у список`}
                                 title="Повернути у список"
                                 className="text-[var(--text-muted)] hover:text-[var(--err-text)] font-extrabold px-1 cursor-pointer shrink-0"
                               >
@@ -421,15 +418,19 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
             return (
               <div
                 key={step.id}
+                tabIndex={isReadOnly ? -1 : 0}
+                role="button"
+                aria-pressed={isSelected}
+                aria-label={`Крок ${idx + 1}: ${step.text}`}
                 draggable={!isReadOnly}
                 onDragStart={(e) => {
-                  setDraggedId(step.id);
+                  setProtocolDraggedId(step.id);
                   e.dataTransfer.setData('text/plain', step.id);
                 }}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => {
                   e.preventDefault();
-                  const srcId = e.dataTransfer.getData('text/plain') || draggedId;
+                  const srcId = e.dataTransfer.getData('text/plain') || protocolDraggedId;
                   handleProtocolDropOrSwap(idx, srcId);
                 }}
                 onClick={() => {
@@ -438,6 +439,26 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
                     handleProtocolDropOrSwap(idx, selectedStepId);
                   } else {
                     setSelectedStepId((prev) => (prev === step.id ? null : step.id));
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (isReadOnly) return;
+                  if (e.key === 'ArrowUp' && idx > 0) {
+                    e.preventDefault();
+                    moveProtocolStep(idx, -1);
+                  } else if (e.key === 'ArrowDown' && idx < orderedSteps.length - 1) {
+                    e.preventDefault();
+                    moveProtocolStep(idx, 1);
+                  } else if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    if (selectedStepId && selectedStepId !== step.id) {
+                      handleProtocolDropOrSwap(idx, selectedStepId);
+                    } else {
+                      setSelectedStepId((prev) => (prev === step.id ? null : step.id));
+                    }
+                  } else if (e.key === 'Escape' && selectedStepId) {
+                    e.preventDefault();
+                    setSelectedStepId(null);
                   }
                 }}
                 className={`p-3 rounded-[var(--radius-sm)] border-2 flex items-center justify-between gap-3 transition-colors min-w-0 ${
@@ -465,7 +486,7 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
 
                 {!isReadOnly && (
                   <div
-                    className="flex items-center gap-1 shrink-0"
+                    className="flex items-center gap-1"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <Button
@@ -474,7 +495,7 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
                       size="sm"
                       disabled={idx === 0}
                       onClick={() => moveProtocolStep(idx, -1)}
-                      aria-label="Перемістити вище"
+                      aria-label={`Перемістити «${step.text}» вище`}
                     >
                       ↑
                     </Button>
@@ -484,7 +505,7 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
                       size="sm"
                       disabled={idx === orderedSteps.length - 1}
                       onClick={() => moveProtocolStep(idx, 1)}
-                      aria-label="Перемістити нижче"
+                      aria-label={`Перемістити «${step.text}» нижче`}
                     >
                       ↓
                     </Button>

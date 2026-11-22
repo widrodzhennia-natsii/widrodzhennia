@@ -10,6 +10,7 @@ import { MusicStudioWorkspace } from '../music-studio/MusicStudioWorkspace';
 import { useMusicStudioStore } from '../music-studio/useMusicStudioStore';
 import { LifeCartridgesModal } from '../life-cartridges/LifeCartridgesModal';
 import { CoopTableView } from '../coop/CoopTableView';
+import { ComfortSettingsPanel } from '../../components/comfort/ComfortSettingsPanel';
 import { useAppNavigation } from '../../hooks/useAppNavigation';
 import { useAudioEngine } from '../../hooks/useAudioEngine';
 import { useHintGate, defaultNeutralHint } from '../../hooks/useHintGate';
@@ -161,6 +162,7 @@ export const ModalsContainer: React.FC = () => {
       </Modal>
 
       <AdultGateModal />
+      <ComfortSettingsPanel />
     </>
   );
 };

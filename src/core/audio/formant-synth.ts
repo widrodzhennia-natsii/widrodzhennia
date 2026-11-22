@@ -222,6 +222,46 @@ class AdvancedFormantSynthesizer implements SpeechAudioInterface {
       this.activeAudioEl = null;
     }
   }
+
+  /**
+   * Тиха тестова симуляція кількох складів діалогу для попереднього прослуховування
+   * без глобального увімкнення звуку.
+   */
+  public playQuietPreviewSequence(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    if (this.prebakedBuffers.size === 0) {
+      this.bakeBuffers();
+    }
+
+    const previewChars = ['а', 'е', 'і', 'о'];
+    const baseGain = Math.max(0.08, Math.min(0.22, this.volume * 0.22));
+
+    previewChars.forEach((ch, idx) => {
+      const buffer = this.prebakedBuffers.get(ch) || this.prebakedBuffers.get('default');
+      if (!buffer) return;
+      try {
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.playbackRate.value = 0.96 + idx * 0.04;
+
+        const gain = ctx.createGain();
+        const startAt = ctx.currentTime + idx * 0.11;
+        gain.gain.setValueAtTime(baseGain, startAt);
+
+        source.connect(gain);
+        gain.connect(ctx.destination);
+        this.activeSources.add(source);
+        source.onended = () => {
+          this.activeSources.delete(source);
+        };
+        source.start(startAt);
+      } catch {
+        // Ignore audio preview failure
+      }
+    });
+  }
 }
 
 export const advancedFormantSynth = new AdvancedFormantSynthesizer();

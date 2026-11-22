@@ -161,9 +161,24 @@ export const InlineWidgetRenderer: React.FC<InlineWidgetRendererProps> = ({
 
   const hasOverrides = Object.keys(localOverrides).length > 0 || Object.keys(scopeOverrides).length > 0;
   const liveSummaryText = def.getLiveSummary ? def.getLiveSummary(parsedArgs, overrides) : null;
+  const explicitAriaSummary = def.getAriaSummary
+    ? def.getAriaSummary(parsedArgs, overrides)
+    : null;
+  const fallbackArgDesc =
+    parsedArgs.positional.length > 0
+      ? parsedArgs.positional.join(', ')
+      : Object.entries(parsedArgs.params)
+          .slice(0, 4)
+          .map(([k, v]) => `${k}: ${v}`)
+          .join(', ');
+  const ariaSummaryText =
+    explicitAriaSummary ||
+    liveSummaryText ||
+    (fallbackArgDesc ? `${def.label}: ${fallbackArgDesc}` : def.label);
 
   return (
     <div className="widget-frame my-2">
+      <span className="sr-only-summary">{ariaSummaryText}</span>
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--border)] min-w-0">
         <span className="text-[11px] font-extrabold text-[var(--text-muted)] uppercase tracking-wide min-w-0 break-words">
           {def.label}

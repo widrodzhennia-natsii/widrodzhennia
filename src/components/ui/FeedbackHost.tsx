@@ -37,7 +37,7 @@ export const FeedbackHost: React.FC = () => {
       {/* In-app Toast Stack */}
       {toasts.length > 0 && (
         <div
-          className="fixed bottom-4 right-4 z-[200] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"
+          className="toast-host-layer fixed bottom-2 right-2 sm:bottom-4 sm:right-4 z-[200] flex flex-col gap-2 max-w-sm w-[calc(100vw-16px)] sm:w-[calc(100%-2rem)] pointer-events-none"
           aria-live="polite"
         >
           {toasts.map((toast) => (
@@ -73,7 +73,7 @@ export const FeedbackHost: React.FC = () => {
             <p className="text-xs sm:text-sm text-[var(--color-text)] leading-relaxed font-medium">
               {confirmRequest.message}
             </p>
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--color-border)]">
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[var(--color-border)] min-w-0 max-w-full">
               <Button
                 variant="outline"
                 size="sm"

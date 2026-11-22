@@ -352,7 +352,7 @@ export const FocusSortMiniGame: React.FC<MiniGameProps> = ({
               className="p-2.5 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
             >
               <span className="text-xs font-bold text-[var(--text)]">{item.label}</span>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
                 <Button
                   type="button"
                   variant={current === 'left' ? 'primary' : 'outline'}

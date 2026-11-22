@@ -26,6 +26,7 @@ import { BlueprintDiagramCard } from './BlueprintDiagramCard';
 import { TextLensSwitch, TextLensMode } from './TextLensSwitch';
 import { useLessonScopeStore } from '../../core/vars/useLessonScopeStore';
 import { RealWorldBridgeCard } from '../bridges/RealWorldBridgeCard';
+import { ReadAloudBar } from '../../components/comfort/ReadAloudBar';
 
 interface QuestPipelineProps {
   questId: string;
@@ -280,11 +281,11 @@ const StepBlockCard: React.FC<StepBlockCardProps> = ({
       }`}
     >
       {isStacked && (
-        <div className="flex items-center justify-between gap-2 px-1.5 pb-1.5 text-[11px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1.5 pb-1.5 text-[0.6875rem] min-w-0 max-w-full">
           <button
             type="button"
             onClick={() => onFocusStep(stepIndex)}
-            className={`font-extrabold uppercase tracking-wide flex items-center gap-1.5 cursor-pointer min-w-0 ${
+            className={`font-extrabold uppercase tracking-wide flex items-center gap-1.5 cursor-pointer min-w-0 max-w-full ${
               isCurrent
                 ? 'text-[var(--primary-dark)]'
                 : 'text-[var(--text-muted)] hover:text-[var(--primary-dark)]'
@@ -300,7 +301,7 @@ const StepBlockCard: React.FC<StepBlockCardProps> = ({
             )}
           </button>
           {isCurrent && (
-            <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--hl-bg)] border border-[var(--hl-border)] text-[var(--hl-text)] text-[10px] font-extrabold shrink-0">
+            <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--hl-bg)] border border-[var(--hl-border)] text-[var(--hl-text)] text-[0.625rem] font-extrabold shrink-0">
               Активний
             </span>
           )}
@@ -310,6 +311,7 @@ const StepBlockCard: React.FC<StepBlockCardProps> = ({
       {/* 1. DIALOGUE BLOCK */}
       {(currentStep.type === 'block_dialogue' || currentStep.type === 'dialogue') && (
         <DialogueCard
+          sourceId={`${questId}_step_${stepIndex}_${blockId}`}
           speaker={currentStep.speaker || 'Наставник'}
           avatar={currentStep.avatar || '👤'}
           text={currentStep.text || (currentStep as any).content || (currentStep as any).title || '...'}
@@ -328,11 +330,28 @@ const StepBlockCard: React.FC<StepBlockCardProps> = ({
       {/* 2. CONTEXT / ANCHOR FACT BLOCK */}
       {currentStep.type === 'block_anchor_fact' && (
         <div className="p-5 bg-[var(--color-fact-bg)] border border-[var(--color-fact-border)] rounded-[var(--radius-md)] shadow-card space-y-3">
-          <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center justify-between flex-wrap gap-2 min-w-0 max-w-full">
             <span className="px-2.5 py-1 text-[11px] font-bold bg-[var(--accent)] text-[var(--accent-text)] rounded shadow-xs">
               📜 {currentStep.year && String(currentStep.year) !== '0' ? `${currentStep.year} · ` : ''}
               {currentStep.locationLabel || 'Контекст уроку'}
             </span>
+            <ReadAloudBar
+              sourceId={`${questId}_step_${stepIndex}_${blockId}`}
+              text={[
+                currentStep.headline,
+                currentStep.contentSummary ||
+                  (currentStep as any).factText ||
+                  (currentStep as any).text ||
+                  (currentStep as any).content ||
+                  (currentStep as any).description ||
+                  (currentStep as any).summary ||
+                  (currentStep as any).ruleSummary,
+                currentStep.formulaText,
+                ...(currentStep.stepByStepBreakdown || []),
+              ]
+                .filter(Boolean)
+                .join('. ')}
+            />
           </div>
 
           {currentStep.headline && (
@@ -341,7 +360,7 @@ const StepBlockCard: React.FC<StepBlockCardProps> = ({
             </h3>
           )}
 
-          <div className="text-[14px] text-[var(--color-text)] leading-relaxed font-medium p-3.5 bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] shadow-xs space-y-3">
+          <div className="reading-focus-item text-[14px] text-[var(--color-text)] leading-relaxed font-medium p-3.5 bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] shadow-xs space-y-3">
             <RichBlockText
               text={
                 currentStep.contentSummary ||
@@ -407,17 +426,40 @@ const StepBlockCard: React.FC<StepBlockCardProps> = ({
       {/* 3. THEORY RULE BLOCK */}
       {currentStep.type === 'block_theory_rule' && (
         <div className="p-5 sm:p-6 bg-[var(--color-theory-bg)] border-2 border-[var(--color-theory-border)] rounded-[var(--radius-md)] shadow-card space-y-5">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--color-primary-dark)] uppercase tracking-wide">
-              <span className="w-6 h-6 flex items-center justify-center bg-[var(--accent)] text-[var(--accent-text)] rounded-[var(--radius-sm)] text-[10px]">
-                📖
-              </span>
-              Опорний конспект
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 max-w-full">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--color-primary-dark)] uppercase tracking-wide">
+                <span className="w-6 h-6 flex items-center justify-center bg-[var(--accent)] text-[var(--accent-text)] rounded-[var(--radius-sm)] text-[10px]">
+                  📖
+                </span>
+                Опорний конспект
+              </div>
+              <ReadAloudBar
+                sourceId={`${questId}_step_${stepIndex}_${blockId}`}
+                text={[
+                  currentStep.title,
+                  currentStep.ruleSummary ||
+                    (currentStep as any).summary ||
+                    (currentStep as any).rule ||
+                    (currentStep as any).theory ||
+                    (currentStep as any).theoryText ||
+                    (currentStep as any).explanation ||
+                    (currentStep as any).definition ||
+                    (currentStep as any).text ||
+                    (currentStep as any).content ||
+                    (currentStep as any).contentSummary ||
+                    (currentStep as any).description,
+                  currentStep.formulaText,
+                  ...(currentStep.stepByStepBreakdown || []),
+                ]
+                  .filter(Boolean)
+                  .join('. ')}
+              />
             </div>
             <h3 className="text-xl font-extrabold text-[var(--color-text)] mt-1">{currentStep.title}</h3>
           </div>
 
-          <div className="p-4 sm:p-5 bg-[var(--color-theory-accent)] border border-[var(--color-fact-border)] rounded-[var(--radius-sm)] space-y-3">
+          <div className="reading-focus-item p-4 sm:p-5 bg-[var(--color-theory-accent)] border border-[var(--color-fact-border)] rounded-[var(--radius-sm)] space-y-3">
             <div className="text-[14px] font-semibold text-[var(--color-text)] leading-relaxed">
               <RichBlockText
                 text={
@@ -462,7 +504,7 @@ const StepBlockCard: React.FC<StepBlockCardProps> = ({
                 {currentStep.stepByStepBreakdown.map((item, idx) => (
                   <li
                     key={idx}
-                    className="p-3.5 bg-[var(--color-surface-subtle)] rounded-xl border border-[var(--color-border)] flex items-start gap-4 shadow-xs"
+                    className="reading-focus-item p-3.5 bg-[var(--color-surface-subtle)] rounded-xl border border-[var(--color-border)] flex items-start gap-4 shadow-xs"
                   >
                     <span className="flex items-center justify-center w-6 h-6 bg-[var(--accent)] text-[var(--accent-text)] text-[11px] font-extrabold rounded-[var(--radius-sm)] shrink-0 shadow-sm">
                       {idx + 1}
@@ -595,7 +637,7 @@ const StepBlockCard: React.FC<StepBlockCardProps> = ({
           return (
             <div className="p-5 bg-[var(--color-quiz-bg)] border border-[var(--color-quiz-border)] rounded-[var(--radius-md)] shadow-card space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-2 min-w-0">
-                <div className="space-y-1 min-w-0 flex-1">
+                <div className="reading-focus-item space-y-1 min-w-0 flex-1 p-1">
                   <span className="text-xs font-extrabold text-[var(--color-primary-dark)] uppercase tracking-wide">
                     🎯 {isMulti ? 'Тест (кілька правильних варіантів)' : 'Тест на розуміння'}
                   </span>
@@ -613,6 +655,14 @@ const StepBlockCard: React.FC<StepBlockCardProps> = ({
                   </h4>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+                  <ReadAloudBar
+                    sourceId={`${questId}_step_${stepIndex}_${blockId}`}
+                    text={
+                      currentStep.question ||
+                      (currentStep as any).prompt ||
+                      'Оберіть правильний варіант'
+                    }
+                  />
                   {nearestTheoryStepIndex !== null && (
                     <Button type="button" variant="outline" size="sm" onClick={handleStepJumpTheory}>
                       📖 Теорія (0 ₴)
@@ -770,7 +820,16 @@ const StepBlockCard: React.FC<StepBlockCardProps> = ({
                 <span className="text-xs font-extrabold text-[var(--color-primary-dark)] uppercase tracking-wide">
                   📝 Практичне завдання у чернетці
                 </span>
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
+                  <ReadAloudBar
+                    sourceId={`${questId}_step_${stepIndex}_${blockId}`}
+                    text={[
+                      currentStep.title,
+                      currentStep.notebookPrompt || (currentStep as any).prompt || (currentStep as any).text,
+                    ]
+                      .filter(Boolean)
+                      .join('. ')}
+                  />
                   {hasBlockVars && (
                     <Button
                       type="button"
@@ -810,7 +869,7 @@ const StepBlockCard: React.FC<StepBlockCardProps> = ({
                 unlockedKeys={bpState.unlockedKeys}
               />
 
-              <div className="p-4 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)] space-y-2.5">
+              <div className="reading-focus-item p-4 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)] space-y-2.5">
                 <span className="text-xs font-extrabold text-[var(--primary-dark)] block">
                   {currentStep.title || 'Вправа для розрахунків у чорновику'}
                 </span>
@@ -1060,7 +1119,17 @@ const StepBlockCard: React.FC<StepBlockCardProps> = ({
                 <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[var(--color-primary-dark)]">
                   <span aria-hidden="true">🎯</span> Самостійна робота
                 </span>
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+                  <ReadAloudBar
+                    sourceId={`${questId}_step_${stepIndex}_${blockId}`}
+                    text={[
+                      currentStep.title,
+                      currentStep.contextStory,
+                      currentStep.notebookPrompt || currentStep.instruction,
+                    ]
+                      .filter(Boolean)
+                      .join('. ')}
+                  />
                   {nearestTheoryStepIndex !== null && (
                     <Button type="button" variant="outline" size="sm" onClick={handleStepJumpTheory}>
                       📖 Теорія (0 ₴)
@@ -1090,7 +1159,7 @@ const StepBlockCard: React.FC<StepBlockCardProps> = ({
                 )}
               </div>
 
-              <div className="p-4 bg-[var(--color-surface)] rounded-[var(--radius-sm)] border border-[var(--color-border)] text-center font-semibold text-base sm:text-lg text-[var(--color-text)] shadow-xs">
+              <div className="reading-focus-item p-4 bg-[var(--color-surface)] rounded-[var(--radius-sm)] border border-[var(--color-border)] text-center font-semibold text-base sm:text-lg text-[var(--color-text)] shadow-xs">
                 <RichBlockText
                   text={
                     currentStep.notebookPrompt ||
@@ -1391,7 +1460,11 @@ const StepBlockCard: React.FC<StepBlockCardProps> = ({
                 <span className="text-xs font-extrabold text-[var(--color-primary-dark)] uppercase tracking-wide">
                   🧠 Логічна оцінка та перевірка даних
                 </span>
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
+                  <ReadAloudBar
+                    sourceId={`${questId}_step_${stepIndex}_${blockId}`}
+                    text={[currentStep.title, currentStep.scenarioPrompt].filter(Boolean).join('. ')}
+                  />
                   {nearestTheoryStepIndex !== null && (
                     <Button type="button" variant="outline" size="sm" onClick={handleStepJumpTheory}>
                       📖 Теорія (0 ₴)
@@ -1421,7 +1494,7 @@ const StepBlockCard: React.FC<StepBlockCardProps> = ({
                 }
               />
 
-              <div className="p-4 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)] text-[14px] font-semibold text-[var(--text)] leading-relaxed">
+              <div className="reading-focus-item p-4 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)] text-[14px] font-semibold text-[var(--text)] leading-relaxed">
                 <RichBlockText text={currentStep.scenarioPrompt} vars={resolvedVars} />
               </div>
 

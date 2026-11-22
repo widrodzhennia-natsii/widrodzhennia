@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { EngineProps } from '../adapter';
-import { useThemeStore } from '../../core/state/useThemeStore';
+import { useVisualThemeKey } from '../../hooks/useVisualThemeKey';
 import { createCanvasHatchPattern, readThemeColors } from '../../utils/themeColors';
 
 export interface FractionSlicerConfig {
@@ -16,7 +16,7 @@ export const FractionSlicerEngine: React.FC<EngineProps<FractionSlicerConfig>> =
   onSubmitAnswer,
   isReadOnly = false,
 }) => {
-  const themeMode = useThemeStore((s) => s.themeMode);
+  const visualThemeKey = useVisualThemeKey();
   const targetNum = config.targetNumerator ?? 3;
   const targetDen = config.targetDenominator ?? 4;
 
@@ -59,9 +59,16 @@ export const FractionSlicerEngine: React.FC<EngineProps<FractionSlicerConfig>> =
     ctx.strokeRect(beamX, beamY, beamWidth, beamHeight);
 
     const sliceWidth = beamWidth / denominator;
-    const selectedFill = palette.isMono
-      ? createCanvasHatchPattern(ctx, palette.accentText, palette.accent, 8, 2)
-      : createCanvasHatchPattern(ctx, palette.okBorder, palette.okBg, 10, 2);
+    const selectedFill =
+      palette.isMono || palette.useDualCoding
+        ? createCanvasHatchPattern(
+            ctx,
+            palette.isMono ? palette.accentText : palette.okBorder,
+            palette.isMono ? palette.accent : palette.okBg,
+            8,
+            2
+          )
+        : createCanvasHatchPattern(ctx, palette.okBorder, palette.okBg, 10, 2);
 
     for (let i = 0; i < denominator; i++) {
       const sliceX = beamX + i * sliceWidth;
@@ -70,6 +77,11 @@ export const FractionSlicerEngine: React.FC<EngineProps<FractionSlicerConfig>> =
       if (isSelected) {
         ctx.fillStyle = selectedFill;
         ctx.fillRect(sliceX + 2, beamY + 2, sliceWidth - 4, beamHeight - 4);
+        if (palette.useDualCoding) {
+          ctx.strokeStyle = palette.isMono ? palette.accentText : palette.okText;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(sliceX + 3, beamY + 3, sliceWidth - 6, beamHeight - 6);
+        }
       } else {
         ctx.fillStyle = palette.surface;
         ctx.fillRect(sliceX + 2, beamY + 2, sliceWidth - 4, beamHeight - 4);
@@ -86,22 +98,27 @@ export const FractionSlicerEngine: React.FC<EngineProps<FractionSlicerConfig>> =
         ctx.setLineDash([]);
       }
 
-      if (isSelected && palette.isMono) {
-        ctx.fillStyle = palette.accent;
-        ctx.fillRect(sliceX + sliceWidth / 2 - 18, beamY + beamHeight / 2 - 10, 36, 20);
-        ctx.fillStyle = palette.accentText;
+      if (isSelected && (palette.isMono || palette.useDualCoding)) {
+        const pillW = Math.min(sliceWidth - 6, 44);
+        ctx.fillStyle = palette.isMono ? palette.accent : palette.okText;
+        ctx.fillRect(sliceX + sliceWidth / 2 - pillW / 2, beamY + beamHeight / 2 - 10, pillW, 20);
+        ctx.fillStyle = palette.isMono ? palette.accentText : palette.surface;
       } else {
         ctx.fillStyle = isSelected ? palette.okText : palette.text;
       }
       ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`1/${denominator}`, sliceX + sliceWidth / 2, beamY + beamHeight / 2 + 4);
+      const label =
+        isSelected && palette.useDualCoding && sliceWidth >= 50
+          ? `✓ 1/${denominator}`
+          : `1/${denominator}`;
+      ctx.fillText(label, sliceX + sliceWidth / 2, beamY + beamHeight / 2 + 4);
     }
   };
 
   useEffect(() => {
     drawScene();
-  }, [denominator, selectedSlices, themeMode]);
+  }, [denominator, selectedSlices, visualThemeKey]);
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (isReadOnly) return;

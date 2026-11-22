@@ -9,9 +9,6 @@
     <meta property="og:description" content="Навчальні курси для 1–12 класів, інтерактивні симулятори та візуальні сценарії уроків." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   </head>
   <body class="theme-cream">
     <script>
@@ -26,6 +23,19 @@
           if (mode === 'focus' || mode === 'cozy' || mode === 'mono-dark') {
             document.documentElement.classList.add('dark');
           }
+
+          var rawComfort = localStorage.getItem('nush_comfort_v1');
+          var comfort = rawComfort ? JSON.parse(rawComfort) : {};
+          var scale = [1, 1.15, 1.3, 1.5].indexOf(Number(comfort.fontScale)) !== -1 ? Number(comfort.fontScale) : 1;
+          var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          var calm = comfort.calmMode !== undefined ? Boolean(comfort.calmMode) : reduced;
+
+          document.documentElement.setAttribute('data-font-scale', String(scale));
+          document.body.setAttribute('data-easy-font', String(Boolean(comfort.easyReadingFont)));
+          document.body.setAttribute('data-airiness', comfort.textAiriness === 'relaxed' ? 'relaxed' : 'normal');
+          document.body.setAttribute('data-calm-mode', String(calm));
+          document.body.setAttribute('data-reading-ruler', String(Boolean(comfort.readingRuler)));
+          document.body.setAttribute('data-comfort-preset', String(Boolean(comfort.comfortPresetActive)));
         } catch (e) {}
       })();
     </script>

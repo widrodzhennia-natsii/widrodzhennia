@@ -12,12 +12,17 @@ const HotspotDiagramCard: React.FC<{
   title: string;
   themeKind: string;
   points: HotspotPoint[];
-}> = ({ title, themeKind, points }) => {
+  ariaSummary?: string;
+}> = ({ title, themeKind, points, ariaSummary }) => {
   const [activeIndex, setActiveIndex] = useState(0);
   const current = points[activeIndex] || points[0];
+  const resolvedSummary =
+    ariaSummary ||
+    `${title}. Точки схеми: ${points.map((p, idx) => `${idx + 1}) ${p.title}: ${p.desc}`).join('; ')}`;
 
   return (
     <div className="w-full max-w-[420px] space-y-2">
+      <span className="sr-only-summary">{resolvedSummary}</span>
       <div className="text-xs font-extrabold text-[var(--primary-dark)] text-center">{title}</div>
       <svg
         viewBox="0 0 260 150"
@@ -25,6 +30,7 @@ const HotspotDiagramCard: React.FC<{
         role="img"
         aria-label={title}
       >
+        <desc>{resolvedSummary}</desc>
         {/* Base schema illustration according to themeKind */}
         {themeKind === 'circuit' ? (
           <g>
@@ -47,7 +53,17 @@ const HotspotDiagramCard: React.FC<{
           return (
             <g
               key={`${pt.title}_${idx}`}
+              tabIndex={0}
+              role="button"
+              aria-pressed={isSelected}
+              aria-label={`Точка ${idx + 1}: ${pt.title}`}
               onClick={() => setActiveIndex(idx)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setActiveIndex(idx);
+                }
+              }}
               className="cursor-pointer"
             >
               {isSelected && (
@@ -101,6 +117,15 @@ export const STAGE4_WIDGETS: Record<string, WidgetDefinition> = {
     type: 'hotspot_diagram',
     label: 'Інтерактивна схема з активними мітками',
     category: 'subject',
+    getAriaSummary: (args) => {
+      const title = strArg(args, ['title', 'label'], 'Інтерактивна схема', 0);
+      const rawPoints = strArg(
+        args,
+        ['points'],
+        '105,72,Центральний вузол:Головний керівний або ядерний компонент системи.|176,84,Виконавчий блок:Перетворює енергію та підтримує роботу.|62,56,Зовнішня межа:Захисна оболонка і вибірковий бар’єр.'
+      );
+      return `${title}: ${rawPoints.replace(/\|/g, '; ')}`;
+    },
     render: (args) => {
       const title = strArg(args, ['title', 'label'], 'Інтерактивна схема', 0);
       const themeKind = strArg(args, ['kind', 'theme'], 'cell');

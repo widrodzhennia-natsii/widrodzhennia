@@ -96,15 +96,15 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Профіль Дослідника та Налаштування" maxWidthClass="max-w-xl">
-      <div className="space-y-4">
+      <div className="space-y-4 min-w-0 max-w-full">
         {/* Name Header */}
-        <div className="p-4 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-[var(--radius-sm)] flex items-center justify-between gap-2">
-          <div>
+        <div className="p-4 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-[var(--radius-sm)] flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <div className="min-w-0 flex-1">
             <span className="text-xs font-bold text-[var(--color-muted)] uppercase tracking-wide">
               Ім&apos;я дослідника:
             </span>
             {isEditing ? (
-              <form onSubmit={handleSaveName} className="flex gap-2 mt-1">
+              <form onSubmit={handleSaveName} className="flex flex-wrap gap-2 mt-1 min-w-0">
                 <input
                   type="text"
                   value={nameInput}

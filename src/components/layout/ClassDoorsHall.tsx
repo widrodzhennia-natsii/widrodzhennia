@@ -4,6 +4,8 @@ import { Button } from '../ui/Button';
 import { ContentLoaderService } from '../../services/contentLoaderService';
 import { useMusicStudioStore } from '../../features/music-studio/useMusicStudioStore';
 import { useSessionStore } from '../../core/state/useSessionStore';
+import { useThemeStore } from '../../core/state/useThemeStore';
+import { resolveEffectiveDualCoding, useComfortStore } from '../../core/state/useComfortStore';
 
 interface ClassDoorsHallProps {
   studentName: string;
@@ -19,6 +21,14 @@ export const ClassDoorsHall: React.FC<ClassDoorsHallProps> = ({
   const grades = ContentLoaderService.getGrades();
   const { setStudioModalOpen } = useMusicStudioStore();
   const { openCartridges, openCoop } = useSessionStore();
+  const themeMode = useThemeStore((s) => s.themeMode);
+  const { cvdMode, highContrast, dualCodingMode } = useComfortStore();
+  const isDualActive = resolveEffectiveDualCoding({
+    theme: themeMode,
+    cvdMode,
+    highContrast,
+    dualCodingMode,
+  });
 
   return (
     <div className="space-y-5 max-w-[1120px] w-full min-w-0 mx-auto py-2">
@@ -78,10 +88,11 @@ export const ClassDoorsHall: React.FC<ClassDoorsHallProps> = ({
             const hasSubjects = grade.subjects.length > 0;
 
             return (
-              <div
+              <button
                 key={grade.id}
+                type="button"
                 onClick={() => onOpenDoor(grade.id)}
-                className="door-card flex flex-col items-center justify-between gap-2 p-3.5 min-h-[148px]"
+                className="door-card flex flex-col items-center justify-between gap-2 p-3.5 min-h-[148px] w-full text-center"
                 style={{
                   borderColor: grade.isAvailable
                     ? 'var(--color-success-border)'
@@ -95,52 +106,53 @@ export const ClassDoorsHall: React.FC<ClassDoorsHallProps> = ({
                     : 'var(--color-surface)',
                 }}
               >
-                <div className="text-2xl">🚪</div>
+                <div className="text-2xl" aria-hidden="true">🚪</div>
 
                 <div className="text-center">
                   <span className="text-2xl font-black font-mono text-[var(--color-primary-dark)] block leading-none">
                     {grade.gradeNumber}
                   </span>
-                  <span className="text-[11px] font-extrabold text-[var(--color-text)] block mt-0.5">
+                  <span className="text-[0.6875rem] font-extrabold text-[var(--color-text)] block mt-0.5">
                     клас
                   </span>
                 </div>
 
                 {grade.isAvailable ? (
                   <span
-                    className="text-[10px] font-extrabold px-2 py-0.5 rounded-[var(--radius-sm)] border text-center"
+                    className="text-[0.625rem] font-extrabold px-2 py-0.5 rounded-[var(--radius-sm)] border text-center max-w-full break-words leading-snug"
                     style={{
                       color: 'var(--color-success-text)',
                       backgroundColor: 'var(--color-surface)',
                       borderColor: 'var(--color-success-border)',
                     }}
                   >
+                    {isDualActive ? '✓ ' : ''}
                     {grade.subjects.length} предм. · {chaptersCount} тем
                   </span>
                 ) : grade.hasPartialMaterials || hasSubjects ? (
                   <span
-                    className="text-[10px] font-bold px-2 py-0.5 rounded-[var(--radius-sm)] border text-center"
+                    className="text-[0.625rem] font-bold px-2 py-0.5 rounded-[var(--radius-sm)] border text-center max-w-full break-words leading-snug"
                     style={{
                       color: 'var(--color-warning-text)',
                       backgroundColor: 'var(--color-surface)',
                       borderColor: 'var(--color-warning-border)',
                     }}
                   >
-                    Неповні матеріали
+                    {isDualActive ? '◐ ' : ''}Неповні матеріали
                   </span>
                 ) : (
                   <span
-                    className="text-[10px] font-bold px-2 py-0.5 rounded-[var(--radius-sm)] border text-center"
+                    className="text-[0.625rem] font-bold px-2 py-0.5 rounded-[var(--radius-sm)] border text-center max-w-full break-words leading-snug"
                     style={{
                       color: 'var(--color-neutral-text)',
                       backgroundColor: 'var(--color-neutral-bg)',
                       borderColor: 'var(--color-neutral-border)',
                     }}
                   >
-                    Матеріали відсутні
+                    {isDualActive ? '○ ' : ''}Матеріали відсутні
                   </span>
                 )}
-              </div>
+              </button>
             );
           })}
         </div>
