@@ -1,0 +1,57 @@
+id: "01-number-line-basics"
+title: "Стрибки по числовому променю"
+subjectId: "math"
+gradeId: "grade-01"
+description: "Візуальне додавання чисел до 20 за допомогою кроків на числовій прямій."
+speaker: "Їжачок Лічилка"
+speakerAvatar: "🦔"
+islandStageName: "Стежка чисел"
+estimatedMinutes: 10
+gradeBand: "1-4"
+teacherHook: "Чому додавати 4 + 7 на числовій доріжці так само просто, як переступити через камінці?"
+familyMission: "Порахуйте сходинки в під’їзді або парку, перестрибуючи по 1 чи 2 сходинки."
+
+blocks:
+  - id: "g1m-01-theory"
+    type: "block_theory_rule"
+    title: "Кроки вперед на числовому промені"
+    conceptId: "g1_number_line_add"
+    conceptLabel: "Додавання на числовій прямій"
+    ruleSummary: |
+      Коли ми **додаємо**, то рухаємося по числовому променю **праворуч** (числа більшають).
+      {{axis:min=0;max=15;start=4;jump=5}}
+    stepByStepBreakdown:
+      - "Станьте на перше число (початок стрибка)."
+      - "Відлічіть праворуч стільки кроків, скільки треба додати."
+
+  - id: "g1m-02-sandbox"
+    type: "block_interactive_sandbox"
+    engineId: "number-line"
+    conceptId: "g1_number_line_add"
+    conceptLabel: "Тренажер числового променя"
+    difficultyTier: "scaffold"
+    theoryRefId: "g1m-01-theory"
+    instruction: "Виконайте стрибок на 6 одиниць уперед від числа 5."
+    engineConfig:
+      startNumber: 5
+      addend: 6
+      max: 15
+
+  - id: "g1m-03-quiz"
+    type: "block_recognition_quiz"
+    conceptId: "g1_number_line_add"
+    conceptLabel: "Перевірка результату стрибка"
+    difficultyTier: "scaffold"
+    theoryRefId: "g1m-01-theory"
+    question: "На якому числі зупиниться їжачок, якщо почне з 4 і зробить 5 кроків праворуч?"
+    options:
+      - text: "9"
+        isCorrect: true
+        feedbackSuccess: "Молодець! 4 + 5 = 9."
+      - text: "8"
+        isCorrect: false
+        feedbackFail: "Порахуй ще раз: 5, 6, 7, 8, 9 — п’ятий крок веде на 9."
+      - text: "10"
+        isCorrect: false
+        feedbackFail: "10 — це вже 6 кроків від 4, а не 5."
+    explanation: "4 + 5 = 9."

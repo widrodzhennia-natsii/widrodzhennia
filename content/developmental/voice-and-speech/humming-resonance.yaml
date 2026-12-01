@@ -1,0 +1,72 @@
+scenarios:
+  - id: "voice-bee-and-vowels-01"
+    category: "voice_and_speech"
+    activityId: "vocal_humming"
+    gradeRange: [1, 6]
+    tags: ["голос", "дихання", "резонатор", "бджілка"]
+    title: "🐝 Бджілка та хвиля голосних"
+    subtitle: "Ігрова постановка опори голосу без напруги зв’язок"
+    instruction: "Сядьте рівно, відчуйте легке тепло у губах на звукові «м-м-м» і плавно перейдіть до відкритих складів."
+    durationSec: 30
+    visualMode: "breathing_circle"
+    guideVoiceText: "Сядьте рівно, уявіть теплу кульку на долоні й заспівайте звук разом зі світлом."
+    breathPhases:
+      - kind: "inhale"
+        label: "Тихий вдих носом"
+        hint: "Плечі не піднімаємо, живіт м’яко наповнюється"
+        durationSec: 3.5
+      - kind: "hold"
+        label: "Пауза-посмішка"
+        hint: "Легка усмішка відкриває резонатор"
+        durationSec: 1.0
+      - kind: "exhale"
+        label: "Плавний звук"
+        hint: "Тягнемо звук рівно, ніби пускаємо паперовий човник"
+        durationSec: 5.5
+      - kind: "rest"
+        label: "Відпочинок"
+        hint: "Розслабте щелепу та долоні"
+        durationSec: 1.5
+    speechPlay:
+      cues: ["М-м-м…", "Ма — Мо — Му", "А-а-а (тихо → яскраво → тихо)"]
+      bpm: 72
+      playPrompt: "Спробуйте вимовити кожен склад, ніби ви диригент у тихому залі."
+      selfCheckPrompt: "Чи було горло розслабленим без крику?"
+    reward:
+      resilienceXp: 15
+      trait: "selfRegulation"
+      traitPoints: 10
+
+  - id: "voice-warm-resonance-02"
+    category: "voice_and_speech"
+    activityId: "vocal_humming"
+    gradeRange: [5, 12]
+    tags: ["резонанс", "тембр", "голос", "дикція"]
+    title: "🎙️ Грудна вібрація і теплий тембр (М — Н — Л)"
+    subtitle: "Налаштування спокійного впевненого голосу перед виступом"
+    instruction: "Покладіть долоню на грудину й відчуйте легке гудіння на сонорних «м-м-м», «н-н-н», «л-л-л» на спокійному видиху."
+    durationSec: 28
+    visualMode: "rhythm_wave"
+    guideVoiceText: "Відчуйте легке тепло у грудях на звуках М, Н і Л — без тиску на зв’язки."
+    breathPhases:
+      - kind: "inhale"
+        label: "Вдих у ребра"
+        hint: "Повільний спокійний вдих"
+        durationSec: 3.5
+      - kind: "exhale"
+        label: "Гудіння М / Н"
+        hint: "Губи м’яко торкаються, відчуйте легку вібрацію"
+        durationSec: 5.5
+      - kind: "rest"
+        label: "Тиша"
+        hint: "Відпустіть нижню щелепу"
+        durationSec: 1.2
+    speechPlay:
+      cues: ["М-м-м — Ма", "Н-н-н — На", "Л-л-л — Ла", "Впевнене слово без поспіху"]
+      bpm: 66
+      playPrompt: "Уявляйте, що звук котиться вперед по рівному столу, а не впирається в горло."
+      selfCheckPrompt: "Чи звучить голос глибше та спокійніше?"
+    reward:
+      resilienceXp: 15
+      trait: "courage"
+      traitPoints: 12

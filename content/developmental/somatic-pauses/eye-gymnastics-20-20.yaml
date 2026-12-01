@@ -1,0 +1,53 @@
+scenarios:
+  - id: "eye-eight-classic"
+    category: "eye_rest"
+    activityId: "eye_eight"
+    gradeRange: [1, 12]
+    tags: ["очі", "зорова гімнастика", "вісімка"]
+    title: "👀 Вправа для очей «Вісімка»"
+    subtitle: "Розвантаження очних м’язів під час читання з екрана"
+    instruction: "Повільно стежте очима за рухом світлої точки по плавній горизонтальній вісімці ∞ без поворотів голови."
+    durationSec: 20
+    visualMode: "eye_eight"
+    guideVoiceText: "Голова нерухома. Очима плавно малюємо горизонтальну вісімку разом із точкою."
+    breathPhases:
+      - kind: "inhale"
+        label: "Плавний рух очей"
+        hint: "Стежте за рухом точки очима без поворотів голови"
+        durationSec: 10
+    reward:
+      resilienceXp: 12
+      trait: "selfRegulation"
+      traitPoints: 12
+
+  - id: "eye-20-20-focus"
+    category: "eye_rest"
+    activityId: "eye_eight"
+    gradeRange: [1, 12]
+    tags: ["20-20-20", "очі", "далеко-близько"]
+    title: "🔭 Фокус 20–20–20 (Далеко і близько)"
+    subtitle: "Розслаблення циліарного м’яза поглядом у далечінь"
+    instruction: "На фазі вдиху переведіть погляд у вікно або на найдальший предмет кімнати (~6 м), на видиху легко моргніть 4 рази."
+    durationSec: 20
+    visualMode: "step_cards"
+    guideVoiceText: "Переведіть погляд далеко вперед, а потім м’яко моргніть і розслабте повіки."
+    breathPhases:
+      - kind: "inhale"
+        label: "Погляд у далечінь"
+        hint: "Оберіть об’єкт за 6 метрів або за вікном"
+        durationSec: 6
+      - kind: "exhale"
+        label: "М’яке моргання"
+        hint: "Легко моргніть 4–5 разів, зволожуючи очі"
+        durationSec: 4
+    speechPlay:
+      cues:
+        - "Погляд у далечінь (~6 м)"
+        - "Легке моргання без примружування"
+        - "Теплі долоні над закритими очима"
+      playPrompt: "Керуйте поглядом м’яко, без зусилля."
+      selfCheckPrompt: "Чи зникло відчуття втоми навколо очей?"
+    reward:
+      resilienceXp: 12
+      trait: "selfRegulation"
+      traitPoints: 12

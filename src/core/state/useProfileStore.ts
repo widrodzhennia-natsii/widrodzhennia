@@ -32,7 +32,13 @@ interface ProfileState {
     taskId: string,
     reward?: { wood: number; stone: number; energy: number },
     taskTitle?: string,
-    variantMeta?: { variantNonce?: number; hasVars?: boolean }
+    variantMeta?: { variantNonce?: number; hasVars?: boolean },
+    masteryMeta?: {
+      errorsCount?: number;
+      hintUsed?: boolean;
+      responseMs?: number;
+      firstTryClean?: boolean;
+    }
   ) => void;
   unlockHintForTask: (taskId: string) => void;
   setSubjectChapterIndex: (subjectId: string, chapterIndex: number, taskIndex?: number) => void;
@@ -58,6 +64,7 @@ const createDefaultProfile = (): StudentProfile => ({
   startedQuestIds: [],
   completedQuestIds: [],
   completedTaskIds: [],
+  taskMasteryScores: {},
   unlockedHintTaskIds: [],
   chapterProgressBySubject: {},
   journal: [],
@@ -122,6 +129,10 @@ const loadInitialProfile = (): StudentProfile => {
       startedQuestIds: Array.isArray(parsedSaved.startedQuestIds) ? parsedSaved.startedQuestIds : [],
       completedQuestIds: Array.isArray(parsedSaved.completedQuestIds) ? parsedSaved.completedQuestIds : [],
       completedTaskIds: mergedCompletedTasks,
+      taskMasteryScores:
+        parsedSaved.taskMasteryScores && typeof parsedSaved.taskMasteryScores === 'object'
+          ? parsedSaved.taskMasteryScores
+          : Object.fromEntries(mergedCompletedTasks.map((id) => [id, 0.85])),
       unlockedHintTaskIds: mergedUnlockedHints,
       chapterProgressBySubject: parsedSaved.chapterProgressBySubject || {},
       journal: Array.isArray(parsedSaved.journal) ? parsedSaved.journal : [],
@@ -287,12 +298,38 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
       return { profile: updatedProfile };
     }),
 
-  completeTask: (taskId: string, reward, taskTitle?: string, variantMeta?: { variantNonce?: number; hasVars?: boolean }) =>
+  completeTask: (
+    taskId: string,
+    reward,
+    taskTitle?: string,
+    variantMeta?: { variantNonce?: number; hasVars?: boolean },
+    masteryMeta?: {
+      errorsCount?: number;
+      hintUsed?: boolean;
+      responseMs?: number;
+      firstTryClean?: boolean;
+    }
+  ) =>
     set((state) => {
       const alreadyDone = state.profile.completedTaskIds.includes(taskId);
       const completedTaskIds = alreadyDone
         ? state.profile.completedTaskIds
         : [...state.profile.completedTaskIds, taskId];
+
+      const hintUsed =
+        masteryMeta?.hintUsed ?? state.profile.unlockedHintTaskIds.includes(taskId);
+      const errorsCount = Math.max(0, masteryMeta?.errorsCount ?? 0);
+      const firstTryClean = masteryMeta?.firstTryClean ?? (errorsCount === 0 && !hintUsed);
+      const prevTaskScore = state.profile.taskMasteryScores?.[taskId] ?? 0.35;
+      const taskGain = firstTryClean && !hintUsed ? 0.85 : !hintUsed ? 0.65 : 0.45;
+      const penalty = Math.min(0.35, errorsCount * 0.12);
+      const computedTaskScore = Math.round(
+        Math.max(0.25, Math.min(1, alreadyDone ? Math.max(prevTaskScore, prevTaskScore + (1 - prevTaskScore) * 0.35) : taskGain - penalty + 0.15)) * 1000
+      ) / 1000;
+      const taskMasteryScores = {
+        ...(state.profile.taskMasteryScores || {}),
+        [taskId]: computedTaskScore,
+      };
 
       const nonce = Math.max(0, Number(variantMeta?.variantNonce ?? 0));
       const isFreshVariantRun = Boolean(alreadyDone && variantMeta?.hasVars && nonce > 0);
@@ -352,6 +389,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
       const updatedProfile: StudentProfile = {
         ...state.profile,
         completedTaskIds,
+        taskMasteryScores,
         resources: updatedResources,
         totalXp: state.profile.totalXp + xpDelta,
         journal: journalEntry ? [...state.profile.journal, journalEntry] : state.profile.journal,
@@ -421,6 +459,10 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
       startedQuestIds: Array.isArray(imported.startedQuestIds) ? imported.startedQuestIds : [],
       completedQuestIds: Array.isArray(imported.completedQuestIds) ? imported.completedQuestIds : [],
       completedTaskIds: Array.isArray(imported.completedTaskIds) ? imported.completedTaskIds : [],
+      taskMasteryScores:
+        imported.taskMasteryScores && typeof imported.taskMasteryScores === 'object'
+          ? imported.taskMasteryScores
+          : {},
       unlockedHintTaskIds: Array.isArray(imported.unlockedHintTaskIds) ? imported.unlockedHintTaskIds : [],
       chapterProgressBySubject: imported.chapterProgressBySubject || {},
       journal: Array.isArray(imported.journal) ? imported.journal : [],

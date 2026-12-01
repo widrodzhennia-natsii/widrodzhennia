@@ -1,12 +1,27 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { ClassDoorsHall } from '../../components/layout/ClassDoorsHall';
-import { BookshelfView } from '../../components/layout/BookshelfView';
-import { SubjectHubView } from '../../components/layout/SubjectHubView';
 import { IslandScene } from '../../components/story/IslandScene';
 import { StoryPanel } from '../../components/story/StoryPanel';
-import { QuestPipeline } from '../story-player/QuestPipeline';
-import { AuthorStudio } from '../author-studio/AuthorStudio';
-import { QuestionBankView } from '../question-bank/QuestionBankView';
+
+const BookshelfView = React.lazy(() =>
+  import('../../components/layout/BookshelfView').then((m) => ({ default: m.BookshelfView }))
+);
+const SubjectHubView = React.lazy(() =>
+  import('../../components/layout/SubjectHubView').then((m) => ({ default: m.SubjectHubView }))
+);
+
+const QuestPipeline = React.lazy(() =>
+  import('../story-player/QuestPipeline').then((m) => ({ default: m.QuestPipeline }))
+);
+const AuthorStudio = React.lazy(() =>
+  import('../author-studio/AuthorStudio').then((m) => ({ default: m.AuthorStudio }))
+);
+const QuestionBankView = React.lazy(() =>
+  import('../question-bank/QuestionBankView').then((m) => ({ default: m.QuestionBankView }))
+);
+const SimulatorLabView = React.lazy(() =>
+  import('../simulator-lab/SimulatorLabView').then((m) => ({ default: m.SimulatorLabView }))
+);
 import { useActiveLessonSession } from '../../hooks/useActiveLessonSession';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { useProfileStore } from '../../core/state/useProfileStore';
@@ -33,49 +48,95 @@ export const MainHubRouter: React.FC = () => {
 
     case 'bookshelf':
       return (
-        <BookshelfView
-          selectedGradeId={nav.selectedGradeId}
-          onBackToDoors={() => nav.navigateBack()}
-          onOpenSubject={nav.openSubject}
-          onOpenYamlImporter={nav.openAuthorStudio}
-        />
+        <Suspense
+          fallback={
+            <div className="p-6 text-center text-sm font-bold text-[var(--text-muted)]">
+              Завантаження книжкової полиці…
+            </div>
+          }
+        >
+          <BookshelfView
+            selectedGradeId={nav.selectedGradeId}
+            onBackToDoors={() => nav.navigateBack()}
+            onOpenSubject={nav.openSubject}
+            onOpenYamlImporter={nav.openAuthorStudio}
+          />
+        </Suspense>
       );
 
     case 'subject_hub':
     case 'chapter_map':
       return (
-        <SubjectHubView
-          selectedGradeId={nav.selectedGradeId}
-          selectedSubjectId={nav.selectedSubjectId}
-          viewMode={subjectViewMode}
-          currentChapterIndex={nav.currentChapterIndex}
-          onToggleViewMode={nav.toggleSubjectViewMode}
-          onBackToBookshelf={nav.navigateBack}
-          onSelectChapter={nav.selectChapter}
-          onSelectChapterPractice={nav.selectChapterPractice}
-          onOpenYamlImporter={nav.openAuthorStudio}
-          onOpenQuestionBank={nav.openQuestionBank}
-        />
+        <Suspense
+          fallback={
+            <div className="p-6 text-center text-sm font-bold text-[var(--text-muted)]">
+              Завантаження мапи предмета…
+            </div>
+          }
+        >
+          <SubjectHubView
+            selectedGradeId={nav.selectedGradeId}
+            selectedSubjectId={nav.selectedSubjectId}
+            viewMode={subjectViewMode}
+            currentChapterIndex={nav.currentChapterIndex}
+            onToggleViewMode={nav.toggleSubjectViewMode}
+            onBackToBookshelf={nav.navigateBack}
+            onSelectChapter={nav.selectChapter}
+            onSelectChapterPractice={nav.selectChapterPractice}
+            onOpenYamlImporter={nav.openAuthorStudio}
+            onOpenQuestionBank={nav.openQuestionBank}
+          />
+        </Suspense>
       );
 
     case 'question_bank':
       return (
-        <QuestionBankView
-          selectedGradeId={nav.selectedGradeId}
-          selectedSubjectId={nav.selectedSubjectId}
-          onBackToSubject={() => nav.navigateBack()}
-          onSelectSubject={(subjId) => nav.openSubject(subjId)}
-        />
+        <Suspense
+          fallback={
+            <div className="p-6 text-center text-sm font-bold text-[var(--text-muted)]">
+              Завантаження банку задач…
+            </div>
+          }
+        >
+          <QuestionBankView
+            selectedGradeId={nav.selectedGradeId}
+            selectedSubjectId={nav.selectedSubjectId}
+            onBackToSubject={() => nav.navigateBack()}
+            onSelectSubject={(subjId) => nav.openSubject(subjId)}
+            onJumpToChapter={(chapterIdx) => nav.selectChapter(chapterIdx)}
+          />
+        </Suspense>
       );
 
     case 'author_studio':
       return (
-        <AuthorStudio
-          initialGradeId={nav.selectedGradeId}
-          initialSubjectId={nav.selectedSubjectId}
-          onExitStudio={() => nav.navigateBack()}
-          onOpenImportModal={() => nav.toggleYamlImporter(true)}
-        />
+        <Suspense
+          fallback={
+            <div className="p-6 text-center text-sm font-bold text-[var(--text-muted)]">
+              Завантаження Студії автора…
+            </div>
+          }
+        >
+          <AuthorStudio
+            initialGradeId={nav.selectedGradeId}
+            initialSubjectId={nav.selectedSubjectId}
+            onExitStudio={() => nav.navigateBack()}
+            onOpenImportModal={() => nav.toggleYamlImporter(true)}
+          />
+        </Suspense>
+      );
+
+    case 'simulator_lab':
+      return (
+        <Suspense
+          fallback={
+            <div className="p-6 text-center text-sm font-bold text-[var(--text-muted)]">
+              Завантаження лабораторії симуляторів…
+            </div>
+          }
+        >
+          <SimulatorLabView onBack={() => nav.navigateBack()} />
+        </Suspense>
       );
 
     case 'game': {
@@ -123,19 +184,27 @@ export const MainHubRouter: React.FC = () => {
               )}
 
               <div className="learning-column space-y-4 min-w-0">
-                <QuestPipeline
-                  questId={nav.currentChapter?.id || 'lesson'}
-                  questTitle={nav.currentChapter?.title}
-                  subjectId={nav.selectedSubjectId}
-                  steps={steps}
-                  hasNextChapter={hasNextChapter}
-                  nextChapterTitle={nextChapter?.title}
-                  onNextChapter={() => nav.goToNextChapter()}
-                  onBackToSubject={() => nav.navigateBack()}
-                  hasContext={hasLeftContent}
-                  showContextPanel={showLeftPanel}
-                  onToggleContextPanel={() => setShowLeftPanel(!showLeftPanel)}
-                />
+                <Suspense
+                  fallback={
+                    <div className="p-6 text-center text-sm font-bold text-[var(--text-muted)]">
+                      Завантаження уроку…
+                    </div>
+                  }
+                >
+                  <QuestPipeline
+                    questId={nav.currentChapter?.id || 'lesson'}
+                    questTitle={nav.currentChapter?.title}
+                    subjectId={nav.selectedSubjectId}
+                    steps={steps}
+                    hasNextChapter={hasNextChapter}
+                    nextChapterTitle={nextChapter?.title}
+                    onNextChapter={() => nav.goToNextChapter()}
+                    onBackToSubject={() => nav.navigateBack()}
+                    hasContext={hasLeftContent}
+                    showContextPanel={showLeftPanel}
+                    onToggleContextPanel={() => setShowLeftPanel(!showLeftPanel)}
+                  />
+                </Suspense>
               </div>
             </div>
           </ReadingRuler>

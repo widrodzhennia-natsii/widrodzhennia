@@ -1,0 +1,272 @@
+import React, { Suspense } from 'react';
+import { StoryBlock } from '../../../core/contracts/campaign.contract';
+import { resolveTypedVarsValue } from '../../../core/vars/var-engine';
+import { EngineRegistry } from '../../../engines/registry';
+import { Button } from '../../../components/ui/Button';
+import { RichBlockText } from '../../../components/ui/RichBlockText';
+import { ReadAloudBar } from '../../../components/comfort/ReadAloudBar';
+import { BlueprintDiagramCard } from '../BlueprintDiagramCard';
+import { resolveBlueprintProgression } from '../blueprintProgression';
+import { ResolvedBlockContext } from './blockProps';
+import { MathExpressionInput } from '../../../components/learning/MathExpressionInput';
+import { areMathAnswersEquivalent } from '../../../core/math/mathEquivalence';
+
+interface BossChallengeBlockProps {
+  step: StoryBlock;
+  ctx: ResolvedBlockContext;
+}
+
+export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ctx }) => {
+  const s = step as any;
+  const bossTargetAns =
+    s.correctAnswer !== undefined ? s.correctAnswer : s.expected ?? s.validation?.expected;
+  const bossBpState = resolveBlueprintProgression(s, bossTargetAns, ctx.unlockedKeysRaw, ctx.isCompleted);
+  const activeBossHintStep = bossBpState.activeCalcStep?.hint
+    ? ({ ...step, hint: bossBpState.activeCalcStep.hint } as StoryBlock)
+    : step;
+
+  const EngineComp = s.engineId ? EngineRegistry.getComponent(s.engineId) : null;
+  const numericTarget = Number(bossTargetAns);
+  const rawEngineConfig = {
+    ...(s.engineConfig || {}),
+    ...(s.reactionZones ? { reactionZones: s.reactionZones } : {}),
+    ...(Number.isFinite(numericTarget) && bossTargetAns !== ''
+      ? { targetValue: numericTarget, targetNumber: numericTarget, targetSum: numericTarget }
+      : {}),
+  };
+  const engineConfig = resolveTypedVarsValue(rawEngineConfig, ctx.resolvedVars);
+
+  return (
+    <div className="p-5 sm:p-6 bg-[var(--color-boss-bg)] border-2 border-[var(--color-boss-border)] rounded-[var(--radius-md)] shadow-card space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[var(--color-primary-dark)]">
+          <span aria-hidden="true">🎯</span> Самостійна робота
+        </span>
+        {!ctx.previewMode && (
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+            <ReadAloudBar
+              sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
+              text={[s.title, s.contextStory, s.notebookPrompt || s.instruction]
+                .filter(Boolean)
+                .join('. ')}
+            />
+            {ctx.nearestTheoryStepIndex !== null && (
+              <Button type="button" variant="outline" size="sm" onClick={() => ctx.onStepJumpTheory()}>
+                📖 Теорія (0 ₴)
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => ctx.onOpenHint(ctx.blockId, activeBossHintStep, ctx.nearestTheoryStepIndex)}
+            >
+              💡 Підказка
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-1">
+        <h4 className="text-sm font-extrabold text-[var(--color-text)]">
+          {s.title === 'Виклик Майстра' || !s.title ? 'Самостійна робота' : s.title}
+        </h4>
+        {s.contextStory && (
+          <div className="text-xs text-[var(--color-muted)] font-medium">
+            <RichBlockText text={s.contextStory} vars={ctx.resolvedVars} />
+          </div>
+        )}
+      </div>
+
+      <div className="reading-focus-item p-4 bg-[var(--color-surface)] rounded-[var(--radius-sm)] border border-[var(--color-border)] text-center font-semibold text-base sm:text-lg text-[var(--color-text)] shadow-xs">
+        <RichBlockText
+          text={s.notebookPrompt || s.instruction || 'Виконайте підсумковий розрахунок у чорновику'}
+          codeSnippet={s.codeSnippet}
+          codeLanguage={s.codeLanguage}
+          vars={ctx.resolvedVars}
+          interactiveWidgets={!ctx.previewMode}
+          resetSignal={ctx.resetSignal}
+        />
+      </div>
+
+      <BlueprintDiagramCard
+        blueprint={s.blueprint}
+        geometry={s.geometry}
+        maskedKeys={bossBpState.maskedKeys}
+        unlockedKeys={bossBpState.unlockedKeys}
+      />
+
+      {EngineComp && (
+        <Suspense
+          fallback={
+            <div className="p-4 text-center text-xs font-bold text-[var(--text-muted)]">
+              Завантаження симулятора…
+            </div>
+          }
+        >
+          <EngineComp
+            config={engineConfig}
+            onSubmitAnswer={() => {
+              if (ctx.previewMode) return;
+              ctx.onPlaySuccess();
+              ctx.onCorrectAttempt(ctx.blockId);
+              ctx.onAddResilienceXp(35);
+              ctx.onAddTraitPoints('engineering', 15);
+              ctx.onAddTraitPoints('spatial', 10);
+              ctx.onCompleteTask(
+                ctx.blockId,
+                s.reward || { wood: 40, stone: 20, energy: 25 },
+                s.title,
+                { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
+              );
+              ctx.onStepAdvance();
+            }}
+          />
+        </Suspense>
+      )}
+
+      {ctx.localFeedback && (
+        <div className={`status-panel ${ctx.localFeedback.isError ? 'status-panel--warning' : 'status-panel--success'}`}>
+          {ctx.localFeedback.text}
+        </div>
+      )}
+
+      {!ctx.previewMode &&
+        !s.engineId &&
+        (bossBpState.calcSteps.length > 0 ? (
+          bossBpState.activeCalcStep ? (
+            (() => {
+              const submitCalcBoss = () => {
+                const sub = bossBpState.activeCalcStep!;
+                if (areMathAnswersEquivalent(ctx.inputValue, sub.correctAnswer)) {
+                  const nextUnlocked = Array.from(new Set([...bossBpState.unlockedKeys, sub.fieldKey]));
+                  ctx.onPlaySuccess();
+                  ctx.onSetInputDraft(`${ctx.blockId}__unlocked`, nextUnlocked.join(','));
+                  ctx.onSetInputDraft(ctx.blockId, '');
+                  if (nextUnlocked.length < bossBpState.calcSteps.length) {
+                    ctx.onSetStepFeedback({
+                      stepIndex: ctx.stepIndex,
+                      isError: false,
+                      text: `✅ «${sub.label}» відкрито на кресленні! Переходьте до наступної частини.`,
+                    });
+                  } else {
+                    ctx.onCorrectAttempt(ctx.blockId);
+                    ctx.onAddResilienceXp(35);
+                    ctx.onAddTraitPoints('analytics', 20);
+                    ctx.onCompleteTask(
+                      ctx.blockId,
+                      s.reward || { wood: 40, stone: 20, energy: 25 },
+                      s.title,
+                      { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
+                    );
+                    ctx.onStepAdvance();
+                  }
+                } else {
+                  ctx.onPlayError();
+                  ctx.onSetStepFeedback({
+                    stepIndex: ctx.stepIndex,
+                    isError: true,
+                    text: 'Перевірте розрахунки ще раз, перегляньте правило теорії або відкрийте «💡 Підказка».',
+                  });
+                  ctx.onWrongAttempt(
+                    ctx.blockId,
+                    activeBossHintStep,
+                    ctx.nearestTheoryStepIndex,
+                    `${sub.fieldKey}:${ctx.inputValue}`
+                  );
+                }
+              };
+              return (
+                <div className="space-y-2.5">
+                  <div className="p-3 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-sm)] text-xs font-bold text-[var(--color-text)]">
+                    <RichBlockText text={bossBpState.activeCalcStep.prompt} vars={ctx.resolvedVars} />
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-2">
+                    <MathExpressionInput
+                      value={ctx.inputValue}
+                      onChange={(val) => {
+                        ctx.onSetInputDraft(ctx.blockId, val);
+                        ctx.onSetStepFeedback(null);
+                      }}
+                      onEnter={submitCalcBoss}
+                      unit={bossBpState.activeCalcStep.unit}
+                      placeholder={`Введіть значення (${bossBpState.activeCalcStep.label})...`}
+                    />
+                    <Button
+                      variant="primary"
+                      onClick={submitCalcBoss}
+                      className="text-xs font-bold px-6 shrink-0"
+                    >
+                      {bossBpState.activeCalcStepIndex < bossBpState.calcSteps.length - 1
+                        ? 'Відкрити на кресленні →'
+                        : ctx.isLast
+                        ? 'Завершити урок 🏆'
+                        : 'Перевірити відповідь'}
+                    </Button>
+                  </div>
+                </div>
+              );
+            })()
+          ) : (
+            <Button
+              variant="primary"
+              onClick={ctx.onStepAdvance}
+              className="w-full text-xs font-bold py-2.5"
+            >
+              {ctx.isLast ? 'Завершити урок 🏆' : 'Продовжити далі →'}
+            </Button>
+          )
+        ) : (
+          (() => {
+            const submitBossAnswer = () => {
+              if (
+                bossTargetAns === undefined ||
+                String(bossTargetAns).trim() === '' ||
+                areMathAnswersEquivalent(ctx.inputValue, bossTargetAns)
+              ) {
+                ctx.onPlaySuccess();
+                ctx.onCorrectAttempt(ctx.blockId);
+                ctx.onAddResilienceXp(35);
+                ctx.onAddTraitPoints('analytics', 20);
+                ctx.onCompleteTask(
+                  ctx.blockId,
+                  s.reward || { wood: 40, stone: 20, energy: 25 },
+                  s.title,
+                  { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
+                );
+                ctx.onStepAdvance();
+              } else {
+                ctx.onPlayError();
+                ctx.onSetStepFeedback({
+                  stepIndex: ctx.stepIndex,
+                  isError: true,
+                  text: 'Перевірте розрахунки ще раз, перегляньте правило теорії або відкрийте «💡 Підказка».',
+                });
+                ctx.onStepWrong(String(ctx.inputValue));
+              }
+            };
+            return (
+              <div className="flex flex-col sm:flex-row sm:items-start gap-2">
+                <MathExpressionInput
+                  value={ctx.inputValue}
+                  onChange={(val) => {
+                    ctx.onSetInputDraft(ctx.blockId, val);
+                    ctx.onSetStepFeedback(null);
+                  }}
+                  onEnter={submitBossAnswer}
+                  placeholder="Введіть підсумковий результат (число, дріб або вираз)..."
+                />
+                <Button
+                  variant="primary"
+                  onClick={submitBossAnswer}
+                  className="text-xs font-bold px-6 shrink-0"
+                >
+                  {ctx.isLast ? 'Завершити урок 🏆' : 'Перевірити відповідь'}
+                </Button>
+              </div>
+            );
+          })()
+        ))}
+    </div>
+  );
+};

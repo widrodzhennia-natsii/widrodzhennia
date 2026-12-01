@@ -1,0 +1,140 @@
+id: "03-fractions-and-mixed-numbers"
+title: "Звичайні дроби, частки цілого та мішані числа"
+subjectId: "math"
+gradeId: "grade-05"
+description: "Тактильне утворення дробів на тренажері, порівняння часток та перетворення мішаних чисел."
+speaker: "Майстер Орест"
+speakerAvatar: "📐"
+islandStageName: "Дробова верф"
+estimatedMinutes: 16
+gradeBand: "5-6"
+teacherHook: "Чому 1/3 пирога більша за 1/5 того самого пирога, хоча число 5 більше за 3?"
+familyMission: "Поділіть разом удома яблуко, плитку шоколаду або піцу на рівні частки та назвіть чисельник і знаменник."
+
+blocks:
+  - id: "m3-01-fact"
+    type: "block_anchor_fact"
+    headline: "Що означають чисельник і знаменник дробу"
+    locationLabel: "Дробова верф"
+    contentSummary: |
+      [[thesis:Знаменник (число під рискою) показує, на скільки рівних частин поділили ціле, а чисельник (над рискою) — скільки таких частин узяли.]]
+
+      Порівняймо дробову частку на схемі:
+      {{fraction:num=3;den=4;mode="bar"}}
+
+      {{compare:a=75;b=60;labelA="3/4 метра (см)";labelB="3/5 метра (см)"}}
+    formulaText: "a / b   (a — чисельник, b — знаменник)"
+
+  - id: "m3-02-theory"
+    type: "block_theory_rule"
+    title: "Правильні дроби та мішані числа"
+    conceptId: "math_fractions_part_whole"
+    conceptLabel: "Звичайні дроби і частка цілого"
+    ruleSummary: |
+      Якщо чисельник менший за знаменник, дріб називається **правильним** і завжди менший за `1`.
+      Коли маємо цілу частину і правильний дріб разом (наприклад, $1\frac{2}{5}$), це **мішане число**.
+
+      Поекспериментуйте з частками на стрічковій і круговій моделях:
+      {{fraction:num=5;den=8;mode="pie"}}
+    formulaText: "1 2/5 = 7/5   |   a/b = (ціла частина · b + залишок) / b"
+    stepByStepBreakdown:
+      - "Спочатку визначте знаменник — на скільки однакових шматків розділено одне ціле."
+      - "Полічіть зафарбовані частки — це чисельник дробу."
+      - "Щоб знайти частину від цілого, поділіть ціле на знаменник і помножте на чисельник."
+
+  - id: "m3-03-slicer"
+    type: "block_interactive_sandbox"
+    engineId: "fraction-slicer"
+    conceptId: "math_fractions_part_whole"
+    conceptLabel: "Моделювання звичайних дробів"
+    difficultyTier: "core"
+    theoryRefId: "m3-02-theory"
+    vars:
+      den: "randInt(4, 8)"
+      num: "randInt(2, den - 1)"
+    difficultyProfiles:
+      scaffold:
+        den: "randInt(3, 5)"
+        num: "randInt(1, den - 1)"
+      core:
+        den: "randInt(4, 8)"
+        num: "randInt(2, den - 1)"
+      extension:
+        den: "randInt(6, 10)"
+        num: "randInt(3, den - 1)"
+    instruction: "Розділіть фігуру на {{den}} рівних часток і виділіть рівно {{num}}/{{den}} цілого."
+    engineConfig:
+      targetNumerator: "{{num}}"
+      targetDenominator: "{{den}}"
+
+  - id: "m3-04-quiz"
+    type: "block_recognition_quiz"
+    conceptId: "math_fractions_comparison"
+    conceptLabel: "Порівняння дробів із однаковим знаменником або чисельником"
+    difficultyTier: "core"
+    theoryRefId: "m3-02-theory"
+    regenerateOnRetry: true
+    vars:
+      wholeM: "randInt(3, 6) * 20"
+      partQuarter: "wholeM / 4"
+      threeQuarters: "partQuarter * 3"
+    question: "Скільки сантиметрів становить 3/4 від стрічки завдовжки {{wholeM}} см?"
+    options:
+      - text: "{{threeQuarters}} см"
+        isCorrect: true
+        feedbackSuccess: "Правильно! {{wholeM}} : 4 = {{partQuarter}} см (одна чверть), а 3 частки дають {{threeQuarters}} см."
+    distractorSpecs:
+      - formula: "wholeM - 4 + 3"
+        misconceptionTag: "subtracted_fraction_parts"
+        feedback: "Дріб 3/4 означає поділ на 4 рівні частини і вибір 3 з них, а не віднімання чисел."
+        theoryRefId: "m3-02-theory"
+      - formula: "partQuarter"
+        misconceptionTag: "took_single_unit_fraction"
+        feedback: "Ви знайшли 1/4 ({{partQuarter}} см), але потрібно взяти 3 такі частки."
+        theoryRefId: "m3-02-theory"
+      - formula: "wholeM * 3"
+        misconceptionTag: "forgot_to_divide_denominator"
+        feedback: "Ви помножили на чисельник 3, але забули поділити на знаменник 4."
+        theoryRefId: "m3-02-theory"
+    explanation: "Спочатку ділимо ціле на знаменник (4), потім множимо на чисельник (3): ({{wholeM}} : 4) · 3 = {{threeQuarters}} см."
+
+  - id: "m3-05-notebook"
+    type: "block_notebook_task"
+    title: "Перетворення мішаного числа у неправильний дріб"
+    conceptId: "math_mixed_numbers"
+    conceptLabel: "Перетворення мішаного числа"
+    difficultyTier: "core"
+    theoryRefId: "m3-02-theory"
+    regenerateOnRetry: true
+    vars:
+      wholePart: "randInt(2, 5)"
+      denVal: "randInt(3, 7)"
+      numVal: "randInt(1, denVal - 1)"
+      improperNum: "wholePart * denVal + numVal"
+    difficultyProfiles:
+      scaffold:
+        wholePart: "randInt(1, 3)"
+        denVal: "randInt(2, 4)"
+        numVal: "1"
+        improperNum: "wholePart * denVal + numVal"
+      core:
+        wholePart: "randInt(2, 5)"
+        denVal: "randInt(3, 7)"
+        numVal: "randInt(1, denVal - 1)"
+        improperNum: "wholePart * denVal + numVal"
+      extension:
+        wholePart: "randInt(4, 8)"
+        denVal: "randInt(5, 9)"
+        numVal: "randInt(2, denVal - 1)"
+        improperNum: "wholePart * denVal + numVal"
+    notebookPrompt: |
+      Запишіть мішане число **{{wholePart}} цілих і {{numVal}}/{{denVal}}** у вигляді неправильного дробу зі знаменником **{{denVal}}**.
+
+      Яким буде **чисельник** отриманого неправильного дробу?
+    unit: ""
+    correctAnswer: "{{improperNum}}"
+    hint: "Помножте цілу частину ({{wholePart}}) на знаменник ({{denVal}}) і додайте чисельник ({{numVal}})."
+    diagnosticTraps:
+      - misconceptionTag: "added_whole_to_numerator"
+        misconceptionTitle: "Додали цілу частину без множення на знаменник"
+        diagnosticFeedback: "Кожна одиниця цілого містить {{denVal}} часток, тому {{wholePart}} спочатку множимо на {{denVal}}."

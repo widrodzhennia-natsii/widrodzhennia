@@ -1,0 +1,97 @@
+id: "03-simple-machines-and-circuits"
+title: "Прості механізми, правило важеля та захист світлодіода"
+subjectId: "physics"
+gradeId: "grade-05"
+description: "Рівновага важеля (правило моментів), рухомий блок, похила площина та вибір резистора для захисту LED."
+speaker: "Фізик Левко"
+speakerAvatar: "🔬"
+islandStageName: "Інженерний полігон"
+estimatedMinutes: 17
+gradeBand: "5-6"
+teacherHook: "Як одна людина може підняти важкий камінь довгим ломом або безпечно увімкнути крихітний світлодіод від батарейки?"
+familyMission: "Знайдіть удома 3 приклади простих механізмів (ножиці, дверна ручка, пандус або гвинт) і визначте, де розташована точка опори."
+
+blocks:
+  - id: "phys3-01-fact"
+    type: "block_anchor_fact"
+    headline: "Чому важіль дає виграш у силі"
+    locationLabel: "Інженерний полігон"
+    contentSummary: |
+      [[thesis:Важіль перебуває в рівновазі, коли добуток сили на плече зліва дорівнює добутку сили на плече справа: F₁ · d₁ = F₂ · d₂.]]
+
+      {{balance:leftVal=20;rightVal=20;leftExpr="10 Н · 2 м";rightExpr="5 Н · 4 м"}}
+
+      [[law_warn:В електричному колі світлодіод без обмежувального резистора миттєво перегрівається занадто великим струмом I = (U − U_led) / R.]]
+    formulaText: "F₁ · d₁ = F₂ · d₂   |   R = (U − U_led) / I"
+
+  - id: "phys3-02-theory"
+    type: "block_theory_rule"
+    title: "Прості механізми та захисний резистор"
+    conceptId: "phys_simple_machines_torque"
+    conceptLabel: "Важіль, блок, похила площина та опір"
+    ruleSummary: |
+      1. Чим більше плече важеля $d$, тим менша сила $F$ потрібна для врівноваження вантажу.
+      2. Рухомий блок дає виграш у силі у 2 рази, а похила площина зменшує зусилля пропорційно відношенню довжини до висоти.
+      3. Для захисту LED у колі струм не повинен перевищувати допустиму межу (зазвичай `8–20 мА`).
+    stepByStepBreakdown:
+      - "Зрівноважуйте важіль, збільшуючи плече для меншої сили."
+      - "Для зменшення сили струму в колі обирайте резистор із більшим опором R (в Омах)."
+
+  - id: "phys3-03-machines"
+    type: "block_interactive_sandbox"
+    engineId: "simple-machines-lab"
+    conceptId: "phys_simple_machines_torque"
+    conceptLabel: "Балансування важеля та дослідження блоків"
+    difficultyTier: "core"
+    theoryRefId: "phys3-02-theory"
+    instruction: "Врівноважте важіль у лабораторії простих механізмів або перевірте виграш у силі для блоків і похилої площини."
+    engineConfig:
+      mode: "all"
+      targetBalanced: true
+
+  - id: "phys3-04-circuit"
+    type: "block_interactive_sandbox"
+    engineId: "circuit-flashlight"
+    conceptId: "phys_led_resistor_protection"
+    conceptLabel: "Захист світлодіода резистором"
+    difficultyTier: "core"
+    theoryRefId: "phys3-02-theory"
+    instruction: "Доберіть такий опір резистора (Ом), щоб струм через світлодіод тримався в безпечному діапазоні 8–20 мА."
+    engineConfig:
+      voltageV: 3.7
+      ledForwardV: 2.1
+      targetCurrentMinMa: 8
+      targetCurrentMaxMa: 20
+      resistorOhm: 470
+
+  - id: "phys3-05-quiz"
+    type: "block_recognition_quiz"
+    conceptId: "phys_simple_machines_torque"
+    conceptLabel: "Правило моментів на важелі"
+    difficultyTier: "extension"
+    theoryRefId: "phys3-02-theory"
+    regenerateOnRetry: true
+    vars:
+      fLeft: "randInt(4, 8) * 10"
+      dLeft: "2"
+      dRight: "4"
+      fRight: "fLeft * dLeft / dRight"
+    question: "Ліворуч від опори важеля на відстані {{dLeft}} м діє сила {{fLeft}} Н. Яку силу треба прикласти праворуч на вдвічі більшому плечі ({{dRight}} м), щоб важіль був у рівновазі?"
+    options:
+      - text: "{{fRight}} Н"
+        isCorrect: true
+        feedbackSuccess: "Правильно! Якщо плече вдвічі довше, потрібна вдвічі менша сила: {{fLeft}} · {{dLeft}} = {{fRight}} · {{dRight}}."
+    distractorSpecs:
+      - formula: "fLeft * 2"
+        misconceptionTag: "doubled_force_instead_of_halved"
+        feedback: "Більше плече дає виграш у силі: сила зменшується у стільки разів, у скільки більше плече."
+        theoryRefId: "phys3-02-theory"
+      - formula: "fLeft"
+        misconceptionTag: "ignored_lever_arm"
+        feedback: "Рівновага залежить не лише від сили, а від добутку сили на плече (F · d)."
+        theoryRefId: "phys3-02-theory"
+      - formula: "fLeft - dRight"
+        misconceptionTag: "subtracted_arm_from_force"
+        feedback: "У правилі важеля порівнюють добутки F · d, а не різницю величин."
+        theoryRefId: "phys3-02-theory"
+    explanation: "За правилом важеля {{fLeft}} · {{dLeft}} = F₂ · {{dRight}}, звідки F₂ = {{fRight}} Н."

@@ -1,0 +1,72 @@
+scenarios:
+  - id: "voice-articulation-clock-01"
+    category: "voice_and_speech"
+    gradeRange: [1, 8]
+    tags: ["артикуляція", "гімнастика", "язик", "губи"]
+    title: "🕰️ Артикуляційна гра «Годинник і Конячка»"
+    subtitle: "Розігрів губ і язика для чіткої вимови"
+    instruction: "Виконуйте кожен ігровий рух під ритм крапок, утримуючи усмішку та вільну щелепу."
+    durationSec: 25
+    visualMode: "step_cards"
+    guideVoiceText: "Пограємося з артикуляцією: усмішка — трубочка, годинник вліво-вправо, цокає конячка."
+    breathPhases:
+      - kind: "inhale"
+        label: "Усмішка → Трубочка"
+        hint: "Чітко чергуємо губи: широка усмішка й м’яка трубочка"
+        durationSec: 4.0
+      - kind: "exhale"
+        label: "Годинник"
+        hint: "Кінчик язика плавно тягнеться до лівого та правого куточка губ"
+        durationSec: 4.5
+      - kind: "rest"
+        label: "Конячка"
+        hint: "Легко поцокайте язиком 4 рази й розслабте обличчя"
+        durationSec: 3.5
+    speechPlay:
+      cues:
+        - "Усмішка ↔ Трубочка (4 рази)"
+        - "Тік — так: язик вліво ↔ вправо"
+        - "Конячка: цок — цок — цок"
+      bpm: 68
+      playPrompt: "Не поспішайте: важливіша точність руху, а не швидкість."
+      selfCheckPrompt: "Чи стали губи й язик більш слухняними?"
+    reward:
+      resilienceXp: 15
+      trait: "selfRegulation"
+      traitPoints: 10
+
+  - id: "voice-articulation-sail-02"
+    category: "voice_and_speech"
+    gradeRange: [1, 12]
+    tags: ["артикуляція", "парус", "дикція"]
+    title: "⛵ Розминка «Парус і Кулька»"
+    subtitle: "Гнучкість кінчика язика та щік перед читанням уголос"
+    instruction: "Почергово надуйте м’яку повітряну кульку за щоками й зробіть «парус» кінчиком язика за верхніми зубами."
+    durationSec: 24
+    visualMode: "step_cards"
+    guideVoiceText: "Надуваємо м’яку кульку в щічках, а тепер піднімаємо парус язика за верхні зуби."
+    breathPhases:
+      - kind: "inhale"
+        label: "Кулька (щоки)"
+        hint: "М’яко надуйте обидві щоки й повільно випустіть повітря"
+        durationSec: 4.0
+      - kind: "exhale"
+        label: "Парус (Д-Т-Л-Н)"
+        hint: "Кінчик язика за верхніми зубами: чіткі склади Да-Та-Ла-На"
+        durationSec: 5.0
+      - kind: "rest"
+        label: "Фонтанчик"
+        hint: "Легке вібрування розслабленими губами (Б-р-р)"
+        durationSec: 3.0
+    speechPlay:
+      cues:
+        - "М’яка кулька → тихий випуск повітря"
+        - "Парус: Д-Т-Л-Н за верхніми зубами"
+        - "Повний видих: Б-р-р-р розслабленими губами"
+      bpm: 72
+      playPrompt: "Стежте, щоб плечі залишалися опущеними."
+      selfCheckPrompt: "Чи легко промовляти звуки [р], [л], [т]?"
+    reward:
+      resilienceXp: 15
+      trait: "selfRegulation"
+      traitPoints: 10

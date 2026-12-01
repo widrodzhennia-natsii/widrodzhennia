@@ -1,0 +1,42 @@
+id: "01-multiplication-arrays-division"
+title: "Множення прямокутниками та ділення з остачею"
+subjectId: "math"
+gradeId: "grade-03"
+description: "Візуальна таблиця множення у вигляді рядів плиток, переставний закон і групування з остачею."
+speaker: "Майстер Квадратик"
+speakerAvatar: "🧱"
+islandStageName: "Мозаїчний двір"
+estimatedMinutes: 13
+gradeBand: "1-4"
+teacherHook: "Чому 4 ряди по 6 плиток і 6 рядів по 4 плитки завжди дають те саме число 24?"
+familyMission: "Викладіть на столі з 18 ґудзиків або квасолин усі можливі прямокутники й порівняйте з діленням на 5 груп (яка буде остача?)."
+
+blocks:
+  - id: "g3m1-01-theory"
+    type: "block_theory_rule"
+    title: "Добуток як прямокутник із рядів і стовпців"
+    conceptId: "g3_multiplication_arrays"
+    conceptLabel: "Масиви множення і ділення з остачею"
+    ruleSummary: |
+      Якщо покласти плитки у `4` ряди по `6` штук у кожному, отримаємо `4 · 6 = 24`.
+      Коли `17` предметів розкладаємо порівну по `5`, виходить `3` повні групи й **остача `2`** (`17 = 5 · 3 + 2`).
+    stepByStepBreakdown:
+      - "Змінюйте кількість рядів і стовпців, щоб побачити площу добутку."
+      - "Остача при діленні завжди менша за дільник."
+
+  - id: "g3m1-02-array-lab"
+    type: "block_interactive_sandbox"
+    engineId: "multiplication-array-lab"
+    conceptId: "g3_multiplication_arrays"
+    conceptLabel: "Лабораторія масивів і остачі"
+    difficultyTier: "core"
+    theoryRefId: "g3m1-01-theory"
+    instruction: "Складіть прямокутник рівно з 24 плиток (наприклад, 4×6 або 3×8) та поекспериментуйте з діленням з остачею."
+    engineConfig:
+      mode: "all"
+      initialRows: 3
+      initialCols: 5
+      targetProduct: 24
+      initialDividend: 17
+      initialDivisor: 5
+      instruction: "Побудуйте масив площею 24 плитки й перегляньте розбиття площі та ділення з остачею на сусідніх вкладках."

@@ -1,0 +1,38 @@
+id: "01-word-parts-and-spelling"
+title: "Корінь слова, спільнокореневі слова та перевірні орфограми"
+subjectId: "ukrainian"
+gradeId: "grade-04"
+description: "Як знаходити спільний корінь споріднених слів, перевіряти ненаголошені голосні та розрізняти підмет і присудок."
+speaker: "Мовознавиця Софія"
+speakerAvatar: "🦉"
+islandStageName: "Початковий міст"
+estimatedMinutes: 12
+gradeBand: "1-4"
+teacherHook: "Чому слова «ліс», «лісовий» і «лісник» — родичі, а «ліс» і «лис» — зовсім ні?"
+familyMission: "Назвіть 4 спільнокореневі слова до слова «сад» або «вода» і виділіть спільну частину."
+
+blocks:
+  - id: "g4u-01-theory"
+    type: "block_theory_rule"
+    title: "Спільний корінь і перевірка ненаголошеного звука"
+    conceptId: "g4_root_words"
+    conceptLabel: "Корінь слова"
+    ruleSummary: |
+      **Корінь** — це головна спільна частина споріднених слів, що несе спільне значення.
+      {{morpheme_builder:parts="prefix:під|root:сніж|suffix:ник|ending:"}}
+    stepByStepBreakdown:
+      - "Зіставте 2–3 споріднені слова (сніг, сніжний, підсніжник)."
+      - "Знайдіть частину, що повторюється за значенням — це корінь."
+
+  - id: "g4u-02-cloze"
+    type: "block_cloze_fill"
+    title: "Вставте перевірені літери"
+    conceptId: "g4_root_words"
+    conceptLabel: "Правопис ненаголошених у корені"
+    difficultyTier: "core"
+    theoryRefId: "g4u-01-theory"
+    inputMode: "bank"
+    prompt: "Оберіть правильні літери з опорою на наголошені перевірні слова (зи́ми, ве́сни):"
+    templateText: "Теплий [[gap:ве]]сняний вітер змінює холодну [[gap:зи]]мову тишу."
+    wordBank: ["ве", "ви", "зи", "зе"]
+    explanation: "«Весняний» перевіряємо словом «ве́сни», а «зимову» — словом «зи́ми»."

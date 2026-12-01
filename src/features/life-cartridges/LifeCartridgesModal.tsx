@@ -1,10 +1,20 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { EcoBalanceSimEngine } from '../../engines/base-extension/BaseExtensionEngines';
 import { useProfileStore } from '../../core/state/useProfileStore';
+import { useSessionStore } from '../../core/state/useSessionStore';
 import { useFeedbackStore } from '../../core/state/useFeedbackStore';
-import type { ResilienceArenaChallengeSpec } from './resilience/resilienceArena.types';
+import { extractGradeNumber } from '../../services/content/contentPathRouter';
+import { DevelopmentalContentService } from '../../services/developmentalContentService';
+import { CurriculumContextBridge } from '../../services/pedagogy/curriculumContextBridge';
+import { ContentLoaderService } from '../../services/contentLoaderService';
+import type {
+  DevelopmentalScenario,
+  DictionTwisterItem,
+  LifeCaseItem,
+} from '../../core/contracts/developmental.schema';
+import { SomaticPauseModal } from '../story-player/SomaticPauseModal';
 
 export type LifeCartridgeTabId = 'law' | 'valeology' | 'ecology' | 'diction' | 'resilience';
 
@@ -14,116 +24,57 @@ interface LifeCartridgesModalProps {
   onClose: () => void;
 }
 
-interface CaseQuestion {
-  id: string;
-  title: string;
-  prompt: string;
-  options: string[];
-  correctIdx: number;
-  explanation: string;
-}
+const FALLBACK_LAW_CASE: LifeCaseItem = {
+  id: 'law_fallback',
+  domain: 'law',
+  title: 'Правовий орієнтир',
+  prompt: 'За яким принципом захищаються особисті права учня у цифровому просторі?',
+  options: [
+    'Фіксація доказів та звернення до дорослих або адміністратора платформи',
+    'Мовчазне ігнорування без захисту',
+  ],
+  correctIdx: 0,
+  explanation: 'Офіційна скарга та збережені факти допомагають швидко припинити порушення.',
+};
 
-const LAW_CASES: CaseQuestion[] = [
-  {
-    id: 'law_1',
-    title: 'Дрібні побутові правочини (з 14 років)',
-    prompt:
-      '14-річний учень хоче самостійно купити на власні кишенькові гроші навушники або розпоряджатися премією за олімпіаду. Чи має він право за Цивільним кодексом України?',
-    options: [
-      'Ні, до 18 років заборонені будь-які покупки',
-      'Так, з 14 років (неповна цивільна дієздатність) може розпоряджатися заробітком/стипендією та дрібними покупками',
-      'Лише за нотаріальною довіреністю школи',
-    ],
-    correctIdx: 1,
-    explanation:
-      'З 14 до 18 років особа має неповну цивільну дієздатність (ст. 32 ЦКУ): може самостійно розпоряджатися своїм заробітком, стипендією та укладати дрібні побутові правочини.',
-  },
-  {
-    id: 'law_2',
-    title: 'Цифрові права та приватність',
-    prompt:
-      'Хтось опублікував ваше фото у групі без дозволу і відмовляється видаляти, хоча це створює приниження. Який перший правильний крок?',
-    options: [
-      'Зробити скриншот-фіксацію з датою/посиланням, подати скаргу адміністратору платформи й звернутися до дорослих або кіберполіції',
-      'Опублікувати у відповідь образливий коментар',
-      'Видалити власний акаунт і нікому не казати',
-    ],
-    correctIdx: 0,
-    explanation:
-      'Цифрова фіксація доказів (скриншоти + URL), офіційна скарга на платформі та повідомлення батькам/педагогу захищають ваші особисті немайнові права (ст. 307 ЦКУ).',
-  },
-];
+const FALLBACK_VALEOLOGY_CASE: LifeCaseItem = {
+  id: 'val_fallback',
+  domain: 'valeology',
+  title: 'Правило зору 20–20–20',
+  prompt: 'Як правильно знімати напругу очей при роботі за екраном?',
+  options: [
+    'Кожні 20 хвилин дивитися вдаль (~6 м) протягом 20 секунд',
+    'Працювати 3 години без перерв',
+  ],
+  correctIdx: 0,
+  explanation: 'Правило 20–20–20 розслабляє циліарний м’яз ока.',
+};
 
-const VALEOLOGY_CASES: CaseQuestion[] = [
-  {
-    id: 'val_1',
-    title: 'Правило зору 20–20–20',
-    prompt: 'Як правильно знімати напругу очей при роботі за екраном планшета або ноутбука?',
-    options: [
-      'Кожні 20 хвилин дивитися на об’єкт за ~6 метрів (20 футів) протягом 20 секунд',
-      'Збільшити яскравість екрана до 100% у темній кімнаті',
-      'Працювати 3 години поспіль без перерв',
-    ],
-    correctIdx: 0,
-    explanation:
-      'Правило 20–20–20 розслабляє циліарний м’яз ока та запобігає втомі й головному болю.',
-  },
-  {
-    id: 'val_2',
-    title: 'Перша допомога при незначному термічному опіку',
-    prompt: 'Якщо людина випадково обпекла палець гарячим посудом без пошкодження шкіри, що зробити першочергово?',
-    options: [
-      'Одразу намастити олією або сметаною',
-      'Охолоджувати прохолодною проточною водою 10–15 хвилин',
-      'Прикласти лід напряму без тканини',
-    ],
-    correctIdx: 1,
-    explanation:
-      'Прохолодна проточна вода (не крижана й не олія!) ефективно відводить тепло з тканин і зупиняє поглиблення опіку.',
-  },
-];
+const FALLBACK_RESILIENCE_CASE: LifeCaseItem = {
+  id: 'res_fallback',
+  domain: 'resilience',
+  difficultyTier: 'adaptive',
+  title: 'Спокійне мислення перед задачею',
+  prompt: 'Чому коротка пауза перед складною задачею покращує точність?',
+  options: [
+    'Зменшує імпульсивність і допомагає побачити приховану умову',
+    'Не впливає на увагу',
+  ],
+  correctIdx: 0,
+  explanation: 'Пауза повертає контроль робочій пам’яті.',
+};
 
-const TONGUE_TWISTERS = [
-  'Ворона проворонила вороненя, а перепел перепеленя.',
-  'Карл у Клари вкрав корали, а Клара у Карла вкрала кларнет.',
-  'Хитру сороку спіймати морока, а на сорок сорок — сорок морок.',
-  'Усім по сім, а всьому сьому — ще по сьомому слову.',
-];
-
-interface ArenaChallenge extends ResilienceArenaChallengeSpec {
-  title: string;
-  task: string;
-  options: string[];
-  correctIdx: number;
-  clue: string;
-}
-
-const ARENA_CHALLENGES: ArenaChallenge[] = [
-  {
-    id: 'res_1',
-    difficultyTier: 'adaptive',
-    title: 'Бар’єр імпульсивності',
-    task: 'Равлик піднімається на стовп висотою 10 м: за день +3 м, за ніч з’їжджає на −2 м. На який день він вперше досягне вершини 10 м?',
-    options: ['На 10-й день', 'На 8-й день', 'На 7-й день'],
-    correctIdx: 1,
-    clue: 'Наприкінці 7-го дня після ночі він буде на 7 м, а впродовж 8-го дня підніметься +3 м і одразу торкнеться 10 м!',
-  },
-  {
-    id: 'res_2',
-    difficultyTier: 'resilience_arena',
-    title: 'Бажане зусилля: зворотний порядок',
-    task: 'Поїзд їде зі швидкістю 60 км/год. За 2 години він подолав половину шляху, а другу половину їхав зі швидкістю 40 км/год. Яка середня швидкість на всьому шляху?',
-    options: ['50 км/год', '48 км/год', '45 км/год'],
-    correctIdx: 1,
-    clue: 'Весь шлях: 120 + 120 = 240 км. Час: 2 год + 3 год = 5 год. Середня швидкість = 240 / 5 = 48 км/год!',
-  },
-];
+const FALLBACK_TWISTER: DictionTwisterItem = {
+  id: 'tw_fallback',
+  text: 'Ворона проворонила вороненя, а перепел перепеленя.',
+  recommendedBpm: 72,
+};
 
 const TAB_LIST: Array<{ id: LifeCartridgeTabId; icon: string; label: string }> = [
   { id: 'law', icon: '⚖️', label: 'Право' },
   { id: 'valeology', icon: '🩺', label: 'Валеологія' },
   { id: 'ecology', icon: '🌿', label: 'Екологія' },
-  { id: 'diction', icon: '🎙️', label: 'Дикція' },
+  { id: 'diction', icon: '🎙️', label: 'Дикція та Голос' },
   { id: 'resilience', icon: '🛡️', label: 'Арена Стресостійкості' },
 ];
 
@@ -134,6 +85,7 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<LifeCartridgeTabId>(initialTab);
   const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [packVersion, setPackVersion] = useState(0);
 
   // Diction metronome state
   const [twisterIdx, setTwisterIdx] = useState(0);
@@ -141,15 +93,96 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
   const [metronomeOn, setMetronomeOn] = useState(false);
   const [beatTick, setBeatTick] = useState(0);
   const [speechThesis, setSpeechThesis] = useState('');
+  const [activeVoiceScenario, setActiveVoiceScenario] = useState<DevelopmentalScenario | null>(null);
 
-  // Resilience Arena somatic breath phase
+  // Resilience Arena somatic breath phase driven from YAML breathPhases
   const [isBreathingActive, setIsBreathingActive] = useState(false);
-  const [breathPhase, setBreathPhase] = useState<'Вдих (4с)' | 'Тримай (4с)' | 'Видих (4с)'>('Вдих (4с)');
+  const [breathStepIdx, setBreathStepIdx] = useState(0);
   const [breathCompletedCount, setBreathCompletedCount] = useState(0);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const { addTraitPoints } = useProfileStore();
+  const { profile, addTraitPoints, addResilienceXp } = useProfileStore();
+  const { selectedSubjectId, currentQuestId } = useSessionStore();
   const { notify } = useFeedbackStore();
+
+  useEffect(() => {
+    const onDevChange = () => setPackVersion((v) => v + 1);
+    window.addEventListener('nush_developmental_change', onDevChange);
+    return () => window.removeEventListener('nush_developmental_change', onDevChange);
+  }, []);
+
+  const gradeNum = extractGradeNumber(String(profile.currentGrade || 'grade_5'));
+  const activeSubjectForHighlight = selectedSubjectId || profile.selectedSubjectId || '';
+  const recommendedDomains = useMemo(
+    () =>
+      activeSubjectForHighlight
+        ? CurriculumContextBridge.getRecommendedLifeDomainsForSubject(
+            activeSubjectForHighlight,
+            currentQuestId || undefined
+          )
+        : [],
+    [activeSubjectForHighlight, currentQuestId]
+  );
+  const activeSubjectLabel = useMemo(() => {
+    if (!activeSubjectForHighlight) return '';
+    return ContentLoaderService.getSubjectCategoryName(
+      activeSubjectForHighlight.replace(/^grade_\d+_/, '')
+    );
+  }, [activeSubjectForHighlight]);
+
+  const {
+    lawCases,
+    valeologyCases,
+    ecologyCases,
+    ecologyConfig,
+    resilienceCases,
+    tongueTwisters,
+    speechPrompts,
+    voiceScenarios,
+    resilienceBreathScenario,
+  } = useMemo(() => {
+    void packVersion;
+    const law = DevelopmentalContentService.getLifeCases('law');
+    const val = DevelopmentalContentService.getLifeCases('valeology');
+    const eco = DevelopmentalContentService.getLifeCases('ecology');
+    const res = DevelopmentalContentService.getLifeCases('resilience');
+    const ecoCfg = DevelopmentalContentService.getEcologyConfig();
+    const diction = DevelopmentalContentService.getDictionDrills();
+    const breathSc =
+      DevelopmentalContentService.getScenarioById('double-sigh-calm-444') ||
+      DevelopmentalContentService.pickNextScenario('somatic_pause', gradeNum);
+
+    return {
+      lawCases: law.length > 0 ? law : [FALLBACK_LAW_CASE],
+      valeologyCases: val.length > 0 ? val : [FALLBACK_VALEOLOGY_CASE],
+      ecologyCases: eco,
+      ecologyConfig: ecoCfg || {
+        minStability: 80,
+        instruction:
+          '🌿 Практика екологічного сліду: виведіть біом на стабільність ≥ 80% без виснаження води.',
+      },
+      resilienceCases: res.length > 0 ? res : [FALLBACK_RESILIENCE_CASE],
+      tongueTwisters: diction.tongueTwisters.length > 0 ? diction.tongueTwisters : [FALLBACK_TWISTER],
+      speechPrompts: diction.speechPrompts,
+      voiceScenarios: diction.voiceScenarios,
+      resilienceBreathScenario: breathSc,
+    };
+  }, [packVersion, gradeNum]);
+
+  const resilienceBreathPhases = useMemo(() => {
+    const phases = resilienceBreathScenario?.breathPhases;
+    if (phases && phases.length > 0) {
+      return phases.map((p) => ({
+        label: p.label,
+        durationMs: Math.max(1500, Math.round(p.durationSec * 1000)),
+      }));
+    }
+    return [
+      { label: 'Вдих (4с)', durationMs: 4000 },
+      { label: 'Тримай (4с)', durationMs: 4000 },
+      { label: 'Видих (4с)', durationMs: 4000 },
+    ];
+  }, [resilienceBreathScenario]);
 
   useEffect(() => {
     if (isOpen) {
@@ -157,6 +190,7 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
     } else {
       setMetronomeOn(false);
       setIsBreathingActive(false);
+      setActiveVoiceScenario(null);
     }
   }, [isOpen, initialTab]);
 
@@ -175,35 +209,47 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
   }, [metronomeOn, dictionBpm]);
 
   useEffect(() => {
-    if (!isBreathingActive) return;
-    const phases: Array<'Вдих (4с)' | 'Тримай (4с)' | 'Видих (4с)'> = [
-      'Вдих (4с)',
-      'Тримай (4с)',
-      'Видих (4с)',
-    ];
-    let step = 0;
-    setBreathPhase(phases[0]);
-    const id = setInterval(() => {
-      step = (step + 1) % phases.length;
-      setBreathPhase(phases[step]);
-      if (step === 0) {
-        setBreathCompletedCount((c) => c + 1);
-        addTraitPoints('selfRegulation', 2);
-      }
-    }, 4000);
-    return () => clearInterval(id);
-  }, [isBreathingActive, addTraitPoints]);
+    if (!isBreathingActive || resilienceBreathPhases.length === 0) return;
+    let activeIdx = 0;
+    setBreathStepIdx(0);
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
-  const handleSelectCaseOption = (q: CaseQuestion, optIdx: number, trait: 'wisdom' | 'selfRegulation' | 'resilience') => {
+    const scheduleNext = () => {
+      const currentDur = resilienceBreathPhases[activeIdx]?.durationMs || 4000;
+      timeoutId = setTimeout(() => {
+        const nextIdx = (activeIdx + 1) % resilienceBreathPhases.length;
+        activeIdx = nextIdx;
+        setBreathStepIdx(nextIdx);
+        if (nextIdx === 0) {
+          setBreathCompletedCount((c) => c + 1);
+          addTraitPoints('selfRegulation', 2);
+        }
+        scheduleNext();
+      }, currentDur);
+    };
+
+    scheduleNext();
+    return () => {
+      if (timeoutId) clearTimeout(timeoutId);
+    };
+  }, [isBreathingActive, resilienceBreathPhases, addTraitPoints]);
+
+  const safeTwister = tongueTwisters[twisterIdx % tongueTwisters.length] || FALLBACK_TWISTER;
+
+  const handleSelectCaseOption = (
+    q: LifeCaseItem,
+    optIdx: number,
+    trait: 'wisdom' | 'selfRegulation' | 'resilience'
+  ) => {
     const prev = answers[q.id];
     setAnswers((p) => ({ ...p, [q.id]: optIdx }));
     if (prev !== q.correctIdx && optIdx === q.correctIdx) {
       addTraitPoints(trait, 4);
-      notify(`✅ Правильно! +4 до риси характеру`, 'success');
+      notify('✅ Правильно! +4 до риси характеру', 'success');
     }
   };
 
-  const renderCaseList = (list: CaseQuestion[], trait: 'wisdom' | 'selfRegulation') => (
+  const renderCaseList = (list: LifeCaseItem[], trait: 'wisdom' | 'selfRegulation') => (
     <div className="space-y-3">
       {list.map((q) => {
         const chosen = answers[q.id];
@@ -267,30 +313,60 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
       fullScreen={true}
     >
       <div className="space-y-4 max-w-[1320px] mx-auto w-full">
-        {/* Tabs */}
+        {recommendedDomains.length > 0 && activeSubjectLabel && (
+          <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--hl-border)] bg-[var(--hl-bg)] text-[var(--hl-text)] text-xs flex flex-wrap items-center justify-between gap-2">
+            <span className="font-bold">
+              🎯 Актуально до ваших занять ({activeSubjectLabel}):
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {recommendedDomains.map((dom) => {
+                const tabMeta = TAB_LIST.find((t) => t.id === dom);
+                if (!tabMeta) return null;
+                return (
+                  <button
+                    key={dom}
+                    type="button"
+                    onClick={() => setActiveTab(dom)}
+                    className={`px-2 py-0.5 rounded-[var(--radius-sm)] border text-[11px] font-extrabold cursor-pointer ${
+                      activeTab === dom
+                        ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-text)]'
+                        : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)]'
+                    }`}
+                  >
+                    {tabMeta.icon} {tabMeta.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-wrap gap-1.5 border-b border-[var(--border)] pb-3">
-          {TAB_LIST.map((tab) => (
-            <Button
-              key={tab.id}
-              type="button"
-              size="sm"
-              variant={activeTab === tab.id ? 'primary' : 'outline'}
-              onClick={() => setActiveTab(tab.id)}
-              className="text-xs font-bold"
-            >
-              <span>{tab.icon}</span>
-              <span>{tab.label}</span>
-            </Button>
-          ))}
+          {TAB_LIST.map((tab) => {
+            const isRec = recommendedDomains.includes(tab.id);
+            return (
+              <Button
+                key={tab.id}
+                type="button"
+                size="sm"
+                variant={activeTab === tab.id ? 'primary' : 'outline'}
+                onClick={() => setActiveTab(tab.id)}
+                className="text-xs font-bold"
+              >
+                <span>{tab.icon}</span>
+                <span>{tab.label}</span>
+                {isRec && <span className="text-[10px] opacity-80">★</span>}
+              </Button>
+            );
+          })}
         </div>
 
-        {/* Tab Bodies */}
         {activeTab === 'law' && (
           <div className="space-y-3">
             <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold">
-              ⚖️ Автономний картридж правової грамотності: ситуаційні кейси про дієздатність, права в школі та цифрову безпеку.
+              ⚖️ Автономний картридж правової грамотності: ситуаційні кейси про дієздатність, авторське право та цифрову безпеку.
             </div>
-            {renderCaseList(LAW_CASES, 'wisdom')}
+            {renderCaseList(lawCases, 'wisdom')}
           </div>
         )}
 
@@ -299,37 +375,40 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
             <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold">
               🩺 Картридж здоров’я (валеологія): постава, правило зору 20–20–20 та протоколи першої допомоги.
             </div>
-            {renderCaseList(VALEOLOGY_CASES, 'selfRegulation')}
+            {renderCaseList(valeologyCases, 'selfRegulation')}
           </div>
         )}
 
         {activeTab === 'ecology' && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             <EcoBalanceSimEngine
               config={{
-                minStability: 80,
-                instruction: '🌿 Практика екологічного сліду: виведіть біом на стабільність ≥ 80% без виснаження води.',
+                minStability: ecologyConfig.minStability,
+                instruction: ecologyConfig.instruction,
               }}
               onSubmitAnswer={() => {
                 addTraitPoints('wisdom', 5);
                 notify('🌿 Екобаланс досягнуто! +5 до мудрості.', 'success');
               }}
             />
+            {ecologyCases.length > 0 && renderCaseList(ecologyCases, 'wisdom')}
           </div>
         )}
 
         {activeTab === 'diction' && (
           <div className="space-y-4">
-            <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-3">
+            <div className="p-3.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-extrabold text-[var(--primary-dark)]">
                   🎙️ Тренажер артикуляції під візуальний метроном
                 </span>
-                <span className="font-mono text-xs font-black">{dictionBpm} уд/хв</span>
+                <span className="font-mono text-xs font-black">
+                  {dictionBpm} уд/хв{safeTwister.focusSounds ? ` · звуки ${safeTwister.focusSounds}` : ''}
+                </span>
               </div>
 
               <div className="p-3 rounded-[var(--radius-sm)] border border-[var(--hl-border)] bg-[var(--hl-bg)] text-[var(--hl-text)] text-sm font-black text-center">
-                «{TONGUE_TWISTERS[twisterIdx]}»
+                «{safeTwister.text}»
               </div>
 
               <div className="flex items-center justify-center gap-2">
@@ -357,7 +436,7 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
                   className="settings-range max-w-[200px]"
                   aria-label="Темп метронома"
                 />
-                <div className="flex gap-1.5">
+                <div className="flex flex-wrap gap-1.5">
                   <Button
                     type="button"
                     size="sm"
@@ -370,23 +449,65 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={() => setTwisterIdx((i) => (i + 1) % TONGUE_TWISTERS.length)}
+                    onClick={() => {
+                      const nextIdx = (twisterIdx + 1) % tongueTwisters.length;
+                      setTwisterIdx(nextIdx);
+                      const nextBpm = tongueTwisters[nextIdx]?.recommendedBpm;
+                      if (nextBpm) setDictionBpm(nextBpm);
+                    }}
                   >
-                    ↻ Інша скоромовка
+                    ↻ Інша скоромовка ({(twisterIdx % tongueTwisters.length) + 1}/{tongueTwisters.length})
                   </Button>
                 </div>
               </div>
             </div>
 
-            <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-2">
-              <div className="text-xs font-extrabold text-[var(--primary-dark)]">
-                Конструктор короткої промови (15 секунд):
+            {voiceScenarios.length > 0 && (
+              <div className="p-3.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-[var(--primary-dark)]">
+                    🎶 Постановка голосу граючись та розвиток мовлення ({voiceScenarios.length} вправ)
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {voiceScenarios.map((sc) => (
+                    <div
+                      key={sc.id}
+                      className="p-3 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] flex flex-col justify-between gap-2"
+                    >
+                      <div className="space-y-1">
+                        <div className="text-xs font-extrabold text-[var(--text)]">{sc.title}</div>
+                        <p className="text-[11px] text-[var(--text-muted)] leading-snug">{sc.subtitle}</p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setActiveVoiceScenario(sc)}
+                      >
+                        ▶ Виконати ({sc.durationSec} с)
+                      </Button>
+                    </div>
+                  ))}
+                </div>
               </div>
+            )}
+
+            <div className="p-3.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-2">
+              <div className="text-xs font-extrabold text-[var(--primary-dark)]">
+                {speechPrompts[0]?.title || 'Конструктор короткої промови (15 секунд):'}
+              </div>
+              {speechPrompts[0]?.prompt && (
+                <p className="text-[11px] text-[var(--text-muted)]">{speechPrompts[0].prompt}</p>
+              )}
               <textarea
                 rows={2}
                 value={speechThesis}
                 onChange={(e) => setSpeechThesis(e.target.value)}
-                placeholder="Теза (1 речення) → Конкретний приклад → Заклик до дії..."
+                placeholder={
+                  speechPrompts[0]?.placeholder ||
+                  'Теза (1 речення) → Конкретний приклад → Заклик до дії...'
+                }
                 className="w-full p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-medium"
               />
             </div>
@@ -395,16 +516,19 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
 
         {activeTab === 'resilience' && (
           <div className="space-y-4">
-            {/* Somatic Recovery Panel */}
             <div className="p-3.5 rounded-[var(--radius-md)] border border-[var(--hl-border)] bg-[var(--hl-bg)] text-[var(--hl-text)] flex flex-col sm:flex-row items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="text-xs font-extrabold uppercase">
-                  🌬️ Соматичне відновлення перед викликом (пауза 4–4–4)
+                  {resilienceBreathScenario?.title || '🌬️ Соматичне відновлення перед викликом'}
                 </div>
                 <p className="text-xs font-medium">
                   Складна задача — це тренування «бажаного зусилля». Поточна фаза:{' '}
-                  <strong>{isBreathingActive ? breathPhase : 'Готовий до фокусування'}</strong> (циклів:{' '}
-                  {breathCompletedCount}).
+                  <strong>
+                    {isBreathingActive
+                      ? resilienceBreathPhases[breathStepIdx]?.label || 'Дихання'
+                      : 'Готовий до фокусування'}
+                  </strong>{' '}
+                  (циклів: {breathCompletedCount}).
                 </p>
               </div>
               <Button
@@ -417,9 +541,8 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
               </Button>
             </div>
 
-            {/* Desirable Difficulty Arena Challenges */}
             <div className="space-y-3">
-              {ARENA_CHALLENGES.map((ch) => {
+              {resilienceCases.map((ch) => {
                 const chosen = answers[ch.id];
                 const isRight = chosen === ch.correctIdx;
                 return (
@@ -427,13 +550,13 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
                     key={ch.id}
                     className="p-3.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-2.5"
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-extrabold text-[var(--primary-dark)]">{ch.title}</span>
-                      <span className="text-[10px] font-mono font-black px-2 py-0.5 rounded bg-[var(--surface-alt)] border border-[var(--border)]">
+                      <span className="text-[11px] font-mono font-bold text-[var(--text-muted)]">
                         {ch.difficultyTier === 'resilience_arena' ? 'Рівень: Арена' : 'Рівень: Адаптивний'}
                       </span>
                     </div>
-                    <p className="text-xs font-semibold text-[var(--text)] leading-relaxed">{ch.task}</p>
+                    <p className="text-xs font-semibold text-[var(--text)] leading-relaxed">{ch.prompt}</p>
                     <div className="grid sm:grid-cols-3 gap-2">
                       {ch.options.map((opt, idx) => (
                         <button
@@ -475,7 +598,7 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
                             : 'bg-[var(--hl-bg)] border-[var(--hl-border)] text-[var(--hl-text)]'
                         }`}
                       >
-                        {ch.clue}
+                        {ch.explanation}
                       </div>
                     )}
                   </div>
@@ -485,6 +608,24 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
           </div>
         )}
       </div>
+
+      {activeVoiceScenario && (
+        <SomaticPauseModal
+          isOpen={true}
+          scenario={activeVoiceScenario}
+          onComplete={() => {
+            DevelopmentalContentService.recordRecentScenarioId(activeVoiceScenario.id);
+            const rewardXp = activeVoiceScenario.reward?.resilienceXp ?? 15;
+            const trait = activeVoiceScenario.reward?.trait ?? 'selfRegulation';
+            const pts = activeVoiceScenario.reward?.traitPoints ?? 10;
+            addResilienceXp(rewardXp);
+            addTraitPoints(trait, pts);
+            notify(`🎙️ Вправу «${activeVoiceScenario.title}» завершено! +${pts} балів`, 'success');
+            setActiveVoiceScenario(null);
+          }}
+          onClose={() => setActiveVoiceScenario(null)}
+        />
+      )}
     </Modal>
   );
 };

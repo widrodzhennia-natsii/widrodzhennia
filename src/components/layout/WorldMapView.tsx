@@ -4,6 +4,7 @@ import { Button } from '../ui/Button';
 import { ContentLoaderService } from '../../services/contentLoaderService';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { WorldMapNode } from '../../curriculum/types';
+import { ChapterMasteryRecommendation } from '../../core/pedagogy/chapterMasterySummary';
 
 interface WorldMapViewProps {
   selectedGradeId?: string;
@@ -11,6 +12,7 @@ interface WorldMapViewProps {
   currentChapterIndex: number;
   startedQuestIds: string[];
   completedQuestIds: string[];
+  chapterRecommendations?: Record<string, ChapterMasteryRecommendation>;
   onBackToBookshelf: () => void;
   onSelectChapter: (index: number) => void;
   onOpenYamlImporter: () => void;
@@ -46,6 +48,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   currentChapterIndex,
   startedQuestIds,
   completedQuestIds,
+  chapterRecommendations,
   onSelectChapter,
   onOpenYamlImporter,
 }) => {
@@ -351,6 +354,32 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                   >
                     {node.title}
                   </span>
+
+                  {chapterRecommendations?.[chapterId] === 'review' && (
+                    <span
+                      className="mt-0.5 text-[10px] font-extrabold px-1.5 py-0.5 rounded-[var(--radius-sm)] border whitespace-nowrap"
+                      style={{
+                        color: 'var(--color-warning-text)',
+                        backgroundColor: 'var(--color-warning-bg)',
+                        borderColor: 'var(--color-warning-border)',
+                      }}
+                    >
+                      🎯 Варто повторити
+                    </span>
+                  )}
+
+                  {chapterRecommendations?.[chapterId] === 'confident' && (
+                    <span
+                      className="mt-0.5 text-[10px] font-extrabold px-1.5 py-0.5 rounded-[var(--radius-sm)] border whitespace-nowrap"
+                      style={{
+                        color: 'var(--color-success-text)',
+                        backgroundColor: 'var(--color-success-bg)',
+                        borderColor: 'var(--color-success-border)',
+                      }}
+                    >
+                      ⚡ Можна прискорити
+                    </span>
+                  )}
                 </div>
               );
             })}

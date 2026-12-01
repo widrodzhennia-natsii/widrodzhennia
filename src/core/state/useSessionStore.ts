@@ -17,6 +17,7 @@ const loadBoolPref = (key: string, fallback: boolean): boolean => {
 interface SessionState {
   // Navigation State
   activeView: ActiveView;
+  simulatorLabReturnView: ActiveView;
   selectedGradeId: string;
   selectedSubjectId: string;
   subjectViewMode: SubjectViewMode;
@@ -26,11 +27,17 @@ interface SessionState {
   isGlossaryOpen: boolean;
   glossaryInitialQuery: string;
   glossarySubjectId: string;
+  glossaryInitialTab: 'dictionary' | 'srs' | 'oer_import';
   isRewardGameOpen: boolean;
   rewardGameSourceKey: string;
   isCartridgesOpen: boolean;
   cartridgesInitialTab: 'law' | 'valeology' | 'ecology' | 'diction' | 'resilience';
   isCoopOpen: boolean;
+  isPortfolioOpen: boolean;
+  portfolioInitialTab: 'pbl' | 'portfolio';
+  isDiaryOpen: boolean;
+  diaryInitialTab: 'schedule' | 'diary';
+  isAudiobookOpen: boolean;
 
   // User UI Preferences
   showLeftPanel: boolean;
@@ -52,13 +59,18 @@ interface SessionState {
 
   // Navigation Setters
   setActiveView: (view: ActiveView) => void;
+  openSimulatorLab: (fromView?: ActiveView) => void;
   setSelectedGradeId: (gradeId: string) => void;
   setSelectedSubjectId: (subjectId: string) => void;
   setSubjectViewMode: (mode: SubjectViewMode) => void;
   setMapExpanded: (isExpanded: boolean) => void;
   setProfileOpen: (isOpen: boolean) => void;
   setYamlImporterOpen: (isOpen: boolean) => void;
-  openGlossary: (query?: string, subjectId?: string) => void;
+  openGlossary: (
+    query?: string,
+    subjectId?: string,
+    initialTab?: 'dictionary' | 'srs' | 'oer_import'
+  ) => void;
   closeGlossary: () => void;
   openRewardGame: (sourceKey?: string) => void;
   closeRewardGame: () => void;
@@ -66,6 +78,12 @@ interface SessionState {
   closeCartridges: () => void;
   openCoop: () => void;
   closeCoop: () => void;
+  openPortfolio: (tab?: 'pbl' | 'portfolio') => void;
+  closePortfolio: () => void;
+  openDiary: (tab?: 'schedule' | 'diary') => void;
+  closeDiary: () => void;
+  openAudiobook: () => void;
+  closeAudiobook: () => void;
   setShowLeftPanel: (visible: boolean) => void;
   setDeleteModeEnabled: (enabled: boolean) => void;
   setActiveTextLens: (lens: TextLensMode) => void;
@@ -92,6 +110,7 @@ const recoveredFlash = CrashGuard.recoverFlashBuffer();
 export const useSessionStore = create<SessionState>((set) => ({
   // Initial Navigation State
   activeView: 'doors',
+  simulatorLabReturnView: 'doors',
   selectedGradeId: 'grade_5',
   selectedSubjectId: '',
   subjectViewMode: 'map',
@@ -101,11 +120,17 @@ export const useSessionStore = create<SessionState>((set) => ({
   isGlossaryOpen: false,
   glossaryInitialQuery: '',
   glossarySubjectId: '',
+  glossaryInitialTab: 'dictionary',
   isRewardGameOpen: false,
   rewardGameSourceKey: '',
   isCartridgesOpen: false,
   cartridgesInitialTab: 'resilience',
   isCoopOpen: false,
+  isPortfolioOpen: false,
+  portfolioInitialTab: 'pbl',
+  isDiaryOpen: false,
+  diaryInitialTab: 'schedule',
+  isAudiobookOpen: false,
 
   // User Preferences
   showLeftPanel: loadBoolPref(LEFT_PANEL_PREF_KEY, false),
@@ -127,17 +152,24 @@ export const useSessionStore = create<SessionState>((set) => ({
 
   // Navigation Actions
   setActiveView: (view: ActiveView) => set({ activeView: view }),
+  openSimulatorLab: (fromView) =>
+    set((state) => ({
+      simulatorLabReturnView:
+        fromView || (state.activeView === 'simulator_lab' ? state.simulatorLabReturnView : state.activeView),
+      activeView: 'simulator_lab',
+    })),
   setSelectedGradeId: (gradeId: string) => set({ selectedGradeId: gradeId }),
   setSelectedSubjectId: (subjectId: string) => set({ selectedSubjectId: subjectId }),
   setSubjectViewMode: (mode: SubjectViewMode) => set({ subjectViewMode: mode }),
   setMapExpanded: (isExpanded: boolean) => set({ isMapExpanded: isExpanded }),
   setProfileOpen: (isOpen: boolean) => set({ isProfileOpen: isOpen }),
   setYamlImporterOpen: (isOpen: boolean) => set({ isYamlImporterOpen: isOpen }),
-  openGlossary: (query = '', subjectId = '') =>
+  openGlossary: (query = '', subjectId = '', initialTab = 'dictionary') =>
     set((state) => ({
       isGlossaryOpen: true,
       glossaryInitialQuery: query,
       glossarySubjectId: subjectId || state.selectedSubjectId || '',
+      glossaryInitialTab: initialTab,
     })),
   closeGlossary: () => set({ isGlossaryOpen: false }),
   openRewardGame: (sourceKey = '') =>
@@ -148,6 +180,12 @@ export const useSessionStore = create<SessionState>((set) => ({
   closeCartridges: () => set({ isCartridgesOpen: false }),
   openCoop: () => set({ isCoopOpen: true }),
   closeCoop: () => set({ isCoopOpen: false }),
+  openPortfolio: (tab = 'pbl') => set({ isPortfolioOpen: true, portfolioInitialTab: tab }),
+  closePortfolio: () => set({ isPortfolioOpen: false }),
+  openDiary: (tab = 'schedule') => set({ isDiaryOpen: true, diaryInitialTab: tab }),
+  closeDiary: () => set({ isDiaryOpen: false }),
+  openAudiobook: () => set({ isAudiobookOpen: true }),
+  closeAudiobook: () => set({ isAudiobookOpen: false }),
   setActiveTextLens: (lens: TextLensMode) => set({ activeTextLens: lens }),
 
   setShowLeftPanel: (visible: boolean) => {

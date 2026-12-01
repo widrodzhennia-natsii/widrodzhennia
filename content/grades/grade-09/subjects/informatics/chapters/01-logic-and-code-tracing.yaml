@@ -1,0 +1,38 @@
+id: "01-logic-and-code-tracing"
+title: "Булева логіка, трасування циклів і квадратичні залежності"
+subjectId: "informatics"
+gradeId: "grade-09"
+description: "Комбінування логічних вентилів (XOR, NAND), трасування змінних циклу та дослідження параметрів графіка."
+speaker: "Кіберінженер Богдан"
+speakerAvatar: "💻"
+islandStageName: "Сектор логіки"
+estimatedMinutes: 15
+gradeBand: "7-9"
+teacherHook: "Де у процесорі комп’ютера трапляються мільйони вентилів AND, OR, XOR і навіщо розробникам покрокове трасування?"
+familyMission: "Сформулюйте вдома логічну умову із «І», «АБО» та «НЕ» для керування розумною лампою."
+
+blocks:
+  - id: "g9i1-01-theory"
+    type: "block_theory_rule"
+    title: "Вентиль XOR та квадратичний графік"
+    conceptId: "g9_boolean_xor"
+    conceptLabel: "Булеві операції і трасування"
+    ruleSummary: |
+      Вентиль **XOR** (виключне АБО) видає `1` тоді й лише тоді, коли вхідні сигнали `A` і `B` **різні** (`1` та `0` або `0` та `1`).
+      {{express_graph:a=0.5;k=1;b=-2}}
+    stepByStepBreakdown:
+      - "Перевірте таблицю істинності для кожного входу."
+      - "У режимі трасувальника пройдіть цикл крок за кроком."
+
+  - id: "g9i1-02-gates-tracer"
+    type: "block_interactive_sandbox"
+    engineId: "logic-gates-tracer"
+    conceptId: "g9_boolean_xor"
+    conceptLabel: "Трасування циклу й вентилі"
+    difficultyTier: "core"
+    theoryRefId: "g9i1-01-theory"
+    instruction: "Перемкніться на трасувальник коду та пройдіть усі ітерації циклу, або зберіть вентиль із виходом 1."
+    engineConfig:
+      mode: "tracer"
+      targetGateOutput: 1
+      instruction: "Пройдіть кроки циклу кнопкою «Крок вперед» та обчисліть фінальне значення sum."

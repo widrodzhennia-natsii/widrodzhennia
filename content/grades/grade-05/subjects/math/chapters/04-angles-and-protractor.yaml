@@ -1,0 +1,112 @@
+id: "04-angles-and-protractor"
+title: "Кути, види кутів та вимірювання транспортиром"
+subjectId: "math"
+gradeId: "grade-05"
+description: "Класифікація гострих, прямих, тупих і розгорнутих кутів та точна побудова градусної міри на транспортирі."
+speaker: "Майстер Орест"
+speakerAvatar: "📐"
+islandStageName: "Обсерваторія кутів"
+estimatedMinutes: 15
+gradeBand: "5-6"
+teacherHook: "Як навігатори та архітектори точно визначають поворот, не маючи лінійки з метрами?"
+familyMission: "Знайдіть удома предмети, що утворюють гострий, прямий і тупий кути (книга, ножиці, стрілки годинника)."
+
+blocks:
+  - id: "m4-01-fact"
+    type: "block_anchor_fact"
+    headline: "Градус як міра повороту"
+    locationLabel: "Обсерваторія кутів"
+    contentSummary: |
+      Повний оберт навколо точки становить **360°**, половина оберту (розгорнутий кут) — **180°**, а чверть оберту (прямий кут) — **90°**.
+
+      Дослідіть зміну виду кута прямо на схемі:
+      {{angle:deg=45}}
+    formulaText: "0° < гострий < 90°  |  прямий = 90°  |  90° < тупий < 180°  |  розгорнутий = 180°"
+
+  - id: "m4-02-theory"
+    type: "block_theory_rule"
+    title: "Як користуватися шкалою транспортира"
+    conceptId: "math_angle_classification_measure"
+    conceptLabel: "Вимірювання та види кутів"
+    ruleSummary: |
+      [[thesis:Суміщайте центр транспортира з вершиною кута, а одну зі сторін спрямовуйте точно на нульову позначку (0°).]]
+
+      Якщо кут менший за 90° — це **гострий кут**, рівний 90° — **прямий**, більший за 90°, але менший за 180° — **тупий**.
+      {{clock_face:hour=3;minute=0}}
+    formulaText: "∠AOB + ∠BOC = 180° (суміжні кути)"
+    stepByStepBreakdown:
+      - "Поєднайте центр основи транспортира з вершиною кута."
+      - "Перевірте, від якого нуля (внутрішньої чи зовнішньої шкали) починається перша сторона кута."
+      - "Зчитайте градусну міру по тій самій шкалі на другій стороні кута."
+
+  - id: "m4-03-protractor"
+    type: "block_interactive_sandbox"
+    engineId: "protractor-angle"
+    conceptId: "math_angle_protractor_build"
+    conceptLabel: "Побудова кутів транспортиром"
+    difficultyTier: "core"
+    theoryRefId: "m4-02-theory"
+    vars:
+      degVal: "randInt(5, 28) * 5"
+    difficultyProfiles:
+      scaffold:
+        degVal: "randInt(3, 12) * 10"
+      core:
+        degVal: "randInt(5, 28) * 5"
+      extension:
+        degVal: "randInt(11, 33) * 5"
+    instruction: "Поверніть промінь на інтерактивному транспортирі так, щоб утворити кут ∠AOB = {{degVal}}° (допуск ±3°)."
+    engineConfig:
+      targetAngle: "{{degVal}}"
+      toleranceDegrees: 3
+
+  - id: "m4-04-quiz"
+    type: "block_recognition_quiz"
+    conceptId: "math_angle_classification_measure"
+    conceptLabel: "Класифікація кутів"
+    difficultyTier: "core"
+    theoryRefId: "m4-02-theory"
+    regenerateOnRetry: true
+    question: "Яким є кут, градусна міра якого дорівнює 128°?"
+    diagnosticTraps:
+      - optionIndex: 0
+        misconceptionTag: "confused_acute_obtuse"
+        misconceptionTitle: "Переплутано гострий і тупий кут"
+        diagnosticFeedback: "Гострий кут завжди менший за 90°, а 128° більше за прямий кут 90°."
+    options:
+      - text: "Гострий кут"
+        isCorrect: false
+        feedbackFail: "Гострі кути мають градусну міру від 1° до 89°."
+      - text: "Прямий кут"
+        isCorrect: false
+        feedbackFail: "Прямий кут дорівнює рівно 90°."
+      - text: "Тупий кут"
+        isCorrect: true
+        feedbackSuccess: "Правильно! Оскільки 90° < 128° < 180°, це тупий кут."
+      - text: "Розгорнутий кут"
+        isCorrect: false
+        feedbackFail: "Розгорнутий кут дорівнює рівно 180° (утворює пряму лінію)."
+    explanation: "Кути від 91° до 179° називаються тупими."
+
+  - id: "m4-05-notebook"
+    type: "block_notebook_task"
+    title: "Обчислення невідомої частини розгорнутого кута"
+    conceptId: "math_supplementary_angles"
+    conceptLabel: "Сума кутів на розгорнутому куті"
+    difficultyTier: "core"
+    theoryRefId: "m4-02-theory"
+    regenerateOnRetry: true
+    vars:
+      partAngle: "randInt(25, 75)"
+      restAngle: "180 - partAngle"
+    notebookPrompt: |
+      Розгорнутий кут **180°** поділили променем на два кути. Один із них дорівнює **{{partAngle}}°**.
+
+      Знайдіть градусну міру другого кута:
+    unit: "°"
+    correctAnswer: "{{restAngle}}"
+    hint: "Відніміть {{partAngle}}° від розгорнутого кута 180°."
+    diagnosticTraps:
+      - misconceptionTag: "used_90_instead_180"
+        misconceptionTitle: "Взяли 90° замість 180°"
+        diagnosticFeedback: "Розгорнутий кут дорівнює 180°, а не 90° (90° — це прямий кут)."

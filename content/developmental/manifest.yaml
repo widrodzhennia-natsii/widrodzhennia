@@ -1,0 +1,20 @@
+packType: "developmental"
+title: "Позапредметний розвивальний контур"
+description: "Соматичні паузи, ігрова постановка голосу, розвиток мовлення, когнітивні розминки та життєві картриджі (ізольовано від шкільних предметів)."
+version: "1.0.0"
+categories:
+  - id: "somatic_pause"
+    title: "Фізіологічне розвантаження і дихання"
+    defaultDurationSec: 25
+  - id: "eye_rest"
+    title: "Зорова гімнастика та фокусування 20-20-20"
+    defaultDurationSec: 20
+  - id: "voice_and_speech"
+    title: "Постановка голосу граючись і розвиток мовлення"
+    defaultDurationSec: 30
+  - id: "brain_break"
+    title: "Спокійні когнітивні перемикання"
+    defaultDurationSec: 20
+  - id: "life_case"
+    title: "Життєві картриджі (право, валеологія, екологія, стійкість)"
+    defaultDurationSec: 45

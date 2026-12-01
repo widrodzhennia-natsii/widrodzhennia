@@ -1,0 +1,38 @@
+id: "01-mendelian-genetics-punnett"
+title: "Моногібридне схрещування та решітка Пеннета"
+subjectId: "biology"
+gradeId: "grade-10"
+description: "Домінантні й рецесивні алелі, гомозиготи та гетерозиготи, прогнозування розщеплення фенотипу за решіткою Пеннета."
+speaker: "Біологиня Дзвінка"
+speakerAvatar: "🧬"
+islandStageName: "Генетична лабораторія"
+estimatedMinutes: 15
+gradeBand: "10-12"
+teacherHook: "Як у двох батьків із домінантною ознакою може народитися нащадок із рецесивною ознакою у 25% випадків?"
+familyMission: "Побудуйте на аркуші решітку Пеннета 2×2 для схрещування Aa × aa та визначте ймовірність рецесивної ознаки."
+
+blocks:
+  - id: "g10b1-01-theory"
+    type: "block_theory_rule"
+    title: "Перший і другий закони Менделя"
+    conceptId: "g10_punnett_genetics"
+    conceptLabel: "Закони Менделя та решітка Пеннета"
+    ruleSummary: |
+      - При схрещуванні двох гетерозигот ($Aa \times Aa$) розщеплення за генотипом становить `1 AA : 2 Aa : 1 aa`, а за фенотипом — **`75%` домінантної ознаки (`A_`) та `25%` рецесивної (`aa`)**.
+      - При аналізуючому схрещуванні $Aa \times aa$ отримуємо **`50%` на `50%`**.
+    formulaText: "Aa × Aa → 25% AA : 50% Aa : 25% aa  (75% A_)"
+    stepByStepBreakdown:
+      - "Запишіть гамети одного батька вгорі, а другого — ліворуч."
+      - "Поєднайте алелі в кожній із 4 клітинок і порахуйте частку домінантного фенотипу (AA + Aa)."
+
+  - id: "g10b1-02-punnett-lab"
+    type: "block_interactive_sandbox"
+    engineId: "punnett-genetics-lab"
+    conceptId: "g10_punnett_genetics"
+    conceptLabel: "Симулятор решітки Пеннета"
+    difficultyTier: "core"
+    theoryRefId: "g10b1-01-theory"
+    instruction: "Доберіть генотипи батьків у решітці Пеннета так, щоб отримати рівно 75% домінантного фенотипу (A_)."
+    engineConfig:
+      targetDominantPct: 75
+      instruction: "Перевірте різні комбінації AA, Aa та aa, щоб досягти розщеплення 75% домінантного фенотипу."

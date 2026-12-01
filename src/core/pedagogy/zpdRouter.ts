@@ -1,0 +1,182 @@
+import { StoryBlock } from '../contracts/campaign.contract';
+import { StoredConceptMastery } from '../storage/db';
+import { BlockAttemptStats } from '../../hooks/useAttemptTracker';
+import { deriveConceptId, normalizeSubjectKey } from './conceptMasteryEngine';
+
+export interface ZpdFastTrackOffer {
+  targetIndex: number;
+  targetTitle: string;
+  confidencePct: number;
+  reason: string;
+}
+
+export interface ZpdScaffoldSupport {
+  headline: string;
+  simplifiedTip: string;
+  steps: string[];
+  scaffoldStepIndex: number | null;
+  theoryIndex: number | null;
+}
+
+export interface ZpdEvaluation {
+  currentConceptId: string;
+  currentConceptMastery: number | null;
+  recommendedDifficultyTier: 'scaffold' | 'core' | 'extension';
+  fastTrackOffer: ZpdFastTrackOffer | null;
+  scaffoldSupport: ZpdScaffoldSupport | null;
+}
+
+export function evaluateZpdState(params: {
+  steps: StoryBlock[];
+  safeIndex: number;
+  questId: string;
+  subjectId: string;
+  conceptMastery: Record<string, StoredConceptMastery>;
+  byBlock: Record<string, BlockAttemptStats>;
+  completedBlockIds: string[];
+  nearestTheoryIndex: number | null;
+  cleanFirstTryStreakInLesson: number;
+}): ZpdEvaluation {
+  const {
+    steps,
+    safeIndex,
+    questId,
+    subjectId,
+    conceptMastery,
+    byBlock,
+    completedBlockIds,
+    nearestTheoryIndex,
+    cleanFirstTryStreakInLesson,
+  } = params;
+
+  const currentStep = steps[safeIndex];
+  const blockId = currentStep?.id || `step_${safeIndex}`;
+  const currentConceptId = deriveConceptId(currentStep || {}, questId, subjectId);
+  const directConcept = conceptMastery[currentConceptId];
+  const normSubj = normalizeSubjectKey(subjectId);
+
+  const subjectConcepts = Object.values(conceptMastery).filter(
+    (c) => normalizeSubjectKey(c.subjectId) === normSubj
+  );
+  const subjectAvg =
+    subjectConcepts.length > 0
+      ? subjectConcepts.reduce((acc, c) => acc + c.masteryScore, 0) / subjectConcepts.length
+      : null;
+
+  const effectiveMastery = directConcept ? directConcept.masteryScore : subjectAvg;
+  const stats = byBlock[blockId];
+
+  // 1. Scaffolding check: trigger on >= 2 consecutive errors on active block
+  let scaffoldSupport: ZpdScaffoldSupport | null = null;
+  if (currentStep && stats && stats.consecutiveErrors >= 2) {
+    const s = currentStep as any;
+    const derivedSteps: string[] = [];
+
+    if (Array.isArray(s.calculationSteps) && s.calculationSteps.length > 0) {
+      s.calculationSteps.forEach((cs: any, idx: number) => {
+        if (cs?.label) derivedSteps.push(`Крок ${idx + 1}: ${cs.label}${cs.hint ? ` — ${cs.hint}` : ''}`);
+      });
+    } else if (Array.isArray(s.stepByStepBreakdown) && s.stepByStepBreakdown.length > 0) {
+      s.stepByStepBreakdown.slice(0, 3).forEach((line: string) => derivedSteps.push(line));
+    }
+
+    if (s.scaffoldTemplate) {
+      derivedSteps.push(`Шаблон запису: ${s.scaffoldTemplate}`);
+    }
+
+    if (nearestTheoryIndex !== null && steps[nearestTheoryIndex]) {
+      const theory = steps[nearestTheoryIndex] as any;
+      if (theory.formulaText) {
+        derivedSteps.push(`Опорна формула: ${theory.formulaText}`);
+      } else if (theory.ruleSummary) {
+        derivedSteps.push(`Головне правило: ${String(theory.ruleSummary).slice(0, 140)}`);
+      }
+    }
+
+    // Look for an explicit scaffold block nearby (previous or next)
+    let scaffoldStepIndex: number | null = null;
+    for (let i = 0; i < steps.length; i++) {
+      if (i !== safeIndex && steps[i].difficultyTier === 'scaffold') {
+        scaffoldStepIndex = i;
+        break;
+      }
+    }
+
+    const simplifiedTip =
+      s.hint ||
+      s.hints?.[0]?.explanation ||
+      s.copilotAdvice ||
+      'Розбий завдання на менші кроки: спершу випиши відомі величини у чернетку, потім застосуй одне правило за раз.';
+
+    scaffoldSupport = {
+      headline: 'Підвідна опора (крок за кроком)',
+      simplifiedTip: String(simplifiedTip),
+      steps: derivedSteps,
+      scaffoldStepIndex,
+      theoryIndex: nearestTheoryIndex,
+    };
+  }
+
+  // 2. Fast-Track check: when mastery >= 0.85 or strong clean streak >= 2, offer jump to extension/boss
+  let fastTrackOffer: ZpdFastTrackOffer | null = null;
+  const highMastery =
+    (directConcept && directConcept.masteryScore >= 0.85) ||
+    (subjectAvg !== null && subjectAvg >= 0.85 && cleanFirstTryStreakInLesson >= 1) ||
+    cleanFirstTryStreakInLesson >= 2;
+
+  const isAlreadyAdvanced =
+    currentStep?.difficultyTier === 'extension' ||
+    currentStep?.type === 'block_boss_challenge';
+
+  if (highMastery && !isAlreadyAdvanced && (!stats || stats.consecutiveErrors === 0)) {
+    let targetIdx = -1;
+    for (let i = safeIndex + 2; i < steps.length; i++) {
+      const st = steps[i];
+      const stId = st.id || `step_${i}`;
+      if (completedBlockIds.includes(stId)) continue;
+      if (st.difficultyTier === 'extension' || st.type === 'block_boss_challenge') {
+        targetIdx = i;
+        break;
+      }
+    }
+
+    if (targetIdx !== -1) {
+      const targetStep = steps[targetIdx] as any;
+      const pct = Math.round(
+        Math.max(85, (effectiveMastery ?? 0.88) * 100)
+      );
+      fastTrackOffer = {
+        targetIndex: targetIdx,
+        targetTitle: String(targetStep.title || targetStep.headline || 'Поглиблене завдання'),
+        confidencePct: Math.min(99, pct),
+        reason:
+          cleanFirstTryStreakInLesson >= 2
+            ? `${cleanFirstTryStreakInLesson} чисті відповіді поспіль з першої спроби`
+            : `Впевнена майстерність (${pct}%)`,
+      };
+    }
+  }
+
+  const hasPrevBlockErrors =
+    safeIndex > 0 &&
+    (() => {
+      const prevStep = steps[safeIndex - 1];
+      const prevId = prevStep?.id || `step_${safeIndex - 1}`;
+      return (byBlock[prevId]?.consecutiveErrors ?? 0) >= 2;
+    })();
+
+  const recommendedDifficultyTier: 'scaffold' | 'core' | 'extension' =
+    (stats && stats.consecutiveErrors >= 2) || hasPrevBlockErrors
+      ? 'scaffold'
+      : (directConcept && directConcept.masteryScore >= 0.85) || cleanFirstTryStreakInLesson >= 2
+      ? 'extension'
+      : 'core';
+
+  return {
+    currentConceptId,
+    currentConceptMastery: directConcept ? directConcept.masteryScore : null,
+    recommendedDifficultyTier,
+    fastTrackOffer,
+    scaffoldSupport,
+  };
+}

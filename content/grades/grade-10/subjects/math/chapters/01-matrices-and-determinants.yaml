@@ -1,0 +1,39 @@
+id: "01-matrices-and-determinants"
+title: "Матриці та визначники (детермінанти) 2×2 і 3×3"
+subjectId: "math"
+gradeId: "grade-10"
+description: "Головна та побічна діагоналі матриці, обчислення детермінанта й дослідження його знаку в інтерактивній лабораторії."
+speaker: "Аналітик Орест"
+speakerAvatar: "📐"
+islandStageName: "Академія матриць"
+estimatedMinutes: 16
+gradeBand: "10-12"
+teacherHook: "Навіщо комп’ютерній графіці 3D-ігор та методу Крамера для систем рівнянь одне число — визначник матриці?"
+familyMission: "Перевірте, що станеться з визначником матриці 2×2, якщо поміняти місцями два її рядки."
+
+blocks:
+  - id: "g10m1-01-theory"
+    type: "block_theory_rule"
+    title: "Визначник матриці другого порядку"
+    conceptId: "g10_matrix_determinant"
+    conceptLabel: "Детермінант матриці"
+    ruleSummary: |
+      [[thesis:Детермінант квадратної матриці $2 \times 2$ дорівнює різниці добутку елементів головної діагоналі та добутку елементів побічної діагоналі:]]
+      $$\det \begin{pmatrix} a & b \\ c & d \end{pmatrix} = a \cdot d - b \cdot c$$
+    formulaText: "det(A) = a·d − b·c"
+    stepByStepBreakdown:
+      - "Перемножте елементи головної діагоналі (лівий верхній × правий нижній)."
+      - "Відніміть добуток побічної діагоналі (правий верхній × лівий нижній)."
+
+  - id: "g10m1-02-matrix-lab"
+    type: "block_interactive_sandbox"
+    engineId: "matrix-determinant-lab"
+    conceptId: "g10_matrix_determinant"
+    conceptLabel: "Лабораторія матриць 2×2 та 3×3"
+    difficultyTier: "core"
+    theoryRefId: "g10m1-01-theory"
+    instruction: "Змініть елементи матриці 2×2 так, щоб отримати визначник det(A) = 12 (початково 4·3 − 1·2 = 10)."
+    engineConfig:
+      size: 2
+      targetDet: 12
+      instruction: "Відкоригуйте числа в клітинках матриці, спостерігаючи за формулою діагоналей, щоб отримати det(A) = 12."

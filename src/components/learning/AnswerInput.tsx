@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button } from '../ui/Button';
+import { MathExpressionInput } from './MathExpressionInput';
 
 interface AnswerInputProps {
   value: string;
@@ -24,21 +25,17 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
         Введіть обчислену відповідь із зошита:
       </label>
 
-      <div className="flex flex-wrap gap-2 min-w-0 max-w-full">
-        <input
-          type="number"
-          step="any"
-          required
+      <div className="flex flex-wrap items-start gap-2 min-w-0 max-w-full">
+        <MathExpressionInput
           value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="Наприклад: 14"
+          onChange={onChange}
+          placeholder="Наприклад: 14, 3/4, 0.75 або 2x+1"
           disabled={isDisabled || isCompleted}
-          className="input-field flex-1 min-w-[140px]"
-          aria-label="Числова відповідь"
+          ariaLabel="Математична або числова відповідь"
         />
 
         {!isCompleted && (
-          <Button type="submit" variant="primary" disabled={isDisabled}>
+          <Button type="submit" variant="primary" disabled={isDisabled} className="shrink-0">
             Перевірити
           </Button>
         )}

@@ -1,0 +1,105 @@
+id: "05-area-perimeter-geoboard"
+title: "Площа, периметр і моделювання фігур на геоборді"
+subjectId: "math"
+gradeId: "grade-05"
+description: "Побудова многокутників на сітці геоборда, розрізнення площі та периметра та обчислення складних фігур."
+speaker: "Майстер Орест"
+speakerAvatar: "📐"
+islandStageName: "Поле геобордів"
+estimatedMinutes: 16
+gradeBand: "5-6"
+teacherHook: "Чи можуть дві фігури мати однакову площу, але зовсім різний периметр?"
+familyMission: "Побудуйте з сірників чи на аркуші в клітинку два різні прямокутники площею по 12 клітинок і порівняйте довжину їхньої рамки."
+
+blocks:
+  - id: "m5-01-theory"
+    type: "block_theory_rule"
+    title: "Периметр (межа) і площа (внутрішня поверхня)"
+    conceptId: "math_area_vs_perimeter"
+    conceptLabel: "Розрізнення площі та периметра"
+    ruleSummary: |
+      [[thesis:Периметр P — це довжина замкнутої межі навколо фігури (в см, м), а площа S — кількість одиничних квадратів усередині фігури (в см², м²).]]
+
+      Потягніть сторони {{tangle:var=geoW;label="a";min=2;max=10;value=6;unit="см"}} та {{tangle:var=geoH;label="b";min=2;max=8;value=3;unit="см"}}, щоб побачити, як змінюються {{scope_expr:expr="2*(geoW+geoH)";label="P";unit="см"}} і {{scope_expr:expr="geoW*geoH";label="S";unit="см²"}}:
+      {{rect_geo:w=6;h=3;varW=geoW;varH=geoH;unit="см"}}
+    formulaText: "P = 2 · (a + b)   |   S = a · b"
+    stepByStepBreakdown:
+      - "Щоб знайти площу прямокутника, перемножте дві сусідні сторони."
+      - "Щоб знайти периметр, додайте всі сторони вздовж контуру."
+      - "Різні прямокутники з однаковою площею (наприклад, 3×4 і 2×6) мають різні периметри!"
+
+  - id: "m5-02-geoboard"
+    type: "block_interactive_sandbox"
+    engineId: "geoboard-area-lab"
+    conceptId: "math_area_vs_perimeter"
+    conceptLabel: "Побудова фігури заданої площі"
+    difficultyTier: "core"
+    theoryRefId: "m5-01-theory"
+    vars:
+      targetA: "randInt(2, 4) * 4"
+    difficultyProfiles:
+      scaffold:
+        targetA: "8"
+      core:
+        targetA: "12"
+      extension:
+        targetA: "16"
+    instruction: "Перетягніть або задайте вершини фігури на геоборді так, щоб її площа дорівнювала рівно {{targetA}} см²."
+    engineConfig:
+      cols: 8
+      rows: 6
+      unitLabel: "см"
+      targetArea: "{{targetA}}"
+
+  - id: "m5-03-quiz"
+    type: "block_recognition_quiz"
+    conceptId: "math_area_vs_perimeter"
+    conceptLabel: "Одиниці вимірювання та формули P і S"
+    difficultyTier: "core"
+    theoryRefId: "m5-01-theory"
+    regenerateOnRetry: true
+    vars:
+      sideA: "randInt(4, 7)"
+      sideB: "randInt(2, 5)"
+      areaRes: "sideA * sideB"
+    question: "Прямокутна грядка має довжину {{sideA}} м і ширину {{sideB}} м. Чому дорівнює її площа?"
+    options:
+      - text: "{{areaRes}} м²"
+        isCorrect: true
+        feedbackSuccess: "Правильно! S = {{sideA}} · {{sideB}} = {{areaRes}} м²."
+    distractorSpecs:
+      - formula: "2 * (sideA + sideB)"
+        misconceptionTag: "computed_perimeter_instead_of_area"
+        feedback: "Ви обчислили периметр P = 2·(a+b), а запитання про площу S = a·b."
+        theoryRefId: "m5-01-theory"
+      - formula: "sideA + sideB"
+        misconceptionTag: "added_sides_instead_of_multiply"
+        feedback: "Сума двох сторін — це напівпериметр, а для площі сторони потрібно перемножити."
+        theoryRefId: "m5-01-theory"
+      - formula: "areaRes + 2"
+        misconceptionTag: "arithmetic_slip_area"
+        feedback: "Перевірте таблицю множення: {{sideA}} · {{sideB}} = {{areaRes}}."
+        theoryRefId: "m5-01-theory"
+    explanation: "Площа прямокутника дорівнює добутку його довжини та ширини: {{sideA}} · {{sideB}} = {{areaRes}} м²."
+
+  - id: "m5-04-notebook"
+    type: "block_notebook_task"
+    title: "Периметр фігури за відомою площею"
+    conceptId: "math_square_perimeter_from_area"
+    conceptLabel: "Зв’язок площі квадрата та його периметра"
+    difficultyTier: "extension"
+    theoryRefId: "m5-01-theory"
+    regenerateOnRetry: true
+    vars:
+      sideSq: "randInt(4, 9)"
+      areaSq: "sideSq * sideSq"
+      perimSq: "sideSq * 4"
+    notebookPrompt: |
+      Квадратна плитка має площу **{{areaSq}} см²**. Знайдіть **периметр** цієї плитки в сантиметрах:
+    unit: "см"
+    correctAnswer: "{{perimSq}}"
+    hint: "Спочатку підберіть число, яке при множенні саме на себе дає {{areaSq}} (це сторона квадрата), а потім помножте сторону на 4."
+    diagnosticTraps:
+      - misconceptionTag: "divided_area_by_four"
+        misconceptionTitle: "Поділили площу на 4 замість пошуку сторони"
+        diagnosticFeedback: "Площа квадрата дорівнює a · a, а не 4 · a. Спочатку знайдіть сторону {{sideSq}} см."

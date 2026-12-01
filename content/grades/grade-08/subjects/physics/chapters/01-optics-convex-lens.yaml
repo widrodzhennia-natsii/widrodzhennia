@@ -1,0 +1,41 @@
+id: "01-optics-convex-lens"
+title: "Геометрична оптика: формула тонкої лінзи"
+subjectId: "physics"
+gradeId: "grade-08"
+description: "Побудова ходу променів у збиральній та розсіювальній лінзах, фокусна відстань і збільшення зображення."
+speaker: "Професор Архип"
+speakerAvatar: "🔬"
+islandStageName: "Оптична обсерваторія"
+estimatedMinutes: 16
+gradeBand: "7-9"
+teacherHook: "Чому об’єктив фотоапарата потрібно рухати вперед або назад, щоб сфокусуватися на близьких чи далеких предметах?"
+familyMission: "Спробуйте за допомогою лупи спроєктувати на стіну перевернуте зображення яскравого вікна й оцініть фокусну відстань."
+
+blocks:
+  - id: "g8p1-01-theory"
+    type: "block_theory_rule"
+    title: "Формула тонкої лінзи"
+    conceptId: "g8_thin_lens_formula"
+    conceptLabel: "Формула тонкої лінзи"
+    ruleSummary: |
+      [[thesis:Зв’язок між фокусною відстанню $F$, відстанню до предмета $d$ та відстанню до зображення $f$ описує формула тонкої лінзи:]]
+      $$\frac{1}{F} = \frac{1}{d} + \frac{1}{f}$$
+
+      Збиральна лінза має додатний фокус $+F$, а розсіювальна — від’ємний $-F$.
+    formulaText: "1/F = 1/d + 1/f   |   Γ = |f / d|"
+    stepByStepBreakdown:
+      - "Коли d = 2F, зображення дійсне, перевернуте і того самого розміру (f = 2F)."
+      - "Коли предмет ближчий за фокус (d < F), збиральна лінза працює як лупа й дає уявне збільшене зображення."
+
+  - id: "g8p1-02-optics-lab"
+    type: "block_interactive_sandbox"
+    engineId: "optics-lens-lab"
+    conceptId: "g8_thin_lens_formula"
+    conceptLabel: "Оптична лава з лінзами"
+    difficultyTier: "core"
+    theoryRefId: "g8p1-01-theory"
+    instruction: "Налаштуйте фокусну відстань F та відстань до предмета d так, щоб отримати зображення на відстані f ≈ 40 см."
+    engineConfig:
+      focalLengthCm: 20
+      targetImageDistCm: 40
+      instruction: "Перевірте випадок d = 2F (F = 20 см, d = 40 см → f = 40 см) та подивіться на хід головних променів."

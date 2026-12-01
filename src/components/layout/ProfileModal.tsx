@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { PersonalityRadarChart } from '../profile/PersonalityRadarChart';
+import { ProfileBackupAndDataTab } from '../profile/ProfileBackupAndDataTab';
 import { StudentProfile } from '../../core/contracts/profile.contract';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { useFeedbackStore } from '../../core/state/useFeedbackStore';
@@ -11,6 +12,10 @@ import {
   useEconomyAccountsStore,
 } from '../../features/economy/useEconomyAccountsStore';
 import { CURRENT_APP_VERSION, LAST_UPDATED_DATE } from '../../resources/versionInfo';
+import { useNotebookStore } from '../../features/notebook/useNotebookStore';
+import { useMasteryStore } from '../../core/state/useMasteryStore';
+import { WorkshopUnlockSection } from '../../features/economy/WorkshopUnlockSection';
+import { usePblPortfolioStore } from '../../features/pbl/usePblPortfolioStore';
 
 interface ProfileModalProps {
   isOpen: boolean;
@@ -28,20 +33,48 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onUpdateName,
   onImportProfile,
 }) => {
-  const [activeTab, setActiveTab] = useState<'overview' | 'accounts' | 'radar' | 'journal' | 'studio'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'accounts' | 'radar' | 'journal' | 'data' | 'studio'>('overview');
   const [isEditing, setIsEditing] = useState(false);
   const [nameInput, setNameInput] = useState(profile.studentName);
   const [transferMsg, setTransferMsg] = useState<string | null>(null);
 
-  const { setActiveView, openRewardGame } = useSessionStore();
+  const { setActiveView, openRewardGame, openPortfolio, openDiary, openSimulatorLab } =
+    useSessionStore();
   const { requestAuthorAccess } = useAuthorGateStore();
   const { notify } = useFeedbackStore();
   const { accounts, practical, transactions, transferBetweenBuckets } = useEconomyAccountsStore();
+  const createProjectFromCustomTemplate = usePblPortfolioStore(
+    (s) => s.createProjectFromCustomTemplate
+  );
+  const openNotebookTab = useNotebookStore((s) => s.openWithTab);
+  const { conceptMastery, misconceptions, hydrateMastery } = useMasteryStore();
   const importInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setNameInput(profile.studentName);
   }, [profile.studentName]);
+
+  useEffect(() => {
+    if (isOpen) {
+      void hydrateMastery();
+    }
+  }, [isOpen, hydrateMastery]);
+
+  const conceptValues = Object.values(conceptMastery);
+  const avgConceptMasteryPct =
+    conceptValues.length > 0
+      ? Math.round(
+          (conceptValues.reduce((sum, c) => sum + c.masteryScore, 0) / conceptValues.length) * 100
+        )
+      : (() => {
+          const taskScores = Object.values(profile.taskMasteryScores || {});
+          if (taskScores.length === 0) return 0;
+          return Math.round(
+            (taskScores.reduce((sum, v) => sum + v, 0) / taskScores.length) * 100
+          );
+        })();
+  const masteredConceptsCount = conceptValues.filter((c) => c.masteryScore >= 0.85).length;
+  const unresolvedMisconceptionsCount = misconceptions.filter((m) => !m.resolved).length;
 
   const handleOpenAuthorStudio = () => {
     onClose();
@@ -178,6 +211,17 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('data')}
+            className={`flex-1 py-1.5 px-2 rounded transition-all min-w-[92px] cursor-pointer ${
+              activeTab === 'data'
+                ? 'bg-[var(--accent)] text-[var(--accent-text)] shadow-xs font-extrabold'
+                : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
+            }`}
+          >
+            💾 Дані й Ритм
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('studio')}
             className={`flex-1 py-1.5 px-2 rounded transition-all min-w-[100px] cursor-pointer ${
               activeTab === 'studio'
@@ -239,20 +283,46 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <div className="p-3 bg-[var(--color-bg)] rounded-[var(--radius-sm)] border border-[var(--color-border)] text-xs space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-bold text-[var(--color-primary-dark)]">🏆 Статистика досягнень:</span>
-                <Button
-                  type="button"
-                  variant="accent"
-                  size="sm"
-                  onClick={() => {
-                    onClose();
-                    openRewardGame('profile_calm_break');
-                  }}
-                >
-                  🎮 Гра-нагорода
-                </Button>
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      onClose();
+                      openPortfolio('pbl');
+                    }}
+                  >
+                    📁 Проєкти та Портфоліо
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="accent"
+                    size="sm"
+                    onClick={() => {
+                      onClose();
+                      openRewardGame('profile_calm_break');
+                    }}
+                  >
+                    🎮 Гра-нагорода
+                  </Button>
+                </div>
               </div>
               <p className="text-[var(--color-muted)] tabular-nums">
                 Завершено тем: <strong className="text-[var(--color-text)]">{profile.completedQuestIds.length}</strong> · Виконано вправ: <strong className="text-[var(--color-text)]">{profile.completedTaskIds.length}</strong> · Досвід: <strong className="text-[var(--color-text)]">{profile.totalXp} XP</strong>
+              </p>
+              <p className="text-[var(--color-muted)] tabular-nums">
+                Середня майстерність: <strong className="text-[var(--color-primary-dark)]">{avgConceptMasteryPct}%</strong>
+                {conceptValues.length > 0 && (
+                  <>
+                    {' '}· Опановано навичок (≥85%): <strong className="text-[var(--color-text)]">{masteredConceptsCount}/{conceptValues.length}</strong>
+                  </>
+                )}
+                {unresolvedMisconceptionsCount > 0 && (
+                  <>
+                    {' '}· Увага до оман: <strong className="text-[var(--color-danger-text)]">{unresolvedMisconceptionsCount}</strong>
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -331,16 +401,43 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               </p>
             </div>
 
+            <WorkshopUnlockSection
+              onOpenSimulatorLab={() => {
+                onClose();
+                openSimulatorLab();
+              }}
+              onOpenPortfolio={() => {
+                onClose();
+                openPortfolio('portfolio');
+              }}
+              onUsePblTemplate={(item) => {
+                if (!item.pblTemplate) return;
+                createProjectFromCustomTemplate({
+                  title: item.pblTemplate.title,
+                  domain: item.pblTemplate.domain,
+                  ageMode: item.pblTemplate.ageMode,
+                  idea: item.pblTemplate.idea,
+                  planHypothesis: item.pblTemplate.planHypothesis,
+                  factsAndNotes: '',
+                  rubricChecks: item.pblTemplate.rubricChecks,
+                  summaryConclusion: '',
+                });
+                onClose();
+                openPortfolio('pbl');
+                notify(`Проєкт «${item.pblTemplate.title}» створено!`, 'success');
+              }}
+            />
+
             {transactions.length > 0 && (
               <div className="space-y-1.5 max-h-[140px] overflow-y-auto p-1">
                 <div className="text-[11px] font-extrabold text-[var(--text-muted)] uppercase">Останні операції:</div>
-                {[...transactions].reverse().slice(0, 6).map((tx) => (
+                {[...transactions].reverse().slice(0, 8).map((tx) => (
                   <div
                     key={tx.id}
                     className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[11px]"
                   >
                     <span className="truncate text-[var(--text)]">
-                      {BUCKET_LABELS[tx.bucket]} · {tx.label}
+                      {tx.kind === 'practical_spend' ? '🧰 Майстерня' : BUCKET_LABELS[tx.bucket]} · {tx.label}
                     </span>
                     <span className="font-mono font-bold tabular-nums shrink-0 text-[var(--primary-dark)]">
                       {tx.amount > 0 ? `+${tx.amount}` : tx.amount}
@@ -363,27 +460,62 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
         {/* TAB 3: JOURNAL */}
         {activeTab === 'journal' && (
-          <div className="space-y-2 max-h-[240px] overflow-y-auto p-1">
-            {profile.journal && profile.journal.length > 0 ? (
-              [...profile.journal].reverse().map((entry) => (
-                <div key={entry.id} className="p-3 bg-[var(--color-bg)] rounded border border-[var(--color-border)] text-xs space-y-1">
-                  <div className="flex justify-between items-center text-[10px] text-[var(--color-muted)] font-mono">
-                    <span>{new Date(entry.timestamp).toLocaleDateString()}</span>
-                    <span className="font-bold" style={{ color: 'var(--color-success)' }}>
-                      +{entry.traitBoosted}
-                    </span>
-                  </div>
-                  <h4 className="font-bold text-[var(--color-text)]">{entry.taskTitle}</h4>
-                  <p className="text-[var(--color-muted)] italic">{entry.reflectionText}</p>
-                </div>
-              ))
-            ) : (
-              <div className="p-4 text-center text-xs text-[var(--color-muted)] bg-[var(--color-bg)] rounded border border-[var(--color-border)]">
-                📖 Щоденник поки що порожній. Виконуйте практичні вправи та завершуйте уроки, щоб фіксувати свої досягнення.
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)]">
+              <span className="text-xs font-extrabold text-[var(--primary-dark)]">
+                📅 Сімейний розклад і детальний щоденник
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    onClose();
+                    openDiary('diary');
+                  }}
+                >
+                  📅 Повний щоденник і розклад
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    onClose();
+                    openNotebookTab('archive');
+                  }}
+                >
+                  📓 Записничок
+                </Button>
               </div>
-            )}
+            </div>
+
+            <div className="space-y-2 max-h-[240px] overflow-y-auto p-1">
+              {profile.journal && profile.journal.length > 0 ? (
+                [...profile.journal].reverse().map((entry) => (
+                  <div key={entry.id} className="p-3 bg-[var(--color-bg)] rounded border border-[var(--color-border)] text-xs space-y-1">
+                    <div className="flex justify-between items-center text-[10px] text-[var(--color-muted)] font-mono">
+                      <span>{new Date(entry.timestamp).toLocaleDateString()}</span>
+                      <span className="font-bold" style={{ color: 'var(--color-success)' }}>
+                        +{entry.traitBoosted}
+                      </span>
+                    </div>
+                    <h4 className="font-bold text-[var(--color-text)]">{entry.taskTitle}</h4>
+                    <p className="text-[var(--color-muted)] italic">{entry.reflectionText}</p>
+                  </div>
+                ))
+              ) : (
+                <div className="p-4 text-center text-xs text-[var(--color-muted)] bg-[var(--color-bg)] rounded border border-[var(--color-border)]">
+                  📖 Щоденник поки що порожній. Виконуйте практичні вправи та завершуйте уроки, щоб фіксувати свої досягнення.
+                </div>
+              )}
+            </div>
           </div>
         )}
+
+        {/* TAB 3.5: ENCRYPTED BACKUP, STORAGE QUOTA & LEARNING RHYTHM */}
+        {activeTab === 'data' && <ProfileBackupAndDataTab journal={profile.journal || []} />}
 
         {/* TAB 4: PROTECTED AUTHOR STUDIO PORTAL */}
         {activeTab === 'studio' && (

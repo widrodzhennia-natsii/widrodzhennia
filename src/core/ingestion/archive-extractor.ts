@@ -3,6 +3,8 @@ import { CampaignManifest, CampaignManifestSchema } from '../contracts/campaign.
 import { StoryBlockZod } from '../contracts/blocks.schema';
 import { Blueprint } from '../contracts/blueprint.schema';
 import { YamlCurriculumParser, YamlBlueprintParser, ParsedCharacterYaml } from '../../services/yamlCurriculumParser';
+import { YamlDevelopmentalParser } from '../../services/yaml/yamlDevelopmentalParser';
+import { DevelopmentalContentService } from '../../services/developmentalContentService';
 import { TextShorthandParser } from './text-shorthand-parser';
 import { db } from '../storage/db';
 
@@ -23,12 +25,18 @@ export interface ExtractedLessonItem {
   title: string;
   description?: string;
   islandStageName?: string;
-  fileType: 'lesson' | 'world_map' | 'manifest' | 'avatar' | 'voice_config' | 'blueprint' | 'media';
+  fileType: 'lesson' | 'world_map' | 'manifest' | 'avatar' | 'voice_config' | 'blueprint' | 'media' | 'developmental_pack';
   pipeline: StoryBlockZod[];
   mapData?: any;
   blueprintData?: Blueprint;
   characterData?: ParsedCharacterYaml | ParsedCharacterYaml[];
   manifestData?: Record<string, any>;
+  developmentalMeta?: {
+    packId: string;
+    packTitle: string;
+    packType: 'developmental' | 'life_cartridge';
+    itemCount: number;
+  };
   mediaBlob?: Blob;
   mediaMimeType?: string;
   textContent?: string;
@@ -88,6 +96,39 @@ export class ArchiveExtractor {
           /(?:^|\n)\s*(?:blocks|pipeline|steps|stages|scenes|tasks|sections|slides|episodes|activities|items|elements)\s*:/i.test(textContent) ||
           /(?:^|\n)\s*(?:lesson|chapter|scenario|quest|module|unit|course)\s*:/i.test(textContent) ||
           /(?:^|\n)\s*-\s+(?:type|id|theory|fact|rule|dialogue|quiz|task|question)\s*:/i.test(textContent);
+
+        // 0. Detect Developmental / Life-Cartridge Pack (isolated from school subjects)
+        const isDevContourPath =
+          lowerPath.includes('developmental/') || lowerPath.includes('life-cartridges/');
+        if (
+          DevelopmentalContentService.isDevelopmentalPackYaml(textContent, fileNameOnly) ||
+          (isDevContourPath && !hasLessonStructure)
+        ) {
+          try {
+            const parsedDev = YamlDevelopmentalParser.parseCustomPack(textContent, fileNameOnly);
+            lessons.push({
+              fileName: fileNameOnly,
+              relativePath,
+              id: parsedDev.packId,
+              title: parsedDev.packTitle,
+              description: `Розвивальний пакет (${parsedDev.itemCount} вправ/кейсів, поза шкільними предметами).`,
+              fileType: 'developmental_pack',
+              pipeline: [],
+              developmentalMeta: {
+                packId: parsedDev.packId,
+                packTitle: parsedDev.packTitle,
+                packType: parsedDev.packType,
+                itemCount: parsedDev.itemCount,
+              },
+              textContent,
+            });
+            continue;
+          } catch {
+            if (isDevContourPath && (lowerName === 'manifest.yaml' || lowerName === 'manifest.yml')) {
+              continue;
+            }
+          }
+        }
 
         // 1. Detect World Map File (only when NOT a lesson scenario with embedded mapTopology)
         if (

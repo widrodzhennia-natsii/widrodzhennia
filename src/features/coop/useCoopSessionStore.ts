@@ -4,7 +4,7 @@
 import { create } from 'zustand';
 import type { CoopRole, CoopSyncTransport } from './coop.types';
 
-export type CoopModeTab = 'family' | 'team_blueprint';
+export type CoopModeTab = 'family' | 'lesson_trainer' | 'team_blueprint';
 
 interface CoopSessionState {
   activeTab: CoopModeTab;

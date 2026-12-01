@@ -6,6 +6,11 @@ export const ChapterManifestSchema = z.object({
   title: z.string().min(1, 'Назва епізоду обов’язкова'),
   islandStageName: z.string().optional(),
   description: z.string().default('Сценарій та інтерактивний квест.'),
+  estimatedMinutes: z.number().positive().optional(),
+  gradeBand: z.string().optional(),
+  teacherHook: z.string().optional(),
+  familyMission: z.string().optional(),
+  lifeDomainHint: z.enum(['law', 'valeology', 'ecology', 'diction', 'resilience']).optional(),
   pipeline: z.array(z.any()).min(1, 'Епізод має містити хоча б один блоковий крок'),
 });
 

@@ -12,6 +12,8 @@ class SoundEngineService {
   private ambientGainNode: GainNode | null = null;
   private ambientOscillators: OscillatorNode[] = [];
   private ambientTimer: ReturnType<typeof setInterval> | null = null;
+  private lastTypingTickAt: number = 0;
+  private activeTypingVoices: number = 0;
 
   private getContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -22,9 +24,16 @@ class SoundEngineService {
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume();
+      this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  public suspendIfIdle(): void {
+    if (!this.ctx || this.isAmbientPlaying) return;
+    if (this.ctx.state === 'running' && this.activeTypingVoices === 0) {
+      this.ctx.suspend().catch(() => {});
+    }
   }
 
   public setVolume(volume: number): void {
@@ -43,11 +52,65 @@ class SoundEngineService {
     this.isMuted = muted;
     if (muted) {
       this.stopAmbient();
+      this.suspendIfIdle();
     }
   }
 
   public getIsMuted(): boolean {
     return this.isMuted;
+  }
+
+  /**
+   * Lightweight soft tactile typing micro-click with strict 3-voice polyphony cap and 30ms throttle.
+   */
+  public playTypingTick(kind: 'char' | 'backspace' | 'enter' = 'char'): void {
+    if (this.isMuted || this.volume <= 0.01) return;
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - this.lastTypingTickAt < 30) return;
+    if (this.activeTypingVoices >= 3) return;
+
+    const ctx = this.getContext();
+    if (!ctx) return;
+    this.lastTypingTickAt = nowMs;
+    this.activeTypingVoices += 1;
+
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(kind === 'backspace' ? 620 : kind === 'enter' ? 980 : 1240, ctx.currentTime);
+    filter.Q.setValueAtTime(1.8, ctx.currentTime);
+
+    osc.type = 'triangle';
+    const startFreq = kind === 'backspace' ? 320 : kind === 'enter' ? 520 : 690;
+    const endFreq = kind === 'backspace' ? 170 : 280;
+    const durSec = kind === 'enter' ? 0.024 : 0.018;
+
+    osc.frequency.setValueAtTime(startFreq, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(endFreq, ctx.currentTime + durSec);
+
+    gain.gain.setValueAtTime(0.001, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.045 * this.volume, ctx.currentTime + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.0005, ctx.currentTime + durSec);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.onended = () => {
+      this.activeTypingVoices = Math.max(0, this.activeTypingVoices - 1);
+      try {
+        osc.disconnect();
+        filter.disconnect();
+        gain.disconnect();
+      } catch {
+        // Ignore
+      }
+    };
+
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + durSec + 0.002);
   }
 
   public playClick(): void {

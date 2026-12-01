@@ -1,0 +1,43 @@
+id: "02-clock-calendar-and-money"
+title: "Годинник, календар і покупки у гривнях"
+subjectId: "math"
+gradeId: "grade-02"
+description: "Визначення тривалості подій на циферблаті, лічба днів у календарі та підрахунок решти в магазині."
+speaker: "Совеня Розумчик"
+speakerAvatar: "🦉"
+islandStageName: "Ярмарок часу"
+estimatedMinutes: 14
+gradeBand: "1-4"
+teacherHook: "Скільки хвилин триває прогулянка від 09:15 до 10:00, і скільки монет потрібно для решти з 50 грн?"
+familyMission: "Засічіть час початку й кінця домашнього читання на годиннику зі стрілками та порахуйте тривалість."
+
+blocks:
+  - id: "g2m2-01-theory"
+    type: "block_theory_rule"
+    title: "Годинник, тижні й гроші"
+    conceptId: "g2_clock_money_basics"
+    conceptLabel: "Час на циферблаті й решта"
+    ruleSummary: |
+      У `1` годині — `60` хвилин, а в `1` гривні — `100` копійок.
+      {{clock_face:hour=9;minute=15}}
+    formulaText: "1 год = 60 хв   |   1 грн = 100 коп"
+    stepByStepBreakdown:
+      - "Щоб додати 45 хвилин до 09:15, просуньте хвилинну стрілку на три чверті кола до 10:00."
+      - "Решта дорівнює: Оплачена сума мінус Ціна покупки."
+
+  - id: "g2m2-02-clock-money-lab"
+    type: "block_interactive_sandbox"
+    engineId: "clock-calendar-money-ua"
+    conceptId: "g2_clock_money_basics"
+    conceptLabel: "Тренажер годинника, календаря й решти"
+    difficultyTier: "core"
+    theoryRefId: "g2m2-01-theory"
+    instruction: "Відрахуйте 45 хвилин від 09:15 на годиннику або попрактикуйтеся з календарем та гривнями."
+    engineConfig:
+      mode: "all"
+      startHour: 9
+      startMinute: 15
+      targetDurationMinutes: 45
+      priceUah: 37.5
+      paidUah: 50
+      instruction: "Поверніть стрілку на +45 хв на циферблаті, а потім перевірте календар і набір монет для решти."

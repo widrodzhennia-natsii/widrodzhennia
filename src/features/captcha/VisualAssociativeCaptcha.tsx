@@ -4,6 +4,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import type { BruteForceReason } from '../../hooks/useAttemptTracker';
+import { DevelopmentalContentService } from '../../services/developmentalContentService';
+import {
+  CurriculumContextBridge,
+  normalizeSubjectCategory,
+} from '../../services/pedagogy/curriculumContextBridge';
+import { useSessionStore } from '../../core/state/useSessionStore';
 
 export interface VisualAssociativePuzzle {
   id: string;
@@ -24,133 +30,166 @@ export interface VisualAssociativePuzzle {
   correctOptionId: string;
 }
 
-const PUZZLE_BANK: VisualAssociativePuzzle[] = [
-  {
-    id: 'math_rect',
-    subjectId: 'math',
-    prompt: 'Зіставте креслення фігури з величиною, яку позначає заштрихована внутрішня область:',
-    visualKind: 'rect_area',
-    caption: 'Сторони a та b утворюють внутрішню площину',
-    options: [
-      { id: 'area', label: 'Площа прямокутника (S = a · b)' },
-      { id: 'perimeter', label: 'Периметр (сума довжин усіх сторін)' },
-      { id: 'volume', label: 'Об’єм просторового тіла' },
-    ],
-    correctOptionId: 'area',
-  },
-  {
-    id: 'math_tri',
-    subjectId: 'math',
-    prompt: 'Яка властивість відповідає зображеному куту з квадратною позначкою в вершині?',
-    visualKind: 'triangle_angle',
-    caption: 'Кут із прямим перетином сторін',
-    options: [
-      { id: 'right', label: 'Прямий кут (90°)' },
-      { id: 'obtuse', label: 'Тупий кут (більше 90°)' },
-      { id: 'straight', label: 'Розгорнутий кут (180°)' },
-    ],
-    correctOptionId: 'right',
-  },
-  {
-    id: 'uk_subject',
-    subjectId: 'ukrainian',
-    prompt: 'Який член речення традиційно підкреслюють однією прямою лінією на схемі?',
-    visualKind: 'sentence_subject',
-    caption: 'Підкреслення однією лінією (Хто? Що?)',
-    options: [
-      { id: 'subject', label: 'Підмет — головний носій дії' },
-      { id: 'predicate', label: 'Присудок — підкреслюється двома лініями' },
-      { id: 'attr', label: 'Означення — хвиляста лінія' },
-    ],
-    correctOptionId: 'subject',
-  },
-  {
-    id: 'uk_attr',
-    subjectId: 'ukrainian',
-    prompt: 'Якому члену речення відповідає хвиляста лінія під словом?',
-    visualKind: 'sentence_modifier',
-    caption: 'Питання: Який? Чий? Котрий?',
-    options: [
-      { id: 'attr', label: 'Означення' },
-      { id: 'adv', label: 'Обставина (штрих-пунктир)' },
-      { id: 'obj', label: 'Додаток (пунктир)' },
-    ],
-    correctOptionId: 'attr',
-  },
-  {
-    id: 'hist_anchor',
-    subjectId: 'history',
-    prompt: 'Що показує стріла часу з пронумерованими точками подій?',
-    visualKind: 'history_anchor',
-    caption: 'Послідовність епох зліва направо',
-    options: [
-      { id: 'chrono', label: 'Хронологію — зв’язок подій у часі' },
-      { id: 'scale', label: 'Географічний масштаб карти' },
-      { id: 'glossary', label: 'Алфавітний покажчик термінів' },
-    ],
-    correctOptionId: 'chrono',
-  },
-  {
-    id: 'phys_circuit',
-    subjectId: 'physics',
-    prompt: 'Зіставте умовний знак розриву в електричному колі з його призначенням:',
-    visualKind: 'physics_circuit',
-    caption: 'Керування протіканням струму в ланцюзі',
-    options: [
-      { id: 'switch', label: 'Ключ (вимикач) — замикає та розмикає коло' },
-      { id: 'battery', label: 'Джерело живлення (гальванічний елемент)' },
-      { id: 'bulb', label: 'Лампа розжарювання' },
-    ],
-    correctOptionId: 'switch',
-  },
-  {
-    id: 'info_gate',
-    subjectId: 'informatics',
-    prompt: 'Коли логічний елемент «І» (AND) пропускає сигнал 1 на вихід?',
-    visualKind: 'logic_and_gate',
-    caption: 'Вхід A · Вхід B → Вихід',
-    options: [
-      { id: 'both', label: 'Лише тоді, коли обидва входи A і B дорівнюють 1' },
-      { id: 'either', label: 'Коли хоча б один вхід дорівнює 0' },
-      { id: 'invert', label: 'Завжди змінює сигнал на протилежний' },
-    ],
-    correctOptionId: 'both',
-  },
-  {
-    id: 'music_rhythm',
-    subjectId: 'music',
-    prompt: 'Скільки рівних долей пульсу зазвичай уміщує такт із цією схемою двох четвертних нот?',
-    visualKind: 'music_rhythm',
-    caption: 'Дві чверті підряд: раз — і, два — і',
-    options: [
-      { id: 'two', label: 'Дві рівні долі (розмір 2/4)' },
-      { id: 'four', label: 'Чотири долі без пауз (4/4)' },
-      { id: 'none', label: 'Тривалість не вимірюється долями' },
-    ],
-    correctOptionId: 'two',
-  },
-  {
-    id: 'general_scale',
-    subjectId: 'general',
-    prompt: 'Яка головна умова рівноваги на зображених важільних терезах?',
-    visualKind: 'general_scale',
-    caption: 'Ліве плече = Праве плече',
-    options: [
-      { id: 'equal', label: 'Однакова маса або однаковий добуток сили на плече' },
-      { id: 'random', label: 'Перевага будь-якої чаші прискорює розв’язок' },
-      { id: 'omit', label: 'Достатньо знати лише одну сторону' },
-    ],
-    correctOptionId: 'equal',
-  },
-];
+const FALLBACK_PUZZLE: VisualAssociativePuzzle = {
+  id: 'general_scale',
+  subjectId: 'general',
+  prompt: 'Яка головна умова рівноваги на зображених важільних терезах?',
+  visualKind: 'general_scale',
+  caption: 'Ліве плече = Праве плече',
+  options: [
+    { id: 'equal', label: 'Однакова маса або однаковий добуток сили на плече' },
+    { id: 'random', label: 'Перевага будь-якої чаші прискорює розв’язок' },
+    { id: 'ignore', label: 'Достатньо знати лише одну сторону без порівняння' },
+  ],
+  correctOptionId: 'equal',
+};
 
-const pickSubjectPuzzle = (subjectId: string, blockId: string): VisualAssociativePuzzle => {
+function hashSeed(str: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function seededShuffle<T>(items: T[], seedStr: string): T[] {
+  const arr = [...items];
+  let seed = hashSeed(seedStr) || 1;
+  for (let i = arr.length - 1; i > 0; i--) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const j = seed % (i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function resolveVisualKindForSubject(subjectId: string): VisualAssociativePuzzle['visualKind'] {
+  const cat = normalizeSubjectCategory(subjectId);
+  if (cat.includes('math') || cat.includes('alg') || cat.includes('geom')) return 'rect_area';
+  if (cat.includes('ukrain') || cat.includes('mova') || cat.includes('lit') || cat.includes('lang')) {
+    return 'sentence_subject';
+  }
+  if (cat.includes('history') || cat.includes('civic')) return 'history_anchor';
+  if (cat.includes('physics') || cat.includes('chem') || cat.includes('science')) return 'physics_circuit';
+  if (cat.includes('info') || cat.includes('cyber') || cat.includes('tech')) return 'logic_and_gate';
+  if (cat.includes('music') || cat.includes('art')) return 'music_rhythm';
+  return 'general_scale';
+}
+
+export function buildContextualCaptchaPuzzle(params: {
+  subjectId: string;
+  blockId: string;
+  questId?: string | null;
+}): VisualAssociativePuzzle | null {
+  const { subjectId, blockId, questId } = params;
+  if (!questId) return null;
+
+  const targets = CurriculumContextBridge.extractLessonMisconceptionTargets(questId, subjectId);
+  const keyPairs = CurriculumContextBridge.extractLessonKeyPairs(questId, subjectId);
+  const visualKind = resolveVisualKindForSubject(subjectId);
+  const seed = `${questId}::${blockId}`;
+
+  if (targets.length > 0) {
+    const chosen = targets[hashSeed(seed) % targets.length];
+    const correctLabel = chosen.formulaText
+      ? `${chosen.formulaText} (${chosen.ruleSummary.slice(0, 62)})`
+      : chosen.ruleSummary.slice(0, 95);
+
+    const distractorPool: string[] = [];
+    chosen.traps.forEach((tr) => {
+      if (tr.feedback) distractorPool.push(tr.feedback.slice(0, 95));
+    });
+    chosen.distractors.forEach((d) => {
+      if (d) distractorPool.push(d);
+    });
+    targets.forEach((other) => {
+      if (other.id !== chosen.id) {
+        const text = other.formulaText || other.ruleSummary;
+        if (text) distractorPool.push(text.slice(0, 95));
+      }
+    });
+    keyPairs.forEach((kp) => {
+      if (kp.right && !correctLabel.includes(kp.right.slice(0, 18))) {
+        distractorPool.push(kp.right.slice(0, 95));
+      }
+    });
+
+    const uniqueDistractors = Array.from(
+      new Set(
+        distractorPool
+          .map((d) => d.trim())
+          .filter((d) => d.length >= 4 && d.toLowerCase() !== correctLabel.toLowerCase())
+      )
+    );
+
+    const fallbackDistractors = [
+      'Дія виконується навмання без перевірки правила уроку',
+      'Показники різних величин складаються без урахування одиниць',
+      'Головне правило теми не впливає на розв’язок цього завдання',
+    ];
+    for (const fb of fallbackDistractors) {
+      if (uniqueDistractors.length >= 3) break;
+      if (!uniqueDistractors.includes(fb)) uniqueDistractors.push(fb);
+    }
+
+    const rawOptions = [
+      { id: 'ctx_correct', label: correctLabel },
+      ...uniqueDistractors.slice(0, 3).map((lbl, idx) => ({
+        id: `ctx_dist_${idx}`,
+        label: lbl,
+      })),
+    ];
+
+    return {
+      id: `ctx_${questId}_${chosen.id}`,
+      subjectId: normalizeSubjectCategory(subjectId) || 'general',
+      prompt: `Згадайте правило уроку для «${chosen.title}»:`,
+      visualKind,
+      caption: `Контекст теми: ${chosen.title}`,
+      options: seededShuffle(rawOptions, seed),
+      correctOptionId: 'ctx_correct',
+    };
+  }
+
+  if (keyPairs.length >= 3) {
+    const chosenIdx = hashSeed(seed) % keyPairs.length;
+    const chosenPair = keyPairs[chosenIdx];
+    const distractors = keyPairs
+      .filter((_, i) => i !== chosenIdx)
+      .slice(0, 3)
+      .map((kp, idx) => ({ id: `ctx_pair_d_${idx}`, label: kp.right }));
+
+    return {
+      id: `ctx_pair_${questId}_${chosenPair.id}`,
+      subjectId: normalizeSubjectCategory(subjectId) || 'general',
+      prompt: `Що відповідає поняттю з уроку «${chosenPair.left}»?`,
+      visualKind,
+      caption: `Ключова пара: ${chosenPair.left}`,
+      options: seededShuffle([{ id: 'ctx_correct', label: chosenPair.right }, ...distractors], seed),
+      correctOptionId: 'ctx_correct',
+    };
+  }
+
+  return null;
+}
+
+const pickSubjectPuzzle = (
+  subjectId: string,
+  blockId: string,
+  questId?: string | null
+): VisualAssociativePuzzle => {
+  const contextual = buildContextualCaptchaPuzzle({ subjectId, blockId, questId });
+  if (contextual) return contextual;
+
+  const loaded = DevelopmentalContentService.getVisualCaptchaPuzzles();
+  const bank: VisualAssociativePuzzle[] = loaded.length > 0 ? loaded : [FALLBACK_PUZZLE];
   const clean = (subjectId || '').toLowerCase();
-  const candidates = PUZZLE_BANK.filter((p) => {
+  const candidates = bank.filter((p) => {
     if (clean.includes('math') || clean.includes('alg') || clean.includes('geom')) {
       return p.subjectId === 'math';
     }
-    if (clean.includes('ukrainian') || clean.includes('mova') || clean.includes('lit')) {
+    if (clean.includes('ukrain') || clean.includes('mova') || clean.includes('lit')) {
       return p.subjectId === 'ukrainian';
     }
     if (clean.includes('history')) return p.subjectId === 'history';
@@ -162,12 +201,12 @@ const pickSubjectPuzzle = (subjectId: string, blockId: string): VisualAssociativ
     return p.subjectId === 'general' || p.subjectId === 'math';
   });
 
-  const pool = candidates.length > 0 ? candidates : PUZZLE_BANK;
-  let hash = 0;
-  for (let i = 0; i < blockId.length; i++) {
-    hash = (hash * 31 + blockId.charCodeAt(i)) | 0;
-  }
-  return pool[Math.abs(hash) % pool.length];
+  const pool = candidates.length > 0 ? candidates : bank;
+  const picked = pool[hashSeed(blockId) % pool.length];
+  return {
+    ...picked,
+    options: seededShuffle(picked.options, `${blockId}_${picked.id}`),
+  };
 };
 
 const PuzzleSvgArt: React.FC<{ kind: VisualAssociativePuzzle['visualKind'] }> = ({ kind }) => {
@@ -290,6 +329,7 @@ const PuzzleSvgArt: React.FC<{ kind: VisualAssociativePuzzle['visualKind'] }> = 
 interface VisualAssociativeCaptchaProps {
   blockId: string;
   subjectId?: string;
+  questId?: string | null;
   durationSec: number;
   bruteForceReason: BruteForceReason;
   captchaCyclesCompleted: number;
@@ -301,6 +341,7 @@ interface VisualAssociativeCaptchaProps {
 export const VisualAssociativeCaptcha: React.FC<VisualAssociativeCaptchaProps> = ({
   blockId,
   subjectId = '',
+  questId,
   durationSec,
   bruteForceReason,
   captchaCyclesCompleted,
@@ -308,7 +349,12 @@ export const VisualAssociativeCaptcha: React.FC<VisualAssociativeCaptchaProps> =
   onComplete,
   onSwitchToAlternatives,
 }) => {
-  const puzzle = useMemo(() => pickSubjectPuzzle(subjectId, blockId), [subjectId, blockId]);
+  const sessionQuestId = useSessionStore((s) => s.currentQuestId);
+  const resolvedQuestId = questId ?? sessionQuestId;
+  const puzzle = useMemo(
+    () => pickSubjectPuzzle(subjectId, blockId, resolvedQuestId),
+    [subjectId, blockId, resolvedQuestId]
+  );
   const [secondsLeft, setSecondsLeft] = useState(() => Math.max(5, durationSec));
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [wrongNotice, setWrongNotice] = useState<string | null>(null);

@@ -1,0 +1,266 @@
+/* ==========================================================================
+   ULTRA HIGH CONTRAST (WCAG AAA) & ORTHOGONAL CVD / CONTRAST MODIFIERS
+   ========================================================================== */
+
+/* 11. Контраст Світла (Спеціальна тема надвисокого контрасту WCAG AAA >= 12:1) */
+body.theme-contrast-light,
+[data-theme="contrast-light"] {
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-alt: #e6ebf2;
+  --border: #202736;
+  --text: #06080d;
+  --text-muted: #222938;
+  --accent: #003399;
+  --accent-text: #ffffff;
+  --hl-bg: #fff2b3;
+  --hl-border: #8a5300;
+  --hl-text: #1c1200;
+  --ok-bg: #e1f2fc;
+  --ok-border: #005587;
+  --ok-text: #002f4d;
+
+  --bg-gradient: #f4f6f9;
+  --surface-hover: #e9eff8;
+  --border-hover: #000000;
+  --primary: #003399;
+  --primary-light: #0047cc;
+  --primary-dark: #001f66;
+  --accent-hover: #002266;
+  --accent-light: #dce6fa;
+  --notebook-bg: #ffffff;
+  --notebook-line: #8f9bb0;
+
+  --warn-bg: #fff1b8;
+  --warn-border: #7a4b00;
+  --warn-text: #261600;
+  --err-bg: #fde4e4;
+  --err-border: #990f1e;
+  --err-text: #590009;
+  --modal-scrim: rgba(6, 8, 13, 0.56);
+
+  --code-bg: #eef2f7;
+  --code-header: #dce3ee;
+  --code-border: #202736;
+  --code-text: #06080d;
+
+  --sem-subj: #004488;
+  --sem-pred: #006644;
+  --sem-attr: #661d7a;
+  --sem-obj: #8a3d00;
+  --sem-adv: #005b66;
+  --sem-quote-bg: #eef2f7;
+  --sem-quote-border: #003399;
+  --sem-quote-text: #06080d;
+  --sem-thesis-bg: #e1f2fc;
+  --sem-thesis-border: #005587;
+  --sem-thesis-text: #002f4d;
+  --sem-warn-bg: #fff1b8;
+  --sem-warn-border: #7a4b00;
+  --sem-warn-text: #261600;
+
+  --boss-bg: #fff4cc;
+  --boss-border: #202736;
+  --boss-accent: #001f66;
+  --math-bg: #eef5fc;
+  --math-border: #004488;
+  --history-bg: #f3f0fa;
+  --history-border: #4b2b7a;
+  --science-bg: #ecf7f2;
+  --science-border: #006644;
+  --ukrainian-bg: #fff7e0;
+  --ukrainian-border: #7a4b00;
+  --physics-bg: #ebf6f8;
+  --physics-border: #005b66;
+  --informatics-bg: #eef0fb;
+  --informatics-border: #27378a;
+
+  --shadow-sm: 0 2px 6px rgba(6, 8, 13, 0.16);
+  --shadow-card: 0 8px 20px rgba(6, 8, 13, 0.18);
+  --shadow-modal: 0 18px 42px rgba(6, 8, 13, 0.34);
+  --shadow-btn: 0 3px 10px rgba(6, 8, 13, 0.24);
+}
+
+/* 12. Контраст Темна (Спеціальна тема надвисокого контрасту WCAG AAA >= 14:1) */
+body.theme-contrast-dark,
+[data-theme="contrast-dark"] {
+  --bg: #000000;
+  --surface: #0b0c10;
+  --surface-alt: #161922;
+  --border: #d9e0ec;
+  --text: #ffffff;
+  --text-muted: #d9e0ec;
+  --accent: #ffe600;
+  --accent-text: #000000;
+  --hl-bg: #2e2900;
+  --hl-border: #ffe600;
+  --hl-text: #fff380;
+  --ok-bg: #072638;
+  --ok-border: #66d9ff;
+  --ok-text: #b8ecff;
+
+  --bg-gradient: #000000;
+  --surface-hover: #1d2230;
+  --border-hover: #ffffff;
+  --primary: #ffe600;
+  --primary-light: #fff380;
+  --primary-dark: #ffffff;
+  --accent-hover: #ffd000;
+  --accent-light: #2b2600;
+  --notebook-bg: #0f1117;
+  --notebook-line: #495266;
+
+  --warn-bg: #2e2400;
+  --warn-border: #ffd000;
+  --warn-text: #ffea75;
+  --err-bg: #380d05;
+  --err-border: #ff8c66;
+  --err-text: #ffc8b5;
+  --modal-scrim: rgba(0, 0, 0, 0.86);
+
+  --code-bg: #0e1015;
+  --code-header: #1a1e28;
+  --code-border: #d9e0ec;
+  --code-text: #ffffff;
+
+  --sem-subj: #66ccff;
+  --sem-pred: #5ce6a0;
+  --sem-attr: #e699ff;
+  --sem-obj: #ffb84d;
+  --sem-adv: #66f0f0;
+  --sem-quote-bg: #151822;
+  --sem-quote-border: #ffe600;
+  --sem-quote-text: #ffffff;
+  --sem-thesis-bg: #072638;
+  --sem-thesis-border: #66d9ff;
+  --sem-thesis-text: #b8ecff;
+  --sem-warn-bg: #2e2400;
+  --sem-warn-border: #ffd000;
+  --sem-warn-text: #ffea75;
+
+  --boss-bg: #1c1900;
+  --boss-border: #ffe600;
+  --boss-accent: #ffe600;
+  --math-bg: #091d2b;
+  --math-border: #66ccff;
+  --history-bg: #1b1129;
+  --history-border: #d999ff;
+  --science-bg: #082418;
+  --science-border: #5ce6a0;
+  --ukrainian-bg: #261e06;
+  --ukrainian-border: #ffe600;
+  --physics-bg: #092126;
+  --physics-border: #66f0f0;
+  --informatics-bg: #12162b;
+  --informatics-border: #99b3ff;
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.72);
+  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.82);
+  --shadow-modal: 0 20px 48px rgba(0, 0, 0, 0.92);
+  --shadow-btn: 0 4px 12px rgba(0, 0, 0, 0.68);
+}
+
+/* А. Протанопія / Дейтеранопія (Okabe–Ito: Синій ↔ Оранжевий ↔ Пурпур) — світлі теми */
+html:not(.dark)[data-cvd="deuteranopia-protanopia"],
+html:not(.dark)[data-cvd="deuteranopia-protanopia"] body {
+  --ok-bg: #e1f1fb;
+  --ok-border: #0072b2;
+  --ok-text: #00446b;
+  --err-bg: #fdebe0;
+  --err-border: #d55e00;
+  --err-text: #853400;
+  --warn-bg: #f8e8f2;
+  --warn-border: #cc79a7;
+  --warn-text: #6e2850;
+  --sem-subj: #0072b2;
+  --sem-pred: #56b4e9;
+  --sem-attr: #cc79a7;
+  --sem-obj: #d55e00;
+  --sem-adv: #e69f00;
+  --sem-thesis-bg: #e1f1fb;
+  --sem-thesis-border: #0072b2;
+  --sem-thesis-text: #00446b;
+  --sem-warn-bg: #f8e8f2;
+  --sem-warn-border: #cc79a7;
+  --sem-warn-text: #6e2850;
+}
+
+/* Б. Протанопія / Дейтеранопія (Okabe–Ito) — темні теми */
+html.dark[data-cvd="deuteranopia-protanopia"],
+html.dark[data-cvd="deuteranopia-protanopia"] body {
+  --ok-bg: rgba(0, 114, 178, 0.24);
+  --ok-border: #56b4e9;
+  --ok-text: #bae4ff;
+  --err-bg: rgba(213, 94, 0, 0.24);
+  --err-border: #ff8c38;
+  --err-text: #ffd0ad;
+  --warn-bg: rgba(204, 121, 167, 0.24);
+  --warn-border: #e09bc1;
+  --warn-text: #f7d9ea;
+  --sem-subj: #56b4e9;
+  --sem-pred: #88d1f7;
+  --sem-attr: #e09bc1;
+  --sem-obj: #ff8c38;
+  --sem-adv: #f0b840;
+  --sem-thesis-bg: rgba(0, 114, 178, 0.24);
+  --sem-thesis-border: #56b4e9;
+  --sem-thesis-text: #bae4ff;
+  --sem-warn-bg: rgba(204, 121, 167, 0.24);
+  --sem-warn-border: #e09bc1;
+  --sem-warn-text: #f7d9ea;
+}
+
+/* В. Тританопія (Червоно-бірюзова безпечна вісь) — світлі теми */
+html:not(.dark)[data-cvd="tritanopia"],
+html:not(.dark)[data-cvd="tritanopia"] body {
+  --ok-bg: #e0f5f5;
+  --ok-border: #008080;
+  --ok-text: #004747;
+  --err-bg: #fde5ea;
+  --err-border: #c92a42;
+  --err-text: #7d1122;
+  --warn-bg: #f0eaf8;
+  --warn-border: #5e439c;
+  --warn-text: #382266;
+  --sem-subj: #008080;
+  --sem-pred: #005c70;
+  --sem-attr: #c92a42;
+  --sem-obj: #7d1122;
+  --sem-adv: #5e439c;
+}
+
+/* Г. Тританопія — темні теми */
+html.dark[data-cvd="tritanopia"],
+html.dark[data-cvd="tritanopia"] body {
+  --ok-bg: rgba(0, 168, 168, 0.22);
+  --ok-border: #4fd1c5;
+  --ok-text: #b8f5ee;
+  --err-bg: rgba(230, 73, 102, 0.24);
+  --err-border: #ff708c;
+  --err-text: #ffc2ce;
+  --warn-bg: rgba(159, 122, 234, 0.22);
+  --warn-border: #b794f4;
+  --warn-text: #e3d4ff;
+  --sem-subj: #4fd1c5;
+  --sem-pred: #81e6d9;
+  --sem-attr: #ff708c;
+  --sem-obj: #ffa6b8;
+  --sem-adv: #b794f4;
+}
+
+/* Д. Глобальний модифікатор посилення контрасту */
+html:not(.dark)[data-high-contrast="true"],
+html:not(.dark)[data-high-contrast="true"] body {
+  --border: #2c2a29;
+  --border-hover: #000000;
+  --text: #0a0a0a;
+  --text-muted: #292929;
+}
+
+html.dark[data-high-contrast="true"],
+html.dark[data-high-contrast="true"] body {
+  --border: #c9d1de;
+  --border-hover: #ffffff;
+  --text: #ffffff;
+  --text-muted: #d6dde8;
+}

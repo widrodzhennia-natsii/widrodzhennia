@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { useProfileStore } from '../../core/state/useProfileStore';
+import { DevelopmentalContentService } from '../../services/developmentalContentService';
+import { CurriculumContextBridge } from '../../services/pedagogy/curriculumContextBridge';
 
 export interface RealWorldBridgeSpec {
   kind: 'ask_teacher' | 'family_mission';
@@ -16,96 +18,68 @@ interface RealWorldBridgeCardProps {
 }
 
 function getContextualBridges(
+  questId: string,
   subjectId: string,
   questTitle: string,
   customTeacher?: string,
   customFamily?: string
 ): { teacherPrompts: string[]; familyMission: string; familySteps: string[] } {
   const subj = subjectId.toLowerCase();
+  const presets = DevelopmentalContentService.getBridgePresets();
+  const chapterMeta = CurriculumContextBridge.getChapterMeta(questId, subjectId);
+  const keyPairs = CurriculumContextBridge.extractLessonKeyPairs(questId, subjectId);
+  const firstPair = keyPairs[0];
+  const anchorConcept = firstPair
+    ? `${firstPair.left} (${firstPair.right})`
+    : '';
 
-  if (subj.includes('math')) {
-    return {
-      teacherPrompts: [
-        customTeacher ||
-          `Які нестандартні реальні конструкції з теми «${questTitle}» трапляються у будівництві чи архітектурі нашого міста?`,
-        'Чи завжди виміри на кресленні подають в однакових одиницях, як перевіряють інженери похибку рулетки?',
-      ],
-      familyMission:
-        customFamily ||
-        'Візьміть разом із рідними рулетку або лінійку та виміряйте дверний отвір, стіл або вікно вдома, обчисливши периметр і площу у сантиметрах.',
-      familySteps: [
-        'Виміряти ширину та висоту реального предмета вдома',
-        'Перевести метри у сантиметри та перевірити суму на калькуляторі або у чорновику',
-        'Порівняти результат із приблизною оцінкою «на око»',
-      ],
-    };
-  }
+  const resolvedTeacher = customTeacher || chapterMeta?.teacherHook;
+  const resolvedFamily = customFamily || chapterMeta?.familyMission;
 
-  if (subj.includes('ukrainian')) {
-    return {
-      teacherPrompts: [
-        customTeacher ||
-          `Які живі приклади орфограм із теми «${questTitle}» найчастіше плутають у рекламі або вивісках?`,
-        'Як швидко знаходити перевірне слово для іншомовних запозичень?',
-      ],
-      familyMission:
-        customFamily ||
-        'Разом із родиною знайдіть 3 цікаві слова на етикетках продуктів або міських вивісках і перевірте кожну орфограму чи будову слова.',
-      familySteps: [
-        'Обрати 3 вивіски, заголовки або написи на пакованні',
-        'Розібрати одне слово за будовою (префікс, корінь, суфікс, закінчення)',
-        'Перевірити сумнівні приголосні/голосні спільнокореневим словом',
-      ],
-    };
-  }
+  const matchPreset = () => {
+    if (subj.includes('math')) return presets.find((p) => p.subjectKey === 'math');
+    if (subj.includes('ukrainian')) return presets.find((p) => p.subjectKey === 'ukrainian');
+    if (subj.includes('history')) return presets.find((p) => p.subjectKey === 'history');
+    if (subj.includes('cyber') || subj.includes('info')) return presets.find((p) => p.subjectKey === 'cyber');
+    return presets.find((p) => p.subjectKey === 'general');
+  };
 
-  if (subj.includes('history')) {
-    return {
-      teacherPrompts: [
-        customTeacher ||
-          `Які артефакти або свідчення збереглися з подій теми «${questTitle}» у музеях України?`,
-        'Який альтернативний варіант розвитку подій могли обрати тогочасні діячі?',
-      ],
-      familyMission:
-        customFamily ||
-        'Розпитайте старших у родині про одну пам’ятну дату чи сімейну історію вашого краю та запишіть 2 ключові факти на часовій стрічці.',
-      familySteps: [
-        'Поставити 2 уточнювальні запитання про історію родини або громади',
-        'Зафіксувати точний рік і причинно-наслідковий зв’язок події',
-      ],
-    };
-  }
+  const preset = matchPreset() || presets[0];
+  const contextualTeacherFallback = anchorConcept
+    ? `Як правило «${anchorConcept}» з теми «${questTitle}» застосовується в реальних задачах поза школою?`
+    : undefined;
+  const contextualFamilyFallback = anchorConcept
+    ? `Розкажіть рідним за 60 секунд про «${anchorConcept}» з уроку «${questTitle}» і знайдіть 1 приклад удома.`
+    : undefined;
 
-  if (subj.includes('cyber') || subj.includes('info')) {
+  if (preset) {
+    const interpolatedPrompts = preset.teacherPrompts.map((p) =>
+      p.replace(/\{\{questTitle\}\}/g, questTitle)
+    );
+    const primaryTeacher = resolvedTeacher || contextualTeacherFallback;
     return {
-      teacherPrompts: [
-        customTeacher ||
-          `Як на практиці розпізнати нові схеми маніпуляцій у темі «${questTitle}» без технічних інструментів?`,
-        'Які налаштування приватності варто перевірити на домашньому роутері чи смартфоні?',
-      ],
+      teacherPrompts: primaryTeacher
+        ? [primaryTeacher, ...interpolatedPrompts.filter((p) => p !== primaryTeacher)]
+        : interpolatedPrompts,
       familyMission:
-        customFamily ||
-        'Проведіть короткий «сімейний аудит безпеки»: перевірте разом із батьками налаштування 2FA на важливому акаунті або обговоріть правило кодового слова.',
-      familySteps: [
-        'Перевірити наявність двоетапного захисту на пошті/месенджері',
-        'Домовитися про родинне контрольне запитання на випадок підозрілих дзвінків',
-      ],
+        resolvedFamily ||
+        contextualFamilyFallback ||
+        preset.familyMission.replace(/\{\{questTitle\}\}/g, questTitle),
+      familySteps: preset.familySteps,
     };
   }
 
   return {
     teacherPrompts: [
-      customTeacher ||
+      resolvedTeacher ||
+        contextualTeacherFallback ||
         `Як знання з теми «${questTitle}» допомагають у реальних професіях або повсякденних рішеннях?`,
-      'Який практичний дослід або спостереження можна показати класу на наступному уроці?',
     ],
     familyMission:
-      customFamily ||
-      `Поясніть комусь із рідних за 60 секунд головне відкриття теми «${questTitle}» та проведіть маленьке спостереження вдома.`,
-    familySteps: [
-      'Стисло розповісти головну ідею уроку своїми словами',
-      'Знайти 1 реальний приклад застосування правила вдома або на прогулянці',
-    ],
+      resolvedFamily ||
+      contextualFamilyFallback ||
+      `Поясніть комусь із рідних за 60 секунд головне відкриття теми «${questTitle}».`,
+    familySteps: ['Стисло розповісти головну ідею уроку своїми словами'],
   };
 }
 
@@ -120,8 +94,8 @@ export const RealWorldBridgeCard: React.FC<RealWorldBridgeCardProps> = ({
   const [activeBridge, setActiveBridge] = useState<'teacher' | 'family'>('teacher');
 
   const content = useMemo(
-    () => getContextualBridges(subjectId, questTitle, customTeacherHook, customFamilyMission),
-    [subjectId, questTitle, customTeacherHook, customFamilyMission]
+    () => getContextualBridges(questId, subjectId, questTitle, customTeacherHook, customFamilyMission),
+    [questId, subjectId, questTitle, customTeacherHook, customFamilyMission]
   );
 
   const [teacherDraft, setTeacherDraft] = useState(content.teacherPrompts[0]);

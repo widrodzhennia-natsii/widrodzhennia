@@ -1,0 +1,38 @@
+id: "01-force-vectors-and-density"
+title: "Рівнодійна сил і густина речовини"
+subjectId: "physics"
+gradeId: "grade-07"
+description: "Векторне додавання сил уздовж однієї прямої та лабораторний дослід із густини тіл."
+speaker: "Професор Архип"
+speakerAvatar: "🔬"
+islandStageName: "Механічний стенд"
+estimatedMinutes: 14
+gradeBand: "7-9"
+teacherHook: "Чому важкий залізний цвях тоне, а соснова колода тієї самої маси тримається на воді?"
+familyMission: "Порівняйте вдома густину різних упаковок однакового об’єму (наприклад, літрова пляшка олії та літрова пляшка води)."
+
+blocks:
+  - id: "g7p1-01-theory"
+    type: "block_theory_rule"
+    title: "Рівнодійна сил та формула густини"
+    conceptId: "g7_density_and_forces"
+    conceptLabel: "Густина і рівнодійна"
+    ruleSummary: |
+      Якщо дві сили діють уздовж однієї прямої в **протилежні** боки, їхня рівнодійна дорівнює різниці модулів:
+      {{vectors:f1=16;f2=7;dir="opposite"}}
+    formulaText: "ρ = m / V   |   R = |F₁ − F₂|"
+    stepByStepBreakdown:
+      - "Оберіть напрямок додатної осі."
+      - "Для густини розділіть масу тіла (г) на його об’єм (см³)."
+
+  - id: "g7p1-02-density"
+    type: "block_interactive_sandbox"
+    engineId: "density-mass-lab"
+    conceptId: "g7_density_and_forces"
+    conceptLabel: "Лабораторія густини"
+    difficultyTier: "core"
+    theoryRefId: "g7p1-01-theory"
+    instruction: "Доберіть масу й об’єм так, щоб густина дорівнювала 2,7 г/см³ (алюміній)."
+    engineConfig:
+      targetDensity: 2.7
+      tolerance: 0.25

@@ -10,11 +10,73 @@ export interface BlockHintItem {
   era?: string;
 }
 
+export type DifficultyTier = 'scaffold' | 'core' | 'extension';
+
+export interface DiagnosticTrap {
+  matchAnswer?: string | number;
+  optionIndex?: number;
+  misconceptionTag: string;
+  misconceptionTitle?: string;
+  diagnosticFeedback: string;
+}
+
 export interface QuizOptionObj {
   text: string;
   isCorrect?: boolean;
   feedbackSuccess?: string;
   feedbackFail?: string;
+  misconceptionTag?: string;
+  diagnosticFeedback?: string;
+  theoryRefId?: string;
+}
+
+export interface InverseVariantSpec {
+  id?: string;
+  targetVar: string;
+  promptTemplate: string;
+  answerFormula: string;
+  unit?: string;
+  hintTemplate?: string;
+}
+
+export interface DistractorSpec {
+  formula?: string;
+  pickFrom?: string[];
+  labelTemplate?: string;
+  misconceptionTag: string;
+  misconceptionTitle?: string;
+  feedback: string;
+  theoryRefId?: string;
+}
+
+export interface DomainGeneratorSpec {
+  kind:
+    | 'language_ortho_tuple'
+    | 'informatics_binary'
+    | 'informatics_loop_trace'
+    | 'history_bc_ad'
+    | 'science_scale_tick'
+    | 'science_density';
+  pool?: Array<Record<string, any>>;
+  bitWidth?: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  startMin?: number;
+  startMax?: number;
+  itersMin?: number;
+  itersMax?: number;
+  divisions?: number;
+  targetMode?: string;
+}
+
+export interface GeneratorSpec {
+  vars?: Record<string, any>;
+  where?: string;
+  promptTemplate?: string;
+  answerFormula?: string;
+  unit?: string;
+  hintTemplate?: string;
 }
 
 export interface ReactionZone {
@@ -180,6 +242,8 @@ export type StoryBlockRaw =
       id?: string;
       activity?: 'vocal_humming' | 'double_sigh' | 'muscle_squeeze' | 'eye_eight' | 'vowel_sound_flow' | string;
       activityId?: 'vocal_humming' | 'double_sigh' | 'muscle_squeeze' | 'eye_eight' | 'vowel_sound_flow' | string;
+      scenarioId?: string;
+      scenarioCategory?: string;
       durationSec?: number;
       duration?: number;
       guideVoiceText?: string;
@@ -231,6 +295,104 @@ export type StoryBlockRaw =
       reward?: { wood: number; stone: number; energy: number };
     }
 
+  // 8.7 Cloze / Fill-in-the-blanks in context
+  | {
+      type: 'block_cloze_fill';
+      id?: string;
+      title?: string;
+      prompt?: string;
+      templateText: string;
+      wordBank?: string[];
+      distractors?: string[];
+      inputMode?: 'bank' | 'typing' | 'hybrid';
+      codeSnippet?: string;
+      codeLanguage?: string;
+      explanation?: string;
+      hint?: string;
+      hints?: BlockHintItem[];
+      copilotAdvice?: string;
+      reward?: { wood: number; stone: number; energy: number };
+    }
+
+  // 8.8 Accessible Two-Step Matching Pairs
+  | {
+      type: 'block_matching_pairs';
+      id?: string;
+      title?: string;
+      prompt?: string;
+      pairs: Array<{ id?: string; left: string; right: string }>;
+      distractorRight?: string[];
+      explanation?: string;
+      hint?: string;
+      hints?: BlockHintItem[];
+      copilotAdvice?: string;
+      reward?: { wood: number; stone: number; energy: number };
+    }
+
+  // 8.9 Keyboard & Button Ordering Sequence
+  | {
+      type: 'block_ordering_sequence';
+      id?: string;
+      title?: string;
+      prompt?: string;
+      items: string[];
+      directionLabel?: string;
+      explanation?: string;
+      hint?: string;
+      hints?: BlockHintItem[];
+      copilotAdvice?: string;
+      reward?: { wood: number; stone: number; energy: number };
+    }
+
+  // 8.10 Critical & Data Literacy Bias Detector
+  | {
+      type: 'block_bias_detector';
+      id?: string;
+      title?: string;
+      headline?: string;
+      claimText: string;
+      seriesLabels?: string[];
+      values?: number[];
+      truncatedMin?: number;
+      honestMin?: number;
+      maxVal?: number;
+      unit?: string;
+      sampleSize?: number;
+      biasOptions?: string[];
+      expectedBiases?: string[];
+      explanation?: string;
+      hint?: string;
+      hints?: BlockHintItem[];
+      copilotAdvice?: string;
+      reward?: { wood: number; stone: number; energy: number };
+    }
+
+  // 8.11 Non-Linear Branching Decision Simulation
+  | {
+      type: 'block_branching_decision';
+      id?: string;
+      title?: string;
+      situationTag?: string;
+      scenarioPrompt: string;
+      initialMetrics?: Record<string, number>;
+      metricLabels?: Record<string, string>;
+      choices: Array<{
+        id: string;
+        label: string;
+        nextStepId?: string;
+        outcomeText: string;
+        isOptimal?: boolean;
+        effects?: Record<string, number>;
+      }>;
+      isEnding?: boolean;
+      summaryTitle?: string;
+      explanation?: string;
+      hint?: string;
+      hints?: BlockHintItem[];
+      copilotAdvice?: string;
+      reward?: { wood: number; stone: number; energy: number };
+    }
+
   // 9. Legacy Task Reference Step
   | {
       type: 'task_ref';
@@ -249,10 +411,32 @@ export type StoryBlockRaw =
       mutationKey: string;
     };
 
+export interface StoryBlockAudioTrackMeta {
+  title?: string;
+  url?: string;
+  codec?: string;
+  sizeKb?: number;
+  timecodes?: Array<{ sec: number; label: string }>;
+}
+
 export interface StoryBlockMeta {
   vars?: Record<string, any>;
   copilotHint?: string;
   reactionZones?: ReactionZone[];
+  audioTrack?: StoryBlockAudioTrackMeta;
+  conceptId?: string;
+  conceptLabel?: string;
+  difficultyTier?: DifficultyTier;
+  difficultyProfiles?: Partial<Record<DifficultyTier, Record<string, any>>>;
+  generatorSpecs?: GeneratorSpec;
+  inverseVariants?: InverseVariantSpec[];
+  distractorSpecs?: DistractorSpec[];
+  domainGenerator?: DomainGeneratorSpec;
+  theoryRefId?: string;
+  regenerateOnRetry?: boolean;
+  diagnosticTraps?: DiagnosticTrap[];
+  nextBlockId?: string;
+  graphPosition?: { x: number; y: number };
 }
 
 export type StoryBlock = StoryBlockRaw & StoryBlockMeta;

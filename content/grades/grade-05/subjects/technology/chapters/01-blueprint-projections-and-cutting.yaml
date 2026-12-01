@@ -1,0 +1,89 @@
+id: "01-blueprint-projections-and-cutting"
+title: "Ортогональні проєкції деталі, креслення та розкрій"
+subjectId: "technology"
+gradeId: "grade-05"
+description: "Читання технічного креслення у трьох виглядах (спереду, зверху, зліва), приховані контури та ощадливе розміщення деталей на листі."
+speaker: "Майстер Орест"
+speakerAvatar: "🛠️"
+islandStageName: "Конструкторське бюро"
+estimatedMinutes: 16
+gradeBand: "5-6"
+teacherHook: "Як одному слюсареві передати іншому точну форму 3D-деталі, маючи лише плоский аркуш паперу та лінійку?"
+familyMission: "Подивіться на звичайну коробку чи книгу зверху, спереду й збоку та замалюйте її три плоскі прямокутні вигляди."
+
+blocks:
+  - id: "tech1-01-fact"
+    type: "block_anchor_fact"
+    headline: "Три вигляди розповідають про форму точніше за фотографію"
+    locationLabel: "Конструкторське бюро"
+    conceptId: "tech_orthogonal_projections"
+    conceptLabel: "Ортогональні проєкції деталі"
+    difficultyTier: "scaffold"
+    contentSummary: |
+      [[thesis:На технічному кресленні використовують три узгоджені вигляди: головний (спереду), зверху та зліва.]]
+
+      Суцільна товста лінія показує видимий контур, а **штрихова (пунктирна)** — невидиме ребро або паз за стінкою деталі.
+    blueprint:
+      id: "stepped-bracket-v1"
+      title: "Східчастий кронштейн майстерні"
+      description: "Деталь завдовжки 80 мм, завширшки 50 мм і заввишки 60 мм."
+      totalSpanMeters: 0.08
+      geometry:
+        type: "rectangle_grid"
+        widthMm: 80
+        heightMm: 60
+        depthMm: 50
+      hints:
+        - "Фронтальний вигляд показує довжину (L) та висоту (H)."
+        - "Вигляд зверху розташовують точно під головним, він має ту саму довжину L."
+
+  - id: "tech1-02-theory"
+    type: "block_theory_rule"
+    title: "Правила проєкційного зв’язку та ощадливого розкрою"
+    conceptId: "tech_cutting_allowance"
+    conceptLabel: "Припуски та економія матеріалу"
+    ruleSummary: |
+      Під час перенесення розмірів між виглядами **довжина L** завжди збігається на вигляді спереду та зверху, а **висота H** — на вигляді спереду та зліва.
+
+      Перед вирізанням заготовок із фанери чи металу враховуйте **припуск на різ** (наприклад, `+3 мм` з кожного краю), щоб деталь не виявилася меншою за креслення.
+    formulaText: "S_фронт (прямокутник) = L · H   |   Заготовка = Деталь + 2 · припуск"
+    stepByStepBreakdown:
+      - "Звірте габарити деталі L, W і H на трьох ортогональних виглядах."
+      - "Додайте припуск на обробку, перш ніж розкладати заготовки на листі."
+      - "Перевірте поворот деталі на 90° або змішану розкладку, щоб зменшити відходи."
+
+  - id: "tech1-03-projection-lab"
+    type: "block_interactive_sandbox"
+    engineId: "blueprint-projection-studio"
+    conceptId: "tech_orthogonal_projections"
+    conceptLabel: "Студія креслення і розкрою"
+    difficultyTier: "core"
+    theoryRefId: "tech1-02-theory"
+    instruction: "Побудуйте деталь у трьох проєкціях і перевірте оптимізований розкрій на другій вкладці."
+    engineConfig:
+      mode: "all"
+      initialProfile: "step_right"
+      initialL: 80
+      initialW: 50
+      initialH: 60
+      instruction: "Перемикайте профілі деталі, спостерігайте за трьома проєкціями та мінімізуйте відходи розкрою."
+
+  - id: "tech1-04-notebook"
+    type: "block_notebook_task"
+    title: "Розрахунок площі розгортки заготовок із припуском"
+    conceptId: "tech_cutting_allowance"
+    conceptLabel: "Обчислення габаритів заготовки"
+    difficultyTier: "core"
+    theoryRefId: "tech1-02-theory"
+    vars:
+      partW: "randInt(4, 7) * 10"
+      allowance: "randInt(2, 4)"
+      blankW: "partW + allowance * 2"
+    notebookPrompt: |
+      За кресленням ширина готової таблички дорівнює **{{partW}} мм**.
+      З обох боків залишають технологічний припуск по **{{allowance}} мм** на зачищення країв.
+
+      Якою має бути ширина **заготовки** (у мм)?
+    correctAnswer: "{{blankW}}"
+    unit: "мм"
+    hint: "Припуск додається з ДВОХ боків деталі: {{partW}} + 2 · {{allowance}}."

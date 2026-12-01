@@ -6,6 +6,10 @@ description: "Інтерактивні досліди з векторами си
 speaker: "Фізик Левко"
 speakerAvatar: "🔬"
 islandStageName: "Механічна майстерня"
+estimatedMinutes: 16
+gradeBand: "5-6"
+teacherHook: "Чому яскравість ліхтарика залежить одночасно і від батарейки, і від опору в колі?"
+familyMission: "Подивіться вдома на маркування батарейок (В) або павербанка та обговоріть, чому однакові прилади працюють із різною напругою."
 
 blocks:
   - id: "phys-01-dialogue"
@@ -38,10 +42,32 @@ blocks:
   - id: "phys-03-vars-task"
     type: "block_notebook_task"
     title: "Розрахунок сили струму в лампочці"
+    conceptId: "phys_ohms_law_basic"
+    conceptLabel: "Закон Ома для ділянки кола"
+    difficultyTier: "core"
+    theoryRefId: "phys-02-theory"
+    regenerateOnRetry: true
     vars:
       amperes: "randInt(2, 6)"
       resOhm: "randInt(2, 5)"
       voltU: "amperes * resOhm"
+    difficultyProfiles:
+      scaffold:
+        amperes: "randInt(2, 4)"
+        resOhm: "randInt(2, 3)"
+        voltU: "amperes * resOhm"
+      core:
+        amperes: "randInt(2, 6)"
+        resOhm: "randInt(2, 5)"
+        voltU: "amperes * resOhm"
+      extension:
+        amperes: "randInt(4, 9)"
+        resOhm: "randInt(3, 7)"
+        voltU: "amperes * resOhm"
+    diagnosticTraps:
+      - misconceptionTag: "multiplied_instead_of_divided"
+        misconceptionTitle: "Переплутали множення і ділення у законі Ома"
+        diagnosticFeedback: "За формулою I = U / R напругу ділять на опір, а не множать на нього."
     notebookPrompt: |
       Напруга на затискачах батареї становить **U = {{voltU}} В**, а опір нитки лампочки — **R = {{resOhm}} Ом**.
 
@@ -54,6 +80,10 @@ blocks:
   - id: "phys-04-sandbox"
     type: "block_interactive_sandbox"
     engineId: "ballistic-trajectory"
+    conceptId: "phys_projectile_range_angle"
+    conceptLabel: "Кут кидання та дальність польоту"
+    difficultyTier: "core"
+    theoryRefId: "phys-02-theory"
     title: "Лабораторія балістичного кута"
     instruction: "Доберіть кут запуску та початкову швидкість без вітру, щоб уразити датчик на відстані 320 м."
     reactionZones:

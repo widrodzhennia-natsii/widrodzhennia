@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { ManualTask } from '../../curriculum/types';
 import { Button } from '../ui/Button';
+import { MathExpressionInput } from './MathExpressionInput';
+import { areMathAnswersEquivalent } from '../../core/math/mathEquivalence';
 
 interface NotebookManualTaskProps {
   task: ManualTask;
@@ -23,10 +25,9 @@ export const NotebookManualTask: React.FC<NotebookManualTaskProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const numericVal = parseInt(answerInput.trim(), 10);
-    if (isNaN(numericVal)) return;
+    if (!answerInput.trim()) return;
 
-    const correct = numericVal === task.correctAnswer;
+    const correct = areMathAnswersEquivalent(answerInput, task.correctAnswer);
     setIsSubmitted(true);
     setIsCorrect(correct);
 
@@ -66,15 +67,12 @@ export const NotebookManualTask: React.FC<NotebookManualTaskProps> = ({
         <label className="block text-xs font-bold text-[var(--color-text)]">
           {task.question}
         </label>
-        <div className="flex gap-2">
-          <input
-            type="number"
+        <div className="flex flex-wrap items-start gap-2">
+          <MathExpressionInput
             value={answerInput}
-            onChange={(e) => setAnswerInput(e.target.value)}
-            placeholder="Введіть число..."
-            className="input-field flex-1 text-xs py-2 bg-[var(--color-surface)] text-[var(--color-text)] border-[var(--color-border)]"
+            onChange={(val) => setAnswerInput(val)}
+            placeholder="Введіть число, дріб або вираз..."
             disabled={isSubmitted && isCorrect}
-            required
           />
           <Button
             type="submit"

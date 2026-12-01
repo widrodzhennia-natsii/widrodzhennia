@@ -1,0 +1,107 @@
+import type { VarDefinition } from '../../core/vars/var-engine';
+import type {
+  DiagnosticTrap,
+  DifficultyTier,
+  InverseVariantSpec,
+} from '../../core/contracts/campaign.contract';
+import type { DeclarativeParametricTemplate } from '../../core/vars/inverseTaskBuilder';
+import { safeLoadYaml } from '../../services/yaml/yamlSyntaxSanitizer';
+
+export type DifficultyFilter = 'all' | 'warmup' | 'core' | 'advanced';
+
+export interface BankExercise {
+  id: string;
+  chapterId: string;
+  chapterTitle: string;
+  subjectCategory: string;
+  title: string;
+  difficulty: Exclude<DifficultyFilter, 'all'>;
+  kind: 'numeric' | 'quiz' | 'theory';
+  prompt: string;
+  inversePrompt?: string;
+  answer?: string;
+  inverseAnswer?: string;
+  unit?: string;
+  inverseUnit?: string;
+  hint?: string;
+  inverseHint?: string;
+  formulaText?: string;
+  conceptId?: string;
+  conceptLabel?: string;
+  difficultyTier?: DifficultyTier;
+  diagnosticTraps?: DiagnosticTrap[];
+  options?: Array<{
+    text: string;
+    isCorrect: boolean;
+    misconceptionTag?: string;
+    diagnosticFeedback?: string;
+    theoryRefId?: string;
+  }>;
+  varsSpec?: Record<string, VarDefinition>;
+}
+
+export interface BankTheoryRule {
+  id: string;
+  chapterTitle: string;
+  title: string;
+  summary: string;
+  formula?: string;
+}
+
+export interface ParametricInverseTemplate extends DeclarativeParametricTemplate {
+  inverseVariants?: InverseVariantSpec[];
+}
+
+function loadYamlParametricTemplates(): ParametricInverseTemplate[] {
+  try {
+    const modules = import.meta.glob<string>('/content/question-bank/*.yaml', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    });
+    const out: ParametricInverseTemplate[] = [];
+    Object.values(modules).forEach((raw) => {
+      if (!raw) return;
+      const doc = safeLoadYaml(raw);
+      const list = Array.isArray(doc?.templates) ? doc.templates : [];
+      list.forEach((tpl: any) => {
+        if (!tpl || !tpl.id || !tpl.varsSpec || !tpl.forwardPrompt) return;
+        out.push({
+          id: String(tpl.id),
+          subjectCategory: String(tpl.subjectCategory || 'math'),
+          chapterTitle: String(tpl.chapterTitle || 'Практика'),
+          title: String(tpl.title || 'Параметрична задача'),
+          difficulty:
+            tpl.difficulty === 'warmup' || tpl.difficulty === 'advanced' ? tpl.difficulty : 'core',
+          formulaText: String(tpl.formulaText || ''),
+          varsSpec: tpl.varsSpec,
+          where: typeof tpl.where === 'string' ? tpl.where : undefined,
+          forwardPrompt: String(tpl.forwardPrompt),
+          forwardAnswer: String(tpl.forwardAnswer || ''),
+          forwardUnit: String(tpl.forwardUnit || ''),
+          forwardHint: String(tpl.forwardHint || ''),
+          inversePrompt: tpl.inversePrompt ? String(tpl.inversePrompt) : undefined,
+          inverseAnswer: tpl.inverseAnswer ? String(tpl.inverseAnswer) : undefined,
+          inverseUnit: tpl.inverseUnit ? String(tpl.inverseUnit) : undefined,
+          inverseHint: tpl.inverseHint ? String(tpl.inverseHint) : undefined,
+          inverseVariants: Array.isArray(tpl.inverseVariants) ? tpl.inverseVariants : undefined,
+        });
+      });
+    });
+    return out;
+  } catch (err) {
+    console.warn('Failed to load /content/question-bank YAML templates:', err);
+    return [];
+  }
+}
+
+let cachedTemplates: ParametricInverseTemplate[] | null = null;
+
+export function getParametricBankTemplates(): ParametricInverseTemplate[] {
+  if (!cachedTemplates) {
+    cachedTemplates = loadYamlParametricTemplates();
+  }
+  return cachedTemplates;
+}
+
+export const PARAMETRIC_BANK_TEMPLATES: ParametricInverseTemplate[] = getParametricBankTemplates();

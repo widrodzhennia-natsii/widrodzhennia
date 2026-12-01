@@ -1,10 +1,13 @@
 import { db, StoredGlossaryTerm, StoredSrsCard } from '../core/storage/db';
 import { ContentLoaderService } from './contentLoaderService';
+import { DevelopmentalContentService } from './developmentalContentService';
 import { stripInlineMarkup } from '../core/utils/stripInlineMarkup';
+import { scheduleFsrsReview } from '../core/pedagogy/fsrsScheduler';
+import { extractBracketOrthoVariants } from './pedagogy/curriculumContextBridge';
 
 export type GlossaryCategory = StoredGlossaryTerm['category'];
 
-const BASE_GLOSSARY_SEEDS: Array<Omit<StoredGlossaryTerm, 'updatedAt'>> = [
+const FALLBACK_GLOSSARY_SEEDS: Array<Omit<StoredGlossaryTerm, 'updatedAt'>> = [
   {
     id: 'math_perimeter_rect',
     term: 'Периметр прямокутника (P)',
@@ -15,154 +18,35 @@ const BASE_GLOSSARY_SEEDS: Array<Omit<StoredGlossaryTerm, 'updatedAt'>> = [
     feynmanPrompt: 'Поясніть так, ніби треба обійти город або обшити рамку по краю.',
     keywords: 'периметр прямокутник сторони рамка сума',
   },
-  {
-    id: 'math_area_rect',
-    term: 'Площа прямокутника (S)',
-    subjectId: 'math',
-    category: 'formula',
-    summary: 'Величина поверхні всередині фігури: S = a · b (вимірюється у квадратних одиницях: см², м²).',
-    example: 'Якщо a = 8 м, b = 5 м, то S = 8 · 5 = 40 м².',
-    feynmanPrompt: 'Уявіть плитку 1×1 м: скільки таких квадратів поміститься всередині?',
-    keywords: 'площа квадратні метри добуток a b',
-  },
-  {
-    id: 'math_speed_distance',
-    term: 'Шлях, швидкість і час (S = v · t)',
-    subjectId: 'math',
-    category: 'formula',
-    summary: 'Пряма задача: S = v · t. Обернені задачі: v = S / t (швидкість), t = S / v (час руху).',
-    example: 'За 3 год зі швидкістю 60 км/год авто проїде S = 60 · 3 = 180 км.',
-    feynmanPrompt: 'Як знаючи відстань і час у дорозі, обчислити швидкість?',
-    keywords: 'шлях відстань швидкість час рух обернена',
-  },
-  {
-    id: 'math_units_length',
-    term: 'Співвідношення одиниць довжини',
-    subjectId: 'math',
-    category: 'rule',
-    summary: '1 км = 1000 м · 1 м = 10 дм = 100 см · 1 см = 10 мм.',
-    example: '4 м 80 см = 4 · 100 + 80 = 480 см.',
-    feynmanPrompt: 'Чому перед додаванням усі виміри зводять до однієї одиниці?',
-    keywords: 'метр сантиметр міліметр кілометр переведення',
-  },
-  {
-    id: 'ukr_ortho_e_i',
-    term: 'Ненаголошені [е] та [и] в корені слова',
-    subjectId: 'ukrainian',
-    category: 'orthogram',
-    summary: 'Щоб перевірити сумнівний ненаголошений [е] чи [и] в корені, доберіть спільнокореневе слово або змініть форму так, щоб звук опинився під наголосом.',
-    example: 'з[и]мо́вий ← зи́ми; з[е]ле́ний ← зе́лень; с[е]ло́ ← се́ла.',
-    feynmanPrompt: 'Назвіть перевірне слово для «весняний» або «зимовий» і поясніть чому.',
-    keywords: 'орфограма ненаголошені е и зимовий зелений правопис корінь',
-  },
-  {
-    id: 'ukr_ortho_apostrophe',
-    term: 'Апостроф після губних (б, п, в, м, ф) та р',
-    subjectId: 'ukrainian',
-    category: 'orthogram',
-    summary: 'Апостроф ставиться перед я, ю, є, ї після б, п, в, м, ф, р, якщо немає попереднього кореневого приголосного (крім р).',
-    example: 'м’ята, під’їзд, вір’я, черв’як (але: свято, морквяний).',
-    feynmanPrompt: 'Чому у слові «м’ята» є апостроф, а в слові «свято» — ні?',
-    keywords: 'апостроф губні роздільна вимова свято мята',
-  },
-  {
-    id: 'ukr_syntax_base',
-    term: 'Граматична основа речення (Підмет і Присудок)',
-    subjectId: 'ukrainian',
-    category: 'rule',
-    summary: 'Підмет (хто? що?) називає виконавця дії, підкреслюється однією суцільною лінією (═). Присудок (що робить? яким є?) — двома лініями (══).',
-    example: 'Сонячний ранок (хто/що?) тихо будить (що робить?) місто.',
-    feynmanPrompt: 'Знайдіть у простому реченні головну пару слів без якої воно розсиплеться.',
-    keywords: 'підмет присудок члени речення означення додаток обставина',
-  },
-  {
-    id: 'ukr_morphemes',
-    term: 'Будова слова (Префікс · Корінь · Суфікс · Закінчення)',
-    subjectId: 'ukrainian',
-    category: 'term',
-    summary: 'Закінчення (змінна частина слова), основа (усе крім закінчення), корінь (спільна частина споріднених слів), префікс (перед коренем), суфікс (після кореня).',
-    example: 'при-кордон-н-ий: префікс при-, корінь -кордон-, суфікс -н-, закінчення -ий.',
-    feynmanPrompt: 'З чого починають розбір слова за будовою: із закінчення чи з префікса?',
-    keywords: 'морфема префікс корінь суфікс закінчення основа',
-  },
-  {
-    id: 'hist_khortytsia_1556',
-    term: 'Хортицький замок Дмитра Вишневецького (1556)',
-    subjectId: 'history',
-    category: 'term',
-    summary: 'У 1556 році князь Дмитро Вишневецький (Байда) заснував на острові Мала Хортиця перше козацьке дерево-земляне укріплення — прототип Запорозької Січі.',
-    example: 'Січень 1557 р. — 24-денна успішна оборона проти війська хана Девлет-Ґерая.',
-    feynmanPrompt: 'Чому саме острів на Дніпрі був вигідним місцем для оборонної засіки?',
-    keywords: 'хортиця вишневецький байда січ 1556 1557 козаки',
-  },
-  {
-    id: 'phys_ohm_law',
-    term: 'Закон Ома для ділянки кола (I = U / R)',
-    subjectId: 'physics',
-    category: 'formula',
-    summary: 'Сила струму I прямо пропорційна напрузі U й обернено пропорційна опору R: I = U / R, звідси U = I · R та R = U / I.',
-    example: 'При напрузі 12 В і опорі 4 Ом сила струму I = 12 / 4 = 3 А.',
-    feynmanPrompt: 'Що станеться зі струмом, якщо напругу залишити незмінною, а опір подвоїти?',
-    keywords: 'ом струм напруга опір коло',
-  },
-  {
-    id: 'science_photosynthesis',
-    term: 'Фотосинтез і газообмін рослин',
-    subjectId: 'science',
-    category: 'term',
-    summary: 'Зелені рослини на світлі з вуглекислого газу (CO₂) та води утворюють органічні речовини (глюкозу) й виділяють кисень (O₂).',
-    example: 'Хлорофіл у листках поглинає сонячну енергію для живлення рослини.',
-    feynmanPrompt: 'Які три ресурси потрібні листку, щоб запустити «фабрику їжі»?',
-    keywords: 'фотосинтез хлорофіл кисень рослина природа',
-  },
-  {
-    id: 'info_binary',
-    term: 'Двійкова система та 1 байт = 8 біт',
-    subjectId: 'informatics',
-    category: 'rule',
-    summary: 'Комп’ютер зберігає інформацію у вигляді бітів (0 або 1). Послідовність із 8 бітів утворює 1 байт (2⁸ = 256 значень).',
-    example: 'Число 13 у двійковій системі: 8 + 4 + 1 → 1101₂.',
-    feynmanPrompt: 'Скільки різних станів можна закодувати 3 лампочками (3 бітами)?',
-    keywords: 'біт байт двійкова система кодування',
-  },
-  {
-    id: 'cyber_2fa',
-    term: 'Двофакторна автентифікація (2FA) та фішинг',
-    subjectId: 'cybersecurity',
-    category: 'rule',
-    summary: '2FA вимагає два незалежні підтвердження: пароль (те, що ви знаєте) + одноразовий код або ключ (те, що маєте). Фішинг — підроблені листи/сайти для викрадення даних.',
-    example: 'Завжди перевіряйте домен сайту перед введенням пароля.',
-    feynmanPrompt: 'Чому одного навіть складного пароля інколи замало без 2FA?',
-    keywords: 'кібербезпека фішинг пароль 2fa домен',
-  },
-  {
-    id: 'music_intervals',
-    term: 'Музичні інтервали (Прима — Октава)',
-    subjectId: 'music',
-    category: 'term',
-    summary: 'Інтервал — відстань між двома звуками за висотою: прима (1), секунда (2), терція (3), кварта (4), квінта (5), секста (6), септима (7), октава (8).',
-    example: 'Від ноти До (C) до Соль (G) — чиста квінта (ч.5).',
-    feynmanPrompt: 'Чим відрізняється квінта (5 ступенів) від октави (8 ступенів)?',
-    keywords: 'інтервал квінта октава терція ноти лад',
-  },
-  {
-    id: 'art_itten_colors',
-    term: 'Кольорове коло Іттена та контрасти',
-    subjectId: 'art',
-    category: 'term',
-    summary: 'Первинні кольори: червоний, жовтий, синій. Змішуючи їх парами, отримуємо вторинні (помаранчевий, зелений, фіолетовий). Протилежні в колі — комплементарні.',
-    example: 'Синій та помаранчевий підсилюють виразність одне одного.',
-    feynmanPrompt: 'Які три кольори неможливо отримати змішуванням інших фарб?',
-    keywords: 'іттен колір первинні контраст перспектива',
-  },
 ];
+
+function getBaseGlossarySeeds(): Array<Omit<StoredGlossaryTerm, 'updatedAt'>> {
+  const fromYaml = DevelopmentalContentService.getGlossarySeeds();
+  return fromYaml.length > 0 ? fromYaml : FALLBACK_GLOSSARY_SEEDS;
+}
 
 let seededOnce = false;
 
-function extractDynamicCurriculumTerms(): Array<Omit<StoredGlossaryTerm, 'updatedAt'>> {
+export function normalizeGlossaryQuery(rawQuery: string): string {
+  const trimmed = String(rawQuery || '').trim();
+  if (!trimmed) return '';
+  if (/\[[^\]/]+\/[^\]]+\]/.test(trimmed)) {
+    return extractBracketOrthoVariants(trimmed).cleaned.toLowerCase();
+  }
+  return trimmed.replace(/\[([^\]]+)\]/g, '$1').toLowerCase();
+}
+
+export function extractDynamicCurriculumTerms(): Array<Omit<StoredGlossaryTerm, 'updatedAt'>> {
   const extracted: Array<Omit<StoredGlossaryTerm, 'updatedAt'>> = [];
   const grades = ContentLoaderService.getGrades();
-  const seenIds = new Set<string>(BASE_GLOSSARY_SEEDS.map((s) => s.id));
+  const seenIds = new Set<string>(getBaseGlossarySeeds().map((s) => s.id));
+  const seenNormalizedTerms = new Set<string>();
+
+  const pushUnique = (item: Omit<StoredGlossaryTerm, 'updatedAt'>) => {
+    if (seenIds.has(item.id)) return;
+    seenIds.add(item.id);
+    extracted.push(item);
+  };
 
   for (const grade of grades) {
     if (!grade.subjects.length) continue;
@@ -170,29 +54,139 @@ function extractDynamicCurriculumTerms(): Array<Omit<StoredGlossaryTerm, 'update
       const catId = subj.subjectCategory || subj.id;
       for (const ch of subj.chapters) {
         const blocks = ContentLoaderService.getPipelineForChapter(ch.id, subj.id) || [];
-        for (const blk of blocks) {
+        for (let bIdx = 0; bIdx < blocks.length; bIdx++) {
+          const blk: any = blocks[bIdx];
+          const blkId = String(blk.id || bIdx);
           const blkType = String(blk.type);
-          if (blkType === 'block_theory_rule' || blkType === 'theory') {
-            const termId = `dyn_${ch.id}_${blk.id}`;
-            if (seenIds.has(termId)) continue;
-            seenIds.add(termId);
-            const rawSummary =
-              (blk as any).ruleSummary || (blk as any).summary || (blk as any).text || '';
-            const cleanSummary = stripInlineMarkup(rawSummary).slice(0, 260);
-            if (!cleanSummary && !(blk as any).formulaText) continue;
 
-            extracted.push({
-              id: termId,
-              term: (blk as any).title || ch.title,
-              subjectId: catId,
-              category: (blk as any).formulaText ? 'formula' : 'rule',
-              summary: [cleanSummary, (blk as any).formulaText].filter(Boolean).join(' · '),
-              example: Array.isArray((blk as any).stepByStepBreakdown)
-                ? stripInlineMarkup((blk as any).stepByStepBreakdown[0] || '')
-                : undefined,
-              feynmanPrompt: `Поясніть правило «${(blk as any).title || ch.title}» простими словами без підглядання у конспект.`,
-              keywords: `${ch.title} ${(blk as any).title || ''} ${(blk as any).formulaText || ''}`.toLowerCase(),
-            });
+          // 1. Theory rules
+          if (blkType === 'block_theory_rule' || blkType === 'theory') {
+            const rawSummary = blk.ruleSummary || blk.summary || blk.text || '';
+            const cleanSummary = stripInlineMarkup(rawSummary).slice(0, 260);
+            if (cleanSummary || blk.formulaText) {
+              pushUnique({
+                id: `dyn_${ch.id}_${blkId}`,
+                term: blk.title || ch.title,
+                subjectId: catId,
+                category: blk.formulaText ? 'formula' : 'rule',
+                summary: [cleanSummary, blk.formulaText].filter(Boolean).join(' · '),
+                example: Array.isArray(blk.stepByStepBreakdown)
+                  ? stripInlineMarkup(blk.stepByStepBreakdown[0] || '')
+                  : undefined,
+                feynmanPrompt: `Поясніть правило «${blk.title || ch.title}» простими словами без підглядання у конспект.`,
+                keywords: `${ch.title} ${blk.title || ''} ${blk.formulaText || ''}`.toLowerCase(),
+              });
+            }
+          }
+
+          // 2. Anchor facts with year or formula
+          if (blkType === 'block_anchor_fact' && (blk.year || blk.formulaText || blk.contentSummary)) {
+            const headline = stripInlineMarkup(String(blk.headline || ch.title)).slice(0, 100);
+            const summary = stripInlineMarkup(String(blk.contentSummary || '')).slice(0, 260);
+            if (headline && summary) {
+              pushUnique({
+                id: `dyn_fact_${ch.id}_${blkId}`,
+                term: blk.year ? `${headline} (${blk.year})` : headline,
+                subjectId: catId,
+                category: blk.formulaText ? 'formula' : 'term',
+                summary: blk.formulaText ? `${summary} · ${blk.formulaText}` : summary,
+                example: blk.locationLabel ? `Контекст: ${blk.locationLabel}` : `Урок: ${ch.title}`,
+                feynmanPrompt: `Як «${headline}» пов’язано з темою «${ch.title}»?`,
+                keywords: `${headline} ${blk.year || ''} ${blk.formulaText || ''} ${ch.title}`.toLowerCase(),
+              });
+            }
+          }
+
+          // 3. Inline semantic tags (`[[ortho:...]]`, `[[morpheme...]]`, `[[thesis:...]]`, `[[law_warn:...]]`)
+          const textFields = [
+            blk.text,
+            blk.ruleSummary,
+            blk.contentSummary,
+            blk.sentence,
+            blk.prompt,
+            blk.explanation,
+          ].filter((v): v is string => typeof v === 'string' && v.includes('[['));
+
+          for (const rawText of textFields) {
+            // 3a. [[ortho:...]]
+            const orthoRe = /\[\[ortho:((?:(?!\]\]).)+)\]\]/gi;
+            let om: RegExpExecArray | null;
+            while ((om = orthoRe.exec(rawText)) !== null) {
+              const { display, cleaned, alternatives } = extractBracketOrthoVariants(om[1]);
+              const dedupeKey = `ortho::${catId}::${cleaned.toLowerCase()}`;
+              if (!cleaned || seenNormalizedTerms.has(dedupeKey)) continue;
+              seenNormalizedTerms.add(dedupeKey);
+
+              const cleanSentence = stripInlineMarkup(rawText).slice(0, 180);
+              pushUnique({
+                id: `dyn_ortho_${ch.id}_${blkId}_${extracted.length}`,
+                term: display === cleaned ? cleaned : `${cleaned} (${display})`,
+                subjectId: catId,
+                category: 'orthogram',
+                summary: `Орфограма з уроку «${ch.title}»: ${display}. Контекст: ${cleanSentence}`,
+                example: `Правильне написання: ${cleaned}`,
+                feynmanPrompt: `Чому слово «${cleaned}» пишеться саме так?`,
+                keywords: `${alternatives.join(' ')} орфограма ${ch.title}`.toLowerCase(),
+              });
+            }
+
+            // 3b. [[morpheme:...]] / [[morpheme_parts:...]] / [[morpheme_word:...]]
+            const morphRe = /\[\[(?:morpheme_parts|morpheme_word|morpheme):((?:(?!\]\]).)+)\]\]/gi;
+            let mm: RegExpExecArray | null;
+            while ((mm = morphRe.exec(rawText)) !== null) {
+              const parts = mm[1].split('|').map((p) => p.trim()).filter(Boolean);
+              const cleanWord = parts
+                .map((p) => (p.includes(':') ? p.slice(p.indexOf(':') + 1) : p))
+                .join('')
+                .trim();
+              const dedupeKey = `morph::${catId}::${cleanWord.toLowerCase()}`;
+              if (!cleanWord || seenNormalizedTerms.has(dedupeKey)) continue;
+              seenNormalizedTerms.add(dedupeKey);
+
+              const breakdown = parts
+                .map((p) =>
+                  p
+                    .replace(/^prefix:/i, 'префікс: ')
+                    .replace(/^root:/i, 'корінь: ')
+                    .replace(/^suffix:/i, 'суфікс: ')
+                    .replace(/^ending:/i, 'закінчення: ')
+                )
+                .join(' · ');
+
+              pushUnique({
+                id: `dyn_morph_${ch.id}_${blkId}_${extracted.length}`,
+                term: `Будова слова: ${cleanWord}`,
+                subjectId: catId,
+                category: 'rule',
+                summary: `Морфемний розбір («${ch.title}»): ${breakdown}`,
+                example: cleanWord,
+                feynmanPrompt: `Поясніть, які значущі частини утворюють слово «${cleanWord}».`,
+                keywords: `${cleanWord} морфема будова слова корінь префікс суфікс закінчення ${ch.title}`.toLowerCase(),
+              });
+            }
+
+            // 3c. [[thesis:...]] & [[law_warn:...]]
+            const calloutRe = /\[\[(thesis|law_warn):((?:(?!\]\]).)+)\]\]/gi;
+            let cm: RegExpExecArray | null;
+            while ((cm = calloutRe.exec(rawText)) !== null) {
+              const role = cm[1].toLowerCase();
+              const cleanBody = stripInlineMarkup(cm[2]).trim();
+              if (cleanBody.length < 8) continue;
+              const dedupeKey = `${role}::${catId}::${cleanBody.slice(0, 40).toLowerCase()}`;
+              if (seenNormalizedTerms.has(dedupeKey)) continue;
+              seenNormalizedTerms.add(dedupeKey);
+
+              const labelPrefix = role === 'thesis' ? 'Ключова теза' : 'Важливий виняток / правило';
+              pushUnique({
+                id: `dyn_${role}_${ch.id}_${blkId}_${extracted.length}`,
+                term: `${labelPrefix}: ${cleanBody.slice(0, 48)}${cleanBody.length > 48 ? '…' : ''}`,
+                subjectId: catId,
+                category: 'rule',
+                summary: `${cleanBody} (Урок: «${ch.title}»)`,
+                feynmanPrompt: `Переформулюйте цю тезу своїми словами та наведіть власний приклад.`,
+                keywords: `${cleanBody} ${labelPrefix} ${ch.title}`.toLowerCase(),
+              });
+            }
           }
         }
       }
@@ -202,16 +196,25 @@ function extractDynamicCurriculumTerms(): Array<Omit<StoredGlossaryTerm, 'update
   return extracted;
 }
 
+let lastIndexedContentVersion = -1;
+
 export class OfflineGlossaryService {
+  public static resetIndexCacheForTests(): void {
+    seededOnce = false;
+    lastIndexedContentVersion = -1;
+  }
+
   public static async ensureIndexed(): Promise<StoredGlossaryTerm[]> {
     const now = Date.now();
-    const seeds = [...BASE_GLOSSARY_SEEDS, ...extractDynamicCurriculumTerms()].map((item) => ({
+    const currentVersion = ContentLoaderService.getContentVersion();
+    const seeds = [...getBaseGlossarySeeds(), ...extractDynamicCurriculumTerms()].map((item) => ({
       ...item,
       updatedAt: now,
     }));
 
-    if (!seededOnce) {
+    if (!seededOnce || lastIndexedContentVersion !== currentVersion) {
       seededOnce = true;
+      lastIndexedContentVersion = currentVersion;
       try {
         await db.upsertGlossaryTerms(seeds);
       } catch {
@@ -234,7 +237,16 @@ export class OfflineGlossaryService {
     categoryFilter: GlossaryCategory | 'all' = 'all'
   ): Promise<StoredGlossaryTerm[]> {
     const all = await this.ensureIndexed();
-    const q = query.trim().toLowerCase();
+    const rawQ = query.trim().toLowerCase();
+    const variantQs = rawQ
+      ? Array.from(
+          new Set([
+            rawQ,
+            normalizeGlossaryQuery(query),
+            ...extractBracketOrthoVariants(query).alternatives.map((a) => a.toLowerCase()),
+          ].filter(Boolean))
+        )
+      : [];
     const normalizedSubj = subjectFilter.replace(/^grade_\d+_/, '').toLowerCase();
 
     return all.filter((entry) => {
@@ -244,9 +256,9 @@ export class OfflineGlossaryService {
       if (categoryFilter !== 'all' && entry.category !== categoryFilter) {
         return false;
       }
-      if (!q) return true;
+      if (variantQs.length === 0) return true;
       const haystack = `${entry.term} ${entry.summary} ${entry.example || ''} ${entry.keywords || ''}`.toLowerCase();
-      return haystack.includes(q);
+      return variantQs.some((vq) => haystack.includes(vq));
     });
   }
 
@@ -258,28 +270,33 @@ export class OfflineGlossaryService {
     }
   }
 
-  public static async scheduleSrsCard(params: {
+  public static async reviewSrsCardFsrs(params: {
     term: StoredGlossaryTerm;
-    intervalDays: 1 | 3 | 7;
+    rating: 1 | 2 | 3 | 4;
     feynmanNote: string;
     checklistDoneCount: number;
   }): Promise<StoredSrsCard> {
     const now = Date.now();
-    const dayMs = 24 * 60 * 60 * 1000;
     const existingList = await this.getSrsQueue();
     const prev = existingList.find((c) => c.termId === params.term.id);
+    const fsrs = scheduleFsrsReview(prev, params.rating, now);
 
     const nextCard: StoredSrsCard = {
       id: prev?.id || `srs_${params.term.id}`,
       termId: params.term.id,
       termTitle: params.term.term,
       subjectId: params.term.subjectId,
-      intervalDays: params.intervalDays,
+      intervalDays: fsrs.intervalDays,
       repetitions: (prev?.repetitions || 0) + 1,
-      feynmanNote: params.feynmanNote.trim(),
+      feynmanNote: params.feynmanNote.trim() || prev?.feynmanNote || '',
       checklistDoneCount: params.checklistDoneCount,
       lastReviewedAt: now,
-      nextReviewAt: now + params.intervalDays * dayMs,
+      nextReviewAt: fsrs.nextReviewAt,
+      stability: fsrs.stability,
+      difficulty: fsrs.difficulty,
+      lapses: fsrs.lapses,
+      state: fsrs.state,
+      lastRating: fsrs.lastRating,
     };
 
     try {
@@ -288,5 +305,21 @@ export class OfflineGlossaryService {
       // Safe fallback
     }
     return nextCard;
+  }
+
+  public static async scheduleSrsCard(params: {
+    term: StoredGlossaryTerm;
+    intervalDays: 1 | 3 | 7;
+    feynmanNote: string;
+    checklistDoneCount: number;
+  }): Promise<StoredSrsCard> {
+    const rating: 1 | 2 | 3 | 4 =
+      params.intervalDays <= 1 ? 2 : params.intervalDays <= 3 ? 3 : 4;
+    return this.reviewSrsCardFsrs({
+      term: params.term,
+      rating,
+      feynmanNote: params.feynmanNote,
+      checklistDoneCount: params.checklistDoneCount,
+    });
   }
 }

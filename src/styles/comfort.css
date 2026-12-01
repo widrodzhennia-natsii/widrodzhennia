@@ -13,10 +13,10 @@
   --comfort-word-spacing: 0em;
 }
 
-/* Масштабування всього тексту без зламу верстки */
+/* Масштабування всього тексту без зламу верстки + незалежний базовий масштаб */
 html[data-font-scale='1'] {
   --comfort-font-scale: 1;
-  font-size: 16px;
+  font-size: calc(16px * var(--base-font-scale, 1));
 }
 
 html[data-font-scale='1.15'] {
@@ -34,29 +34,35 @@ html[data-font-scale='1.5'] {
   font-size: clamp(18.5px, 1.5rem, 24px);
 }
 
-/* Гарантоване масштабування дрібних підписів з фіксованими px (9px..14px) при укрупненні */
-html[data-font-scale]:not([data-font-scale='1']) .text-\[9px\] {
-  font-size: 0.5625rem;
+/* Нижній поріг читабельності для мікропідписів та захист від переповнення при масштабі */
+.card,
+.card p,
+.card li,
+.btn,
+td,
+th {
+  overflow-wrap: anywhere;
 }
 
-html[data-font-scale]:not([data-font-scale='1']) .text-\[10px\] {
-  font-size: 0.625rem;
+.text-\[9px\],
+.text-\[10px\] {
+  font-size: max(0.72rem, var(--text-micro, 0.72rem));
 }
 
 html[data-font-scale]:not([data-font-scale='1']) .text-\[10\.5px\] {
-  font-size: 0.65625rem;
+  font-size: 0.72rem;
 }
 
 html[data-font-scale]:not([data-font-scale='1']) .text-\[11px\] {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 html[data-font-scale]:not([data-font-scale='1']) .text-\[13px\] {
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
 html[data-font-scale]:not([data-font-scale='1']) .text-\[14px\] {
-  font-size: 0.875rem;
+  font-size: 0.95rem;
 }
 
 /* Шрифт легкого читання (Andika від SIL International, повна українська кирилиця) */
@@ -298,6 +304,63 @@ html[data-tint='rose-peach'] .irlen-tint-overlay {
   border: 0;
 }
 
+/* ==========================================================================
+   РЕЖИМ «СТОРІНКА КНИГИ» (книжковий потік без карток, маркери та друк)
+   ========================================================================== */
+
+.book-page-mode {
+  max-width: min(68ch, 100%);
+  margin-inline: auto;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: clamp(1rem, 2.5vw, 2.25rem);
+  box-shadow: var(--shadow-card, 0 2px 10px rgba(0, 0, 0, 0.04));
+}
+
+.book-page-mode .card {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  padding-inline: 0;
+}
+
+.book-highlight-chip {
+  background-color: var(--hl-bg);
+  border: 1px solid var(--hl-border);
+  color: var(--hl-text);
+}
+
+html[data-theme^='mono-'] .book-highlight-chip,
+body[data-dual-coding='true'] .book-highlight-chip {
+  text-decoration: underline dashed var(--hl-border) 1.5px;
+  text-underline-offset: 3px;
+}
+
+.book-page-spoiler {
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-alt);
+  padding: 0.5rem 0.75rem;
+}
+
+.book-page-spoiler-summary {
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: var(--primary-dark);
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.book-page-spoiler-summary::-webkit-details-marker {
+  display: none;
+}
+
 /* Друк: гарантований перехід у чистий монохром без панелей інтерфейсу */
 @media print {
   body[data-easy-font='true'],
@@ -307,15 +370,24 @@ html[data-tint='rose-peach'] .irlen-tint-overlay {
     word-spacing: normal !important;
   }
 
+  .book-page-mode {
+    max-width: 100% !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
   .reading-ruler-scope--active .reading-focus-item {
     opacity: 1 !important;
     box-shadow: none !important;
   }
 
   .comfort-no-print,
+  .density-toolbar,
   .reading-ruler-bar,
   .read-aloud-bar,
   .irlen-tint-overlay {
     display: none !important;
   }
 }
+

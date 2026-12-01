@@ -1,0 +1,62 @@
+scenarios:
+  - id: "double-sigh-classic"
+    category: "somatic_pause"
+    activityId: "double_sigh"
+    gradeRange: [1, 12]
+    tags: ["дихання", "заспокоєння", "фокус"]
+    title: "🫁 Подвійний фізіологічний видих"
+    subtitle: "Швидке скидання напруги між складними кроками"
+    instruction: "Зробіть глибокий вдих носом, короткий довдих догори, а потім довгий повільний видих ротом."
+    durationSec: 25
+    visualMode: "breathing_circle"
+    guideVoiceText: "Спокійний вдих носом, м’який довдих догори і довгий теплий видих."
+    breathPhases:
+      - kind: "inhale"
+        label: "Глибокий вдих"
+        hint: "Повільний перший вдих носом"
+        durationSec: 2.8
+      - kind: "topup"
+        label: "Довдих носом"
+        hint: "Короткий повний довдих догори"
+        durationSec: 1.5
+      - kind: "exhale"
+        label: "Глибокий видих"
+        hint: "Довгий, спокійний видих ротом"
+        durationSec: 5.7
+      - kind: "rest"
+        label: "Пауза"
+        hint: "Тихий перепочинок перед наступним вдихом"
+        durationSec: 1.2
+    reward:
+      resilienceXp: 15
+      trait: "selfRegulation"
+      traitPoints: 15
+
+  - id: "double-sigh-calm-444"
+    category: "somatic_pause"
+    activityId: "double_sigh"
+    gradeRange: [4, 12]
+    tags: ["дихання", "рівновага", "стресостійкість"]
+    title: "🌬️ Квадратне відновлення перед викликом (4–4–4)"
+    subtitle: "Рівний ритм для відновлення ясності думки"
+    instruction: "Рівномірний вдих, коротка спокійна затримка та плавний видих без поспіху."
+    durationSec: 24
+    visualMode: "breathing_circle"
+    guideVoiceText: "Вирівняйте спину, вдихайте на чотири лічби і плавно видихайте."
+    breathPhases:
+      - kind: "inhale"
+        label: "Вдих (4с)"
+        hint: "Наповнюємо легені спокійно й без шуму"
+        durationSec: 4
+      - kind: "hold"
+        label: "Тримай (4с)"
+        hint: "Плечі опущені, обличчя розслаблене"
+        durationSec: 4
+      - kind: "exhale"
+        label: "Видих (4с)"
+        hint: "Повільний рівний видих до кінця"
+        durationSec: 4
+    reward:
+      resilienceXp: 15
+      trait: "selfRegulation"
+      traitPoints: 12

@@ -1,0 +1,83 @@
+id: "01-daily-dialogue-and-tenses"
+title: "Побутовий діалог, порядок слів і базові часи (A1–A2)"
+subjectId: "foreign"
+gradeId: "grade-05"
+description: "Побудова запитальних, заперечних та стверджувальних реплік в англійській мові й узгодження дієслів у Present і Past Simple."
+speaker: "Гід Алекс"
+speakerAvatar: "🇬🇧"
+islandStageName: "Мовний порт"
+estimatedMinutes: 15
+gradeBand: "5-6"
+teacherHook: "Чому в англійському запитанні ми ставимо допоміжне слово Do або Does перед підметом, хоча в українській достатньо змінити інтонацію?"
+familyMission: "Складіть удома короткий 3-репліковий діалог англійською про ранковий розклад або поїздку потягом."
+
+blocks:
+  - id: "en1-01-dialogue"
+    type: "block_dialogue"
+    speaker: "Гід Алекс"
+    avatar: "🇬🇧"
+    emote: "idea"
+    text: |
+      Welcome to the Language Port! В англійському реченні порядок слів суворий, мов цеглинки на кресленні.
+      Почути живий діалог про подорож можна також у вкладці **Аудіохрестоматія → English**!
+
+  - id: "en1-02-theory"
+    type: "block_theory_rule"
+    title: "Порядок слів у Present та Past Simple"
+    conceptId: "en_present_past_order"
+    conceptLabel: "Допоміжні дієслова do/does/did"
+    ruleSummary: |
+      [[thesis:У запитаннях і запереченнях часу Present Simple для I/you/we/they використовуємо DO, для he/she/it — DOES, а в Past Simple для всіх осіб — DID.]]
+
+      Після `does` чи `did` основне дієслово повертається до базової форми без `-s` і без `-ed`!
+    formulaText: "Question: Do / Does / Did + Subject + Verb (base)?   |   Negative: Subject + do/does/did + not + Verb"
+    stepByStepBreakdown:
+      - "Визначте час дії: регулярна звичка (Present) чи подія вчора (Past)."
+      - "У ствердженні He/She/It додайте закінчення -s/-es (studies, goes)."
+      - "У запитанні перенесіть Do/Does/Did наперед і приберіть -s у основного дієслова."
+
+  - id: "en1-03-phrase-builder"
+    type: "block_interactive_sandbox"
+    engineId: "dialogue-phrase-builder"
+    conceptId: "en_present_past_order"
+    conceptLabel: "Конструктор реплік і часів"
+    difficultyTier: "core"
+    theoryRefId: "en1-02-theory"
+    instruction: "Зберіть репліку у правильному порядку слів та узгодьте дієслово за часом і формою (+ / ? / −)."
+    engineConfig:
+      mode: "all"
+      langCode: "en-US"
+      verbKey: "study"
+      instruction: "Побудуйте запитання про розклад уроків, а на другій вкладці перевірте узгодження дієслова."
+
+  - id: "en1-04-cloze"
+    type: "block_cloze_fill"
+    title: "Доповніть шкільний діалог"
+    conceptId: "en_auxiliary_verbs"
+    conceptLabel: "Вибір do / does / did"
+    difficultyTier: "core"
+    theoryRefId: "en1-02-theory"
+    inputMode: "bank"
+    prompt: "Оберіть правильне допоміжне дієслово або часову форму для кожного пропуску:"
+    templateText: "Excuse me, [[gap:does]] the morning train leave at eight? No, it [[gap:does]] not stop here today, because yesterday the station [[gap:changed]] the platform."
+    wordBank: ["does", "do", "changed", "change", "did"]
+    explanation: "Train (it) у Present Simple вимагає «does», а слово «yesterday» вказує на минулий час «changed»."
+
+  - id: "en1-05-matching"
+    type: "block_matching_pairs"
+    title: "Часовий маркер ↔ Граматична форма"
+    conceptId: "en_time_markers"
+    conceptLabel: "Маркери Present і Past Simple"
+    difficultyTier: "core"
+    theoryRefId: "en1-02-theory"
+    prompt: "З’єднайте підказку часу з правильним прикладом дієслова:"
+    pairs:
+      - left: "every morning (Present, he)"
+        right: "he studies"
+      - left: "yesterday (Past, we)"
+        right: "we went"
+      - left: "запитання (Present, you)"
+        right: "Do you play?"
+    distractorRight:
+      - "Does he studies?"
+    explanation: "Після Does дієслово вживається без -s, а з «yesterday» беремо форму Past Simple (went)."

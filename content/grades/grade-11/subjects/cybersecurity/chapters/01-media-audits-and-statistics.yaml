@@ -1,0 +1,37 @@
+id: "01-media-audits-and-statistics"
+title: "Аудит статистичних маніпуляцій і репрезентативності"
+subjectId: "cybersecurity"
+gradeId: "grade-11"
+description: "Виявлення прихованих упереджень у вибірках, маніпуляцій масштабом осей та підміни причинності."
+speaker: "Аналітик Орест"
+speakerAvatar: "🔍"
+islandStageName: "Центр фактчекінгу"
+estimatedMinutes: 14
+gradeBand: "10-12"
+teacherHook: "Чому статистика може говорити формальну правду, але водночас створювати хибне враження через спосіб подачі?"
+familyMission: "Знайдіть будь-який графік у новинах і перевірте розмір вибірки та нульову точку вертикальної осі."
+
+blocks:
+  - id: "g11c1-01-bias"
+    type: "block_bias_detector"
+    title: "Статистичний аудит діаграми"
+    conceptId: "g11_stat_bias_audit"
+    conceptLabel: "Упередження вибірки й шкали"
+    difficultyTier: "extension"
+    headline: "«Рейтинг сервісу зріс утричі за місяць!»"
+    claimText: "Показник змінився з 91% до 94%, але шкала обрізана на 90%, а опитано лише 22 користувачів."
+    seriesLabels: ["Тиж 1", "Тиж 2", "Тиж 3", "Тиж 4"]
+    values: [91, 92, 93, 94]
+    truncatedMin: 90
+    honestMin: 0
+    maxVal: 100
+    unit: "%"
+    sampleSize: 22
+    biasOptions:
+      - "Обрізана вісь Y"
+      - "Мала вибірка (n < 30)"
+      - "Незалежний аудит"
+    expectedBiases:
+      - "Обрізана вісь Y"
+      - "Мала вибірка (n < 30)"
+    explanation: "Чесна шкала від 0 показує плавне зростання на 3%, а вибірка n = 22 замала для гучних узагальнень."

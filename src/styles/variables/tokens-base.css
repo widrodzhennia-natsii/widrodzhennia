@@ -1,0 +1,100 @@
+/* ==========================================================================
+   BASE DESIGN TOKENS: TYPOGRAPHY, FLUID TYPE SCALE, RADII, SPACING & ALIASES
+   ========================================================================== */
+
+:root {
+  /* Typography, Fluid Type Scale, Radii & Transitions */
+  --font-family-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-family-mono: 'IBM Plex Mono', monospace;
+  --base-font-scale: 1;
+  --text-micro: clamp(0.72rem, 0.7rem + 0.1vw, 0.76rem);
+  --text-xs: clamp(0.76rem, 0.74rem + 0.14vw, 0.82rem);
+  --text-sm: clamp(0.875rem, 0.85rem + 0.16vw, 0.94rem);
+  --text-base: clamp(0.95rem, 0.92rem + 0.2vw, 1.05rem);
+  --text-lg: clamp(1.08rem, 1.02rem + 0.3vw, 1.25rem);
+  --text-xl: clamp(1.22rem, 1.12rem + 0.5vw, 1.5rem);
+  --text-2xl: clamp(1.4rem, 1.25rem + 0.8vw, 1.85rem);
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-full: 9999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --transition-fast: 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-normal: 250ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Legacy Alias Map (--color-* mapped 100% to Global Theme Tokens) */
+  --color-bg: var(--bg);
+  --color-bg-gradient: var(--bg-gradient);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-alt);
+  --color-surface-hover: var(--surface-hover);
+  --color-primary: var(--accent);
+  --color-primary-light: var(--primary-light);
+  --color-primary-dark: var(--primary-dark);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-light: var(--accent-light);
+  --color-notebook-bg: var(--notebook-bg);
+  --color-notebook-line: var(--notebook-line);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-subtle: var(--text-muted);
+  --color-success: var(--ok-border);
+  --color-success-bg: var(--ok-bg);
+  --color-success-border: var(--ok-border);
+  --color-success-text: var(--ok-text);
+  --color-warning-bg: var(--warn-bg);
+  --color-warning-border: var(--warn-border);
+  --color-warning-text: var(--warn-text);
+  --color-danger-bg: var(--err-bg);
+  --color-danger-border: var(--err-border);
+  --color-danger-text: var(--err-text);
+  --color-neutral-bg: var(--surface-alt);
+  --color-neutral-border: var(--border);
+  --color-neutral-text: var(--text);
+  --color-guidance-text: var(--hl-text);
+  --color-guidance-bg: var(--hl-bg);
+  --color-guidance-border: var(--hl-border);
+  --color-code-bg: var(--code-bg);
+  --color-code-header: var(--code-header);
+  --color-code-border: var(--code-border);
+  --color-code-text: var(--code-text);
+  --color-code-inline-bg: var(--code-header);
+  --color-border: var(--border);
+  --color-border-hover: var(--border-hover);
+  --color-theory-bg: var(--surface);
+  --color-theory-border: var(--accent);
+  --color-theory-accent: var(--surface-alt);
+  --color-fact-bg: var(--hl-bg);
+  --color-fact-border: var(--hl-border);
+  --color-fact-text: var(--hl-text);
+  --color-quiz-bg: var(--surface);
+  --color-quiz-border: var(--border);
+  --color-quiz-correct-bg: var(--ok-bg);
+  --color-quiz-correct-border: var(--ok-border);
+  --color-quiz-wrong-bg: var(--err-bg);
+  --color-quiz-wrong-border: var(--err-border);
+  --color-boss-bg: var(--boss-bg);
+  --color-boss-border: var(--boss-border);
+  --color-boss-accent: var(--boss-accent);
+  --color-math-bg: var(--math-bg);
+  --color-math-border: var(--math-border);
+  --color-history-bg: var(--history-bg);
+  --color-history-border: var(--history-border);
+  --color-science-bg: var(--science-bg);
+  --color-science-border: var(--science-border);
+  --color-ukrainian-bg: var(--ukrainian-bg);
+  --color-ukrainian-border: var(--ukrainian-border);
+  --color-physics-bg: var(--physics-bg);
+  --color-physics-border: var(--physics-border);
+  --color-informatics-bg: var(--informatics-bg);
+  --color-informatics-border: var(--informatics-border);
+  --color-map-bg: var(--surface-alt);
+  --color-map-line-active: var(--ok-border);
+  --color-map-line-idle: var(--text-muted);
+}

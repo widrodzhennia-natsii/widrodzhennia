@@ -180,6 +180,7 @@ export interface StudentProfile {
   startedQuestIds: string[];
   completedQuestIds: string[];
   completedTaskIds: string[];
+  taskMasteryScores?: Record<string, number>;
   unlockedHintTaskIds: string[];
   chapterProgressBySubject: Record<string, SubjectChapterPointer>;
   journal: JournalEntry[];

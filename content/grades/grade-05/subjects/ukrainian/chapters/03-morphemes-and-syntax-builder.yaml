@@ -1,0 +1,79 @@
+id: "03-morphemes-and-syntax-builder"
+title: "Конструктор морфем і правопис префіксів"
+subjectId: "ukrainian"
+gradeId: "grade-05"
+description: "Поглиблена практика розбору слова за будовою, правопис префіксів з-/с-, роз-/без- та заповнення пропусків у контексті."
+speaker: "Мовознавиця Софія"
+speakerAvatar: "🦉"
+islandStageName: "Кузня морфем"
+estimatedMinutes: 16
+gradeBand: "5-6"
+teacherHook: "Чому ми пишемо «сказати» з літерою с, але «зробити» з літерою з?"
+familyMission: "Знайдіть удома на книжковій полиці 4 слова з префіксами роз-, без- або с- та поясніть їх правопис."
+
+blocks:
+  - id: "ukr3-01-dialogue"
+    type: "block_dialogue"
+    speaker: "Мовознавиця Софія"
+    avatar: "🦉"
+    emote: "idea"
+    text: |
+      Слова схожі на конструктор: корінь тримає головне значення, а префікси й суфікси створюють нові відтінки!
+      Погляньмо на будову слова: {{morpheme_builder:parts="prefix:під|root:вод|suffix:н|ending:ий"}}
+
+  - id: "ukr3-02-theory"
+    type: "block_theory_rule"
+    title: "Правопис префіксів роз-, без- та з-/с-"
+    conceptId: "ukr_prefixes_z_s"
+    conceptLabel: "Правопис префіксів"
+    ruleSummary: |
+      [[thesis:У префіксах роз-, без- завжди пишемо літеру З незалежно від вимови.]]
+
+      [[rule:Префікс С- пишеться лише перед 5 приголосними фрази «КаФе ПТаХ» (к, ф, п, т, х). Перед усіма іншими буквами пишемо З-.]]
+    formulaText: "КаФе «ПТаХ» → префікс С-   |   роз-, без- → завжди З"
+    stepByStepBreakdown:
+      - "Перевірте першу букву кореня після префікса з-/с-."
+      - "Якщо це к, ф, п, т або х — пишіть «с» (сказати, сфотографувати)."
+      - "У префіксах роз-, без- ніколи не міняйте «з» на «с» (розказати, безпечний)."
+
+  - id: "ukr3-03-morpheme-lab"
+    type: "block_interactive_sandbox"
+    engineId: "morpheme-syntax-builder"
+    conceptId: "ukr_morpheme_syntax_combo"
+    conceptLabel: "Розбір морфем і речення"
+    difficultyTier: "core"
+    theoryRefId: "ukr3-02-theory"
+    instruction: "Визначте морфеми слова та розставте підкреслення членів речення в конструкторі."
+    engineConfig:
+      mode: "both"
+      instruction: "Позначте префікс, корінь, суфікс і закінчення, а потім перемкніться на синтаксис речення."
+
+  - id: "ukr3-04-cloze"
+    type: "block_cloze_fill"
+    title: "Вставка пропущених префіксів та орфограм"
+    conceptId: "ukr_prefixes_z_s"
+    conceptLabel: "Практикум із заповненням пропусків"
+    difficultyTier: "core"
+    theoryRefId: "ukr3-02-theory"
+    inputMode: "bank"
+    prompt: "Оберіть правильні літери або префікси для заповнення пропусків (правило «КаФе ПТаХ» і незмінність роз-/без-):"
+    templateText: "Друзі вирішили [[gap:с]]казати щиру подяку, а вчитель [[gap:роз]]крив таємницю [[gap:без]]печної подорожі."
+    wordBank: ["с", "з", "роз", "рос", "без", "бес"]
+    explanation: "Перед «к» (у слові «КаФе ПТаХ») пишемо «с» («сказати»), а в префіксах «роз-» і «без-» завжди пишемо літеру «з»."
+
+  - id: "ukr3-05-marking"
+    type: "block_text_marking"
+    title: "Морфемний розбір у межах слова"
+    conceptId: "ukr_morpheme_structure"
+    conceptLabel: "Виділення морфем"
+    difficultyTier: "extension"
+    theoryRefId: "ukr3-02-theory"
+    prompt: "Позначте префікс, корінь, суфікс і закінчення у слові «підводний»:"
+    sentence: "[[morpheme_parts:prefix:під|root:вод|suffix:н|ending:ий]]"
+    availableTools:
+      - "prefix"
+      - "root"
+      - "suffix"
+      - "ending"
+    toleranceMode: "exact"
+    explanation: "«під-» — префікс, «-вод-» — корінь (вода), «-н-» — суфікс, «-ий» — закінчення."

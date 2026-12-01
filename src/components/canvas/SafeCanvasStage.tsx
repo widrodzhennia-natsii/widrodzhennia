@@ -5,29 +5,40 @@ interface SafeCanvasStageProps {
   children: React.ReactNode;
   /** External HTML/React overlay rendered cleanly OUTSIDE <canvas> bounds so bubbles never clip */
   overlaySlot?: React.ReactNode;
+  /** Reserves consistent height for overlaySlot so controls below never jump on reaction appearance */
+  reserveOverlaySpace?: boolean;
   /** Single-line concise mobile prompt shown cleanly below or above canvas without clipping */
   mobileHint?: string;
   /** Detailed prompt text revealed in an accessible mobile Bottom Sheet drawer */
   mobileFullHelp?: string;
+  /** Optional scene title shown in expanded fullscreen mode */
+  expandTitle?: string;
   /** Fires false when tab is hidden or container is offscreen so engines sleep at 0% CPU */
   onVisibilityChange?: (isVisible: boolean) => void;
   /** Optional subtle status tag when physics/animation loop is sleeping */
   isIdleSleeping?: boolean;
+  /** Accessible aria-live textual twin describing the current <canvas> state */
+  liveDescription?: string;
   className?: string;
 }
 
 export const SafeCanvasStage: React.FC<SafeCanvasStageProps> = ({
   children,
   overlaySlot,
+  reserveOverlaySpace = false,
   mobileHint,
   mobileFullHelp,
+  expandTitle = 'Інтерактивна сцена',
   onVisibilityChange,
   isIdleSleeping = true,
+  liveDescription,
   className = '',
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [stageWidth, setStageWidth] = useState<number>(640);
   const [isSheetOpen, setIsSheetOpen] = useState<boolean>(false);
+  const [isExpanded, setIsExpanded] = useState<boolean>(false);
+  const [showTextTwin, setShowTextTwin] = useState<boolean>(false);
 
   // Measure adaptive Safe Bounding Box cleanly without layout thrashing
   useEffect(() => {
@@ -75,48 +86,130 @@ export const SafeCanvasStage: React.FC<SafeCanvasStageProps> = ({
     };
   }, [onVisibilityChange]);
 
+  // Close expanded stage on Escape
+  useEffect(() => {
+    if (!isExpanded) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsExpanded(false);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isExpanded]);
+
   const isNarrow = stageWidth < 520;
+  const shouldRenderOverlayZone = Boolean(overlaySlot) || reserveOverlaySpace;
 
   return (
-    <div ref={stageRef} className={`safe-canvas-stage space-y-2.5 ${className}`} data-narrow={isNarrow ? 'true' : 'false'}>
-      {/* Pure Canvas Viewport Box */}
-      <div className="safe-canvas-frame relative rounded-[var(--radius-md)] overflow-hidden border-2 border-[var(--border)] shadow-inner bg-[var(--surface-alt)]">
-        {children}
-
-        {isIdleSleeping && (
-          <span
-            className="sr-only"
-            aria-live="off"
-          >
-            Сцена у режимі енергозбереження (0% CPU)
-          </span>
-        )}
-      </div>
-
-      {/* 1-Line Mobile Hint + Bottom Sheet Trigger (prevents verbose clutter) */}
-      {(mobileHint || mobileFullHelp) && (
-        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] text-xs">
-          <span className="truncate font-semibold text-[var(--text)] flex-1 min-w-0">
-            {mobileHint || mobileFullHelp}
-          </span>
-          {mobileFullHelp && (
+    <div
+      ref={stageRef}
+      className={`safe-canvas-stage space-y-2 ${isExpanded ? 'safe-canvas-stage--expanded' : ''} ${className}`}
+      data-narrow={isNarrow ? 'true' : 'false'}
+      onClick={isExpanded ? () => setIsExpanded(false) : undefined}
+    >
+      <div
+        className={isExpanded ? 'safe-canvas-expanded-shell' : 'space-y-2'}
+        onClick={isExpanded ? (e) => e.stopPropagation() : undefined}
+        role={isExpanded ? 'dialog' : undefined}
+        aria-modal={isExpanded ? true : undefined}
+        aria-label={isExpanded ? expandTitle : undefined}
+      >
+        {isExpanded && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)] min-w-0 max-w-full">
+            <span className="text-xs font-extrabold text-[var(--primary-dark)] truncate">
+              ⛶ {expandTitle}
+            </span>
             <button
               type="button"
-              onClick={() => setIsSheetOpen(true)}
-              className="shrink-0 font-extrabold text-[var(--primary-dark)] hover:text-[var(--accent)] underline cursor-pointer whitespace-nowrap"
+              onClick={() => setIsExpanded(false)}
+              className="btn btn-outline btn-sm shrink-0"
+              aria-label="Згорнути сцену"
             >
-              Деталі ▴
+              ✕ Згорнути
             </button>
-          )}
-        </div>
-      )}
+          </div>
+        )}
 
-      {/* External React Overlay OUTSIDE <canvas> so reaction bubbles never clip */}
-      {overlaySlot && (
-        <div className="safe-canvas-external-overlay space-y-2">
-          {overlaySlot}
+        {/* Pure Canvas Viewport Box */}
+        <div className="safe-canvas-frame relative rounded-[var(--radius-md)] overflow-hidden border sm:border-2 border-[var(--border)] shadow-inner bg-[var(--surface-alt)]">
+          {children}
+
+          {isIdleSleeping && (
+            <span className="sr-only" aria-live="off">
+              Сцена у режимі енергозбереження (0% CPU)
+            </span>
+          )}
+          <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+            {liveDescription || mobileHint || expandTitle}
+          </div>
         </div>
-      )}
+
+        {/* 1-Line Mobile Hint + Textual Twin + Fullscreen Expand + Bottom Sheet Details */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] text-xs min-w-0 max-w-full">
+          <span className="truncate font-semibold text-[var(--text)] flex-1 min-w-0">
+            {mobileHint || mobileFullHelp || 'Інтерактивна сцена'}
+          </span>
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+            {(liveDescription || mobileHint) && (
+              <button
+                type="button"
+                onClick={() => setShowTextTwin((v) => !v)}
+                aria-expanded={showTextTwin}
+                className="font-bold text-[var(--primary-dark)] hover:text-[var(--accent)] cursor-pointer whitespace-nowrap"
+                title="Текстовий двійник стану сцени для читання з екрана"
+              >
+                🔤 Текст
+              </button>
+            )}
+            {!isExpanded && (
+              <button
+                type="button"
+                onClick={() => setIsExpanded(true)}
+                className="font-bold text-[var(--primary-dark)] hover:text-[var(--accent)] cursor-pointer whitespace-nowrap"
+                title="Розгорнути сцену на весь екран"
+                aria-label="Розгорнути сцену на весь екран"
+              >
+                ⛶ Розгорнути
+              </button>
+            )}
+            {mobileFullHelp && (
+              <button
+                type="button"
+                onClick={() => setIsSheetOpen(true)}
+                className="font-extrabold text-[var(--primary-dark)] hover:text-[var(--accent)] underline cursor-pointer whitespace-nowrap"
+              >
+                Деталі ▴
+              </button>
+            )}
+          </div>
+        </div>
+
+        {showTextTwin && (
+          <div
+            className="p-2.5 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text)] leading-relaxed"
+            aria-label="Текстовий опис інтерактивної сцени"
+          >
+            <strong className="text-[var(--primary-dark)]">Стан сцени: </strong>
+            {liveDescription || mobileHint}
+          </div>
+        )}
+
+        {/* External React Overlay OUTSIDE <canvas> (with optional zero-CLS reserved height) */}
+        {shouldRenderOverlayZone && (
+          <div
+            className={`safe-canvas-external-overlay space-y-2 ${
+              reserveOverlaySpace ? 'safe-canvas-external-overlay--reserved' : ''
+            }`}
+          >
+            {overlaySlot || (
+              <div className="text-[11px] font-medium text-[var(--text-muted)] px-2 py-1 opacity-75">
+                💬 Коментар наставника з’явиться тут після запуску чи дії.
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Mobile Bottom Sheet Drawer (portaled to body for guaranteed viewport containment) */}
       {isSheetOpen &&
@@ -130,10 +223,7 @@ export const SafeCanvasStage: React.FC<SafeCanvasStageProps> = ({
             aria-label="Деталі симуляції"
             onClick={() => setIsSheetOpen(false)}
           >
-            <div
-              className="bottom-sheet-panel"
-              onClick={(e) => e.stopPropagation()}
-            >
+            <div className="bottom-sheet-panel" onClick={(e) => e.stopPropagation()}>
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)] min-w-0">
                 <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--primary-dark)] min-w-0 flex-1">
                   📋 Пояснення до сцени

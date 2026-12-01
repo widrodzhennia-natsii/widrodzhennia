@@ -1,0 +1,40 @@
+id: "01-polyhedron-nets-euler"
+title: "Многогранники, 3D-розгортки та формула Ейлера"
+subjectId: "math"
+gradeId: "grade-08"
+description: "Перехід від плоскої 2D-розгортки до об’ємного тіла, зв’язок вершин, ребер і граней та теорема Піфагора."
+speaker: "Геометр Соломія"
+speakerAvatar: "📐"
+islandStageName: "Стереометрична вежа"
+estimatedMinutes: 15
+gradeBand: "7-9"
+teacherHook: "Чому для куба, трикутної призми й піраміди число V − E + F завжди дорівнює рівно 2?"
+familyMission: "Розгорніть акуратно картонну коробку по склейках та порахуйте її грані, вершини й ребра."
+
+blocks:
+  - id: "g8m1-01-theory"
+    type: "block_theory_rule"
+    title: "Формула Ейлера та наочна теорема Піфагора"
+    conceptId: "g8_euler_polyhedron"
+    conceptLabel: "Многогранники і формула Ейлера"
+    ruleSummary: |
+      [[thesis:Для будь-якого опуклого многогранника кількість вершин (V), ребер (E) та граней (F) пов’язана формулою Ейлера: $V - E + F = 2$.]]
+
+      А діагональ прямокутної грані обчислюємо за теоремою Піфагора:
+      {{pythagoras_squares:a=3;b=4}}
+    formulaText: "V − E + F = 2   |   a² + b² = c²"
+    stepByStepBreakdown:
+      - "Згорніть 2D-розгортку, щоб не порахувати одну вершину чи ребро двічі."
+      - "Підставте V, E, F у вираз V − E + F і звірте з двійкою."
+
+  - id: "g8m1-02-polyhedron-lab"
+    type: "block_interactive_sandbox"
+    engineId: "polyhedron-net-3d"
+    conceptId: "g8_euler_polyhedron"
+    conceptLabel: "3D-розгортка куба, призми та піраміди"
+    difficultyTier: "core"
+    theoryRefId: "g8m1-01-theory"
+    instruction: "Згорніть розгортку куба в 3D-фігуру та перевірте формулу Ейлера V − E + F = 2."
+    engineConfig:
+      shape: "cube"
+      instruction: "Потягніть повзунок згортання розгортки, порахуйте V, E, F і підтвердьте V − E + F = 2."

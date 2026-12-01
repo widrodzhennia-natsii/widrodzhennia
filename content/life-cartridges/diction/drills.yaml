@@ -1,0 +1,39 @@
+domain: "diction"
+tongueTwisters:
+  - id: "tw_vorona"
+    text: "Ворона проворонила вороненя, а перепел перепеленя."
+    focusSounds: "[в], [р], [п]"
+    recommendedBpm: 72
+    gradeRange: [1, 12]
+  - id: "tw_karl"
+    text: "Карл у Клари вкрав корали, а Клара у Карла вкрала кларнет."
+    focusSounds: "[к], [л], [р]"
+    recommendedBpm: 76
+    gradeRange: [1, 12]
+  - id: "tw_soroka"
+    text: "Хитру сороку спіймати морока, а на сорок сорок — сорок морок."
+    focusSounds: "[с], [р], [к]"
+    recommendedBpm: 80
+    gradeRange: [3, 12]
+  - id: "tw_sim"
+    text: "Усім по сім, а всьому сьому — ще по сьомому слову."
+    focusSounds: "[с], [с'], [в]"
+    recommendedBpm: 68
+    gradeRange: [1, 12]
+  - id: "tw_bobry"
+    text: "Бобер на березі з бобренятами бублики бурунив."
+    focusSounds: "[б], [р]"
+    recommendedBpm: 72
+    gradeRange: [1, 8]
+
+speechPrompts:
+  - id: "sp_15s_thesis"
+    title: "Конструктор короткої промови (15 секунд)"
+    prompt: "Теза (1 речення) → Конкретний приклад → Заклик до дії."
+    placeholder: "Теза (1 речення) → Конкретний приклад → Заклик до дії..."
+    timeLimitSec: 15
+  - id: "sp_feynman_bridge"
+    title: "Пояснення за 3 речення"
+    prompt: "Поясніть складну ідею так, щоб її зрозумів молодший школяр: Образ → Приклад → Підсумок."
+    placeholder: "Це схоже на… Наприклад… Головний висновок…"
+    timeLimitSec: 20

@@ -1,10 +1,22 @@
-import React from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { Button } from '../ui/Button';
+import { Modal } from '../ui/Modal';
 import { WorldMapView } from './WorldMapView';
 import { ClassicTopicListView } from './ClassicTopicListView';
 import { SubjectViewMode } from '../../app/appTypes';
 import { ContentLoaderService } from '../../services/contentLoaderService';
 import { useProfileStore } from '../../core/state/useProfileStore';
+import { useMasteryStore } from '../../core/state/useMasteryStore';
+import { normalizeSubjectKey } from '../../core/pedagogy/conceptMasteryEngine';
+import {
+  ChapterMasteryRecommendation,
+  getChapterMasterySummary,
+} from '../../core/pedagogy/chapterMasterySummary';
+const SubjectDiagnosticCheckIn = React.lazy(() =>
+  import('../../features/question-bank/SubjectDiagnosticCheckIn').then((m) => ({
+    default: m.SubjectDiagnosticCheckIn,
+  }))
+);
 
 interface SubjectHubViewProps {
   selectedGradeId: string;
@@ -32,10 +44,43 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
   onOpenQuestionBank,
 }) => {
   const { profile } = useProfileStore();
+  const { conceptMastery, hydrated, hydrateMastery } = useMasteryStore();
+  const [isDiagnosticOpen, setIsDiagnosticOpen] = useState(false);
+  const [dismissDiagBanner, setDismissDiagBanner] = useState(false);
+
+  useEffect(() => {
+    void hydrateMastery();
+  }, [hydrateMastery]);
+
   const grades = ContentLoaderService.getGrades();
   const currentGrade = grades.find((g) => g.id === selectedGradeId);
   const subject = ContentLoaderService.getSubjectById(selectedSubjectId, selectedGradeId);
   const chapters = ContentLoaderService.getChaptersForSubject(selectedSubjectId, selectedGradeId);
+
+  const normCategory = normalizeSubjectKey(subject?.subjectCategory || selectedSubjectId);
+  const hasSubjectMastery = useMemo(
+    () =>
+      Object.values(conceptMastery).some(
+        (m) => normalizeSubjectKey(m.subjectId) === normCategory
+      ),
+    [conceptMastery, normCategory]
+  );
+
+  const chapterRecommendations = useMemo(() => {
+    const map: Record<string, ChapterMasteryRecommendation> = {};
+    chapters.forEach((ch) => {
+      const pipeline = ContentLoaderService.getPipelineForChapter(ch.id, selectedSubjectId) || [];
+      map[ch.id] = getChapterMasterySummary({
+        chapterId: ch.id,
+        subjectId: normCategory,
+        pipeline,
+        conceptMastery,
+      }).recommendation;
+    });
+    return map;
+  }, [chapters, selectedSubjectId, normCategory, conceptMastery]);
+
+  const chapterIdsOrder = useMemo(() => chapters.map((c) => c.id), [chapters]);
 
   const gradeLabel = currentGrade ? currentGrade.name : 'Клас';
   const subjectCategoryName = ContentLoaderService.getSubjectCategoryName(
@@ -96,6 +141,17 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
             </button>
           </div>
 
+          {chapters.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsDiagnosticOpen(true)}
+              className="font-bold text-xs py-1 sm:py-1.5"
+            >
+              🧭 Вхідний скринінг знань
+            </Button>
+          )}
+
           {onOpenQuestionBank && (
             <Button
               variant="outline"
@@ -118,6 +174,25 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
         </div>
       </div>
 
+      {hydrated && !hasSubjectMastery && !dismissDiagBanner && chapters.length > 0 && (
+        <div className="p-3 rounded-[var(--radius-md)] border border-[var(--hl-border)] bg-[var(--hl-bg)] text-[var(--hl-text)] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="min-w-0 flex-1">
+            <span className="font-extrabold">🧭 Новий у предметі «{subjectTitle}»?</span>{' '}
+            <span className="opacity-90">
+              Пройдіть короткий 4–6-кроковий скринінг знань, щоб підсвітити сильні теми та прогалини на мапі.
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button variant="primary" size="sm" onClick={() => setIsDiagnosticOpen(true)}>
+              Розпочати скринінг
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setDismissDiagBanner(true)}>
+              Пізніше
+            </Button>
+          </div>
+        </div>
+      )}
+
       {viewMode === 'map' ? (
         <WorldMapView
           selectedGradeId={selectedGradeId}
@@ -125,6 +200,7 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
           currentChapterIndex={currentChapterIndex}
           startedQuestIds={profile.startedQuestIds}
           completedQuestIds={profile.completedQuestIds}
+          chapterRecommendations={chapterRecommendations}
           onBackToBookshelf={onBackToBookshelf}
           onSelectChapter={onSelectChapter}
           onOpenYamlImporter={onOpenYamlImporter}
@@ -136,9 +212,40 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
           currentChapterIndex={currentChapterIndex}
           startedQuestIds={profile.startedQuestIds}
           completedQuestIds={profile.completedQuestIds}
+          chapterRecommendations={chapterRecommendations}
           onSelectChapter={onSelectChapter}
           onSelectChapterPractice={onSelectChapterPractice}
         />
+      )}
+
+      {isDiagnosticOpen && (
+        <Modal
+          isOpen={isDiagnosticOpen}
+          onClose={() => setIsDiagnosticOpen(false)}
+          title={`🧭 Вхідний скринінг знань · ${subjectTitle}`}
+          maxWidthClass="max-w-3xl"
+        >
+          <Suspense
+            fallback={
+              <div className="p-6 text-center text-xs font-bold text-[var(--text-muted)]">
+                Підготовка діагностичного скринінгу…
+              </div>
+            }
+          >
+            <SubjectDiagnosticCheckIn
+              activeSubject={subject}
+              selectedGradeId={selectedGradeId}
+              selectedSubjectId={selectedSubjectId}
+              profileSeed={profile.profileSeed || profile.id}
+              normCategory={normCategory}
+              chapterIdsOrder={chapterIdsOrder}
+              onJumpToChapter={(idx) => {
+                setIsDiagnosticOpen(false);
+                onSelectChapter(idx);
+              }}
+            />
+          </Suspense>
+        </Modal>
       )}
     </div>
   );

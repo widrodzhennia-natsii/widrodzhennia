@@ -1,0 +1,76 @@
+id: "02-mass-volume-and-density"
+title: "Маса, об’єм і густина речовини"
+subjectId: "physics"
+gradeId: "grade-05"
+description: "Поняття густини речовини ρ = m / V, умови плавання тіл та практичні вимірювання у мензурці."
+speaker: "Фізик Левко"
+speakerAvatar: "🔬"
+islandStageName: "Лабораторія речовини"
+estimatedMinutes: 16
+gradeBand: "5-6"
+teacherHook: "Чому величезна дерев’яна колода плаває у воді, а маленька залізна монета одразу тоне?"
+familyMission: "Перевірте вдома у склянці з водою почергово коркову пробку, шматочок картоплі й металеву ложку та поясніть результат через густину."
+
+blocks:
+  - id: "phys2-01-fact"
+    type: "block_anchor_fact"
+    headline: "Чи важчий кілограм заліза за кілограм пуху?"
+    locationLabel: "Лабораторія речовини"
+    contentSummary: |
+      [[thesis:Їхня маса однакова (1 кг = 1 кг), але через набагато більшу густину 1 кг заліза займає крихітний об’єм порівняно з пухом.]]
+
+      Густина чистої води дорівнює **1 г/см³** (або 1000 кг/м³). Тіло з густиною менше 1 г/см³ спливає, а з більшою — тоне.
+      {{compare:a=27;b=10;labelA="Алюміній (2,7 г/см³ × 10)";labelB="Вода (1,0 г/см³ × 10)"}}
+    formulaText: "ρ = m / V   |   m = ρ · V   |   V = m / ρ"
+
+  - id: "phys2-02-theory"
+    type: "block_theory_rule"
+    title: "Формула густини та одиниці вимірювання"
+    conceptId: "phys_density_mass_volume"
+    conceptLabel: "Обчислення густини ρ = m / V"
+    ruleSummary: |
+      Густина показує, яка маса речовини міститься в одиниці об’єму:
+      $$\rho = \frac{m}{V}$$
+
+      Де $m$ — маса (у грамах або кілограмах), а $V$ — об’єм (у см³ або м³).
+      {{formula:expr="ρ = m / V";legend="ρ — густина (г/см³); m — маса (г); V — об’єм (см³)"}}
+    formulaText: "ρ = m / V  (г/см³)"
+    stepByStepBreakdown:
+      - "Виміряйте масу тіла на терезах (m, у грамах)."
+      - "Визначте об’єм тіла (V, у см³ або мл, адже 1 мл = 1 см³)."
+      - "Поділіть масу на об’єм: ρ = m / V."
+
+  - id: "phys2-03-density-lab"
+    type: "block_interactive_sandbox"
+    engineId: "density-mass-lab"
+    conceptId: "phys_density_mass_volume"
+    conceptLabel: "Підбір маси й об’єму для заданої густини"
+    difficultyTier: "core"
+    theoryRefId: "phys2-02-theory"
+    instruction: "Доберіть масу (m) і об’єм (V) зразка в лабораторії так, щоб його густина становила 2,7 г/см³ (алюміній, похибка ±0,25)."
+    engineConfig:
+      targetDensity: 2.7
+      tolerance: 0.25
+
+  - id: "phys2-04-notebook"
+    type: "block_notebook_task"
+    title: "Розрахунок густини невідомого зливка"
+    conceptId: "phys_density_mass_volume"
+    conceptLabel: "Задача на формулу ρ = m / V"
+    difficultyTier: "core"
+    theoryRefId: "phys2-02-theory"
+    regenerateOnRetry: true
+    domainGenerator:
+      kind: "science_density"
+      min: 2
+      max: 8
+      divisions: 10
+    notebookPrompt: |
+      {{generatedPrompt}}
+    unit: "г/см³"
+    correctAnswer: "{{generatedAnswer}}"
+    hint: "{{generatedHint}}"
+    diagnosticTraps:
+      - misconceptionTag: "inverted_density_division"
+        misconceptionTitle: "Поділили об’єм на масу замість m / V"
+        diagnosticFeedback: "Густина визначається як маса, поділена на об’єм (ρ = m / V), а не навпаки."

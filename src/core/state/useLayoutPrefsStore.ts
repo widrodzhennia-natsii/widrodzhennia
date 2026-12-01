@@ -8,6 +8,7 @@ const LAYOUT_PREFS_STORAGE_KEY = 'nush_layout_prefs_v1';
 interface PersistedLayoutPrefs {
   densityMode: DensityPreference;
   isDocumentExpanded: boolean;
+  bookPageMode: boolean;
   prolongedAnimations: boolean;
   autoPlayDialoguesInDoc: boolean;
 }
@@ -15,6 +16,7 @@ interface PersistedLayoutPrefs {
 const DEFAULT_PREFS: PersistedLayoutPrefs = {
   densityMode: 'auto',
   isDocumentExpanded: false,
+  bookPageMode: false,
   prolongedAnimations: false,
   autoPlayDialoguesInDoc: false,
 };
@@ -29,6 +31,7 @@ const loadLayoutPrefs = (): PersistedLayoutPrefs => {
     return {
       densityMode: validModes.includes(parsed.densityMode) ? parsed.densityMode : 'auto',
       isDocumentExpanded: Boolean(parsed.isDocumentExpanded),
+      bookPageMode: Boolean(parsed.bookPageMode),
       prolongedAnimations: Boolean(parsed.prolongedAnimations),
       autoPlayDialoguesInDoc: Boolean(parsed.autoPlayDialoguesInDoc),
     };
@@ -63,6 +66,8 @@ interface LayoutPrefsState extends PersistedLayoutPrefs {
   cycleDensityMode: () => void;
   setDocumentExpanded: (expanded: boolean) => void;
   toggleDocumentExpanded: () => void;
+  setBookPageMode: (enabled: boolean) => void;
+  toggleBookPageMode: () => void;
   setProlongedAnimations: (enabled: boolean) => void;
   toggleProlongedAnimations: () => void;
   setAutoPlayDialoguesInDoc: (enabled: boolean) => void;
@@ -82,11 +87,12 @@ export const useLayoutPrefsStore = create<LayoutPrefsState>((set, get) => ({
       const next: PersistedLayoutPrefs = {
         densityMode,
         isDocumentExpanded: state.isDocumentExpanded,
+        bookPageMode: densityMode === 'slides' ? false : state.bookPageMode,
         prolongedAnimations: state.prolongedAnimations,
         autoPlayDialoguesInDoc: state.autoPlayDialoguesInDoc,
       };
       saveLayoutPrefs(next);
-      return { densityMode };
+      return { densityMode, bookPageMode: next.bookPageMode };
     }),
 
   cycleDensityMode: () => {
@@ -101,6 +107,7 @@ export const useLayoutPrefsStore = create<LayoutPrefsState>((set, get) => ({
       const next: PersistedLayoutPrefs = {
         densityMode: state.densityMode,
         isDocumentExpanded,
+        bookPageMode: state.bookPageMode,
         prolongedAnimations: state.prolongedAnimations,
         autoPlayDialoguesInDoc: state.autoPlayDialoguesInDoc,
       };
@@ -112,11 +119,30 @@ export const useLayoutPrefsStore = create<LayoutPrefsState>((set, get) => ({
     get().setDocumentExpanded(!get().isDocumentExpanded);
   },
 
+  setBookPageMode: (bookPageMode) =>
+    set((state) => {
+      const nextDensity: DensityPreference = bookPageMode ? 'document' : state.densityMode;
+      const next: PersistedLayoutPrefs = {
+        densityMode: nextDensity,
+        isDocumentExpanded: state.isDocumentExpanded,
+        bookPageMode,
+        prolongedAnimations: state.prolongedAnimations,
+        autoPlayDialoguesInDoc: state.autoPlayDialoguesInDoc,
+      };
+      saveLayoutPrefs(next);
+      return { bookPageMode, densityMode: nextDensity };
+    }),
+
+  toggleBookPageMode: () => {
+    get().setBookPageMode(!get().bookPageMode);
+  },
+
   setProlongedAnimations: (prolongedAnimations) =>
     set((state) => {
       const next: PersistedLayoutPrefs = {
         densityMode: state.densityMode,
         isDocumentExpanded: state.isDocumentExpanded,
+        bookPageMode: state.bookPageMode,
         prolongedAnimations,
         autoPlayDialoguesInDoc: state.autoPlayDialoguesInDoc,
       };
@@ -133,6 +159,7 @@ export const useLayoutPrefsStore = create<LayoutPrefsState>((set, get) => ({
       const next: PersistedLayoutPrefs = {
         densityMode: state.densityMode,
         isDocumentExpanded: state.isDocumentExpanded,
+        bookPageMode: state.bookPageMode,
         prolongedAnimations: state.prolongedAnimations,
         autoPlayDialoguesInDoc,
       };

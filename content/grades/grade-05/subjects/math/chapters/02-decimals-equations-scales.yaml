@@ -6,10 +6,16 @@ description: "Практикум із десятковими розрядами 
 speaker: "Майстер Орест"
 speakerAvatar: "📐"
 islandStageName: "Вежа точних розрахунків"
+estimatedMinutes: 15
+gradeBand: "5-6"
+teacherHook: "Де у повсякденних грошах, годиннику й вимірюваннях з’являються десяті та соті частки?"
+familyMission: "Перевірте чек із магазину або електронний секундомір: знайдіть цілу частину й частки після коми."
 
 blocks:
   - id: "math2-01-theory"
     type: "block_theory_rule"
+    conceptId: "math_decimals_place_value"
+    conceptLabel: "Десяткові розряди"
     title: "Десяткові розряди та кут між стрілками"
     ruleSummary: |
       [[thesis:Кожна цифра після коми у десятковому дробі позначає десяті (×0,1) або соті (×0,01) частки одиниці.]]
@@ -24,6 +30,10 @@ blocks:
   - id: "math2-02-abacus-decimals"
     type: "block_interactive_sandbox"
     engineId: "place-value-abacus"
+    conceptId: "math_decimals_place_value"
+    conceptLabel: "Розряди десяткового дробу"
+    difficultyTier: "core"
+    theoryRefId: "math2-01-theory"
     instruction: "Виставте на десятковій Соробан-рахівниці значення довжини 14,37 м."
     engineConfig:
       allowDecimals: true
@@ -33,17 +43,42 @@ blocks:
   - id: "math2-03-balance-equation"
     type: "block_interactive_sandbox"
     engineId: "balance-physics"
-    instruction: "Розв’яжіть рівняння X + 9 = 25 на важільних терезах, дібравши масу X."
+    conceptId: "math_linear_equation_balance"
+    conceptLabel: "Рівняння з невідомим доданком"
+    difficultyTier: "core"
+    theoryRefId: "math2-01-theory"
+    vars:
+      leftC: "randInt(6, 12)"
+      unkX: "randInt(11, 18)"
+      sumVal: "leftC + unkX"
+    difficultyProfiles:
+      scaffold:
+        leftC: "randInt(3, 6)"
+        unkX: "randInt(5, 10)"
+        sumVal: "leftC + unkX"
+      core:
+        leftC: "randInt(6, 12)"
+        unkX: "randInt(11, 18)"
+        sumVal: "leftC + unkX"
+      extension:
+        leftC: "randInt(14, 24)"
+        unkX: "randInt(17, 29)"
+        sumVal: "leftC + unkX"
+    instruction: "Розв’яжіть рівняння X + {{leftC}} = {{sumVal}} на важільних терезах, дібравши масу X."
     engineConfig:
       mode: "equation"
-      leftConstant: 9
-      unknownValue: 16
-      targetSum: 25
+      leftConstant: "{{leftC}}"
+      unknownValue: "{{unkX}}"
+      targetSum: "{{sumVal}}"
       unitLabel: "од."
 
   - id: "math2-04-clock"
     type: "block_interactive_sandbox"
     engineId: "number-line-scales"
+    conceptId: "math_clock_time_reading"
+    conceptLabel: "Шкала аналогового годинника"
+    difficultyTier: "scaffold"
+    theoryRefId: "math2-01-theory"
     instruction: "Установіть на аналоговому годиннику час початку олімпіади — 09:25."
     engineConfig:
       scaleType: "clock"
@@ -54,7 +89,21 @@ blocks:
 
   - id: "math2-05-quiz"
     type: "block_recognition_quiz"
+    conceptId: "math_decimals_place_value"
+    conceptLabel: "Запис десяткового дробу"
+    difficultyTier: "core"
+    theoryRefId: "math2-01-theory"
+    regenerateOnRetry: true
     question: "Яке число утвориться, якщо на десятковій рахівниці виставити 2 десятки, 0 одиниць, 5 десятих і 8 сотих?"
+    diagnosticTraps:
+      - optionIndex: 1
+        misconceptionTag: "dropped_units_zero"
+        misconceptionTitle: "Загублено нуль у розряді одиниць"
+        diagnosticFeedback: "Коли є 2 десятки і 0 одиниць, перед комою записується 20, а не 2."
+      - optionIndex: 2
+        misconceptionTag: "swapped_tenths_hundredths"
+        misconceptionTitle: "Переплутано десяті та соті"
+        diagnosticFeedback: "Перша цифра після коми — десяті (5), друга — соті (8)."
     options:
       - text: "20,58"
         isCorrect: true
@@ -65,4 +114,7 @@ blocks:
       - text: "20,85"
         isCorrect: false
         feedbackFail: "Десяті записуються першою цифрою після коми, а соті — другою."
+      - text: "20,508"
+        isCorrect: false
+        feedbackFail: "Цифра 8 стоїть у розряді сотих (друга позиція після коми), а не тисячних."
     explanation: "2 × 10 + 0 × 1 + 5 × 0,1 + 8 × 0,01 = 20,58."

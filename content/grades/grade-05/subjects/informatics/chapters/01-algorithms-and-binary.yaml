@@ -6,6 +6,10 @@ description: "Ознайомлення з блок-схемами, таблиц�
 speaker: "Програміст Квітка"
 speakerAvatar: "🤖"
 islandStageName: "Лабораторія коду"
+estimatedMinutes: 15
+gradeBand: "5-6"
+teacherHook: "Чому будь-яке фото, звук чи текст у комп’ютері зводиться лише до двох цифр — 0 і 1?"
+familyMission: "Закодуйте вдома свій день народження у 8-бітній схемі (де 1 означає наявність ваги 16, 8, 4, 2 або 1)."
 
 blocks:
   - id: "inf-01-dialogue"
@@ -44,7 +48,17 @@ blocks:
 
   - id: "inf-03-quiz"
     type: "block_recognition_quiz"
+    conceptId: "inf_binary_weights"
+    conceptLabel: "Двійкові розряди та ваги бітів"
+    difficultyTier: "core"
+    theoryRefId: "inf-02-theory"
+    regenerateOnRetry: true
     question: "Яке число у десятковій системі відповідає двійковому запису 00001010₂ (одиниці у розрядах 8 та 2)?"
+    diagnosticTraps:
+      - optionIndex: 1
+        misconceptionTag: "shifted_bit_weights"
+        misconceptionTitle: "Зсунуто ваги бітів"
+        diagnosticFeedback: "Вага крайнього правого розряду — 1, другого справа — 2, третього — 4, четвертого — 8."
     options:
       - text: "10"
         isCorrect: true
@@ -55,15 +69,36 @@ blocks:
       - text: "12"
         isCorrect: false
         feedbackFail: "12 = 8 + 4, а в нашому числі замість 4 стоїть одиниця у розряді 2."
+      - text: "20"
+        isCorrect: false
+        feedbackFail: "20 = 16 + 4, тоді б одиниця стояла в п’ятому справа розряді."
     explanation: "Додаємо ваги позицій, де стоїть біт «1»: 8 + 2 = 10."
 
   - id: "inf-04-trace-boss"
     type: "block_boss_challenge"
     title: "Фінальне трасування алгоритму"
+    conceptId: "inf_variable_tracing"
+    conceptLabel: "Покрокове трасування змінних"
+    difficultyTier: "core"
+    theoryRefId: "inf-02-theory"
+    regenerateOnRetry: true
     vars:
       startVal: "randInt(3, 8)"
       stepAdd: "randInt(2, 5)"
       finalRes: "(startVal + stepAdd) * 2"
+    difficultyProfiles:
+      scaffold:
+        startVal: "randInt(2, 4)"
+        stepAdd: "randInt(1, 3)"
+        finalRes: "(startVal + stepAdd) * 2"
+      core:
+        startVal: "randInt(3, 8)"
+        stepAdd: "randInt(2, 5)"
+        finalRes: "(startVal + stepAdd) * 2"
+      extension:
+        startVal: "randInt(6, 12)"
+        stepAdd: "randInt(4, 9)"
+        finalRes: "(startVal + stepAdd) * 2"
     notebookPrompt: |
       Виконайте трасування алгоритму для початкового значення **x = {{startVal}}**:
       1) `x = x + {{stepAdd}}`

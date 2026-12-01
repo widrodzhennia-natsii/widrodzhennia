@@ -1,9 +1,19 @@
 import {createRoot} from 'react-dom/client';
-import '@fontsource/noto-sans/400.css';
-import '@fontsource/noto-sans/600.css';
-import '@fontsource/noto-sans/700.css';
-import '@fontsource/andika/400.css';
-import '@fontsource/andika/700.css';
+import '@fontsource/noto-sans/cyrillic-400.css';
+import '@fontsource/noto-sans/cyrillic-600.css';
+import '@fontsource/noto-sans/cyrillic-700.css';
+import '@fontsource/noto-sans/cyrillic-ext-400.css';
+import '@fontsource/noto-sans/cyrillic-ext-600.css';
+import '@fontsource/noto-sans/cyrillic-ext-700.css';
+import '@fontsource/noto-sans/latin-400.css';
+import '@fontsource/noto-sans/latin-600.css';
+import '@fontsource/noto-sans/latin-700.css';
+import '@fontsource/andika/cyrillic-400.css';
+import '@fontsource/andika/cyrillic-700.css';
+import '@fontsource/andika/cyrillic-ext-400.css';
+import '@fontsource/andika/cyrillic-ext-700.css';
+import '@fontsource/andika/latin-400.css';
+import '@fontsource/andika/latin-700.css';
 import App from './App.tsx';
 import './index.css';
 

@@ -1,0 +1,109 @@
+import React, { useMemo } from 'react';
+import { StoryBlock } from '../../../core/contracts/campaign.contract';
+import { Button } from '../../../components/ui/Button';
+import { DialogueCard } from '../DialogueCard';
+import { SomaticPauseModal } from '../SomaticPauseModal';
+import { ResolvedBlockContext } from './blockProps';
+import { useProfileStore } from '../../../core/state/useProfileStore';
+import { extractGradeNumber } from '../../../services/content/contentPathRouter';
+import { DevelopmentalContentService } from '../../../services/developmentalContentService';
+
+interface DialogueSomaticProps {
+  step: StoryBlock;
+  ctx: ResolvedBlockContext;
+}
+
+export const DialogueStepBlock: React.FC<DialogueSomaticProps> = ({ step, ctx }) => {
+  const s = step as any;
+  return (
+    <DialogueCard
+      sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
+      speaker={s.speaker || 'Наставник'}
+      avatar={s.avatar || '👤'}
+      text={s.text || s.content || s.title || '...'}
+      emote={s.emote}
+      vars={ctx.resolvedVars}
+      onNext={() => {
+        ctx.onAddTraitPoints('collaboration', 2);
+        ctx.onStepAdvance();
+      }}
+      isLastStep={ctx.isLast}
+      instantReveal={
+        ctx.previewMode ||
+        (ctx.effectiveDensity === 'document' ? !ctx.autoPlayDialoguesInDoc : !ctx.isCurrent)
+      }
+      hideActionRow={
+        ctx.previewMode ||
+        (ctx.isStacked && !ctx.isCurrent) ||
+        (ctx.bookPageMode && ctx.effectiveDensity === 'document' && !ctx.isLast)
+      }
+    />
+  );
+};
+
+export const SomaticPauseStepBlock: React.FC<DialogueSomaticProps> = ({ step, ctx }) => {
+  const s = step as any;
+  const { profile } = useProfileStore();
+  const gradeNum = extractGradeNumber(String(profile.currentGrade || 'grade_5'));
+
+  const resolvedScenario = useMemo(
+    () =>
+      DevelopmentalContentService.resolveForBlock({
+        scenarioId: s.scenarioId,
+        scenarioCategory: s.scenarioCategory,
+        activityId: s.activityId || s.activity,
+        gradeNum,
+      }),
+    [s.scenarioId, s.scenarioCategory, s.activityId, s.activity, gradeNum]
+  );
+
+  const durationSec = s.durationSec || s.duration || resolvedScenario?.durationSec || 25;
+
+  if (ctx.isCurrent && !ctx.previewMode) {
+    return (
+      <SomaticPauseModal
+        isOpen={true}
+        scenario={resolvedScenario}
+        activityId={(s.activityId || s.activity || resolvedScenario?.activityId || 'double_sigh') as any}
+        durationSec={durationSec}
+        guideVoiceText={s.guideVoiceText}
+        inhaleSec={s.inhaleSec}
+        holdSec={s.holdSec}
+        exhaleSec={s.exhaleSec}
+        restSec={s.restSec}
+        cues={s.cues}
+        onComplete={() => {
+          if (resolvedScenario?.id) {
+            DevelopmentalContentService.recordRecentScenarioId(resolvedScenario.id);
+          }
+          const rewardXp = resolvedScenario?.reward?.resilienceXp ?? 15;
+          const traitName = resolvedScenario?.reward?.trait ?? 'selfRegulation';
+          const traitPoints = resolvedScenario?.reward?.traitPoints ?? 15;
+          ctx.onAddResilienceXp(rewardXp);
+          ctx.onAddTraitPoints(traitName, traitPoints);
+          ctx.onStepAdvance();
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="p-4 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-md)] flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-0.5 min-w-0 flex-1">
+        <div className="text-xs font-extrabold text-[var(--primary-dark)]">
+          {resolvedScenario?.title || '🌬️ Дихальна та мовленнєва пауза'} ({durationSec} с)
+        </div>
+        <p className="text-xs text-[var(--text-muted)]">
+          {s.guideVoiceText ||
+            resolvedScenario?.subtitle ||
+            'Спокійне відновлення концентрації перед наступним блоком.'}
+        </p>
+      </div>
+      {!ctx.previewMode && (
+        <Button type="button" variant="outline" size="sm" onClick={() => ctx.onFocusStep(ctx.stepIndex)}>
+          ▶ Розпочати вправу
+        </Button>
+      )}
+    </div>
+  );
+};

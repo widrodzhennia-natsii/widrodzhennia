@@ -1,0 +1,72 @@
+scenarios:
+  - id: "voice-vowel-waves-01"
+    category: "voice_and_speech"
+    activityId: "vowel_sound_flow"
+    gradeRange: [1, 12]
+    tags: ["голос", "голосні", "дихання", "інтонація"]
+    title: "🌊 Хвиля голосних (Граючись)"
+    subtitle: "Природна опора голосу без напруги зв’язок"
+    instruction: "Вдихніть тихо й на довгому видиху заспівайте кожен голосний, немов запускаєте легку хвилю: А — О — У — І."
+    durationSec: 30
+    visualMode: "rhythm_wave"
+    guideVoiceText: "Тихий вдих животом і плавна хвиля голосних А, О, У, І без крику."
+    breathPhases:
+      - kind: "inhale"
+        label: "Спокійний вдих"
+        hint: "Плечі вільні, живіт м’яко розширюється"
+        durationSec: 3.2
+      - kind: "hold"
+        label: "М’який старт"
+        hint: "Легка усмішка відкриває звучання"
+        durationSec: 0.8
+      - kind: "exhale"
+        label: "Хвиля голосного"
+        hint: "Протягуйте звук рівно: тихо → дзвінко → тихо"
+        durationSec: 5.5
+      - kind: "rest"
+        label: "Пауза"
+        hint: "Розслабте губи і щелепу"
+        durationSec: 1.2
+    speechPlay:
+      cues: ["А-а-а…", "О-о-о…", "У-у-у…", "І-і-і…"]
+      bpm: 64
+      playPrompt: "Уявіть, що голос — це паперовий човник, який плавно гойдається на теплій хвилі."
+      selfCheckPrompt: "Чи було горло м’яким і вільним без стискання?"
+    reward:
+      resilienceXp: 15
+      trait: "selfRegulation"
+      traitPoints: 15
+
+  - id: "voice-vowel-conductor-02"
+    category: "voice_and_speech"
+    activityId: "vowel_sound_flow"
+    gradeRange: [1, 7]
+    tags: ["голос", "дикція", "інтонація", "диригент"]
+    title: "🎶 Голосовий диригент (Ма — Мо — Му — Мі)"
+    subtitle: "З’єднуємо м’який приголосний із голосними під ритм"
+    instruction: "Вимовляйте склади під плавні долі метронома: спочатку з усмішкою тихо, потім об’ємніше, але завжди вільно."
+    durationSec: 28
+    visualMode: "metronome_beats"
+    guideVoiceText: "Диригуйте рукою в повітрі та плавно з’єднуйте склади Ма, Мо, Му, Мі."
+    breathPhases:
+      - kind: "inhale"
+        label: "Вдих диригента"
+        hint: "Тихий вдих носом"
+        durationSec: 3.0
+      - kind: "exhale"
+        label: "Звучання складів"
+        hint: "М’яке «М» переходить у відкритий голосний"
+        durationSec: 6.0
+      - kind: "rest"
+        label: "Перепочинок"
+        hint: "Спокійна пауза"
+        durationSec: 1.0
+    speechPlay:
+      cues: ["Ма — Мо", "Му — Ме", "Ми — Мі", "Ма — Мо — Му — Мі"]
+      bpm: 72
+      playPrompt: "Ведіть рукою плавну дугу від себе на кожному складі."
+      selfCheckPrompt: "Чи звучали всі голосні однаково виразно й чисто?"
+    reward:
+      resilienceXp: 15
+      trait: "courage"
+      traitPoints: 10

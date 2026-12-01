@@ -1,0 +1,335 @@
+/* ==========================================================================
+   SPECIALTY ACCESSIBILITY PALETTES: E-INK MONO & LOW-GLARE COMFORT
+   ========================================================================== */
+
+/* 7. Ч/Б Світла (Папір E-Ink, 0% кольору) */
+body.theme-mono-light,
+[data-theme="mono-light"] {
+  --bg: #e5e5e5;
+  --surface: #fafafa;
+  --surface-alt: #f0f0f0;
+  --border: #a3a3a3;
+  --text: #111111;
+  --text-muted: #525252;
+  --accent: #111111;
+  --accent-text: #fafafa;
+  --hl-bg: #111111;
+  --hl-border: #111111;
+  --hl-text: #fafafa;
+  --ok-bg: #e5e5e5;
+  --ok-border: #111111;
+  --ok-text: #111111;
+
+  --bg-gradient: #e5e5e5;
+  --surface-hover: #ebebeb;
+  --border-hover: #525252;
+  --primary: #111111;
+  --primary-light: #333333;
+  --primary-dark: #111111;
+  --accent-hover: #2b2b2b;
+  --accent-light: #e5e5e5;
+  --notebook-bg: #fafafa;
+  --notebook-line: #d4d4d4;
+
+  --warn-bg: #f0f0f0;
+  --warn-border: #262626;
+  --warn-text: #111111;
+  --err-bg: #ebebeb;
+  --err-border: #111111;
+  --err-text: #111111;
+  --modal-scrim: rgba(17, 17, 17, 0.45);
+
+  --code-bg: #f0f0f0;
+  --code-header: #e5e5e5;
+  --code-border: #a3a3a3;
+  --code-text: #111111;
+
+  --sem-subj: #111111;
+  --sem-pred: #111111;
+  --sem-attr: #111111;
+  --sem-obj: #111111;
+  --sem-adv: #111111;
+  --sem-quote-bg: #f0f0f0;
+  --sem-quote-border: #111111;
+  --sem-quote-text: #111111;
+  --sem-thesis-bg: #e5e5e5;
+  --sem-thesis-border: #111111;
+  --sem-thesis-text: #111111;
+  --sem-warn-bg: #111111;
+  --sem-warn-border: #111111;
+  --sem-warn-text: #fafafa;
+
+  --boss-bg: #f0f0f0;
+  --boss-border: #525252;
+  --boss-accent: #111111;
+  --math-bg: #f5f5f5;
+  --math-border: #737373;
+  --history-bg: #f5f5f5;
+  --history-border: #737373;
+  --science-bg: #f5f5f5;
+  --science-border: #737373;
+  --ukrainian-bg: #f5f5f5;
+  --ukrainian-border: #737373;
+  --physics-bg: #f5f5f5;
+  --physics-border: #737373;
+  --informatics-bg: #f5f5f5;
+  --informatics-border: #737373;
+
+  --shadow-sm: 0 2px 6px rgba(17, 17, 17, 0.08);
+  --shadow-card: 0 8px 20px rgba(17, 17, 17, 0.1);
+  --shadow-modal: 0 16px 36px rgba(17, 17, 17, 0.18);
+  --shadow-btn: 0 3px 8px rgba(17, 17, 17, 0.15);
+}
+
+html[data-theme="mono-light"] #root,
+html[data-theme="mono-light"] .modal-overlay,
+html[data-theme="mono-light"] .bottom-sheet-backdrop,
+html[data-theme="mono-light"] .viewport-popover,
+html[data-theme="mono-light"] .toast-host-layer {
+  filter: grayscale(100%);
+}
+
+/* 8. Ч/Б Темна (Графіт OLED, 0% кольору) */
+body.theme-mono-dark,
+[data-theme="mono-dark"] {
+  --bg: #000000;
+  --surface: #121212;
+  --surface-alt: #1a1a1a;
+  --border: #3a3a3a;
+  --text: #ececec;
+  --text-muted: #9a9a9a;
+  --accent: #ececec;
+  --accent-text: #000000;
+  --hl-bg: #ececec;
+  --hl-border: #ececec;
+  --hl-text: #000000;
+  --ok-bg: #262626;
+  --ok-border: #ececec;
+  --ok-text: #ececec;
+
+  --bg-gradient: #000000;
+  --surface-hover: #222222;
+  --border-hover: #737373;
+  --primary: #ececec;
+  --primary-light: #ffffff;
+  --primary-dark: #ffffff;
+  --accent-hover: #d4d4d4;
+  --accent-light: #262626;
+  --notebook-bg: #141414;
+  --notebook-line: #2e2e2e;
+
+  --warn-bg: #1f1f1f;
+  --warn-border: #cccccc;
+  --warn-text: #ececec;
+  --err-bg: #242424;
+  --err-border: #ececec;
+  --err-text: #ffffff;
+  --modal-scrim: rgba(0, 0, 0, 0.78);
+
+  --code-bg: #161616;
+  --code-header: #222222;
+  --code-border: #3a3a3a;
+  --code-text: #ececec;
+
+  --sem-subj: #ececec;
+  --sem-pred: #ececec;
+  --sem-attr: #ececec;
+  --sem-obj: #ececec;
+  --sem-adv: #ececec;
+  --sem-quote-bg: #1a1a1a;
+  --sem-quote-border: #ececec;
+  --sem-quote-text: #ececec;
+  --sem-thesis-bg: #262626;
+  --sem-thesis-border: #ececec;
+  --sem-thesis-text: #ececec;
+  --sem-warn-bg: #ececec;
+  --sem-warn-border: #ececec;
+  --sem-warn-text: #000000;
+
+  --boss-bg: #1a1a1a;
+  --boss-border: #737373;
+  --boss-accent: #ececec;
+  --math-bg: #141414;
+  --math-border: #525252;
+  --history-bg: #141414;
+  --history-border: #525252;
+  --science-bg: #141414;
+  --science-border: #525252;
+  --ukrainian-bg: #141414;
+  --ukrainian-border: #525252;
+  --physics-bg: #141414;
+  --physics-border: #525252;
+  --informatics-bg: #141414;
+  --informatics-border: #525252;
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.5);
+  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.65);
+  --shadow-modal: 0 20px 48px rgba(0, 0, 0, 0.85);
+  --shadow-btn: 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+html[data-theme="mono-dark"] #root,
+html[data-theme="mono-dark"] .modal-overlay,
+html[data-theme="mono-dark"] .bottom-sheet-backdrop,
+html[data-theme="mono-dark"] .viewport-popover,
+html[data-theme="mono-dark"] .toast-host-layer {
+  filter: grayscale(100%);
+}
+
+/* 9. Комфорт Світла (Спеціальна низькоблікова палітра під «Особливий комфорт читання») */
+body.theme-comfort-light,
+[data-theme="comfort-light"] {
+  --bg: #ebe4d5;
+  --surface: #f5efe2;
+  --surface-alt: #e3dac8;
+  --border: #c5baa4;
+  --text: #2a2520;
+  --text-muted: #5d5347;
+  --accent: #2c5e4f;
+  --accent-text: #f7f4ec;
+  --hl-bg: #f3e9cf;
+  --hl-border: #9a6c27;
+  --hl-text: #563a0e;
+  --ok-bg: #e1efe5;
+  --ok-border: #2c6e49;
+  --ok-text: #18482d;
+
+  --bg-gradient: linear-gradient(165deg, #efe8da 0%, #ebe4d5 55%, #e4dccb 100%);
+  --surface-hover: #ece4d4;
+  --border-hover: #9f927a;
+  --primary: #2c5e4f;
+  --primary-light: #3b7765;
+  --primary-dark: #1b3f34;
+  --accent-hover: #21493d;
+  --accent-light: #e0ece7;
+  --notebook-bg: #f7f2e7;
+  --notebook-line: #d8ceba;
+
+  --warn-bg: #f3e9cf;
+  --warn-border: #a87a2e;
+  --warn-text: #563a0e;
+  --err-bg: #f5e5e2;
+  --err-border: #b86660;
+  --err-text: #6d231e;
+  --modal-scrim: rgba(42, 37, 32, 0.34);
+
+  --code-bg: #e8e0cf;
+  --code-header: #ddd3bf;
+  --code-border: #bfb39c;
+  --code-text: #2f2820;
+
+  --sem-subj: #1e4d73;
+  --sem-pred: #1f6144;
+  --sem-attr: #643c80;
+  --sem-obj: #8a4f18;
+  --sem-adv: #195f66;
+  --sem-quote-bg: #ede6d7;
+  --sem-quote-border: #2c5e4f;
+  --sem-quote-text: #2a2520;
+  --sem-thesis-bg: #e1efe5;
+  --sem-thesis-border: #2c6e49;
+  --sem-thesis-text: #18482d;
+  --sem-warn-bg: #f3e9cf;
+  --sem-warn-border: #9a6c27;
+  --sem-warn-text: #563a0e;
+
+  --boss-bg: #ede7d8;
+  --boss-border: #7a8d7d;
+  --boss-accent: #1b3f34;
+  --math-bg: #e6efe8;
+  --math-border: #8eb39a;
+  --history-bg: #eaecef;
+  --history-border: #9da8ba;
+  --science-bg: #e8efe3;
+  --science-border: #9ab587;
+  --ukrainian-bg: #f3ecda;
+  --ukrainian-border: #c5ad7a;
+  --physics-bg: #e6edf2;
+  --physics-border: #8fa9be;
+  --informatics-bg: #eae9f0;
+  --informatics-border: #9e9bbf;
+
+  --shadow-sm: 0 2px 6px rgba(42, 37, 32, 0.05);
+  --shadow-card: 0 8px 22px rgba(42, 37, 32, 0.07);
+  --shadow-modal: 0 18px 42px rgba(42, 37, 32, 0.14);
+  --shadow-btn: 0 3px 10px rgba(42, 37, 32, 0.13);
+}
+
+/* 10. Комфорт Темна (Спеціальна м’яка матова темна палітра без різкої чорноти) */
+body.theme-comfort-dark,
+[data-theme="comfort-dark"] {
+  --bg: #171a1c;
+  --surface: #212529;
+  --surface-alt: #1b1f22;
+  --border: #383e45;
+  --text: #e6dfd3;
+  --text-muted: #a4acb4;
+  --accent: #7ec4a8;
+  --accent-text: #121716;
+  --hl-bg: rgba(224, 178, 95, 0.16);
+  --hl-border: #d4a656;
+  --hl-text: #f2cf8d;
+  --ok-bg: rgba(126, 196, 168, 0.15);
+  --ok-border: #6ab596;
+  --ok-text: #a8dec7;
+
+  --bg-gradient: linear-gradient(165deg, #171a1c 0%, #1b1f22 55%, #15181a 100%);
+  --surface-hover: #292e33;
+  --border-hover: #525a63;
+  --primary: #7ec4a8;
+  --primary-light: #a2d9c3;
+  --primary-dark: #c8ece0;
+  --accent-hover: #9bd4bd;
+  --accent-light: rgba(126, 196, 168, 0.14);
+  --notebook-bg: #1c2024;
+  --notebook-line: #2d3339;
+
+  --warn-bg: rgba(224, 178, 95, 0.16);
+  --warn-border: #d4a656;
+  --warn-text: #f2cf8d;
+  --err-bg: rgba(224, 122, 114, 0.16);
+  --err-border: #d97a73;
+  --err-text: #f2b3ae;
+  --modal-scrim: rgba(10, 12, 14, 0.72);
+
+  --code-bg: #181b1e;
+  --code-header: #22262b;
+  --code-border: #383e45;
+  --code-text: #e0dad0;
+
+  --sem-subj: #7db4e0;
+  --sem-pred: #7ec4a8;
+  --sem-attr: #c09de0;
+  --sem-obj: #e6bd73;
+  --sem-adv: #6dc7cf;
+  --sem-quote-bg: rgba(126, 196, 168, 0.12);
+  --sem-quote-border: #7ec4a8;
+  --sem-quote-text: #e6dfd3;
+  --sem-thesis-bg: rgba(126, 196, 168, 0.15);
+  --sem-thesis-border: #6ab596;
+  --sem-thesis-text: #a8dec7;
+  --sem-warn-bg: rgba(224, 178, 95, 0.16);
+  --sem-warn-border: #d4a656;
+  --sem-warn-text: #f2cf8d;
+
+  --boss-bg: #1d2326;
+  --boss-border: #5c8a79;
+  --boss-accent: #c8ece0;
+  --math-bg: #1b2422;
+  --math-border: #3b594f;
+  --history-bg: #1e2229;
+  --history-border: #424c5c;
+  --science-bg: #1b241f;
+  --science-border: #3d5746;
+  --ukrainian-bg: #25221c;
+  --ukrainian-border: #615338;
+  --physics-bg: #1b2329;
+  --physics-border: #3d5261;
+  --informatics-bg: #202029;
+  --informatics-border: #4a4a63;
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
+  --shadow-card: 0 10px 26px rgba(0, 0, 0, 0.42);
+  --shadow-modal: 0 20px 46px rgba(0, 0, 0, 0.62);
+  --shadow-btn: 0 4px 12px rgba(0, 0, 0, 0.38);
+}

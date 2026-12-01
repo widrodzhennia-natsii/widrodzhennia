@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { THEME_OPTIONS } from '../../core/state/useThemeStore';
-import { DensityPreference } from '../../core/state/useLayoutPrefsStore';
+import { DensityPreference, useLayoutPrefsStore } from '../../core/state/useLayoutPrefsStore';
+import { useSettingsStore } from '../../core/state/useSettingsStore';
 import {
   FontScale,
   applyGlobalAudioMute,
@@ -51,6 +52,8 @@ export const ComfortSettingsPanel: React.FC = () => {
     playStaticAudioPreview,
     resetComfortDefaults,
   } = useComfortStore();
+  const { bookPageMode, setBookPageMode } = useLayoutPrefsStore();
+  const { typingAudioEnabled, setTypingAudioEnabled } = useSettingsStore();
 
   const [isAudioMuted, setIsAudioMuted] = useState<boolean>(soundEngine.getIsMuted());
 
@@ -224,6 +227,16 @@ export const ComfortSettingsPanel: React.FC = () => {
                 </Button>
               ))}
             </div>
+            <div className="pt-1">
+              <Button
+                type="button"
+                variant={bookPageMode ? 'accent' : 'outline'}
+                size="sm"
+                onClick={() => setBookPageMode(!bookPageMode)}
+              >
+                {bookPageMode ? '✓ Режим «Сторінка книги»' : '📖 Режим «Сторінка книги»'}
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -291,6 +304,14 @@ export const ComfortSettingsPanel: React.FC = () => {
               onClick={handleToggleGlobalAudio}
             >
               {isAudioMuted ? '🔇 Загальний звук: Вимкнено' : '🔔 Загальний звук: Увімкнено'}
+            </Button>
+            <Button
+              type="button"
+              variant={typingAudioEnabled ? 'accent' : 'outline'}
+              size="sm"
+              onClick={() => setTypingAudioEnabled(!typingAudioEnabled)}
+            >
+              {typingAudioEnabled ? '✓ Озвучення набору: Увімк' : '⌨️ Озвучення набору: Вимк'}
             </Button>
           </div>
         </div>

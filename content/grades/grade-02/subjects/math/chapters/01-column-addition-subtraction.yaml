@@ -1,0 +1,59 @@
+id: "01-column-addition-subtraction"
+title: "Додавання і віднімання у стовпчик із переходом через розряд"
+subjectId: "math"
+gradeId: "grade-02"
+description: "Порозрядне обчислення трицифрових чисел у стовпчик із позначенням перенесення десятка."
+speaker: "Совеня Розумчик"
+speakerAvatar: "🦉"
+islandStageName: "Стовпчикова вежа"
+estimatedMinutes: 12
+gradeBand: "1-4"
+teacherHook: "Чому ми завжди починаємо додавати в стовпчик з правого краю — від одиниць, а не зліва?"
+familyMission: "Складіть у стовпчик вартість двох покупок на аркуші паперу в клітинку, не забувши про +1 над десятками."
+
+blocks:
+  - id: "g2m1-01-theory"
+    type: "block_theory_rule"
+    title: "Правило перенесення десятка в стовпчику"
+    conceptId: "g2_column_addition"
+    conceptLabel: "Стовпчикова арифметика"
+    ruleSummary: |
+      Записуємо одиниці під одиницями, десятки під десятками, сотні під сотнями.
+      Якщо сума в розряді сягає `10` або більше — пишемо останню цифру, а `+1` переносимо в сусідній лівий розряд.
+    stepByStepBreakdown:
+      - "Складіть одиниці праворуч."
+      - "Якщо вийшло ≥ 10, натисніть клітинку «+1» над десятками."
+      - "Додайте десятки й сотні з урахуванням перенесення."
+
+  - id: "g2m1-02-column-lab"
+    type: "block_interactive_sandbox"
+    engineId: "column-arithmetic"
+    conceptId: "g2_column_addition"
+    conceptLabel: "Тренажер додавання в стовпчик"
+    difficultyTier: "core"
+    theoryRefId: "g2m1-01-theory"
+    instruction: "Обчисліть у стовпчик 248 + 175 справа наліво та позначайте перенесення «+1»."
+    engineConfig:
+      a: 248
+      b: 175
+      operator: "+"
+      instruction: "Порахуйте суму 248 + 175 по розрядах від одиниць до сотень."
+
+  - id: "g2m1-03-quiz"
+    type: "block_recognition_quiz"
+    conceptId: "g2_column_addition"
+    conceptLabel: "Контроль розрядів"
+    difficultyTier: "scaffold"
+    theoryRefId: "g2m1-01-theory"
+    question: "Скільки буде, якщо додати 248 + 175 у стовпчик?"
+    options:
+      - text: "423"
+        isCorrect: true
+        feedbackSuccess: "Так! 8 + 5 = 13 (3 і +1 до десятків), 4 + 7 + 1 = 12 (2 і +1 до сотень), 2 + 1 + 1 = 4."
+      - text: "313"
+        isCorrect: false
+        feedbackFail: "Тут пропущено перенесення десятків і сотень (+1)."
+      - text: "413"
+        isCorrect: false
+        feedbackFail: "Перевірте десятки: 4 + 7 + 1 = 12, а не 11."
+    explanation: "Правильний результат: 423."

@@ -6,6 +6,10 @@ description: "Змішування основних і похідних барв
 speaker: "Художник Орест"
 speakerAvatar: "🎨"
 islandStageName: "Майстерня митця"
+estimatedMinutes: 16
+gradeBand: "5-6"
+teacherHook: "Як усього 3 основні фарби створюють сотні відтінків, а одна точка на горизонті робить плоский аркуш глибоким?"
+familyMission: "Подивіться у вікно або вздовж вулиці та знайдіть лінію горизонту на рівні очей і точку, куди ніби сходяться краї дороги."
 
 blocks:
   - id: "art-01-dialogue"
@@ -32,6 +36,10 @@ blocks:
   - id: "art-03-color-mix"
     type: "block_interactive_sandbox"
     engineId: "color-perspective-studio"
+    conceptId: "art_itten_primary_mixing"
+    conceptLabel: "Змішування основних кольорів"
+    difficultyTier: "scaffold"
+    theoryRefId: "art-02-theory"
     instruction: "Змішайте на палітрі дві основні фарби так, щоб отримати зелений колір."
     engineConfig:
       mode: "color_mix"
@@ -43,6 +51,10 @@ blocks:
   - id: "art-04-perspective"
     type: "block_interactive_sandbox"
     engineId: "color-perspective-studio"
+    conceptId: "art_linear_perspective"
+    conceptLabel: "Лінія горизонту та точка сходу"
+    difficultyTier: "core"
+    theoryRefId: "art-02-theory"
     instruction: "Перетягніть точку сходу F на полотні або скористайтесь повзунками: горизонт ~38%, точка сходу F у центрі ~50%."
     engineConfig:
       mode: "perspective"
@@ -55,6 +67,10 @@ blocks:
   - id: "art-05-shading"
     type: "block_interactive_sandbox"
     engineId: "color-perspective-studio"
+    conceptId: "art_chiaroscuro_volume"
+    conceptLabel: "Світлотінь і передача об’єму"
+    difficultyTier: "core"
+    theoryRefId: "art-02-theory"
     instruction: "Налаштуйте джерело світла зліва зверху під кутом близько 40° (допуск ±18°), щоб утворити виразну тінь праворуч."
     engineConfig:
       mode: "shading"
@@ -65,10 +81,20 @@ blocks:
 
   - id: "art-06-quiz"
     type: "block_recognition_quiz"
+    conceptId: "art_itten_primary_mixing"
+    conceptLabel: "Похідні кольори кола Іттена"
+    difficultyTier: "core"
+    theoryRefId: "art-02-theory"
+    regenerateOnRetry: true
     multiSelect: false
     question: "Яку пару основних кольорів потрібно змішати, щоб отримати фіолетовий відтінок?"
     explanation: "Фіолетовий є похідним кольором другого порядку, який утворюється поєднанням червоної та синьої фарб."
     copilotHint: "Згадайте два кольори з трійки «жовтий, червоний, синій», без участі жовтого."
+    diagnosticTraps:
+      - optionIndex: 1
+        misconceptionTag: "confused_green_and_violet"
+        misconceptionTitle: "Переплутано пари зеленого та фіолетового"
+        diagnosticFeedback: "Жовтий + синій дають зелений, а для фіолетового замість жовтого беремо червоний."
     options:
       - text: "Червоний і синій"
         isCorrect: true
@@ -79,6 +105,9 @@ blocks:
       - text: "Жовтий і білий"
         isCorrect: false
         feedbackFail: "Білий лише висвітлює жовтий до ніжно-лимонного відтінку."
+      - text: "Жовтий і червоний"
+        isCorrect: false
+        feedbackFail: "Жовтий + червоний утворюють помаранчевий колір."
 
   - id: "art-07-pause"
     type: "block_somatic_pause"

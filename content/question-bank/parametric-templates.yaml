@@ -1,0 +1,95 @@
+id: "parametric-bank-templates"
+title: "Декларативні параметричні шаблони для Банку задач"
+templates:
+  - id: "tpl-math-perimeter-rect"
+    subjectCategory: "math"
+    chapterTitle: "Периметр і площа"
+    title: "Периметр прямокутної ділянки"
+    difficulty: "warmup"
+    formulaText: "P = 2 · (a + b)  |  b = P / 2 − a"
+    varsSpec:
+      a: [6, 18, 2]
+      b: [4, 14, 2]
+      P: "2 * (a + b)"
+    where: "a != b"
+    forwardPrompt: "Довжина прямокутної ділянки дорівнює {{a}} м, а ширина — {{b}} м. Обчисліть її периметр P:"
+    forwardAnswer: "{{P}}"
+    forwardUnit: "м"
+    forwardHint: "Додайте довжину й ширину ({{a}} + {{b}}) та помножте на 2."
+    inverseVariants:
+      - targetVar: "b"
+        promptTemplate: "Периметр прямокутної ділянки становить {{P}} м, а її довжина — {{a}} м. Знайдіть невідому ширину b:"
+        answerFormula: "{{b}}"
+        unit: "м"
+        hintTemplate: "Поділіть периметр {{P}} навпіл (отримаєте півпериметр a + b) та відніміть {{a}} м."
+
+  - id: "tpl-math-speed-time"
+    subjectCategory: "math"
+    chapterTitle: "Рух: шлях, швидкість, час"
+    title: "Формула шляху та обернена задача"
+    difficulty: "core"
+    formulaText: "S = v · t  |  t = S / v  |  v = S / t"
+    varsSpec:
+      v: [40, 80, 10]
+      t: [2, 6, 1]
+      S: "v * t"
+    where: "S > 0 && v > 0 && t > 0"
+    forwardPrompt: "Веломобіль рухався {{t}} год зі сталою швидкістю {{v}} км/год. Який шлях S він подолав?"
+    forwardAnswer: "{{S}}"
+    forwardUnit: "км"
+    forwardHint: "Помножте швидкість ({{v}}) на час ({{t}})."
+    inverseVariants:
+      - targetVar: "v"
+        promptTemplate: "Шлях у {{S}} км транспорт подолав за {{t}} год. З якою середньою швидкістю v він рухався?"
+        answerFormula: "{{v}}"
+        unit: "км/год"
+        hintTemplate: "Щоб знайти швидкість v, поділіть пройдений шлях {{S}} км на час {{t}} год."
+      - targetVar: "t"
+        promptTemplate: "Транспорт рухався зі швидкістю {{v}} км/год і подолав {{S}} км. Скільки годин t тривала поїздка?"
+        answerFormula: "{{t}}"
+        unit: "год"
+        hintTemplate: "Щоб знайти час t, поділіть шлях {{S}} км на швидкість {{v}} км/год."
+
+  - id: "tpl-math-area-width"
+    subjectCategory: "math"
+    chapterTitle: "Площа прямокутника"
+    title: "Площа щита й пошук сторони"
+    difficulty: "advanced"
+    formulaText: "S = a · b  |  a = S / b"
+    varsSpec:
+      a: [12, 24, 2]
+      b: [5, 10, 1]
+      S: "a * b"
+    where: "a > b"
+    forwardPrompt: "Дерев’яний щит має довжину {{a}} дм і ширину {{b}} дм. Обчисліть його площу S:"
+    forwardAnswer: "{{S}}"
+    forwardUnit: "дм²"
+    forwardHint: "Помножте {{a}} на {{b}}."
+    inverseVariants:
+      - targetVar: "a"
+        promptTemplate: "Площа прямокутного щита становить {{S}} дм², а його ширина — {{b}} дм. Знайдіть довжину a:"
+        answerFormula: "{{a}}"
+        unit: "дм"
+        hintTemplate: "Поділіть загальну площу {{S}} на відому сторону {{b}}."
+
+  - id: "tpl-physics-ohm"
+    subjectCategory: "physics"
+    chapterTitle: "Електричне коло"
+    title: "Закон Ома: сила струму та опір"
+    difficulty: "core"
+    formulaText: "I = U / R  |  U = I · R  |  R = U / I"
+    varsSpec:
+      I: [2, 6, 1]
+      R: [4, 12, 2]
+      U: "I * R"
+    where: "U > 0 && R > 0"
+    forwardPrompt: "До резистора опором {{R}} Ом приклали напругу {{U}} В. Знайдіть силу струму I в колі:"
+    forwardAnswer: "{{I}}"
+    forwardUnit: "А"
+    forwardHint: "За законом Ома I = U / R: поділіть {{U}} на {{R}}."
+    inverseVariants:
+      - targetVar: "R"
+        promptTemplate: "Через резистор тече струм {{I}} А при напрузі {{U}} В. Обчисліть опір R цього резистора:"
+        answerFormula: "{{R}}"
+        unit: "Ом"
+        hintTemplate: "Обернена формула: R = U / I. Поділіть {{U}} В на {{I}} А."

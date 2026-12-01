@@ -27,6 +27,8 @@
 - [x] **Радіальне меню тем (4×3)** — компактний вибір усіх 12 палітр з виділенням спецтем комфорту й контрасту замість розтягнутого поповера
 - [x] **Режими щільності (`slides`/`cascade`/`document`)** — автовизначення за шириною + ручний перемикач + розширений режим документа
 - [x] **«Золота тріада» і мікро-якір** — фіксація умови + віджета + поля вводу (~75px якір на мобільних)
+- [x] **Стабільність макета, мобільний `<canvas>` (Fullscreen) і гармонія шапки (`Zero CLS`)** — усунення «підстрибування» кнопок при появі діалогів (`reserveOverlaySpace` + резерв зони кнопок), зменшені мобільні падінги `.main-container`/`.card`, кнопка `⛶ Розгорнути` у `SafeCanvasStage` без перемонтування `<canvas>` та симетрична мобільна шапка в `Header` із виділеною смужкою ресурсів — [`MOBILE_CANVAS_AND_LAYOUT_STABILITY_FUTURE_PLAN.md`](./MOBILE_CANVAS_AND_LAYOUT_STABILITY_FUTURE_PLAN.md)
+
 
 ---
 
@@ -40,6 +42,7 @@
 - [x] **Офлайн-довідник орфограм і термінів** — локальний індекс у Dexie IndexedDB, кнопка у шапці й пошук за подвійним кліком без інтернету
 - [x] **Фейнман + інтервальне повторення (SRS)** — самоперевірка за чеклістом і черги нагадувань 1–3–7 днів локально в IndexedDB
 - [x] **Живі містки (Flipped Classroom та родина)** — конструктор «Запитай у вчителя» + сімейні офлайн-місії в `RealWorldBridgeCard`
+- [x] **Когнітивна психологія та адаптивна майстерність (`P0–P1`)** — заміна бінарного статусу `completedTaskIds` на вектор майстерності (`0..1`) з урахуванням першої спроби та підказок; адаптивний роутер Зони найближчого розвитку (`Scaffolding` при серії помилок / швидкий перехід до складніших кейсів при високій впевненості); заміна фіксованих інтервалів SRS `1|3|7` у `IndexedDB` на алгоритм **`FSRS`** (4 оцінки пригадування) + режим змішаної практики (`Interleaving`), вхідний сканер прогалин і банк оман — [`COGNITIVE_MASTERY_AND_FSRS_FUTURE_PLAN.md`](./COGNITIVE_MASTERY_AND_FSRS_FUTURE_PLAN.md)
 
 ---
 
@@ -63,6 +66,11 @@
 - [x] **Предметні модулі 1–12 класів** — 7 предметних рушіїв (`column-arithmetic`, `phonetic-transcription`, `polyhedron-net-3d`, `matrix-determinant-lab`, `optics-lens-lab`, `punnett-genetics-lab`, `logic-gates-tracer`) у `EngineRegistry`
 - [x] **Додаткові інлайн-віджети** — `hotspot_diagram`, `pythagoras_squares`, `circle_theorem`, `express_graph` у `WIDGET_REGISTRY`
 - [x] **Життєві картриджі та «Арена Стресостійкості»** — `LifeCartridgesModal` (Право, Валеологія, Екологія, Дикція, Арена «Бажаного зусилля» + соматичні паузи) і структурні теки `content/grades/grade-01..12` та `content/life-cartridges/`
+- [x] **Міграція зашитих у `.tsx` розвивальних сценаріїв у окремий YAML-контур** — аудит `.tsx` виявив захардкоджені кейси (`LifeCartridgesModal`), вправи пауз (`SomaticPauseModal`), банки капч і міні-ігор (`VisualAssociativeCaptcha`, `CalmMiniGames`, `RewardMiniGameModal`); план ізоляції `/content/developmental/` (соматичні паузи, постановка голосу граючись, розвиток мовлення) та `/content/life-cartridges/` від розділу «Предмети» — [`HARDCODED_TSX_AUDIT_AND_DEVELOPMENTAL_YAML_PLAN.md`](./HARDCODED_TSX_AUDIT_AND_DEVELOPMENTAL_YAML_PLAN.md)
+- [x] **Етап А предметних рушіїв: повне покриття 5 класу (9 предметів)** — реалізовано й зареєстровано 5 рушіїв (`morpheme-syntax-builder`, `geoboard-area-lab`, `historical-atlas-bc-ad`, `simple-machines-lab`, `solar-orbit-phases`; разом 23 рушії 5 класу + 7 для 1–12 = 30 рушіїв) — [`ENGINES_ROADMAP_1_12_FUTURE_PLAN.md`](./ENGINES_ROADMAP_1_12_FUTURE_PLAN.md)
+- [x] **Етап Б предметних рушіїв: Початкова школа (1–4 кл.), Технології, Іноземні мови та Література** — реалізовано й зареєстровано 5 рушіїв (`multiplication-array-lab`, `clock-calendar-money-ua`, `blueprint-projection-studio`, `dialogue-phrase-builder`, `story-arc-composer`; разом 35 предметних рушіїв / 37 записів з аліасами) — [`ENGINES_ROADMAP_1_12_FUTURE_PLAN.md`](./ENGINES_ROADMAP_1_12_FUTURE_PLAN.md)
+- [ ] **Етапи В–Г розширення рушіїв (профільний STEM 7–12 кл. та `Three.js`)** — функції, хімія, хвилі, біологія, алгоритми та ліниві процедурні 3D-сцени `SafeThreeStage` — [`ENGINES_ROADMAP_1_12_FUTURE_PLAN.md`](./ENGINES_ROADMAP_1_12_FUTURE_PLAN.md)
+
 
 ---
 
@@ -85,10 +93,49 @@
 
 ---
 
-## Комфорт читання та Універсальний дизайн (`[x]` / `[ ]`)
+## Комфорт читання та Універсальний дизайн (`[x]`)
 
 - [x] **Режим «Особливий комфорт читання» та 12 уніфікованих тем** — перемикач увімк./вимк. (тумблер або кнопка), ортогональна зміна будь-якої з 12 WCAG-тем без виходу з режиму, 2 спецпалітри комфорту (`comfort-light`, `comfort-dark`) із підказкою та опційною автоактивацією, панель швидких наборів під кнопкою (до 10 динамічних слотів, формат «3 з назвами» / «5 нумерованих»), локальні кириличні шрифти (`Noto Sans`, `Andika`), WCAG 1.4.12 інтервали, масштаб `1×–1.5×`, спокійний рух, автотиша з «Пробним тихим звуком», `ReadingRuler`, `ReadAloudBar` (`Web Speech API` + кнопка «Поява з аудіоефектами»), `ariaSummary` SVG-діаграм, `useTapOrDrag` та семантичні кнопки навігації
 - [x] **Універсальна кольорова доступність, «Високий контраст» і подвійне кодування** — ортогональна CVD-корекція поверх усіх тем (`Okabe–Ito` для протанопії/дейтеранопії + `tritanopia` + швидкий пресет `🔷 Okabe–Ito`), модифікатор «Високий контраст» із реакцією на системні `@media (prefers-contrast: more)` і `@media (forced-colors: active)`, 2 спецпалітри `contrast-light`/`contrast-dark` (WCAG AAA) з опційною автоактивацією, кероване подвійне кодування (`Авто`/`Увімкнено`/`Вимкнено`) у `<canvas>`-рушіях (`drawDualCodedMarker`, `createCanvasHatchPattern`, `useVisualThemeKey`), SVG, лінгвістичному розборі (`.sem-*`) та дверях класів, плюс м’який неблокуючий відтінковий фільтр `IrlenTintOverlay` (`5%–25%`) при світлочутливості
-- [ ] **Гармонізація базових розмірів шрифтів і типографіки** — єдина адаптивна шкала `--text-*` (`clamp()` / `rem`), мінімальні пороги читабельності та незалежний базовий масштаб поза режимом комфорту — [`FONT_SCALING_AND_TYPE_SYSTEM_FUTURE_PLAN.md`](./FONT_SCALING_AND_TYPE_SYSTEM_FUTURE_PLAN.md)
-- [ ] **Режим «Сторінка книги» та «Голосовий блокнот учня»** — розширення режиму `document` без зайвих кнопок із закладками/маркерами/нотатками та локальний запис голосових пояснень на пристрій учня — [`BOOK_PAGE_AND_VOICE_NOTEBOOK_FUTURE_PLAN.md`](./BOOK_PAGE_AND_VOICE_NOTEBOOK_FUTURE_PLAN.md)
+- [x] **Гармонізація базових розмірів шрифтів і типографіки** — адаптивна шкала `--text-micro..--text-2xl` (`clamp()` / `rem`), нижній поріг читабельності `0.72rem`, незалежний базовий масштаб (`95%` / `100%` / `110%` / `120%`) у `useSettingsStore` + `HeaderSettingsMenu` та `overflow-wrap: anywhere` — [`FONT_SCALING_AND_TYPE_SYSTEM_FUTURE_PLAN.md`](./FONT_SCALING_AND_TYPE_SYSTEM_FUTURE_PLAN.md)
+- [x] **Режим «Сторінка книги», Глобальний текстовий/голосовий блокнот і Озвучування набору** — розширення режиму `document` (закладки, маркери, нотатки), глобальний текстовий записничок із прив’язкою до уроку/кроку та використанням записів у наступних темах, перегляд за предметами/хронологією або списком, приватний голосовий блокнот (лише пропозиція локального запису або ручний вибір файлу без запиту до мікрофона) та безпечне озвучування набору для фізичної й сенсорної клавіатур (без перевантаження буферів і роботи у фоні) — [`BOOK_PAGE_AND_VOICE_NOTEBOOK_FUTURE_PLAN.md`](./BOOK_PAGE_AND_VOICE_NOTEBOOK_FUTURE_PLAN.md)
+- [x] **«Щоденник учня» та планувальник розкладу** — поєднання авторезультатів пройденого й власних заміток дитини/батьків (як минув урок, рефлексія), гнучкий розклад із тайм-блоками й перервами та прямий запуск сюжетів уроків зі щоденника — [`STUDENT_DIARY_AND_SCHEDULE_FUTURE_PLAN.md`](./STUDENT_DIARY_AND_SCHEDULE_FUTURE_PLAN.md)
+- [x] **Офлайн-аудіохрестоматія (ультрастиснуті аудіотвори `P2`)** — модульні аудіо-картриджі на вимогу (`Opus` 12–16 кбіт/с / `HE-AAC`), ручне прикріплення локальних файлів користувача, офлайн-кеш у `CacheStorage`/`IndexedDB`, режим диктанту з паузами та синхронізація таймкодів абзаців зі «Сторінкою книги» й `ReadingRuler` — [`AUDIOBOOK_CHRESTOMATHY_FUTURE_PLAN.md`](./AUDIOBOOK_CHRESTOMATHY_FUTURE_PLAN.md)
+
+---
+
+## Архітектурний рефакторинг та декомпозиція важких модулів (`[x]`)
+*Головний об’єднавчий план і чекліст:* [`refactoring/REFACTORING_MASTER_PLAN.md`](./refactoring/REFACTORING_MASTER_PLAN.md)
+
+- [x] **Етап 1 (`P0` · Фундамент даних)** — розбиття `yamlCurriculumParser.ts` (1 660 → 76), `contentLoaderService.ts` (1 357 → 333) та `text-shorthand-parser.ts` (834 → 107) на модулі `yaml/*`, `content/*`, `shorthand/*`, ізоляція контурів `/content/grades/`, `/content/developmental/` і `/content/life-cartridges/`; пройдено `tsc --noEmit`, `vite build` і `audit:ui` — [`REFACTORING_STAGE_1_CONTENT_AND_PARSERS.md`](./refactoring/REFACTORING_STAGE_1_CONTENT_AND_PARSERS.md)
+- [x] **Етап 2 (`P0` · Плеєр квесту)** — декомпозиція `QuestPipeline.tsx` (2 321 → 340), `BlueprintDiagramCard.tsx` (957 → 159) та `RichBlockText.tsx` (633 → 255) на спільні рендерери `story-player/blocks/*` (з `previewMode`), хуки й SVG-модулі; пройдено `tsc --noEmit`, `vite build` і `audit:ui` — [`REFACTORING_STAGE_2_QUEST_PIPELINE.md`](./refactoring/REFACTORING_STAGE_2_QUEST_PIPELINE.md)
+- [x] **Етап 3 (`P1` · Інструменти автора)** — розбиття `AuthorStudio.tsx` (2 384 → 397), `DropZoneModal.tsx` (1 075 → 351), `QuestionBankView.tsx` (724 → 357) та `AuthorGuidePanel.tsx` (565 → 210), ізоляція форми `sandbox` і заміна дубльованого прев’ю на `StoryBlockRenderer` з Етапу 2; пройдено `tsc --noEmit`, `vite build` і `audit:ui` — [`REFACTORING_STAGE_3_AUTHOR_STUDIO_AND_IMPORTER.md`](./refactoring/REFACTORING_STAGE_3_AUTHOR_STUDIO_AND_IMPORTER.md)
+- [x] **Етап 4 (`P1–P2` · Віджети й рушії)** — групування `StemWidgets.tsx` (1 000 → 12) і `HumanitiesAndSubjectWidgets.tsx` (1 102 → 14), відокремлення логіки/`<canvas>`/SVG від UI в `MusicSequencerEarEngine` (1 266 → 287), `BallisticPhysicsEngine` (978 → 298), `ColorPerspectiveStudioEngine` (912 → 291) та `NumberLineScalesEngine` (662 → 234); пройдено `tsc --noEmit`, `vite build` і `audit:ui` — [`REFACTORING_STAGE_4_WIDGETS_AND_HEAVY_ENGINES.md`](./refactoring/REFACTORING_STAGE_4_WIDGETS_AND_HEAVY_ENGINES.md)
+- [x] **Етап 5 (`P2` · Стан, аудіо й CSS)** — слайсинг `useComfortStore.ts` (748 → 368 + `comfort/*`), `var-engine.ts` (519 → 221 + `varExpressionEvaluator.ts`), `musical-synth.ts` (696 → 277 + `synth/*`) та модуляризація `components.css` і `variables.css` на `@import`-шари з підтримкою рекурсивного обходу `@import` у `scripts/audit-ui-bounds.mjs`; пройдено `tsc --noEmit`, `vite build` і `audit:ui` — [`REFACTORING_STAGE_5_STATE_AUDIO_AND_CSS.md`](./refactoring/REFACTORING_STAGE_5_STATE_AUDIO_AND_CSS.md)
+
+---
+
+## Сучасні освітні, психологічні та технологічні стандарти (6–60+ років, `[ ]`)
+*Головний об’єднавчий план і чекліст:* [`modern_standards/MODERN_STANDARDS_MASTER_PLAN.md`](./modern_standards/MODERN_STANDARDS_MASTER_PLAN.md)  
+*(Примітка: базовий етап когнітивної психології, адаптивної майстерності ЗНР та `FSRS`+`Interleaving` підвищено до **Етапу 2 основного плану вище** → [`COGNITIVE_MASTERY_AND_FSRS_FUTURE_PLAN.md`](./COGNITIVE_MASTERY_AND_FSRS_FUTURE_PLAN.md).)*
+
+- [ ] **Етап 2 (`P0–P1` · Метакогніція та андрагогіка — винесено окремо)** — три вікові контури тону й інтерфейсу (`Дослідник` / `Стратег` / `Профі 18+`), подача *Problem-First* для дорослих, калібрування впевненості (`Judgment of Learning`), рубрики самоперевірки відкритих робіт і детектор когнітивного перевантаження *(винесено в окремий план для гнучкого розгляду)* — [`METACOGNITION_ANDRAGOGY_SRL_FUTURE_PLAN.md`](./METACOGNITION_ANDRAGOGY_SRL_FUTURE_PLAN.md)
+- [x] **Етап 3 (`P1` · Нотація і нові механіки)** — офлайн-рендер формул (`KaTeX` + MathML), сенсорна наукова/хімічна клавіатура, перевірка алгебраїчної еквівалентності (`1/2 ≡ 0.5`), завдання `Cloze` / `Matching` / `Ordering` і безпечна пісочниця електронних таблиць та коду — [`MODERN_STAGE_3_MATH_LITERACY_AND_INTERACTIVE_TASKS.md`](./modern_standards/MODERN_STAGE_3_MATH_LITERACY_AND_INTERACTIVE_TASKS.md)
+- [x] **Етап 4 (`P1–P2` · Навички XXI ст.)** — лабораторія критичного читання графіків, медіаманіпуляцій і логічних хиб, розгалужені дерева рішень із наслідками (`Branching Scenarios`) та проєктне навчання PBL із експортним «Портфоліо компетентностей» — [`MODERN_STAGE_4_CRITICAL_THINKING_BRANCHING_AND_PBL.md`](./modern_standards/MODERN_STAGE_4_CRITICAL_THINKING_BRANCHING_AND_PBL.md)
+- [x] **Етап 5 (`P1–P2` · Інклюзія WCAG 2.2 AAA і OER/PWA)** — клавіатурний режим без перетягувань і живий текстовий дублер `<canvas>`, шифровані локальні бекапи (`.edu-backup` через `Web Crypto AES-GCM`), справжній Offline-First PWA із контролем квоти, локальний «Компас ефективності» та імпорт карток `CSV/Anki` — [`MODERN_STAGE_5_INCLUSION_BACKUP_AND_OPEN_STANDARDS.md`](./modern_standards/MODERN_STAGE_5_INCLUSION_BACKUP_AND_OPEN_STANDARDS.md)
+
+---
+
+## Оптимізація 2.0: стабілізація, інтеграція, генератор завдань і градовані промти (`[ ]`)
+*Головний об’єднавчий план, матриця ранжування та моніторинг:* [`optimization_2_0/OPTIMIZATION_2_0_MASTER_PLAN.md`](./optimization_2_0/OPTIMIZATION_2_0_MASTER_PLAN.md)
+
+- [ ] **Етап 1 (`P0` · 4 підкроки): Стабілізація ядра, фікс валідатора, PWA-офлайн та швидкість збірки** — виправлення `ContentValidator` (`[[morpheme_parts:...]]`, `correctIndex`) і графових переходів `nextBlockId`, кешування `.ogg` у `sw.js`, урізання шрифтів (`-1.5 MB`) та `React.lazy` для Студії, модалок і 38 рушіїв (`index-*.js < 750 KB`) — [`OPT_STAGE_1_STABILIZATION_PWA_AND_BUNDLE.md`](./optimization_2_0/OPT_STAGE_1_STABILIZATION_PWA_AND_BUNDLE.md)
+- [ ] **Етап 2 (`P0` · 5 підкроків): Відкриття 38 рушіїв (Лабораторія), діагностика, економіка та тести/CI** — паритет `ENGINE_CONFIG_PRESETS`/`AuthorGuidePanel`, вільна «Лабораторія симуляторів» для учнів, запуск `DiagnosticCheckIn` з `SubjectHubView`, витрата `investment`/`details` на анлоки, `>= 25` тестів `Vitest` + GitHub CI — [`OPT_STAGE_2_CORE_SURFACES_ECONOMY_AND_TESTING.md`](./optimization_2_0/OPT_STAGE_2_CORE_SURFACES_ECONOMY_AND_TESTING.md)
+- [ ] **Етап 3 (`P1` · 6 підкроків): Контекстна інтеграція позапрограмних модулів (`CurriculumContextBridge`)** — повнотекстовий індекс глосарія (`[[ortho]]`, `[[morpheme]]`, `[[thesis]]`), інтеграція Щоденника з `DevelopmentalContentService` і FSRS, контекстуалізація `VisualAssociativeCaptcha`, навчальні колоди міні-ігор та містки для `LifeCartridges`, `Coop` і PBL — [`OPT_STAGE_3_CROSS_MODULE_CURRICULUM_INTEGRATION.md`](./optimization_2_0/OPT_STAGE_3_CROSS_MODULE_CURRICULUM_INTEGRATION.md)
+- [ ] **Етап 4 (`P1` · 6 підкроків): Опціональний генератор завдань і контур анти-вгадування** — типобезпечні числові `vars`, 3-рівневі `difficultyProfiles` (`scaffold`/`core`/`extension`) у зв’язці з `ZpdRouter`, декларативні `generatorSpecs`/`inverseVariants`, генератор дистракторів із оман, нематематичні пули та «Regenerate on Retry» — [`OPT_STAGE_4_GENERATIVE_TASKS_AND_ANTI_GUESSING.md`](./optimization_2_0/OPT_STAGE_4_GENERATIVE_TASKS_AND_ANTI_GUESSING.md)
+- [ ] **Етап 5 (`P1–P2` · 7 підкроків): Контентне наповнення бази 5 класу, grade-lazy та офлайн-аудіо** — стандартизація 11 і створення `+20` нових уроків 5 класу (активація `15/15` блоків і всіх рушіїв 5 класу), перехід `bundledContentCache` на покласове ліниве завантаження + стартові маяки `1–4`/`7–11` класів і компактні `.ogg` доріжки — [`OPT_STAGE_5_GRADE5_CURRICULUM_EXPANSION_AND_AUDIO.md`](./optimization_2_0/OPT_STAGE_5_GRADE5_CURRICULUM_EXPANSION_AND_AUDIO.md)
+- [ ] **Етап 6 (`P2` · 5 підкроків · На останок): Градовані ШІ-промти (`1–4`/`5–6`/`7–9`/`10–12`) і таксономія тегів** — єдиний `promptTagRegistry.ts`, 4-шаровий `PromptSpecComposer` (`~600–1,400` токенів), спільний `TieredPromptBuilder` в Імпортері, вікові фільтри у Студії та автотести паритету реєстрів — [`OPT_STAGE_6_TIERED_AI_PROMPTS_AND_TAG_TAXONOMY.md`](./optimization_2_0/OPT_STAGE_6_TIERED_AI_PROMPTS_AND_TAG_TAXONOMY.md)
+
+
+
 

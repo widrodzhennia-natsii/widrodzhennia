@@ -1,9 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '../ui/Button';
+import { DevelopmentalContentService } from '../../services/developmentalContentService';
+import { CurriculumContextBridge, normalizeSubjectCategory } from '../../services/pedagogy/curriculumContextBridge';
+import { OfflineGlossaryService } from '../../services/offlineGlossaryService';
+import { useSessionStore } from '../../core/state/useSessionStore';
 
 interface MiniGameProps {
   onUnlockHint: () => void;
   playSuccessSound?: () => void;
+  questId?: string | null;
+  subjectId?: string;
 }
 
 /* ============================================================================
@@ -17,31 +23,92 @@ interface MatchPair {
   symbol: string;
 }
 
-const MATCH_DECKS: MatchPair[][] = [
-  [
-    { id: 'p1', left: 'Площа прямокутника', right: 'S = a · b', symbol: '□' },
-    { id: 'p2', left: 'Периметр прямокутника', right: 'P = 2 · (a + b)', symbol: '▯' },
-    { id: 'p3', left: 'Пройдений шлях', right: 'S = v · t', symbol: '→' },
-    { id: 'p4', left: 'Об’єм паралелепіпеда', right: 'V = a · b · c', symbol: '◰' },
-  ],
-  [
-    { id: 'm1', left: 'Підмет', right: 'Хто? Що? (Головний член)', symbol: '═' },
-    { id: 'm2', left: 'Присудок', right: 'Що робить? Дія предмета', symbol: '≡' },
-    { id: 'm3', left: 'Означення', right: 'Який? Чий? (Хвиляста)', symbol: '∿' },
-    { id: 'm4', left: 'Обставина', right: 'Де? Коли? Як? (Штрих-пунктир)', symbol: '·-·' },
-  ],
+const FALLBACK_MATCH_PAIRS: MatchPair[] = [
+  { id: 'p1', left: 'Площа прямокутника', right: 'S = a · b', symbol: '□' },
+  { id: 'p2', left: 'Периметр прямокутника', right: 'P = 2 · (a + b)', symbol: '▯' },
 ];
 
 export const ConceptMatchMiniGame: React.FC<MiniGameProps> = ({
   onUnlockHint,
   playSuccessSound,
+  questId,
+  subjectId,
 }) => {
-  const [deckIdx] = useState(() => Math.floor(Math.random() * MATCH_DECKS.length));
-  const pairs = MATCH_DECKS[deckIdx];
+  const sessionQuestId = useSessionStore((s) => s.currentQuestId);
+  const sessionSubjectId = useSessionStore((s) => s.selectedSubjectId);
+  const activeQuestId = questId ?? sessionQuestId;
+  const activeSubjectId = subjectId ?? sessionSubjectId;
+
+  const [fsrsFallbackPairs, setFsrsFallbackPairs] = useState<MatchPair[]>([]);
+
+  const lessonPairs = useMemo<MatchPair[]>(() => {
+    if (!activeQuestId) return [];
+    const extracted = CurriculumContextBridge.extractLessonKeyPairs(activeQuestId, activeSubjectId);
+    if (extracted.length < 2) return [];
+    const symbolMap: Record<string, string> = {
+      theory: '📖',
+      fact: '📌',
+      ortho: '✍️',
+      morpheme: '🧩',
+      thesis: '💡',
+      matching: '🔗',
+    };
+    return extracted.slice(0, 4).map((p) => ({
+      id: p.id,
+      left: p.left,
+      right: p.right,
+      symbol: symbolMap[p.sourceType] || '📘',
+    }));
+  }, [activeQuestId, activeSubjectId]);
+
+  useEffect(() => {
+    if (lessonPairs.length >= 3) return;
+    let cancelled = false;
+    Promise.all([OfflineGlossaryService.getSrsQueue(), OfflineGlossaryService.ensureIndexed()])
+      .then(([cards, terms]) => {
+        if (cancelled) return;
+        const cat = normalizeSubjectCategory(activeSubjectId);
+        const cardIds = new Set(cards.map((c) => c.termId));
+        const prioritizedTerms = terms
+          .filter((t) => !cat || t.subjectId.toLowerCase() === cat)
+          .sort((a, b) => Number(cardIds.has(b.id)) - Number(cardIds.has(a.id)));
+        const mapped = prioritizedTerms.slice(0, 4).map((t) => ({
+          id: `srs_${t.id}`,
+          left: t.term,
+          right: t.summary.slice(0, 75),
+          symbol: cardIds.has(t.id) ? '🧠' : '🏷️',
+        }));
+        if (mapped.length >= 2) {
+          setFsrsFallbackPairs(mapped);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [lessonPairs.length, activeSubjectId]);
+
+  const decks = useMemo(() => {
+    const loaded = DevelopmentalContentService.getCalmMiniGameDecks().matchDecks;
+    return loaded.length > 0 ? loaded.map((d) => d.pairs) : [FALLBACK_MATCH_PAIRS];
+  }, []);
+  const [deckIdx] = useState(() => Math.floor(Math.random() * decks.length));
+
+  const { pairs, deckSourceLabel } = useMemo(() => {
+    if (lessonPairs.length >= 2) {
+      return { pairs: lessonPairs, deckSourceLabel: '📚 З поточного уроку' };
+    }
+    if (fsrsFallbackPairs.length >= 2) {
+      return { pairs: fsrsFallbackPairs, deckSourceLabel: '🧠 З вашого довідника / FSRS' };
+    }
+    return {
+      pairs: decks[deckIdx % decks.length] || FALLBACK_MATCH_PAIRS,
+      deckSourceLabel: '🌿 Спокійна тренувальна колода',
+    };
+  }, [lessonPairs, fsrsFallbackPairs, decks, deckIdx]);
 
   const shuffledRight = useMemo(() => {
     const copy = [...pairs];
-    // Deterministic swap so order differs from left column cleanly
     if (copy.length === 4) {
       return [copy[2], copy[0], copy[3], copy[1]];
     }
@@ -73,8 +140,8 @@ export const ConceptMatchMiniGame: React.FC<MiniGameProps> = ({
 
   return (
     <div className="space-y-3 p-4 bg-[var(--hl-bg)] border border-[var(--hl-border)] rounded-[var(--radius-sm)]">
-      <div className="flex items-center justify-between text-xs font-extrabold text-[var(--hl-text)]">
-        <span>🔗 Сенсові пари</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold text-[var(--hl-text)]">
+        <span>🔗 Сенсові пари · {deckSourceLabel}</span>
         <span className="tabular-nums font-mono">
           Знайдено {matchedIds.length} з {pairs.length}
         </span>
@@ -155,37 +222,25 @@ interface PatternTask {
   ruleHint: string;
 }
 
-const PATTERN_TASKS: PatternTask[] = [
-  {
-    title: 'Продовжте числовий ряд (кожен крок збільшується на +3)',
-    sequence: ['4', '7', '10', '13', '?'],
-    options: ['15', '16', '17', '19'],
-    correctOption: '16',
-    ruleHint: 'Різниця між сусідніми числами постійна: 13 + 3 = 16.',
-  },
-  {
-    title: 'Знайдіть закономірність подвоєння',
-    sequence: ['3', '6', '12', '24', '?'],
-    options: ['36', '42', '48', '30'],
-    correctOption: '48',
-    ruleHint: 'Кожне наступне число у 2 рази більше за попереднє: 24 · 2 = 48.',
-  },
-  {
-    title: 'Продовжте геометричний ритм фігур',
-    sequence: ['▲', '■', '●', '▲', '■', '?'],
-    options: ['▲', '■', '●', '◆'],
-    correctOption: '●',
-    ruleHint: 'Цикл із 3 фігур повторюється: трикутник → квадрат → коло.',
-  },
-];
+const FALLBACK_PATTERN_TASK: PatternTask = {
+  title: 'Продовжте числовий ряд (+3)',
+  sequence: ['4', '7', '10', '?'],
+  options: ['12', '13', '14', '16'],
+  correctOption: '13',
+  ruleHint: 'Кожне наступне число більше на 3: 10 + 3 = 13.',
+};
 
 export const PatternSequenceMiniGame: React.FC<MiniGameProps> = ({
   onUnlockHint,
   playSuccessSound,
 }) => {
-  const [taskIdx, setTaskIdx] = useState(() => Math.floor(Math.random() * PATTERN_TASKS.length));
+  const tasks = useMemo(() => {
+    const loaded = DevelopmentalContentService.getCalmMiniGameDecks().patternTasks;
+    return loaded.length > 0 ? loaded : [FALLBACK_PATTERN_TASK];
+  }, []);
+  const [taskIdx, setTaskIdx] = useState(() => Math.floor(Math.random() * tasks.length));
   const [picked, setPicked] = useState<string | null>(null);
-  const task = PATTERN_TASKS[taskIdx];
+  const task = tasks[taskIdx % tasks.length] || FALLBACK_PATTERN_TASK;
   const isSolved = picked === task.correctOption;
 
   const handleChoose = (opt: string) => {
@@ -206,7 +261,7 @@ export const PatternSequenceMiniGame: React.FC<MiniGameProps> = ({
           size="sm"
           onClick={() => {
             setPicked(null);
-            setTaskIdx((i) => (i + 1) % PATTERN_TASKS.length);
+            setTaskIdx((i) => (i + 1) % tasks.length);
           }}
         >
           ↻ Інший патерн
@@ -276,35 +331,25 @@ interface SortDeck {
   items: SortItem[];
 }
 
-const SORT_DECKS: SortDeck[] = [
-  {
-    leftLabel: '✓ Істинне твердження',
-    rightLabel: '✕ Хибне твердження',
-    items: [
-      { id: 's1', label: '1 км = 1000 м', bucket: 'left' },
-      { id: 's2', label: 'У квадрата всі сторони рівні', bucket: 'left' },
-      { id: 's3', label: '1 година = 100 хвилин', bucket: 'right' },
-      { id: 's4', label: 'Ділення на нуль неможливе', bucket: 'left' },
-    ],
-  },
-  {
-    leftLabel: '📘 Іменник (Хто? Що?)',
-    rightLabel: '⚡ Дієслово (Що робить?)',
-    items: [
-      { id: 'u1', label: 'Фортеця', bucket: 'left' },
-      { id: 'u2', label: 'Досліджує', bucket: 'right' },
-      { id: 'u3', label: 'Алгоритм', bucket: 'left' },
-      { id: 'u4', label: 'Будуємо', bucket: 'right' },
-    ],
-  },
-];
+const FALLBACK_SORT_DECK: SortDeck = {
+  leftLabel: '✓ Істинне твердження',
+  rightLabel: '✕ Хибне твердження',
+  items: [
+    { id: 's1', label: '1 км = 1000 м', bucket: 'left' },
+    { id: 's3', label: '1 година = 100 хвилин', bucket: 'right' },
+  ],
+};
 
 export const FocusSortMiniGame: React.FC<MiniGameProps> = ({
   onUnlockHint,
   playSuccessSound,
 }) => {
-  const [deckIdx] = useState(() => Math.floor(Math.random() * SORT_DECKS.length));
-  const deck = SORT_DECKS[deckIdx];
+  const sortDecks = useMemo(() => {
+    const loaded = DevelopmentalContentService.getCalmMiniGameDecks().sortDecks;
+    return loaded.length > 0 ? loaded : [FALLBACK_SORT_DECK];
+  }, []);
+  const [deckIdx] = useState(() => Math.floor(Math.random() * sortDecks.length));
+  const deck = sortDecks[deckIdx % sortDecks.length] || FALLBACK_SORT_DECK;
 
   const [placements, setPlacements] = useState<Record<string, 'left' | 'right'>>({});
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);

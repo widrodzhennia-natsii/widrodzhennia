@@ -1,0 +1,346 @@
+/* ==========================================================================
+   NAVIGATION, HUBS, STICKY HEADER, MAP NODES, DOORS & RADIAL THEME MENU
+   ========================================================================== */
+
+/* Global High-Legibility Map Node Labels */
+.map-node-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text);
+  background-color: var(--surface);
+  border: 1.5px solid var(--border-hover);
+  border-radius: 6px;
+  padding: 3px 8px;
+  white-space: normal;
+  box-shadow: var(--shadow-sm);
+  line-height: 1.2;
+}
+
+.map-node-label-major {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--hl-text);
+  background-color: var(--hl-bg);
+  border: 1.5px solid var(--hl-border);
+  border-radius: 6px;
+  padding: 3px 9px;
+  white-space: normal;
+  box-shadow: var(--shadow-sm);
+  line-height: 1.2;
+}
+
+@media (min-width: 640px) {
+  .map-node-label,
+  .map-node-label-major {
+    white-space: nowrap;
+  }
+}
+
+/* Notebook Workspace Paper Style */
+.notebook-paper {
+  background-color: var(--notebook-bg);
+  background-image: repeating-linear-gradient(
+    transparent,
+    transparent 27px,
+    var(--notebook-line) 28px
+  );
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-4);
+  line-height: 28px;
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+}
+
+/* Door Cards (Class Hall) */
+.door-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  text-align: center;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  transition: all var(--transition-normal);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+}
+
+.door-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card);
+}
+
+.door-card.selected {
+  border-color: var(--ok-border);
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  box-shadow: var(--shadow-card);
+}
+
+/* Bookshelf Item */
+.book-volume {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  transition: all var(--transition-normal);
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+}
+
+.book-volume:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-card);
+}
+
+/* Compact Sticky Header Chrome */
+.sticky-top-chrome {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background-color: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+.app-header-bar {
+  max-width: min(1280px, 100%);
+  min-width: 0;
+  margin: 0 auto;
+  padding: 6px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 46px;
+}
+
+@media (min-width: 640px) {
+  .app-header-bar {
+    padding: 8px 16px;
+    min-height: 52px;
+  }
+}
+
+.header-brand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: var(--primary-dark);
+  background: transparent;
+  border: none;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  min-width: 0;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.header-brand-btn:hover {
+  color: var(--accent);
+  background-color: var(--surface-alt);
+}
+
+.header-resource-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  background-color: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Slim Sticky Lesson Progress Bar */
+.lesson-progress-strip {
+  background-color: var(--surface-alt);
+  border-top: 1px solid var(--border);
+}
+
+.lesson-progress-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 5px 12px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+@media (min-width: 640px) {
+  .lesson-progress-inner {
+    padding: 6px 16px 8px;
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+  }
+}
+
+.progress-track {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 16px;
+}
+
+.progress-track-rail {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 3px;
+  background-color: var(--border);
+  border-radius: var(--radius-full);
+  pointer-events: none;
+}
+
+.progress-track-fill {
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 3px;
+  background-color: var(--accent);
+  border-radius: var(--radius-full);
+  transition: width var(--transition-normal);
+  pointer-events: none;
+}
+
+.progress-window-band {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 9px;
+  background-color: var(--hl-bg);
+  border: 1px solid var(--hl-border);
+  border-radius: var(--radius-full);
+  transition: left var(--transition-normal), width var(--transition-normal);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.progress-dot {
+  position: relative;
+  z-index: 2;
+  width: 11px;
+  height: 11px;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--border-hover);
+  background-color: var(--surface);
+  transition: transform var(--transition-fast), border-color var(--transition-fast), background-color var(--transition-fast);
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.progress-dot--in-window {
+  border-color: var(--accent);
+  background-color: var(--hl-bg);
+  transform: scale(1.08);
+}
+
+.progress-dot--done {
+  background-color: var(--ok-border);
+  border-color: var(--surface);
+}
+
+.progress-dot--current {
+  background-color: var(--accent);
+  border-color: var(--surface);
+  transform: scale(1.28);
+  box-shadow: 0 0 0 2px var(--hl-border);
+}
+
+/* Radial Theme Menu */
+.radial-theme-popover {
+  background-color: var(--surface);
+  border: 1.5px solid var(--border-hover);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-modal);
+  padding: 12px;
+  color: var(--text);
+}
+
+.radial-theme-ring {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+@media (min-width: 420px) {
+  .radial-theme-ring {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.radial-theme-petal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 4px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border);
+  background-color: var(--surface-alt);
+  color: var(--text);
+  cursor: pointer;
+  min-width: 0;
+  text-align: center;
+  transition: transform var(--transition-fast), border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.radial-theme-petal:hover {
+  border-color: var(--accent);
+  background-color: var(--surface-hover);
+  transform: translateY(-1px);
+}
+
+.radial-theme-petal--comfort {
+  border-style: dashed;
+  border-color: var(--hl-border);
+  background-color: var(--surface);
+}
+
+.radial-theme-petal--comfort-glow {
+  border-style: solid;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--hl-border);
+}
+
+.radial-theme-petal--contrast {
+  border-style: dashed;
+  border-color: var(--text-muted);
+  background-color: var(--surface);
+}
+
+.radial-theme-petal--contrast-glow {
+  border-style: solid;
+  border-color: var(--text);
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+
+.radial-theme-petal--active {
+  border-style: solid;
+  border-color: var(--accent);
+  background-color: var(--hl-bg);
+  color: var(--hl-text);
+  box-shadow: 0 0 0 1.5px var(--hl-border);
+}

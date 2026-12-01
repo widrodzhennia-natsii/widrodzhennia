@@ -26,7 +26,9 @@ export type EconomyTransactionKind =
   | 'quest_bonus'
   | 'hint_spend'
   | 'transfer'
-  | 'reward_game';
+  | 'reward_game'
+  | 'practical_spend'
+  | 'unlock_invest';
 
 export interface EconomyTransaction {
   id: string;
@@ -37,6 +39,19 @@ export interface EconomyTransaction {
   label: string;
 }
 
+export interface SpendPracticalParams {
+  details?: number;
+  tokens?: number;
+  label: string;
+}
+
+export interface SpendPracticalResult {
+  ok: boolean;
+  remainingDetails: number;
+  remainingTokens: number;
+  message: string;
+}
+
 export interface EconomyAccountsStateSnapshot {
   accounts: EconomyAccountSnapshot;
   practical: PracticalResourcesSnapshot;
@@ -44,4 +59,5 @@ export interface EconomyAccountsStateSnapshot {
   rewardedSignatures: string[];
   transactions: EconomyTransaction[];
   rewardGameTokensClaimedKeys: string[];
+  unlockedWorkshopIds: string[];
 }

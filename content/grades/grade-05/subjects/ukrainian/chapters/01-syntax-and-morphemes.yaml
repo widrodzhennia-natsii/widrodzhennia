@@ -6,6 +6,10 @@ description: "Визначення граматичної основи, друг
 speaker: "Мовознавиця Софія"
 speakerAvatar: "🦉"
 islandStageName: "Словарна вежа"
+estimatedMinutes: 14
+gradeBand: "5-6"
+teacherHook: "Навіщо розрізняти підмет, присудок та морфеми, якщо ми й так розуміємо речення на слух?"
+familyMission: "Складіть за вечірнім чаєм 2 короткі речення з незвичним префіксом при- чи без- та визначте в них головні слова."
 
 blocks:
   - id: "ukr-01-dialogue"
@@ -42,6 +46,10 @@ blocks:
   - id: "ukr-03-marking"
     type: "block_text_marking"
     title: "Практикум: розбір речення"
+    conceptId: "ukr_syntax_sentence_members"
+    conceptLabel: "Головні та другорядні члени речення"
+    difficultyTier: "core"
+    theoryRefId: "ukr-02-theory"
     prompt: "Оберіть інструмент угорі та позначте у реченні всі 5 членів речення (відкладена перевірка після натискання кнопки «Перевірити»):"
     sentence: "[[attr:Мудрі]] [[subj:козаки]] [[adv:надійно]] [[pred:боронили]] [[obj:фортецю]]."
     availableTools:
@@ -57,6 +65,10 @@ blocks:
   - id: "ukr-03b-morpheme-marking"
     type: "block_text_marking"
     title: "Практикум: розбір слова за морфемами"
+    conceptId: "ukr_morpheme_structure"
+    conceptLabel: "Морфемна будова слова"
+    difficultyTier: "core"
+    theoryRefId: "ukr-02-theory"
     prompt: "Обирайте інструменти (Префікс, Корінь, Суфікс, Закінчення) й клікайте по окремих частинках усередині слова «прикордонний»:"
     sentence: "[[morpheme_parts:prefix:при|root:кордон|suffix:н|ending:ий]]"
     availableTools:
@@ -70,7 +82,17 @@ blocks:
 
   - id: "ukr-04-quiz"
     type: "block_recognition_quiz"
+    conceptId: "ukr_morpheme_structure"
+    conceptLabel: "Виділення префікса і кореня"
+    difficultyTier: "core"
+    theoryRefId: "ukr-02-theory"
+    regenerateOnRetry: true
     question: "У якому слові правильно виділено префікс і корінь, як у слові «прикордонний»?"
+    diagnosticTraps:
+      - optionIndex: 1
+        misconceptionTag: "merged_prefix_into_root"
+        misconceptionTitle: "Неповний добір спільнокореневих"
+        diagnosticFeedback: "Доберіть слово «кордон» без префікса — літера «к» починає корінь, а не входить до префікса."
     options:
       - text: "Префікс при-, корінь -кордон-"
         isCorrect: true
@@ -81,6 +103,9 @@ blocks:
       - text: "Префікс п-, корінь -рикордон-"
         isCorrect: false
         feedbackFail: "У слові «прикордонний» префікс «при-» означає наближення чи перебування біля чогось."
+      - text: "Префікс прикор-, корінь -дон-"
+        isCorrect: false
+        feedbackFail: "Корінь має нести лексичне значення («кордон» — межа), а не бути випадковим уривком."
     explanation: "Основа перевіряється добором спільнокореневих слів: кордон → прикордонний."
 
   - id: "ukr-05-somatic"

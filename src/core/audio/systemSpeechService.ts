@@ -79,7 +79,7 @@ class SystemSpeechService {
 
   public async speak(
     rawText: string,
-    options: { sourceId: string; clipKey?: string; rate?: number; pitch?: number }
+    options: { sourceId: string; clipKey?: string; rate?: number; pitch?: number; lang?: string }
   ): Promise<void> {
     const cleanText = stripInlineMarkup(rawText).replace(/\s+/g, ' ').trim();
     if (!cleanText) return;
@@ -116,12 +116,28 @@ class SystemSpeechService {
 
     try {
       const utterance = new SpeechSynthesisUtterance(cleanText);
-      const ukVoice = this.getUkrainianVoice();
-      if (ukVoice) {
-        utterance.voice = ukVoice;
-        utterance.lang = ukVoice.lang;
+      const requestedLang = options.lang;
+      if (requestedLang && !requestedLang.toLowerCase().startsWith('uk')) {
+        const voices = window.speechSynthesis.getVoices();
+        const langPrefix = requestedLang.slice(0, 2).toLowerCase();
+        const matched =
+          voices.find((v) => v.lang.toLowerCase() === requestedLang.toLowerCase()) ||
+          voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix)) ||
+          null;
+        if (matched) {
+          utterance.voice = matched;
+          utterance.lang = matched.lang;
+        } else {
+          utterance.lang = requestedLang;
+        }
       } else {
-        utterance.lang = 'uk-UA';
+        const ukVoice = this.getUkrainianVoice();
+        if (ukVoice) {
+          utterance.voice = ukVoice;
+          utterance.lang = ukVoice.lang;
+        } else {
+          utterance.lang = requestedLang || 'uk-UA';
+        }
       }
       utterance.rate = options.rate ?? 0.96;
       utterance.pitch = options.pitch ?? 1.0;

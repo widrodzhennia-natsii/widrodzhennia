@@ -1,0 +1,74 @@
+scenarios:
+  - id: "diction-twister-vorona-01"
+    category: "voice_and_speech"
+    gradeRange: [1, 12]
+    tags: ["скоромовка", "метроном", "дикція", "р", "в"]
+    title: "🎙️ Чистомовка-метроном: Ворона і перепел"
+    subtitle: "Ритмічна чіткість приголосних [в], [р], [п] під пульс"
+    instruction: "Вимовляйте слова чистомовки, потрапляючи наголосами у спалахи метронома без заковтування кінцівок."
+    durationSec: 25
+    visualMode: "metronome_beats"
+    guideVoiceText: "Тримайте рівний темп метронома і чітко вимовляйте кожен склад."
+    breathPhases:
+      - kind: "inhale"
+        label: "Вдих перед фразою"
+        hint: "Короткий спокійний вдих"
+        durationSec: 2.5
+      - kind: "exhale"
+        label: "Ритмічне читання"
+        hint: "Чітко вимовляйте закінчення кожного слова"
+        durationSec: 7.5
+      - kind: "rest"
+        label: "Пауза"
+        hint: "Усмішка та розслаблення"
+        durationSec: 2.0
+    speechPlay:
+      cues:
+        - "Во-ро-на про-во-ро-ни-ла"
+        - "во-ро-не-ня,"
+        - "а пе-ре-пел"
+        - "пе-ре-пе-ле-ня!"
+      bpm: 76
+      playPrompt: "Спершу вимовте по складах у повільному темпі, а на другому колі — злито й виразно."
+      selfCheckPrompt: "Чи всі звуки [р] прозвучали виразно?"
+    reward:
+      resilienceXp: 15
+      trait: "courage"
+      traitPoints: 10
+
+  - id: "diction-twister-soroka-02"
+    category: "voice_and_speech"
+    gradeRange: [4, 12]
+    tags: ["скоромовка", "метроном", "свистячі"]
+    title: "🪶 Ритмічна скоромовка: Сорок сорок"
+    subtitle: "Контроль темпу та чітка дикція приголосних [с], [р], [к]"
+    instruction: "Читайте рядки на одному спокійному видиху, тримаючи ритм метронома."
+    durationSec: 25
+    visualMode: "metronome_beats"
+    guideVoiceText: "Спокійний вдих, а далі на рівному ритмі чітко карбуємо кожен приголосний."
+    breathPhases:
+      - kind: "inhale"
+        label: "Набір опори"
+        hint: "Спокійний вдих носом"
+        durationSec: 2.5
+      - kind: "exhale"
+        label: "Скоромовка в ритмі"
+        hint: "Не прискорюйтесь, тримайте пульс"
+        durationSec: 7.5
+      - kind: "rest"
+        label: "Відпочинок"
+        hint: "Короткий перепочинок"
+        durationSec: 2.0
+    speechPlay:
+      cues:
+        - "Хи-тру со-ро-ку"
+        - "спій-ма-ти мо-ро-ка,"
+        - "а на со-рок со-рок —"
+        - "со-рок мо-рок!"
+      bpm: 80
+      playPrompt: "Виділіть голосом останнє слово в кожному рядку, щоб зберегти інтонацію."
+      selfCheckPrompt: "Чи вдалося зберегти рівне дихання до самого кінця фрази?"
+    reward:
+      resilienceXp: 15
+      trait: "courage"
+      traitPoints: 12

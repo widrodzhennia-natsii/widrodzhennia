@@ -72,6 +72,11 @@ export interface Chapter {
   title: string;
   description: string;
   islandStageName?: string;
+  estimatedMinutes?: number;
+  gradeBand?: string;
+  teacherHook?: string;
+  familyMission?: string;
+  lifeDomainHint?: 'law' | 'valeology' | 'ecology' | 'diction' | 'resilience';
   subjectId?: string;
   gradeId?: string;
   mapTopology?: WorldMapSchema;
@@ -90,6 +95,7 @@ export interface SubjectConfig {
   authorLabel?: string;
   isCustom?: boolean;
   gradeId?: string;
+  plannedChapterCount?: number;
 }
 
 export interface GradeConfig {

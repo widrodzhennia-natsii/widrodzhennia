@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 interface ModalProps {
@@ -10,6 +10,27 @@ interface ModalProps {
   fullScreen?: boolean;
 }
 
+const MODAL_WIDTH_PX: Record<string, string> = {
+  'max-w-xs': '320px',
+  'max-w-sm': '384px',
+  'max-w-md': '448px',
+  'max-w-lg': '512px',
+  'max-w-xl': '576px',
+  'max-w-2xl': '672px',
+  'max-w-3xl': '768px',
+  'max-w-4xl': '896px',
+  'max-w-5xl': '1024px',
+};
+
+function resolveModalMaxWidth(maxWidthClass: string): string {
+  for (const token of maxWidthClass.split(/\s+/)) {
+    if (MODAL_WIDTH_PX[token]) {
+      return MODAL_WIDTH_PX[token];
+    }
+  }
+  return '540px';
+}
+
 export const Modal: React.FC<ModalProps> = ({
   isOpen,
   onClose,
@@ -18,6 +39,9 @@ export const Modal: React.FC<ModalProps> = ({
   maxWidthClass = 'max-w-lg',
   fullScreen = false,
 }) => {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) {
@@ -28,25 +52,52 @@ export const Modal: React.FC<ModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    if (isOpen) {
+      previousFocusRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      requestAnimationFrame(() => {
+        panelRef.current?.focus({ preventScroll: true });
+      });
+    } else if (previousFocusRef.current) {
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (document.contains(prev)) {
+        prev.focus({ preventScroll: true });
+      }
+    }
+  }, [isOpen]);
+
   if (!isOpen || typeof document === 'undefined') return null;
+
+  const modalStyle = fullScreen
+    ? undefined
+    : ({
+        '--modal-max-w': resolveModalMaxWidth(maxWidthClass),
+        maxWidth: `min(${resolveModalMaxWidth(maxWidthClass)}, calc(100vw - 16px))`,
+      } as React.CSSProperties);
 
   return createPortal(
     <div
-      className={`modal-overlay ${fullScreen ? 'modal-overlay--fullscreen' : 'p-2 sm:p-4'}`}
+      className={`modal-overlay ${fullScreen ? 'modal-overlay--fullscreen' : 'p-2'}`}
       onClick={fullScreen ? undefined : onClose}
       role="dialog"
       aria-modal="true"
+      aria-label={title}
     >
       <div
-        className={`modal-content w-full min-w-0 ${
+        ref={panelRef}
+        tabIndex={-1}
+        style={modalStyle}
+        className={`modal-content w-full min-w-0 outline-none ${
           fullScreen
             ? 'modal-content--fullscreen'
-            : `${maxWidthClass} max-h-[calc(100dvh-16px)] overflow-y-auto overflow-x-hidden`
+            : 'flex flex-col max-h-[calc(100dvh-16px)] overflow-hidden'
         }`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex flex-wrap items-center justify-between pb-3 mb-4 border-b border-[var(--color-border)] gap-2 min-w-0">
-          <h3 className="text-base sm:text-xl font-bold text-[var(--color-text)] min-w-0 flex-1 break-words">
+        <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-[var(--color-border)] gap-2 min-w-0 shrink-0">
+          <h3 className="text-base sm:text-xl font-bold text-[var(--color-text)] min-w-0 flex-1 break-words leading-snug">
             {title}
           </h3>
           <button
@@ -59,7 +110,7 @@ export const Modal: React.FC<ModalProps> = ({
             {fullScreen && <span className="text-xs font-extrabold">Закрити</span>}
           </button>
         </div>
-        <div className={fullScreen ? 'flex-1 min-h-0 overflow-y-auto pr-0.5' : 'min-w-0'}>
+        <div className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden pr-0.5">
           {children}
         </div>
       </div>

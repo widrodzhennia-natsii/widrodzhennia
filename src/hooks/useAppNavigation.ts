@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { useSessionStore } from '../core/state/useSessionStore';
 import { useProfileStore } from '../core/state/useProfileStore';
 import { useAudioEngine } from './useAudioEngine';
@@ -11,6 +12,7 @@ export function useAppNavigation() {
 
   const {
     activeView,
+    simulatorLabReturnView,
     selectedGradeId,
     selectedSubjectId,
     subjectViewMode,
@@ -18,6 +20,7 @@ export function useAppNavigation() {
     isProfileOpen,
     isYamlImporterOpen,
     setActiveView,
+    openSimulatorLab: openSimulatorLabAction,
     setSelectedGradeId,
     setSelectedSubjectId,
     setSubjectViewMode,
@@ -33,6 +36,12 @@ export function useAppNavigation() {
     setSubjectChapterIndex,
     setSelectedSubject,
   } = useProfileStore();
+
+  const contentVersion = useSyncExternalStore(
+    ContentLoaderService.subscribeContentVersion,
+    ContentLoaderService.getContentVersion
+  );
+  void contentVersion;
 
   const grades = ContentLoaderService.getGrades();
   const currentGrade = grades.find((g) => g.id === selectedGradeId) || grades[4] || grades[0];
@@ -50,6 +59,7 @@ export function useAppNavigation() {
 
   const openDoor = (gradeId: string) => {
     audio.playClick();
+    void ContentLoaderService.loadGradeContent(gradeId);
     setSelectedGradeId(gradeId);
     setSelectedSubjectId('');
     setActiveView('bookshelf');
@@ -111,7 +121,9 @@ export function useAppNavigation() {
       return;
     }
 
-    if (activeView === 'game' || activeView === 'question_bank') {
+    if (activeView === 'simulator_lab') {
+      setActiveView(simulatorLabReturnView === 'bookshelf' ? 'bookshelf' : 'doors');
+    } else if (activeView === 'game' || activeView === 'question_bank') {
       setActiveView('subject_hub');
     } else if (activeView === 'subject_hub' || activeView === 'chapter_map' || activeView === 'author_studio') {
       setActiveView('bookshelf');
@@ -144,6 +156,11 @@ export function useAppNavigation() {
     setActiveView('question_bank');
   };
 
+  const openSimulatorLab = (fromView?: 'doors' | 'bookshelf') => {
+    audio.playClick();
+    openSimulatorLabAction(fromView);
+  };
+
   return {
     activeView,
     selectedGradeId,
@@ -169,5 +186,6 @@ export function useAppNavigation() {
     toggleYamlImporter,
     openAuthorStudio,
     openQuestionBank,
+    openSimulatorLab,
   };
 }

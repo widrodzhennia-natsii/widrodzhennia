@@ -6,6 +6,10 @@ description: "Відчуття сильної та слабкої долі та�
 speaker: "Диригент Соломія"
 speakerAvatar: "🎼"
 islandStageName: "Звукова майстерня"
+estimatedMinutes: 15
+gradeBand: "5-6"
+teacherHook: "Чому навіть без слів музика змушує нас відбивати ритм ногою?"
+familyMission: "Увімкніть знайому народну мелодію та спробуйте разом плеснути на сильну першу долю такту і пропустити паузу."
 
 blocks:
   - id: "mus-01-dialogue"
@@ -31,6 +35,10 @@ blocks:
   - id: "mus-03-melody"
     type: "block_interactive_sandbox"
     engineId: "music-sequencer-ear"
+    conceptId: "music_pentatonic_ear"
+    conceptLabel: "Слуховий підбір у пентатоніці"
+    difficultyTier: "core"
+    theoryRefId: "mus-02-theory"
     instruction: "Послухайте всю мелодію або окремі ноти зразка («🔊 #1»–«🔊 #4»), порівнюйте зі звукорядом і підберіть кожну ноту по порядку."
     engineConfig:
       mode: "ear_melody"
@@ -44,6 +52,10 @@ blocks:
   - id: "mus-04-rhythm"
     type: "block_interactive_sandbox"
     engineId: "music-sequencer-ear"
+    conceptId: "music_meter_rhythm_grid"
+    conceptLabel: "Сильна і слабка долі та пауза"
+    difficultyTier: "core"
+    theoryRefId: "mus-02-theory"
     instruction: "Зберіть ритмічний малюнок такту: 1-ша доля — сильна (● ТУК), 2-га — легка (▲ ТА), 3-тя — пауза (𝄽), 4-та — легка (▲ ТА)."
     engineConfig:
       mode: "rhythm_grid"
@@ -56,10 +68,19 @@ blocks:
 
   - id: "mus-05-quiz"
     type: "block_recognition_quiz"
+    conceptId: "music_meter_rhythm_grid"
+    conceptLabel: "Такт, пауза та пентатоніка"
+    difficultyTier: "core"
+    theoryRefId: "mus-02-theory"
     multiSelect: true
     question: "Оберіть УСІ правильні твердження про музичний ритм і пентатоніку:"
     explanation: "Сильна доля задає опору такту, пауза є частиною музичного часу, а пентатоніка містить 5 різних ступенів."
     copilotHint: "Пригадайте будову такту на схемі вище та кількість основних звуків у пентатоніці."
+    diagnosticTraps:
+      - optionIndex: 2
+        misconceptionTag: "pentatonic_vs_chromatic"
+        misconceptionTitle: "Плутанина пентатоніки з хроматичним ладом"
+        diagnosticFeedback: "Грецьке «пента» означає п’ять — саме стільки ступенів у пентатоніці."
     options:
       - text: "Сильна доля (акцент) найчастіше припадає на першу долю такту"
         isCorrect: true
@@ -70,6 +91,9 @@ blocks:
       - text: "Пентатоніка складається з 12 хроматичних півтонів"
         isCorrect: false
         feedbackFail: "Ні, «пента» означає п’ять: До, Ре, Мі, Соль, Ля."
+      - text: "Темп вимірюється у кілограмах на секунду"
+        isCorrect: false
+        feedbackFail: "Темп вимірюється в ударах за хвилину (BPM)."
 
   - id: "mus-06-pause"
     type: "block_somatic_pause"

@@ -3,6 +3,7 @@ import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Chapter } from '../../curriculum/types';
 import { stripInlineMarkup } from '../../core/utils/stripInlineMarkup';
+import { ChapterMasteryRecommendation } from '../../core/pedagogy/chapterMasterySummary';
 
 interface ClassicTopicListViewProps {
   subjectName?: string;
@@ -10,6 +11,7 @@ interface ClassicTopicListViewProps {
   currentChapterIndex: number;
   startedQuestIds: string[];
   completedQuestIds: string[];
+  chapterRecommendations?: Record<string, ChapterMasteryRecommendation>;
   onSelectChapter: (index: number) => void;
   onSelectChapterPractice?: (index: number) => void;
 }
@@ -20,6 +22,7 @@ export const ClassicTopicListView: React.FC<ClassicTopicListViewProps> = ({
   currentChapterIndex,
   startedQuestIds,
   completedQuestIds,
+  chapterRecommendations,
   onSelectChapter,
   onSelectChapterPractice,
 }) => {
@@ -108,6 +111,32 @@ export const ClassicTopicListView: React.FC<ClassicTopicListViewProps> = ({
                         }}
                       >
                         📍 {chapter.islandStageName}
+                      </span>
+                    )}
+
+                    {chapterRecommendations?.[chapter.id] === 'review' && (
+                      <span
+                        className="text-[11px] font-bold px-2 py-0.5 rounded-[var(--radius-sm)] border"
+                        style={{
+                          color: 'var(--color-warning-text)',
+                          backgroundColor: 'var(--color-warning-bg)',
+                          borderColor: 'var(--color-warning-border)',
+                        }}
+                      >
+                        🎯 Варто повторити
+                      </span>
+                    )}
+
+                    {chapterRecommendations?.[chapter.id] === 'confident' && (
+                      <span
+                        className="text-[11px] font-bold px-2 py-0.5 rounded-[var(--radius-sm)] border"
+                        style={{
+                          color: 'var(--color-success-text)',
+                          backgroundColor: 'var(--color-success-bg)',
+                          borderColor: 'var(--color-success-border)',
+                        }}
+                      >
+                        ⚡ Впевнено — можна прискорити
                       </span>
                     )}
                   </div>

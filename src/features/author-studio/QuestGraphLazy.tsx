@@ -162,6 +162,23 @@ export const QuestGraphLazy: React.FC<QuestGraphLazyProps> = ({
     [blocks, onUpdateBlocks, setEdges]
   );
 
+  const onEdgesDelete = useCallback(
+    (deletedEdges: Edge[]) => {
+      if (deletedEdges.length === 0) return;
+      const deletedSources = new Set(deletedEdges.map((e) => e.source));
+      const updated = blocks.map((blk, i) => {
+        const id = String(blk.id || `step_${i}`);
+        if (deletedSources.has(id) && blk.nextBlockId) {
+          const { nextBlockId: _removed, ...rest } = blk;
+          return rest;
+        }
+        return blk;
+      });
+      onUpdateBlocks(updated);
+    },
+    [blocks, onUpdateBlocks]
+  );
+
   const handleNodeDragStop: OnNodeDrag<Node> = useCallback(
     (_event, node) => {
       const updated = blocks.map((blk, i) => {
@@ -223,6 +240,7 @@ export const QuestGraphLazy: React.FC<QuestGraphLazyProps> = ({
           edges={edges}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
+          onEdgesDelete={onEdgesDelete}
           onConnect={onConnect}
           onNodeDragStop={handleNodeDragStop}
           onNodeClick={handleNodeClick}

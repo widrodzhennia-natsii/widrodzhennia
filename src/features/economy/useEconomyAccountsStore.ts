@@ -1,4 +1,4 @@
-// Етап 3 (P1): Керування розділеними рахунками (Поточний / Резерв / Інвестиції) і захист від накрутки
+// Етап 3 (P1) + Оптимізація 2.0 (2.4): Керування розділеними рахунками (Поточний / Резерв / Інвестиції), практичні ресурси та майстерня
 // Детальний план: fix_tech_patch/future_plans/STAGE_3_ECONOMY_CAPTCHA_AND_FINANCE.md
 
 import { create } from 'zustand';
@@ -9,7 +9,10 @@ import type {
   EconomySplitRule,
   EconomyTransaction,
   PracticalResourcesSnapshot,
+  SpendPracticalParams,
+  SpendPracticalResult,
 } from './economy.types';
+import type { WorkshopCost } from './workshopCatalog';
 
 const ECONOMY_STORAGE_KEY = 'edu_economy_accounts_v1';
 const MAX_TRANSACTIONS = 24;
@@ -41,6 +44,7 @@ const createInitialSnapshot = (): EconomyAccountsStateSnapshot => ({
   rewardedSignatures: [],
   transactions: [],
   rewardGameTokensClaimedKeys: [],
+  unlockedWorkshopIds: [],
 });
 
 const persistSnapshot = (snap: EconomyAccountsStateSnapshot) => {
@@ -88,6 +92,9 @@ const loadInitialSnapshot = (): EconomyAccountsStateSnapshot => {
       rewardGameTokensClaimedKeys: Array.isArray(parsed.rewardGameTokensClaimedKeys)
         ? parsed.rewardGameTokensClaimedKeys.slice(-200)
         : [],
+      unlockedWorkshopIds: Array.isArray(parsed.unlockedWorkshopIds)
+        ? parsed.unlockedWorkshopIds.filter((id): id is string => typeof id === 'string')
+        : [],
     };
     return snap;
   } catch {
@@ -121,6 +128,12 @@ interface TransferResult {
   message: string;
 }
 
+interface UnlockWorkshopResult {
+  ok: boolean;
+  alreadyUnlocked?: boolean;
+  message: string;
+}
+
 interface EconomyAccountsStore extends EconomyAccountsStateSnapshot {
   setSplitRule: (rule: EconomySplitRule) => void;
   hasRewardSignature: (signature: string) => boolean;
@@ -134,6 +147,8 @@ interface EconomyAccountsStore extends EconomyAccountsStateSnapshot {
   ) => TransferResult;
   claimRewardGameBonus: (claimKey: string, tokensAmount?: number, operatingAmount?: number, label?: string) => boolean;
   spendInvestmentForUnlock: (investmentCost: number, label: string) => boolean;
+  spendPracticalResources: (params: SpendPracticalParams) => SpendPracticalResult;
+  unlockWorkshopReward: (id: string, label: string, cost: WorkshopCost) => UnlockWorkshopResult;
   importEconomyState: (partial?: Partial<EconomyAccountsStateSnapshot>) => void;
   resetAccounts: () => void;
 }
@@ -171,6 +186,7 @@ export const useEconomyAccountsStore = create<EconomyAccountsStore>((set, get) =
         rewardedSignatures: state.rewardedSignatures,
         transactions: state.transactions,
         rewardGameTokensClaimedKeys: state.rewardGameTokensClaimedKeys,
+        unlockedWorkshopIds: state.unlockedWorkshopIds,
       };
       persistSnapshot(next);
       return next;
@@ -225,6 +241,7 @@ export const useEconomyAccountsStore = create<EconomyAccountsStore>((set, get) =
       rewardedSignatures: nextSignatures,
       transactions: nextTransactions,
       rewardGameTokensClaimedKeys: state.rewardGameTokensClaimedKeys,
+      unlockedWorkshopIds: state.unlockedWorkshopIds,
     };
 
     persistSnapshot(nextSnap);
@@ -260,6 +277,7 @@ export const useEconomyAccountsStore = create<EconomyAccountsStore>((set, get) =
         makeTx('hint_spend', 'operating', -cleanCost, label),
       ].slice(-MAX_TRANSACTIONS),
       rewardGameTokensClaimedKeys: state.rewardGameTokensClaimedKeys,
+      unlockedWorkshopIds: state.unlockedWorkshopIds,
     };
 
     persistSnapshot(nextSnap);
@@ -301,6 +319,7 @@ export const useEconomyAccountsStore = create<EconomyAccountsStore>((set, get) =
         makeTx('transfer', to, cleanAmt, `${BUCKET_LABELS[from]} → ${BUCKET_LABELS[to]}`),
       ].slice(-MAX_TRANSACTIONS),
       rewardGameTokensClaimedKeys: state.rewardGameTokensClaimedKeys,
+      unlockedWorkshopIds: state.unlockedWorkshopIds,
     };
 
     persistSnapshot(nextSnap);
@@ -330,6 +349,7 @@ export const useEconomyAccountsStore = create<EconomyAccountsStore>((set, get) =
         makeTx('reward_game', 'operating', Math.max(0, operatingAmount), `${label} (+${tokensAmount} 🪙)`),
       ].slice(-MAX_TRANSACTIONS),
       rewardGameTokensClaimedKeys: [...state.rewardGameTokensClaimedKeys, claimKey].slice(-200),
+      unlockedWorkshopIds: state.unlockedWorkshopIds,
     };
 
     persistSnapshot(nextSnap);
@@ -352,14 +372,130 @@ export const useEconomyAccountsStore = create<EconomyAccountsStore>((set, get) =
       rewardedSignatures: state.rewardedSignatures,
       transactions: [
         ...state.transactions,
-        makeTx('reward_game', 'investment', -cleanCost, label),
+        makeTx('unlock_invest', 'investment', -cleanCost, label),
       ].slice(-MAX_TRANSACTIONS),
       rewardGameTokensClaimedKeys: state.rewardGameTokensClaimedKeys,
+      unlockedWorkshopIds: state.unlockedWorkshopIds,
     };
 
     persistSnapshot(nextSnap);
     set(nextSnap);
     return true;
+  },
+
+  spendPracticalResources: ({ details = 0, tokens = 0, label }) => {
+    const cleanDetails = Math.max(0, Math.round(details));
+    const cleanTokens = Math.max(0, Math.round(tokens));
+    const state = get();
+
+    if (cleanDetails === 0 && cleanTokens === 0) {
+      return {
+        ok: false,
+        remainingDetails: state.practical.details,
+        remainingTokens: state.practical.tokens,
+        message: 'Вкажіть хоча б один практичний ресурс для списання.',
+      };
+    }
+
+    if (state.practical.details < cleanDetails || state.practical.tokens < cleanTokens) {
+      return {
+        ok: false,
+        remainingDetails: state.practical.details,
+        remainingTokens: state.practical.tokens,
+        message: `Недостатньо ресурсів майстерні (потрібно ${cleanDetails} 🔩, ${cleanTokens} 🪙).`,
+      };
+    }
+
+    const nextDetails = state.practical.details - cleanDetails;
+    const nextTokens = state.practical.tokens - cleanTokens;
+    const costTags: string[] = [];
+    if (cleanDetails > 0) costTags.push(`−${cleanDetails} 🔩`);
+    if (cleanTokens > 0) costTags.push(`−${cleanTokens} 🪙`);
+
+    const nextSnap: EconomyAccountsStateSnapshot = {
+      accounts: state.accounts,
+      practical: {
+        details: nextDetails,
+        tokens: nextTokens,
+      },
+      splitRule: state.splitRule,
+      rewardedSignatures: state.rewardedSignatures,
+      transactions: [
+        ...state.transactions,
+        makeTx('practical_spend', 'investment', -(cleanDetails + cleanTokens), `${label} (${costTags.join(', ')})`),
+      ].slice(-MAX_TRANSACTIONS),
+      rewardGameTokensClaimedKeys: state.rewardGameTokensClaimedKeys,
+      unlockedWorkshopIds: state.unlockedWorkshopIds,
+    };
+
+    persistSnapshot(nextSnap);
+    set(nextSnap);
+    return {
+      ok: true,
+      remainingDetails: nextDetails,
+      remainingTokens: nextTokens,
+      message: `Списано ${costTags.join(' та ')} для «${label}».`,
+    };
+  },
+
+  unlockWorkshopReward: (id, label, cost) => {
+    const state = get();
+    if (!id) {
+      return { ok: false, message: 'Некоректний ідентифікатор елемента майстерні.' };
+    }
+    if (state.unlockedWorkshopIds.includes(id)) {
+      return { ok: true, alreadyUnlocked: true, message: `«${label}» уже відкрито у вашій майстерні.` };
+    }
+
+    const invCost = Math.max(0, Math.round(cost.investment ?? 0));
+    const detCost = Math.max(0, Math.round(cost.details ?? 0));
+    const tokCost = Math.max(0, Math.round(cost.tokens ?? 0));
+
+    if (state.accounts.investment < invCost) {
+      return {
+        ok: false,
+        message: `Недостатньо інвестиційного капіталу (потрібно ${invCost} 📈, є ${state.accounts.investment}).`,
+      };
+    }
+    if (state.practical.details < detCost || state.practical.tokens < tokCost) {
+      return {
+        ok: false,
+        message: `Недостатньо ресурсів майстерні (потрібно ${detCost} 🔩 та ${tokCost} 🪙).`,
+      };
+    }
+
+    const nextTransactions = [...state.transactions];
+    if (invCost > 0) {
+      nextTransactions.push(makeTx('unlock_invest', 'investment', -invCost, label));
+    }
+    if (detCost > 0 || tokCost > 0) {
+      const tags: string[] = [];
+      if (detCost > 0) tags.push(`−${detCost} 🔩`);
+      if (tokCost > 0) tags.push(`−${tokCost} 🪙`);
+      nextTransactions.push(
+        makeTx('practical_spend', 'investment', -(detCost + tokCost), `${label} (${tags.join(', ')})`)
+      );
+    }
+
+    const nextSnap: EconomyAccountsStateSnapshot = {
+      accounts: {
+        ...state.accounts,
+        investment: state.accounts.investment - invCost,
+      },
+      practical: {
+        details: state.practical.details - detCost,
+        tokens: state.practical.tokens - tokCost,
+      },
+      splitRule: state.splitRule,
+      rewardedSignatures: state.rewardedSignatures,
+      transactions: nextTransactions.slice(-MAX_TRANSACTIONS),
+      rewardGameTokensClaimedKeys: state.rewardGameTokensClaimedKeys,
+      unlockedWorkshopIds: [...state.unlockedWorkshopIds, id],
+    };
+
+    persistSnapshot(nextSnap);
+    set(nextSnap);
+    return { ok: true, message: `«${label}» відкрито та додано до вашої колекції!` };
   },
 
   importEconomyState: (partial) => {
@@ -383,6 +519,9 @@ export const useEconomyAccountsStore = create<EconomyAccountsStore>((set, get) =
         : [],
       rewardGameTokensClaimedKeys: Array.isArray(partial.rewardGameTokensClaimedKeys)
         ? partial.rewardGameTokensClaimedKeys
+        : [],
+      unlockedWorkshopIds: Array.isArray(partial.unlockedWorkshopIds)
+        ? partial.unlockedWorkshopIds.filter((id): id is string => typeof id === 'string')
         : [],
     };
     persistSnapshot(merged);

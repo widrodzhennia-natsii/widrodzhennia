@@ -6,6 +6,10 @@ description: "Вчимося розрізняти небезпечні поси�
 speaker: "Кібервартівник Тарас"
 speakerAvatar: "🛡️"
 islandStageName: "Щитова вежа мережі"
+estimatedMinutes: 14
+gradeBand: "5-6"
+teacherHook: "Чому шахраї в інтернеті завжди створюють відчуття терміновості («залишилось 5 хвилин»)?"
+familyMission: "Перевірте разом із родиною адреси 2 знайомих сайтів і переконайтеся, що вони мають справжній домен без зайвих літер."
 
 blocks:
   - id: "cyber-01-dialogue"
@@ -22,6 +26,10 @@ blocks:
   - id: "cyber-02-marking"
     type: "block_text_marking"
     title: "Критичне читання: знайди пастку"
+    conceptId: "cyber_phishing_red_flags"
+    conceptLabel: "Розпізнавання фішингових пасток"
+    difficultyTier: "core"
+    theoryRefId: "cyber-01-dialogue"
     prompt: "Уважно прочитайте повідомлення та позначте підозрілу приховану умову («Дрібний шрифт») і головний технічний доказ шахрайства («Доказ»):"
     sentence: "Вітаємо! Ви виграли планшет! Щоб отримати приз, [[fine_print:негайно підтвердіть картку батьків]] на сайті [[evidence:shkola-prize-free.xyz]] протягом 5 хвилин."
     availableTools:
@@ -34,6 +42,10 @@ blocks:
   - id: "cyber-03-sorter-baskets"
     type: "block_interactive_sandbox"
     engineId: "drag-sorter-protocol"
+    conceptId: "cyber_phishing_classification"
+    conceptLabel: "Сортування безпечних і небезпечних повідомлень"
+    difficultyTier: "core"
+    theoryRefId: "cyber-01-dialogue"
     instruction: "Розподіліть повідомлення та сайти у два кошики: безпечні ресурси та фішингові загрози."
     engineConfig:
       mode: "baskets"
@@ -62,6 +74,10 @@ blocks:
   - id: "cyber-04-protocol-order"
     type: "block_interactive_sandbox"
     engineId: "drag-sorter-protocol"
+    conceptId: "cyber_incident_protocol"
+    conceptLabel: "Порядок дій при підозрі на фішинг"
+    difficultyTier: "core"
+    theoryRefId: "cyber-01-dialogue"
     instruction: "Учень усе ж таки отримав дивний фішинговий лист. Упорядкуйте правильний протокол реагування від кроку 1 до кроку 4."
     engineConfig:
       mode: "protocol"

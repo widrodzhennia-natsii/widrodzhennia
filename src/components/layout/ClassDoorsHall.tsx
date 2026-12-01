@@ -6,6 +6,7 @@ import { useMusicStudioStore } from '../../features/music-studio/useMusicStudioS
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { useThemeStore } from '../../core/state/useThemeStore';
 import { resolveEffectiveDualCoding, useComfortStore } from '../../core/state/useComfortStore';
+import { useRovingTabIndex } from '../../hooks/useRovingTabIndex';
 
 interface ClassDoorsHallProps {
   studentName: string;
@@ -20,7 +21,7 @@ export const ClassDoorsHall: React.FC<ClassDoorsHallProps> = ({
 }) => {
   const grades = ContentLoaderService.getGrades();
   const { setStudioModalOpen } = useMusicStudioStore();
-  const { openCartridges, openCoop } = useSessionStore();
+  const { openCartridges, openCoop, openDiary, openAudiobook, openSimulatorLab } = useSessionStore();
   const themeMode = useThemeStore((s) => s.themeMode);
   const { cvdMode, highContrast, dualCodingMode } = useComfortStore();
   const isDualActive = resolveEffectiveDualCoding({
@@ -28,6 +29,11 @@ export const ClassDoorsHall: React.FC<ClassDoorsHallProps> = ({
     cvdMode,
     highContrast,
     dualCodingMode,
+  });
+  const { getItemProps } = useRovingTabIndex({
+    itemCount: grades.length,
+    columns: 4,
+    loop: true,
   });
 
   return (
@@ -46,6 +52,30 @@ export const ClassDoorsHall: React.FC<ClassDoorsHallProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center justify-center lg:justify-end gap-2 min-w-0 max-w-full">
+          <Button
+            variant="outline"
+            onClick={() => openSimulatorLab('doors')}
+            size="sm"
+            className="font-bold text-xs bg-[var(--surface)] text-[var(--text)] px-3 py-2"
+          >
+            🧪 Лабораторія симуляторів
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => openDiary('schedule')}
+            size="sm"
+            className="font-bold text-xs bg-[var(--surface)] text-[var(--text)] px-3 py-2"
+          >
+            📅 Розклад і Щоденник
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => openAudiobook()}
+            size="sm"
+            className="font-bold text-xs bg-[var(--surface)] text-[var(--text)] px-3 py-2"
+          >
+            🎧 Аудіохрестоматія
+          </Button>
           <Button
             variant="outline"
             onClick={() => openCoop()}
@@ -83,14 +113,18 @@ export const ClassDoorsHall: React.FC<ClassDoorsHallProps> = ({
 
       <Card title="🚪 Двері Класів (1–12)">
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 mt-1">
-          {grades.map((grade) => {
-            const chaptersCount = grade.subjects.reduce((sum, s) => sum + (s.chapters?.length || 0), 0);
+          {grades.map((grade, idx) => {
+            const chaptersCount = grade.subjects.reduce(
+              (sum, s) => sum + Math.max(s.chapters?.length || 0, s.plannedChapterCount || 0),
+              0
+            );
             const hasSubjects = grade.subjects.length > 0;
 
             return (
               <button
                 key={grade.id}
                 type="button"
+                {...getItemProps(idx)}
                 onClick={() => onOpenDoor(grade.id)}
                 className="door-card flex flex-col items-center justify-between gap-2 p-3.5 min-h-[148px] w-full text-center"
                 style={{

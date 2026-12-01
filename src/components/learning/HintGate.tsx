@@ -24,6 +24,7 @@ interface HintGateProps {
   onChangeMode: (mode: HintGateMode) => void;
   blockId: string;
   subjectId?: string;
+  questId?: string | null;
   hintText: string;
   question: HintGateQuestion;
   customSteps?: string[];
@@ -51,6 +52,7 @@ export const HintGate: React.FC<HintGateProps> = ({
   onChangeMode,
   blockId,
   subjectId = '',
+  questId = null,
   hintText,
   question,
   customSteps,
@@ -178,6 +180,7 @@ export const HintGate: React.FC<HintGateProps> = ({
           <VisualAssociativeCaptcha
             blockId={blockId || question.id || 'hint_captcha'}
             subjectId={subjectId}
+            questId={questId}
             durationSec={captchaDurationSec}
             bruteForceReason={bruteForceReason}
             captchaCyclesCompleted={captchaCyclesCompleted}
@@ -328,6 +331,8 @@ export const HintGate: React.FC<HintGateProps> = ({
 
                 {miniGameKind === 'pairs' && (
                   <ConceptMatchMiniGame
+                    questId={questId}
+                    subjectId={subjectId}
                     onUnlockHint={handleSuccess}
                     playSuccessSound={playHintUnlockedSound}
                   />

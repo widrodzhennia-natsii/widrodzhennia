@@ -17,14 +17,32 @@ function walk(dir) {
   return files;
 }
 
+/**
+ * Recursively resolves local `@import "./..."` / `@import '../...'` CSS statements
+ * so modularized partials under `src/styles/components/*` and `src/styles/variables/*`
+ * are audited with the exact same strictness as monolithic CSS files.
+ */
+function readCssWithImports(entryFilePath, visited = new Set()) {
+  const resolved = path.resolve(entryFilePath);
+  if (visited.has(resolved) || !fs.existsSync(resolved)) return '';
+  visited.add(resolved);
+
+  const raw = fs.readFileSync(resolved, 'utf8');
+  const dir = path.dirname(resolved);
+  return raw.replace(
+    /@import\s+["'](\.[^"']+)["']\s*;/g,
+    (_, relImport) => `\n${readCssWithImports(path.join(dir, relImport), visited)}\n`
+  );
+}
+
 const errors = [];
 
 // 1. Check Global CSS containment & modal/popover viewport invariants
-const componentsCss = fs.readFileSync(path.join(SRC_DIR, 'styles/components.css'), 'utf8');
-const resetCss = fs.readFileSync(path.join(SRC_DIR, 'styles/reset.css'), 'utf8');
-const layoutCss = fs.readFileSync(path.join(SRC_DIR, 'styles/layout.css'), 'utf8');
-const variablesCss = fs.readFileSync(path.join(SRC_DIR, 'styles/variables.css'), 'utf8');
-const comfortCss = fs.readFileSync(path.join(SRC_DIR, 'styles/comfort.css'), 'utf8');
+const componentsCss = readCssWithImports(path.join(SRC_DIR, 'styles/components.css'));
+const resetCss = readCssWithImports(path.join(SRC_DIR, 'styles/reset.css'));
+const layoutCss = readCssWithImports(path.join(SRC_DIR, 'styles/layout.css'));
+const variablesCss = readCssWithImports(path.join(SRC_DIR, 'styles/variables.css'));
+const comfortCss = readCssWithImports(path.join(SRC_DIR, 'styles/comfort.css'));
 
 if (!/\.btn\s*\{[^}]*?white-space:\s*normal;/.test(componentsCss) || !/\.btn\s*\{[^}]*?max-width:\s*100%;/.test(componentsCss)) {
   errors.push('src/styles/components.css: `.btn` must declare `white-space: normal` and `max-width: 100%` so buttons wrap inside narrow frames.');

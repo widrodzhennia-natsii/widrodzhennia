@@ -1,0 +1,104 @@
+id: "06-coordinate-plane"
+title: "Координатна площина та прокладання маршруту (1 чверть)"
+subjectId: "math"
+gradeId: "grade-05"
+description: "Читання та запис координат точок (x; y), робота з вісями абсцис і ординат у першій координатній чверті."
+speaker: "Майстер Орест"
+speakerAvatar: "📐"
+islandStageName: "Штурманська вежа"
+estimatedMinutes: 15
+gradeBand: "5-6"
+teacherHook: "Чому в морському бою, шахах і на карті міста завжди потрібні два числа, а не одне?"
+familyMission: "Зіграйте вдома в короткий раунд «Морського бою» на сітці 6×6, називаючи спочатку горизонтальну координату, а потім вертикальну."
+
+blocks:
+  - id: "m6-01-theory"
+    type: "block_theory_rule"
+    title: "Перша координата X (горизонталь) і друга Y (вертикаль)"
+    conceptId: "math_coordinate_pair_order"
+    conceptLabel: "Координатна пара (x; y)"
+    ruleSummary: |
+      [[thesis:У записі точки A(x; y) перше число завжди відкладають уздовж горизонтальної осі X, а друге — вгору вздовж вертикальної осі Y.]]
+
+      На схемі нижче відмічено кілька орієнтирів:
+      {{grid:rows=5;cols=6;points="2:4|4:1|5:3"}}
+    formulaText: "Точка M(x; y)  →  x вправо, y вгору"
+    stepByStepBreakdown:
+      - "Починайте відлік від початку координат O(0; 0)."
+      - "Спочатку крокуйте праворуч на x поділок (вісь X)."
+      - "Потім підіймайтесь угору на y поділок (вісь Y)."
+
+  - id: "m6-02-coord-engine"
+    type: "block_interactive_sandbox"
+    engineId: "coordinate-plane"
+    conceptId: "math_coordinate_pair_order"
+    conceptLabel: "Позначення точки за координатами"
+    difficultyTier: "core"
+    theoryRefId: "m6-01-theory"
+    vars:
+      tx: "randInt(2, 6)"
+      ty: "randInt(2, 6)"
+    difficultyProfiles:
+      scaffold:
+        tx: "randInt(1, 4)"
+        ty: "randInt(1, 4)"
+      core:
+        tx: "randInt(2, 6)"
+        ty: "randInt(2, 6)"
+      extension:
+        tx: "randInt(4, 7)"
+        ty: "randInt(3, 7)"
+    instruction: "Встановіть маяк у точці з координатами ({{tx}}; {{ty}}) на топографічній сітці."
+    engineConfig:
+      targetPoint:
+        x: "{{tx}}"
+        y: "{{ty}}"
+
+  - id: "m6-03-quiz"
+    type: "block_recognition_quiz"
+    conceptId: "math_coordinate_pair_order"
+    conceptLabel: "Порядок запису координат"
+    difficultyTier: "core"
+    theoryRefId: "m6-01-theory"
+    regenerateOnRetry: true
+    question: "Мандрівник пройшов 5 кроків праворуч по осі X та піднявся на 2 кроки вгору по осі Y. Які координати має точка зупинки?"
+    diagnosticTraps:
+      - optionIndex: 1
+        misconceptionTag: "swapped_xy_coordinates"
+        misconceptionTitle: "Переплутано порядок X та Y"
+        diagnosticFeedback: "У записі (x; y) завжди першим пишуть зміщення по горизонталі (5), а другим — по вертикалі (2)."
+    options:
+      - text: "(5; 2)"
+        isCorrect: true
+        feedbackSuccess: "Правильно! Горизонталь X = 5, вертикаль Y = 2."
+      - text: "(2; 5)"
+        isCorrect: false
+        feedbackFail: "Точка (2; 5) розташована на 2 праворуч і 5 вгору — координати переплутано місцями."
+      - text: "(7; 0)"
+        isCorrect: false
+        feedbackFail: "Координати X і Y не додаються між собою."
+      - text: "(5; 5)"
+        isCorrect: false
+        feedbackFail: "Вертикальне зміщення дорівнює 2, а не 5."
+    explanation: "Спочатку записуємо горизонтальну координату x = 5, потім вертикальну y = 2: (5; 2)."
+
+  - id: "m6-04-boss"
+    type: "block_boss_challenge"
+    title: "Відстань по горизонталі між точками"
+    conceptId: "math_coordinate_distance"
+    conceptLabel: "Відстань на координатній сітці"
+    difficultyTier: "extension"
+    theoryRefId: "m6-01-theory"
+    regenerateOnRetry: true
+    vars:
+      x1: "randInt(1, 3)"
+      dx: "randInt(3, 6)"
+      x2: "x1 + dx"
+      ySame: "randInt(2, 5)"
+    notebookPrompt: |
+      На координатній площині позначено дві станції з однаковою висотою: **A({{x1}}; {{ySame}})** і **B({{x2}}; {{ySame}})**.
+
+      Скільки одиничних відрізків між станціями A та B?
+    unit: "од."
+    correctAnswer: "{{dx}}"
+    hint: "Оскільки висота Y однакова, знайдіть різницю між X-координатами: {{x2}} − {{x1}}."

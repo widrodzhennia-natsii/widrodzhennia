@@ -1,0 +1,111 @@
+id: "02-loops-spreadsheets-and-logic"
+title: "Цикли в коді, формули електронних таблиць і цифрова логіка"
+subjectId: "informatics"
+gradeId: "grade-05"
+description: "Покрокове трасування циклів у пісочниці коду, обчислення в електронних таблицях (=SUM) та цифрові логічні вентилі."
+speaker: "Кіберінженер Богдан"
+speakerAvatar: "💻"
+islandStageName: "Фабрика алгоритмів"
+estimatedMinutes: 18
+gradeBand: "5-6"
+teacherHook: "Чому одна формула =SUM(B2:B5) у таблиці надійніша за калькулятор, коли дані в клітинках змінюються?"
+familyMission: "Складіть на аркуші або в таблиці сімейний список покупок із 4 рядків і порахуйте загальну суму однією формулою."
+
+blocks:
+  - id: "inf2-01-theory"
+    type: "block_theory_rule"
+    title: "Цикл повторень, формула таблиці й логічні вентилі"
+    conceptId: "inf_loops_and_formulas"
+    conceptLabel: "Цикли, таблиці та логіка"
+    ruleSummary: |
+      [[thesis:Цикл (for) виконує ту саму дію задану кількість разів, накопичуючи результат у змінній.]]
+
+      У табличних редакторах будь-яка формула починається зі знака `=`: наприклад, `=SUM(B2:B5)` автоматично додає всі числа в діапазоні від `B2` до `B5`.
+      {{algorithm_trace:vars="sum = 0";steps="i = 1:sum = 1|i = 2:sum = 3|i = 3:sum = 6|i = 4:sum = 10|i = 5:sum = 15"}}
+    formulaText: "=SUM(B2:B5)   |   AND(1,1)=1   |   OR(1,0)=1   |   XOR(1,0)=1"
+    stepByStepBreakdown:
+      - "У циклі перевірте початкове значення змінної, крок зміни та умову завершення."
+      - "У формулі таблиці не забудьте знак «=» на початку та двокрапку для діапазону (B2:B5)."
+      - "У логічних вентилях 1 означає Істина (сигнал є), 0 — Хиба (сигналу немає)."
+
+  - id: "inf2-02-code-runner"
+    type: "block_interactive_sandbox"
+    engineId: "code-runner-lite"
+    conceptId: "inf_loop_execution"
+    conceptLabel: "Виконання циклу в пісочниці"
+    difficultyTier: "core"
+    theoryRefId: "inf2-01-theory"
+    instruction: "Запустіть скрипт циклу в пісочниці, простежте значення змінної sum через trace() та отримайте 15."
+    engineConfig:
+      starterCode: |
+        let sum = 0;
+        for (let i = 1; i <= 5; i++) {
+          sum += i;
+          trace('Крок ' + i, { i, sum });
+        }
+        console.log(sum);
+      expectedOutput: "15"
+      timeoutMs: 1000
+      instruction: "Запустіть код і проаналізуйте журнал trace(), щоб переконатися, що сума від 1 до 5 дорівнює 15."
+
+  - id: "inf2-03-spreadsheet"
+    type: "block_interactive_sandbox"
+    engineId: "spreadsheet-formula-lab"
+    conceptId: "inf_spreadsheet_sum"
+    conceptLabel: "Формули електронної таблиці"
+    difficultyTier: "core"
+    theoryRefId: "inf2-01-theory"
+    instruction: "У клітинці B6 обчисліть загальні витрати на проєкт формулою =SUM(B2:B5)."
+    engineConfig:
+      targetCell: "B6"
+      expectedValue: 1850
+      requireFormula: true
+      lockedCells: ["A1", "B1", "A2", "B2", "A3", "B3", "A4", "B4", "A5", "B5", "A6"]
+      initialCells:
+        A1: "Стаття"
+        B1: "Сума, грн"
+        A2: "Продукти"
+        B2: "950"
+        A3: "Транспорт"
+        B3: "250"
+        A4: "Книги"
+        B4: "400"
+        A5: "Комунальні"
+        B5: "250"
+        A6: "Разом"
+        B6: ""
+      instruction: "Введіть у клітинку B6 формулу =SUM(B2:B5), щоб автоматично підсумувати стовпець."
+
+  - id: "inf2-04-logic-gates"
+    type: "block_interactive_sandbox"
+    engineId: "logic-gates-tracer"
+    conceptId: "inf_logic_gates"
+    conceptLabel: "Логічні вентилі та трасування"
+    difficultyTier: "core"
+    theoryRefId: "inf2-01-theory"
+    instruction: "Налаштуйте входи A, B та логічний вентиль так, щоб на виході Q отримати одиничний сигнал 1 (HIGH)."
+    engineConfig:
+      mode: "gates"
+      targetGateOutput: 1
+      instruction: "Поекспериментуйте з вентилями AND, OR, XOR та інвертором NOT і зафіксуйте сигнал Q = 1."
+
+  - id: "inf2-05-loop-quiz"
+    type: "block_recognition_quiz"
+    conceptId: "inf_loop_trace"
+    conceptLabel: "Трасування циклів"
+    difficultyTier: "extension"
+    theoryRefId: "inf2-01-theory"
+    regenerateOnRetry: true
+    domainGenerator:
+      kind: "informatics_loop_trace"
+      startMin: 2
+      startMax: 6
+      step: 3
+      itersMin: 3
+      itersMax: 5
+    question: "Початкове значення x = {{start}}. Цикл виконується {{iters}} рази, на кожному кроці додаючи {{step}} (x = x + {{step}}). Яким буде x після циклу?"
+    options:
+      - text: "{{finalValue}}"
+        isCorrect: true
+        feedbackSuccess: "Точно! {{start}} + {{iters}} · {{step}} = {{finalValue}}."
+    explanation: "Рахуємо покроково: початкове значення {{start}} плюс {{iters}} повторень по {{step}} дає {{finalValue}}."

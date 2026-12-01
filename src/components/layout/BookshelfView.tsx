@@ -21,7 +21,7 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
 }) => {
   const [refreshKey, setRefreshKey] = useState(0);
   const { setStudioModalOpen } = useMusicStudioStore();
-  const { openCartridges, openCoop } = useSessionStore();
+  const { openCartridges, openCoop, openSimulatorLab } = useSessionStore();
 
   useEffect(() => {
     const handleStorageChange = () => setRefreshKey((prev) => prev + 1);
@@ -85,6 +85,14 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
           <span className="text-xs font-extrabold text-[var(--color-primary-dark)]">
             🚪 {grade.name}
           </span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => openSimulatorLab('bookshelf')}
+            className="text-xs font-bold"
+          >
+            🧪 Лабораторія
+          </Button>
           <Button
             variant="outline"
             size="sm"

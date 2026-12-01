@@ -1,16 +1,59 @@
-import React from 'react';
-import { HintGate } from '../../components/learning/HintGate';
-import { ProfileModal } from '../../components/layout/ProfileModal';
-import { DropZoneModal } from '../importer/DropZoneModal';
-import { AdultGateModal } from '../../components/auth/AdultGateModal';
-import { OfflineGlossaryModal } from '../glossary/OfflineGlossaryModal';
-import { RewardMiniGameModal } from '../rewards/RewardMiniGameModal';
+import React, { Suspense } from 'react';
 import { Modal } from '../../components/ui/Modal';
-import { MusicStudioWorkspace } from '../music-studio/MusicStudioWorkspace';
 import { useMusicStudioStore } from '../music-studio/useMusicStudioStore';
-import { LifeCartridgesModal } from '../life-cartridges/LifeCartridgesModal';
-import { CoopTableView } from '../coop/CoopTableView';
-import { ComfortSettingsPanel } from '../../components/comfort/ComfortSettingsPanel';
+import { useAuthorGateStore } from '../../core/state/useAuthorGateStore';
+import { useComfortStore } from '../../core/state/useComfortStore';
+import { useNotebookStore } from '../notebook/useNotebookStore';
+
+const HintGate = React.lazy(() =>
+  import('../../components/learning/HintGate').then((m) => ({ default: m.HintGate }))
+);
+const ProfileModal = React.lazy(() =>
+  import('../../components/layout/ProfileModal').then((m) => ({ default: m.ProfileModal }))
+);
+const AdultGateModal = React.lazy(() =>
+  import('../../components/auth/AdultGateModal').then((m) => ({ default: m.AdultGateModal }))
+);
+const ComfortSettingsPanel = React.lazy(() =>
+  import('../../components/comfort/ComfortSettingsPanel').then((m) => ({
+    default: m.ComfortSettingsPanel,
+  }))
+);
+const GlobalNotebookDrawer = React.lazy(() =>
+  import('../notebook/GlobalNotebookDrawer').then((m) => ({ default: m.GlobalNotebookDrawer }))
+);
+
+const DropZoneModal = React.lazy(() =>
+  import('../importer/DropZoneModal').then((m) => ({ default: m.DropZoneModal }))
+);
+const OfflineGlossaryModal = React.lazy(() =>
+  import('../glossary/OfflineGlossaryModal').then((m) => ({ default: m.OfflineGlossaryModal }))
+);
+const RewardMiniGameModal = React.lazy(() =>
+  import('../rewards/RewardMiniGameModal').then((m) => ({ default: m.RewardMiniGameModal }))
+);
+const MusicStudioWorkspace = React.lazy(() =>
+  import('../music-studio/MusicStudioWorkspace').then((m) => ({ default: m.MusicStudioWorkspace }))
+);
+const LifeCartridgesModal = React.lazy(() =>
+  import('../life-cartridges/LifeCartridgesModal').then((m) => ({
+    default: m.LifeCartridgesModal,
+  }))
+);
+const CoopTableView = React.lazy(() =>
+  import('../coop/CoopTableView').then((m) => ({ default: m.CoopTableView }))
+);
+const PblAndPortfolioModal = React.lazy(() =>
+  import('../pbl/PblAndPortfolioModal').then((m) => ({ default: m.PblAndPortfolioModal }))
+);
+const DiaryAndScheduleModal = React.lazy(() =>
+  import('../diary/DiaryAndScheduleModal').then((m) => ({ default: m.DiaryAndScheduleModal }))
+);
+const AudiobookLibraryModal = React.lazy(() =>
+  import('../audiobook/AudiobookLibraryModal').then((m) => ({
+    default: m.AudiobookLibraryModal,
+  }))
+);
 import { useAppNavigation } from '../../hooks/useAppNavigation';
 import { useAudioEngine } from '../../hooks/useAudioEngine';
 import { useHintGate, defaultNeutralHint } from '../../hooks/useHintGate';
@@ -26,14 +69,19 @@ export const ModalsContainer: React.FC = () => {
   const { captchaDurationSec, captchaMaxCycles } = useSettingsStore();
   const { byBlock, recordCaptchaCompleted } = useAttemptTracker();
   const { isStudioModalOpen, setStudioModalOpen } = useMusicStudioStore();
+  const isAuthorGateOpen = useAuthorGateStore((s) => s.isGateModalOpen);
+  const isComfortPanelOpen = useComfortStore((s) => s.isPanelOpen);
+  const isNotebookOpen = useNotebookStore((s) => s.isOpen);
   const {
     currentStepIndex,
     jumpToTheoryAndRemember,
     isGlossaryOpen,
     glossaryInitialQuery,
     glossarySubjectId,
+    glossaryInitialTab,
     closeGlossary,
     selectedSubjectId,
+    currentQuestId,
     isRewardGameOpen,
     rewardGameSourceKey,
     closeRewardGame,
@@ -42,6 +90,14 @@ export const ModalsContainer: React.FC = () => {
     closeCartridges,
     isCoopOpen,
     closeCoop,
+    isPortfolioOpen,
+    portfolioInitialTab,
+    closePortfolio,
+    isDiaryOpen,
+    diaryInitialTab,
+    closeDiary,
+    isAudiobookOpen,
+    closeAudiobook,
   } = useSessionStore();
 
   const {
@@ -67,102 +123,187 @@ export const ModalsContainer: React.FC = () => {
 
   return (
     <>
-      <HintGate
-        isOpen={hintGate.isOpen}
-        onClose={hintGate.closeGate}
-        mode={hintGate.mode}
-        onChangeMode={hintGate.setMode}
-        blockId={hintGate.activeBlockId}
-        subjectId={hintGate.subjectId || selectedSubjectId}
-        hintText={hintGate.activeHintText || currentQuestion.explanation || 'Перевірте умову та формулу уроку.'}
-        question={currentQuestion}
-        isUnlocked={isHintUnlockedForTask}
-        onUnlock={() => {
-          if (hintGate.activeBlockId) {
-            unlockHintForTask(hintGate.activeBlockId);
-          }
-        }}
-        playHintUnlockedSound={audio.playHintUnlocked}
-        captchaDurationSec={captchaDurationSec}
-        captchaCyclesCompleted={attemptStats?.captchaCyclesCompleted ?? 0}
-        captchaMaxCycles={captchaMaxCycles}
-        bruteForceReason={hintGate.bruteForceReason ?? attemptStats?.bruteForceReason ?? null}
-        onCompleteCaptcha={() => {
-          if (hintGate.activeBlockId) {
-            recordCaptchaCompleted(hintGate.activeBlockId);
-          }
-          addTraitPoints('selfRegulation', 5);
-        }}
-        canReturnToTheory={
-          hintGate.theoryStepIndex !== null && hintGate.theoryStepIndex >= 0
-        }
-        onJumpToTheory={() => {
-          if (hintGate.theoryStepIndex !== null && hintGate.theoryStepIndex >= 0) {
-            addTraitPoints('curiosity', 3);
-            jumpToTheoryAndRemember(hintGate.theoryStepIndex, currentStepIndex);
-          }
-        }}
-        resources={profile.resources}
-        onSpendForHint={(cost) => spendResources(cost)}
-      />
+      {hintGate.isOpen && (
+        <Suspense fallback={null}>
+          <HintGate
+            isOpen={hintGate.isOpen}
+            onClose={hintGate.closeGate}
+            mode={hintGate.mode}
+            onChangeMode={hintGate.setMode}
+            blockId={hintGate.activeBlockId}
+            subjectId={hintGate.subjectId || selectedSubjectId}
+            questId={currentQuestId}
+            hintText={hintGate.activeHintText || currentQuestion.explanation || 'Перевірте умову та формулу уроку.'}
+            question={currentQuestion}
+            isUnlocked={isHintUnlockedForTask}
+            onUnlock={() => {
+              if (hintGate.activeBlockId) {
+                unlockHintForTask(hintGate.activeBlockId);
+              }
+            }}
+            playHintUnlockedSound={audio.playHintUnlocked}
+            captchaDurationSec={captchaDurationSec}
+            captchaCyclesCompleted={attemptStats?.captchaCyclesCompleted ?? 0}
+            captchaMaxCycles={captchaMaxCycles}
+            bruteForceReason={hintGate.bruteForceReason ?? attemptStats?.bruteForceReason ?? null}
+            onCompleteCaptcha={() => {
+              if (hintGate.activeBlockId) {
+                recordCaptchaCompleted(hintGate.activeBlockId);
+              }
+              addTraitPoints('selfRegulation', 5);
+            }}
+            canReturnToTheory={
+              hintGate.theoryStepIndex !== null && hintGate.theoryStepIndex >= 0
+            }
+            onJumpToTheory={() => {
+              if (hintGate.theoryStepIndex !== null && hintGate.theoryStepIndex >= 0) {
+                addTraitPoints('curiosity', 3);
+                jumpToTheoryAndRemember(hintGate.theoryStepIndex, currentStepIndex);
+              }
+            }}
+            resources={profile.resources}
+            onSpendForHint={(cost) => spendResources(cost)}
+          />
+        </Suspense>
+      )}
 
-      <ProfileModal
-        isOpen={nav.isProfileOpen}
-        onClose={() => nav.toggleProfile(false)}
-        profile={profile}
-        onUpdateName={setStudentName}
-        onImportProfile={importProfile}
-        onResetProgress={resetProfile}
-      />
+      {nav.isProfileOpen && (
+        <Suspense fallback={null}>
+          <ProfileModal
+            isOpen={nav.isProfileOpen}
+            onClose={() => nav.toggleProfile(false)}
+            profile={profile}
+            onUpdateName={setStudentName}
+            onImportProfile={importProfile}
+            onResetProgress={resetProfile}
+          />
+        </Suspense>
+      )}
 
-      <DropZoneModal
-        isOpen={nav.isYamlImporterOpen}
-        onClose={() => nav.toggleYamlImporter(false)}
-      />
+      {nav.isYamlImporterOpen && (
+        <Suspense fallback={null}>
+          <DropZoneModal
+            isOpen={nav.isYamlImporterOpen}
+            onClose={() => nav.toggleYamlImporter(false)}
+          />
+        </Suspense>
+      )}
 
-      <OfflineGlossaryModal
-        isOpen={isGlossaryOpen}
-        initialQuery={glossaryInitialQuery}
-        initialSubjectId={glossarySubjectId}
-        onClose={closeGlossary}
-      />
+      {isGlossaryOpen && (
+        <Suspense fallback={null}>
+          <OfflineGlossaryModal
+            isOpen={isGlossaryOpen}
+            initialQuery={glossaryInitialQuery}
+            initialSubjectId={glossarySubjectId}
+            initialTab={glossaryInitialTab}
+            onClose={closeGlossary}
+          />
+        </Suspense>
+      )}
 
-      <RewardMiniGameModal
-        isOpen={isRewardGameOpen}
-        sourceKey={rewardGameSourceKey}
-        onClose={closeRewardGame}
-      />
+      {isRewardGameOpen && (
+        <Suspense fallback={null}>
+          <RewardMiniGameModal
+            isOpen={isRewardGameOpen}
+            sourceKey={rewardGameSourceKey}
+            onClose={closeRewardGame}
+          />
+        </Suspense>
+      )}
 
-      <Modal
-        isOpen={isStudioModalOpen}
-        onClose={() => setStudioModalOpen(false)}
-        title="🎼 Вільна музична майстерня"
-        fullScreen={true}
-      >
-        <div className="max-w-[1440px] mx-auto w-full">
-          <MusicStudioWorkspace />
-        </div>
-      </Modal>
+      {isStudioModalOpen && (
+        <Modal
+          isOpen={isStudioModalOpen}
+          onClose={() => setStudioModalOpen(false)}
+          title="🎼 Вільна музична майстерня"
+          fullScreen={true}
+        >
+          <div className="max-w-[1440px] mx-auto w-full">
+            <Suspense
+              fallback={
+                <div className="p-6 text-center text-sm font-bold text-[var(--text-muted)]">
+                  Завантаження музичної майстерні…
+                </div>
+              }
+            >
+              <MusicStudioWorkspace />
+            </Suspense>
+          </div>
+        </Modal>
+      )}
 
-      <LifeCartridgesModal
-        isOpen={isCartridgesOpen}
-        initialTab={cartridgesInitialTab}
-        onClose={closeCartridges}
-      />
+      {isCartridgesOpen && (
+        <Suspense fallback={null}>
+          <LifeCartridgesModal
+            isOpen={isCartridgesOpen}
+            initialTab={cartridgesInitialTab}
+            onClose={closeCartridges}
+          />
+        </Suspense>
+      )}
 
-      <Modal
-        isOpen={isCoopOpen}
-        onClose={closeCoop}
-        title="🤝 Сімейний Co-op «Пілот і Штурман» та Командний стіл"
-        fullScreen={true}
-      >
-        <div className="max-w-[1440px] mx-auto w-full">
-          <CoopTableView />
-        </div>
-      </Modal>
+      {isCoopOpen && (
+        <Modal
+          isOpen={isCoopOpen}
+          onClose={closeCoop}
+          title="🤝 Сімейний Co-op «Пілот і Штурман» та Командний стіл"
+          fullScreen={true}
+        >
+          <div className="max-w-[1440px] mx-auto w-full">
+            <Suspense
+              fallback={
+                <div className="p-6 text-center text-sm font-bold text-[var(--text-muted)]">
+                  Завантаження командного столу…
+                </div>
+              }
+            >
+              <CoopTableView />
+            </Suspense>
+          </div>
+        </Modal>
+      )}
 
-      <AdultGateModal />
-      <ComfortSettingsPanel />
+      {isPortfolioOpen && (
+        <Suspense fallback={null}>
+          <PblAndPortfolioModal
+            isOpen={isPortfolioOpen}
+            initialTab={portfolioInitialTab}
+            onClose={closePortfolio}
+          />
+        </Suspense>
+      )}
+
+      {isAuthorGateOpen && (
+        <Suspense fallback={null}>
+          <AdultGateModal />
+        </Suspense>
+      )}
+      {isComfortPanelOpen && (
+        <Suspense fallback={null}>
+          <ComfortSettingsPanel />
+        </Suspense>
+      )}
+      {isNotebookOpen && (
+        <Suspense fallback={null}>
+          <GlobalNotebookDrawer />
+        </Suspense>
+      )}
+
+      {isDiaryOpen && (
+        <Suspense fallback={null}>
+          <DiaryAndScheduleModal
+            isOpen={isDiaryOpen}
+            initialTab={diaryInitialTab}
+            onClose={closeDiary}
+          />
+        </Suspense>
+      )}
+
+      {isAudiobookOpen && (
+        <Suspense fallback={null}>
+          <AudiobookLibraryModal isOpen={isAudiobookOpen} onClose={closeAudiobook} />
+        </Suspense>
+      )}
     </>
   );
 };

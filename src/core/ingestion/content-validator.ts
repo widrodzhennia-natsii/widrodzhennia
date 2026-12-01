@@ -36,12 +36,26 @@ export function validateTextMarkingParity(block: any, blockIndex: number): Valid
   const sentence = String(block.sentence || '');
   const prompt = String(block.prompt || '');
 
-  // 1. Roles extracted from inline reference markers `[[role:word]]`
+  // 1. Roles extracted from inline reference markers `[[role:word]]` and `[[morpheme_parts:prefix:...|root:...]]`
   const refRoles = new Set<string>();
-  const markerRegex = /\[\[([a-zA-Z_][a-zA-Z0-9_]*):([^\]]+)\]\]/g;
+  const markerRegex = /\[\[([a-zA-Z_][a-zA-Z0-9_]*):((?:(?!\]\]).)+)\]\]/g;
   let m: RegExpExecArray | null;
   while ((m = markerRegex.exec(sentence)) !== null) {
-    refRoles.add(m[1].trim().toLowerCase());
+    const rawRole = m[1].trim().toLowerCase();
+    const body = m[2];
+    if (rawRole === 'morpheme_parts' || rawRole === 'morpheme_word') {
+      const parts = body
+        .split('|')
+        .map((p) => p.trim())
+        .filter(Boolean);
+      parts.forEach((part) => {
+        const cIdx = part.indexOf(':');
+        const partRole = cIdx > 0 ? part.slice(0, cIdx).trim().toLowerCase() : 'root';
+        if (partRole) refRoles.add(partRole);
+      });
+    } else {
+      refRoles.add(rawRole);
+    }
   }
 
   if (Array.isArray(block.targetTokens)) {

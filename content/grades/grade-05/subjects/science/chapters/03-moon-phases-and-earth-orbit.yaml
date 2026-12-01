@@ -1,0 +1,81 @@
+id: "03-moon-phases-and-earth-orbit"
+title: "Земля, пори року та фази Місяця"
+subjectId: "science"
+gradeId: "grade-05"
+description: "Пояснення зміни пір року через нахил земної осі 23,5° та моделювання фаз Місяця на орбіті."
+speaker: "Астроном Зореслава"
+speakerAvatar: "🌙"
+islandStageName: "Зоряна обсерваторія"
+estimatedMinutes: 15
+gradeBand: "5-6"
+teacherHook: "Чому на нашій планеті взимку холодніше: через те, що Земля далі від Сонця, чи через нахил осі?"
+familyMission: "Сьогодні ввечері подивіться на Місяць і визначте, на яку фазу він зараз схожий (зростаючий серп, повня чи спадаючий)."
+
+blocks:
+  - id: "sci3-01-fact"
+    type: "block_anchor_fact"
+    headline: "Нахил осі Землі — 23,5°"
+    locationLabel: "Зоряна обсерваторія"
+    contentSummary: |
+      [[thesis:Пори року змінюються НЕ через відстань до Сонця, а через постійний нахил земної осі на 23,5° під час орбітального руху.]]
+
+      Коли Північна півкуля нахилена до Сонця — у нас літо й вища температура на шкалі:
+      {{scale_gauge:type="thermometer";min=-20;max=40;value=26;step=2;unit="°C"}}
+
+      {{deep_dive:title="Чому ми бачимо різні фази Місяця?";body="Місяць не світить власним світлом, а відбиває сонячне проміння. Коли він обертається навколо Землі, ми бачимо різну частку його освітленого боку."}}
+    formulaText: "Повний оберт навколо осі ≈ 24 год  |  Місячний цикл ≈ 29,5 діб  |  Рік ≈ 365 діб"
+
+  - id: "sci3-02-theory"
+    type: "block_theory_rule"
+    title: "Чотири головні фази Місяця"
+    conceptId: "sci_moon_phases_seasons"
+    conceptLabel: "Фази Місяця і нахил осі Землі"
+    ruleSummary: |
+      Місяць проходить цикл за ~29,5 діб: **Новий Місяць** (темний бік до Землі) → **Перша чверть** → **Повня** (освітлений диск повністю) → **Остання чверть**.
+
+      {{cycle_diagram:nodes="Новий Місяць|Перша чверть|Повня|Остання чверть";title="Цикл Місяця"}}
+    stepByStepBreakdown:
+      - "У фазі Повні Земля розташована між Сонцем і Місяцем — видно весь освітлений диск."
+      - "У фазі Нового Місяця Місяць перебуває між Сонцем і Землею — його нічний бік обернений до нас."
+      - "Зміна пір року виникає через нахил осі на 23,5°."
+
+  - id: "sci3-03-solar-orbit"
+    type: "block_interactive_sandbox"
+    engineId: "solar-orbit-phases"
+    conceptId: "sci_moon_phases_seasons"
+    conceptLabel: "Симулятор орбіти Землі та фаз Місяця"
+    difficultyTier: "core"
+    theoryRefId: "sci3-02-theory"
+    instruction: "Встановіть літо для Північної півкулі (перевіривши нахил осі ≥ 20°) і перемкніть орбіту Місяця у фазу Повні."
+    engineConfig:
+      mode: "both"
+      targetSeason: "summer"
+      targetMoonPhase: "full"
+
+  - id: "sci3-04-quiz"
+    type: "block_recognition_quiz"
+    conceptId: "sci_moon_phases_seasons"
+    conceptLabel: "Причина зміни пір року"
+    difficultyTier: "core"
+    theoryRefId: "sci3-02-theory"
+    regenerateOnRetry: true
+    question: "Що є головною причиною зміни пір року на Землі?"
+    diagnosticTraps:
+      - optionIndex: 0
+        misconceptionTag: "distance_causes_seasons"
+        misconceptionTitle: "Хибне переконання про відстань до Сонця"
+        diagnosticFeedback: "У січні Земля навіть ближча до Сонця, ніж у липні! Головна причина зими й літа — нахил осі на 23,5°."
+    options:
+      - text: "Взимку Земля нібито набагато далі від Сонця, ніж улітку"
+        isCorrect: false
+        feedbackFail: "Це поширена омана: орбіта Землі майже колова, а вирішальним є кут падіння сонячних променів."
+      - text: "Постійний нахил осі обертання Землі (23,5°) під час її руху навколо Сонця"
+        isCorrect: true
+        feedbackSuccess: "Точно! Через нахил осі півкулі по черзі отримують більше прямого світла і тепла."
+      - text: "Перекриття Сонця Місяцем щомісяця"
+        isCorrect: false
+        feedbackFail: "Сонячні затемнення трапляються рідко й тривають лише кілька хвилин."
+      - text: "Зміна швидкості обертання Землі навколо власної осі"
+        isCorrect: false
+        feedbackFail: "Добове обертання змінює день і ніч, а не пори року."
+    explanation: "Саме нахил осі на 23,5° зумовлює різну висоту Сонця над горизонтом і тривалість світлового дня."

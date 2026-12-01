@@ -9,6 +9,9 @@ export interface LessonExportPayload {
   gradeId?: string;
   description?: string;
   islandStageName?: string;
+  estimatedMinutes?: number;
+  teacherHook?: string;
+  familyMission?: string;
   blocks: any[];
 }
 
@@ -31,6 +34,15 @@ export const serializeLessonToYaml = (payload: LessonExportPayload): string => {
 
   if (payload.islandStageName) {
     doc.islandStageName = payload.islandStageName;
+  }
+  if (payload.estimatedMinutes && payload.estimatedMinutes > 0) {
+    doc.estimatedMinutes = payload.estimatedMinutes;
+  }
+  if (payload.teacherHook?.trim()) {
+    doc.teacherHook = payload.teacherHook.trim();
+  }
+  if (payload.familyMission?.trim()) {
+    doc.familyMission = payload.familyMission.trim();
   }
 
   doc.blocks = payload.blocks || [];
@@ -94,6 +106,9 @@ export const exportCourseToZipDownload = (subjectId: string, gradeId?: string): 
       gradeId: subject.gradeId || 'grade-05',
       description: ch.description,
       islandStageName: ch.islandStageName,
+      estimatedMinutes: ch.estimatedMinutes,
+      teacherHook: ch.teacherHook,
+      familyMission: ch.familyMission,
       blocks,
     });
     const orderPrefix = String(idx + 1).padStart(2, '0');

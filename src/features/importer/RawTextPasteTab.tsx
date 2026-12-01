@@ -2,12 +2,19 @@ import React, { useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { TextShorthandParser } from '../../core/ingestion/text-shorthand-parser';
 import { YamlCurriculumParser } from '../../services/yamlCurriculumParser';
+import { YamlDevelopmentalParser } from '../../services/yaml/yamlDevelopmentalParser';
+import { DevelopmentalContentService } from '../../services/developmentalContentService';
 import { ContentValidator, ValidationIssue } from '../../core/ingestion/content-validator';
 import { StoryBlockZod } from '../../core/contracts/blocks.schema';
 import { useFeedbackStore } from '../../core/state/useFeedbackStore';
+import { composeTieredPrompt } from '../author-studio/presets/promptSpecComposer';
+import { gradeIdToBand, normalizePromptSubject } from '../author-studio/presets/promptTagRegistry';
 
 interface RawTextPasteTabProps {
   onSuccess: (blocks: StoryBlockZod[], title: string, description: string, customQuestId?: string) => void;
+  onSuccessDevelopmental?: (rawText: string, title: string, itemCount: number) => void;
+  selectedGradeId?: string;
+  selectedSubjectCategory?: string;
 }
 
 const getHumanBlockTypeLabel = (type: string): string => {
@@ -36,12 +43,22 @@ const getHumanBlockTypeLabel = (type: string): string => {
   }
 };
 
-export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({ onSuccess }) => {
+export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
+  onSuccess,
+  onSuccessDevelopmental,
+  selectedGradeId,
+  selectedSubjectCategory,
+}) => {
   const [rawText, setRawText] = useState('');
   const [parsedBlocks, setParsedBlocks] = useState<StoryBlockZod[]>([]);
   const [parsedTitle, setParsedTitle] = useState('');
   const [parsedDesc, setParsedDesc] = useState('');
   const [parsedId, setParsedId] = useState('');
+  const [parsedDevPack, setParsedDevPack] = useState<{
+    packTitle: string;
+    packType: 'developmental' | 'life_cartridge';
+    itemCount: number;
+  } | null>(null);
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
   const [isCompiled, setIsCompiled] = useState(false);
 
@@ -63,6 +80,43 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({ onSuccess }) =
 
   const handleCompile = () => {
     if (!rawText.trim()) return;
+    setParsedDevPack(null);
+
+    if (DevelopmentalContentService.isDevelopmentalPackYaml(rawText, 'pasted_developmental.yaml')) {
+      try {
+        const dev = YamlDevelopmentalParser.parseCustomPack(rawText, 'pasted_developmental.yaml');
+        setParsedBlocks([]);
+        setParsedTitle(dev.packTitle);
+        setParsedDesc(
+          dev.packType === 'life_cartridge'
+            ? 'Життєвий картридж (Право, Валеологія, Екологія, Дикція, Стресостійкість)'
+            : 'Розвивальний контур (паузи, постановка голосу, ігри перемикання)'
+        );
+        setParsedId(dev.packId);
+        setParsedDevPack({
+          packTitle: dev.packTitle,
+          packType: dev.packType,
+          itemCount: dev.itemCount,
+        });
+        setIssues([]);
+        setIsCompiled(true);
+        return;
+      } catch (err) {
+        setParsedBlocks([]);
+        setParsedTitle('Помилка розвивального YAML');
+        setParsedDesc('');
+        setParsedId('');
+        setIssues([
+          {
+            path: 'Розвивальний YAML',
+            message: (err as Error).message || 'Не вдалося розібрати розвивальний пакет.',
+            suggestion: 'Перевірте структуру packType: "developmental" та масиви scenarios / cases / tongueTwisters.',
+          },
+        ]);
+        setIsCompiled(true);
+        return;
+      }
+    }
 
     const looksStructuredYaml =
       YamlCurriculumParser.looksLikeYaml(rawText) ||
@@ -111,6 +165,10 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({ onSuccess }) =
   };
 
   const handleLaunch = () => {
+    if (parsedDevPack && onSuccessDevelopmental) {
+      onSuccessDevelopmental(rawText, parsedDevPack.packTitle, parsedDevPack.itemCount);
+      return;
+    }
     if (parsedBlocks.length > 0) {
       onSuccess(parsedBlocks, parsedTitle, parsedDesc, parsedId);
     }
@@ -137,55 +195,23 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({ onSuccess }) =
             <button
               type="button"
               onClick={() => {
-                const promptSpec = `# РЕГЛАМЕНТОВАНИЙ ШАБЛОН СЦЕНАРІЮ УРОКУ (YAML або ТЕКСТ)
-## Варіант 1: Структурований YAML (рекомендовано)
-id: "01-lesson"
-title: "Назва уроку"
-blocks:
-  - type: "block_anchor_fact"
-    headline: "Історичний чи науковий контекст"
-    contentSummary: "Основний зміст факту."
-  - type: "block_theory_rule"
-    title: "Правило та алгоритм"
-    ruleSummary: "Чітке формулювання правила."
-    formulaText: "S = a * b"
-    stepByStepBreakdown:
-      - "Крок 1: ..."
-      - "Крок 2: ..."
-  - type: "block_dialogue"
-    speaker: "Наставник"
-    emote: "idea"
-    text: "Коротка репліка-супровід."
-  - type: "block_recognition_quiz"
-    question: "Питання?"
-    options: ["Варіант 1", "Варіант 2"]
-    correctIndex: 0
-    explanation: "Пояснення."
-  - type: "block_notebook_task"
-    title: "Практика"
-    notebookPrompt: "Умова завдання..."
-    correctAnswer: "42"
-  - type: "block_boss_challenge"
-    title: "Підсумок"
-    notebookPrompt: "Самостійна задача..."
-    correctAnswer: "100"
-
-## Варіант 2: Швидкі текстові теги
-> Факт або контекст
-@Наставник [idea]: Репліка діалогу
-Теорія: Основне правило
-Формула: S = a * b
-- Крок 1
-? Запитання тесту?
-+ Правильний варіант (Пояснення)
-- Хибний варіант
-[Зошит: Завдання | ключ: result | відповідь: 45 | од: од.]`;
-                navigator.clipboard.writeText(promptSpec);
-                notify('Промт для генерації чернеток скопійовано!', 'success');
+                const { promptText, estimatedTokens } = composeTieredPrompt({
+                  gradeBand: gradeIdToBand(selectedGradeId),
+                  subject: normalizePromptSubject(selectedSubjectCategory),
+                  outputFormat: 'shorthand',
+                  selectedEngineIds: [],
+                  includeVarsAndProfiles: false,
+                  includeAntiGuessing: false,
+                  includePedagogicalBridge: true,
+                  developmentalMode: 'none',
+                  includeFewShot: false,
+                });
+                navigator.clipboard?.writeText(promptText);
+                notify(`Градований промт (~${estimatedTokens} ток.) скопійовано!`, 'success');
               }}
               className="btn btn-outline text-[11px] font-bold px-2.5 py-1"
             >
-              📋 Скопіювати промт для ШІ
+              📋 Копіювати промт для ШІ
             </button>
             <button
               type="button"
@@ -233,6 +259,20 @@ blocks:
                   </li>
                 ))}
               </ul>
+            </div>
+          ) : parsedDevPack ? (
+            <div className="status-panel status-panel--success space-y-2">
+              <div className="flex flex-wrap justify-between items-center gap-2">
+                <div>
+                  <span className="font-bold block">
+                    🌿 Розвивальний пакет &quot;{parsedDevPack.packTitle}&quot; готовий ({parsedDevPack.itemCount} вправ/кейсів)
+                  </span>
+                  <span className="text-[11px] opacity-90">{parsedDesc}</span>
+                </div>
+                <Button variant="accent" size="sm" onClick={handleLaunch} className="font-bold">
+                  🌿 Зберегти поза предметами
+                </Button>
+              </div>
             </div>
           ) : (
             <div className="status-panel status-panel--success space-y-2">

@@ -6,6 +6,18 @@ import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { useEconomyAccountsStore } from '../economy/useEconomyAccountsStore';
 import { useFeedbackStore } from '../../core/state/useFeedbackStore';
+import { DevelopmentalContentService } from '../../services/developmentalContentService';
+import {
+  CurriculumContextBridge,
+  LessonContextKeyPair,
+} from '../../services/pedagogy/curriculumContextBridge';
+import { useSessionStore } from '../../core/state/useSessionStore';
+import type {
+  RewardBudgetRound,
+  RewardGameMeta,
+  RewardMemorySymbol,
+  RewardMosaicTarget,
+} from '../../core/contracts/developmental.schema';
 
 export interface RewardMiniGameConfig {
   id: 'mosaic' | 'pairs' | 'buckets';
@@ -13,31 +25,17 @@ export interface RewardMiniGameConfig {
   subtitle: string;
 }
 
-const REWARD_GAMES: RewardMiniGameConfig[] = [
-  {
-    id: 'mosaic',
-    title: 'Симетричний візерунок',
-    subtitle: '3 короткі раунди на просторову симетрію',
-  },
-  {
-    id: 'pairs',
-    title: 'Тихі пари пам’яті',
-    subtitle: '4 пари символів у спокійному ритмі',
-  },
-  {
-    id: 'buckets',
-    title: 'Фінансовий баланс',
-    subtitle: '3 кроки розумного розподілу бюджету',
-  },
+const FALLBACK_GAMES: RewardGameMeta[] = [
+  { id: 'mosaic', title: 'Симетричний візерунок', subtitle: 'Короткі раунди на симетрію' },
+  { id: 'pairs', title: 'Тихі пари пам’яті', subtitle: 'Пари символів у спокійному ритмі' },
+  { id: 'buckets', title: 'Фінансовий баланс', subtitle: 'Кроки розумного розподілу бюджету' },
 ];
 
 /* ----------------------------------------------------------------------------
- * Game 1: Finite 3-Round Symmetry Mosaic (4x4 grid, reflect left -> right)
+ * Game 1: Finite Symmetry Mosaic (4x4 grid, reflect left -> right)
  * --------------------------------------------------------------------------*/
-const MOSAIC_TARGETS: Array<{ title: string; leftPattern: number[] }> = [
-  { title: 'Раунд 1/3 · Кристал', leftPattern: [1, 4, 5, 9, 13] }, // left cols (col 0,1)
-  { title: 'Раунд 2/3 · Сходинки', leftPattern: [0, 4, 5, 8, 9, 12] },
-  { title: 'Раунд 3/3 · Зірка орнаменту', leftPattern: [0, 5, 8, 9, 12] },
+const FALLBACK_MOSAIC_TARGETS: RewardMosaicTarget[] = [
+  { title: 'Раунд 1 · Кристал', leftPattern: [1, 4, 5, 9, 13] },
 ];
 
 const mirrorCell = (idx: number): number => {
@@ -47,11 +45,15 @@ const mirrorCell = (idx: number): number => {
 };
 
 const SymmetryMosaicGame: React.FC<{ onFinished: () => void }> = ({ onFinished }) => {
+  const mosaicTargets = useMemo(() => {
+    const loaded = DevelopmentalContentService.getRewardMiniGameData().mosaicTargets;
+    return loaded.length > 0 ? loaded : FALLBACK_MOSAIC_TARGETS;
+  }, []);
   const [roundIdx, setRoundIdx] = useState(0);
   const [selectedRight, setSelectedRight] = useState<number[]>([]);
   const [roundError, setRoundError] = useState<string | null>(null);
 
-  const round = MOSAIC_TARGETS[roundIdx];
+  const round = mosaicTargets[roundIdx % mosaicTargets.length] || FALLBACK_MOSAIC_TARGETS[0];
   const expectedRight = useMemo(
     () => Array.from(new Set(round.leftPattern.map(mirrorCell))).sort((a, b) => a - b),
     [round]
@@ -75,7 +77,7 @@ const SymmetryMosaicGame: React.FC<{ onFinished: () => void }> = ({ onFinished }
       return;
     }
 
-    if (roundIdx + 1 >= MOSAIC_TARGETS.length) {
+    if (roundIdx + 1 >= mosaicTargets.length) {
       onFinished();
     } else {
       setRoundIdx((r) => r + 1);
@@ -129,7 +131,7 @@ const SymmetryMosaicGame: React.FC<{ onFinished: () => void }> = ({ onFinished }
       {roundError && <div className="status-panel status-panel--warning text-xs">{roundError}</div>}
 
       <Button type="button" variant="primary" size="sm" onClick={handleCheck} className="w-full">
-        {roundIdx + 1 < MOSAIC_TARGETS.length ? 'Перевірити і далі →' : 'Завершити візерунок ✓'}
+        {roundIdx + 1 < mosaicTargets.length ? 'Перевірити і далі →' : 'Завершити візерунок ✓'}
       </Button>
     </div>
   );
@@ -145,28 +147,61 @@ interface MemoryCard {
   label: string;
 }
 
-const BASE_SYMBOLS = [
+const FALLBACK_MEMORY_SYMBOLS: RewardMemorySymbol[] = [
   { pairId: 'compass', symbol: '🧭', label: 'Компас' },
-  { pairId: 'triangle', symbol: '📐', label: 'Кутник' },
-  { pairId: 'note', symbol: '🎵', label: 'Нота' },
   { pairId: 'leaf', symbol: '🌿', label: 'Спокій' },
 ];
 
-const buildDeck = (): MemoryCard[] => {
-  const doubled = [...BASE_SYMBOLS, ...BASE_SYMBOLS].map((item, idx) => ({
+const buildDeck = (
+  symbols: RewardMemorySymbol[],
+  topicPairs?: LessonContextKeyPair[]
+): { cards: MemoryCard[]; totalPairs: number } => {
+  if (topicPairs && topicPairs.length >= 2) {
+    const subset = topicPairs.slice(0, 4);
+    const cards: MemoryCard[] = [];
+    subset.forEach((tp, idx) => {
+      cards.push({
+        uid: idx * 2,
+        pairId: tp.id,
+        symbol: '📘',
+        label: tp.left.slice(0, 32),
+      });
+      cards.push({
+        uid: idx * 2 + 1,
+        pairId: tp.id,
+        symbol: '💡',
+        label: tp.right.slice(0, 34),
+      });
+    });
+    for (let i = cards.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [cards[i], cards[j]] = [cards[j], cards[i]];
+    }
+    return { cards, totalPairs: subset.length };
+  }
+
+  const doubled = [...symbols, ...symbols].map((item, idx) => ({
     ...item,
     uid: idx,
   }));
-  // Deterministic calm shuffle that stays fresh per mount
   for (let i = doubled.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [doubled[i], doubled[j]] = [doubled[j], doubled[i]];
   }
-  return doubled;
+  return { cards: doubled, totalPairs: symbols.length };
 };
 
-const QuietMemoryGame: React.FC<{ onFinished: () => void }> = ({ onFinished }) => {
-  const [deck] = useState<MemoryCard[]>(() => buildDeck());
+const QuietMemoryGame: React.FC<{
+  onFinished: () => void;
+  topicPairs?: LessonContextKeyPair[];
+  useTopicMode?: boolean;
+}> = ({ onFinished, topicPairs, useTopicMode }) => {
+  const symbols = useMemo(() => {
+    const loaded = DevelopmentalContentService.getRewardMiniGameData().memorySymbols;
+    return loaded.length > 0 ? loaded : FALLBACK_MEMORY_SYMBOLS;
+  }, []);
+  const activeTopicPairs = useTopicMode ? topicPairs : undefined;
+  const [{ cards: deck, totalPairs }] = useState(() => buildDeck(symbols, activeTopicPairs));
   const [flippedUids, setFlippedUids] = useState<number[]>([]);
   const [matchedPairs, setMatchedPairs] = useState<string[]>([]);
   const [isBusy, setIsBusy] = useState(false);
@@ -184,7 +219,7 @@ const QuietMemoryGame: React.FC<{ onFinished: () => void }> = ({ onFinished }) =
         const nextMatched = [...matchedPairs, firstCard.pairId];
         setMatchedPairs(nextMatched);
         setFlippedUids([]);
-        if (nextMatched.length === BASE_SYMBOLS.length) {
+        if (nextMatched.length === totalPairs) {
           setTimeout(onFinished, 450);
         }
       } else {
@@ -200,13 +235,23 @@ const QuietMemoryGame: React.FC<{ onFinished: () => void }> = ({ onFinished }) =
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between text-xs font-extrabold text-[var(--primary-dark)]">
-        <span>Знайдіть 4 пари без поспіху</span>
+        <span>
+          {activeTopicPairs && activeTopicPairs.length >= 2
+            ? `Зіставте ${totalPairs} пари з уроку (📘 поняття ↔ 💡 відповідь)`
+            : `Знайдіть ${totalPairs} пари без поспіху`}
+        </span>
         <span className="font-mono tabular-nums text-[var(--text-muted)]">
-          Пари: {matchedPairs.length} / {BASE_SYMBOLS.length}
+          Пари: {matchedPairs.length} / {totalPairs}
         </span>
       </div>
 
-      <div className="grid grid-cols-4 gap-2 max-w-[300px] mx-auto">
+      <div
+        className={`grid ${
+          activeTopicPairs && activeTopicPairs.length >= 2
+            ? 'grid-cols-2 sm:grid-cols-4 max-w-md'
+            : 'grid-cols-4 max-w-[300px]'
+        } gap-2 mx-auto`}
+      >
         {deck.map((card) => {
           const isMatched = matchedPairs.includes(card.pairId);
           const isOpen = isMatched || flippedUids.includes(card.uid);
@@ -215,7 +260,7 @@ const QuietMemoryGame: React.FC<{ onFinished: () => void }> = ({ onFinished }) =
               key={card.uid}
               type="button"
               onClick={() => handleCardClick(card)}
-              className={`h-16 rounded-[var(--radius-sm)] border flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
+              className={`min-h-[4.25rem] p-1.5 rounded-[var(--radius-sm)] border flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
                 isMatched
                   ? 'bg-[var(--ok-bg)] border-[var(--ok-border)] text-[var(--ok-text)]'
                   : isOpen
@@ -224,8 +269,12 @@ const QuietMemoryGame: React.FC<{ onFinished: () => void }> = ({ onFinished }) =
               }`}
               aria-label={isOpen ? card.label : 'Закрита картка'}
             >
-              <span className="text-lg">{isOpen ? card.symbol : '◈'}</span>
-              {isOpen && <span className="text-[9px] font-bold">{card.label}</span>}
+              <span className="text-base">{isOpen ? card.symbol : '◈'}</span>
+              {isOpen && (
+                <span className="text-[10px] leading-tight font-bold break-words text-center">
+                  {card.label}
+                </span>
+              )}
             </button>
           );
         })}
@@ -237,33 +286,94 @@ const QuietMemoryGame: React.FC<{ onFinished: () => void }> = ({ onFinished }) =
 /* ----------------------------------------------------------------------------
  * Game 3: Finite 3-Step Budget Sorting
  * --------------------------------------------------------------------------*/
-const BUDGET_ROUNDS = [
+const FALLBACK_BUDGET_ROUNDS: RewardBudgetRound[] = [
   {
     prompt: 'Куди варто спрямувати кошти, щоб вони підтримували щоденні підказки й практику?',
-    correct: 'operating' as const,
+    correct: 'operating',
     feedback: 'Вірно! Поточні робочі витрати покриває саме операційний бюджет.',
-  },
-  {
-    prompt: 'Який рахунок захищає від непередбачених витрат і не витрачається автоматично?',
-    correct: 'reserve' as const,
-    feedback: 'Точно! Резервний фонд створює безпечну фінансову подушку.',
-  },
-  {
-    prompt: 'Який рахунок накопичує капітал на довгострокові проєкти та вдосконалення?',
-    correct: 'investment' as const,
-    feedback: 'Саме так! Інвестиційний капітал працює на майбутній розвиток.',
   },
 ];
 
-const BudgetBalanceGame: React.FC<{ onFinished: () => void }> = ({ onFinished }) => {
+const TopicQuickRoundsGame: React.FC<{
+  onFinished: () => void;
+  topicPairs: LessonContextKeyPair[];
+}> = ({ onFinished, topicPairs }) => {
+  const rounds = useMemo(() => topicPairs.slice(0, 3), [topicPairs]);
   const [step, setStep] = useState(0);
   const [note, setNote] = useState<string | null>(null);
-  const current = BUDGET_ROUNDS[step];
+  const current = rounds[step % rounds.length];
+
+  const options = useMemo(() => {
+    if (!current) return [];
+    const others = topicPairs
+      .filter((p) => p.id !== current.id)
+      .slice(0, 2)
+      .map((p) => ({ id: p.id, label: p.right, isCorrect: false }));
+    const list = [{ id: current.id, label: current.right, isCorrect: true }, ...others];
+    // Deterministic rotation per step
+    const shift = step % list.length;
+    return [...list.slice(shift), ...list.slice(0, shift)];
+  }, [current, topicPairs, step]);
+
+  if (!current) return null;
+
+  const handlePick = (isCorrect: boolean) => {
+    if (isCorrect) {
+      setNote(null);
+      if (step + 1 >= rounds.length) {
+        onFinished();
+      } else {
+        setStep((s) => s + 1);
+      }
+    } else {
+      setNote('Подивіться уважно на формулювання поняття та спробуйте інший варіант.');
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between text-xs font-extrabold text-[var(--primary-dark)]">
+        <span>Раунд {step + 1} з {rounds.length} · Закріплення теми</span>
+        <span className="text-[var(--text-muted)] font-mono tabular-nums">{rounds.length} кроки</span>
+      </div>
+
+      <div className="p-3.5 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)] text-xs font-bold text-[var(--text)] leading-relaxed">
+        Що відповідає поняттю уроку «{current.left}»?
+      </div>
+
+      <div className="grid grid-cols-1 gap-2">
+        {options.map((opt) => (
+          <Button
+            key={opt.id}
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => handlePick(opt.isCorrect)}
+            className="justify-start text-left"
+          >
+            {opt.label}
+          </Button>
+        ))}
+      </div>
+
+      {note && <div className="status-panel status-panel--warning text-xs">{note}</div>}
+    </div>
+  );
+};
+
+const BudgetBalanceGame: React.FC<{ onFinished: () => void }> = ({ onFinished }) => {
+  const budgetRounds = useMemo(() => {
+    const loaded = DevelopmentalContentService.getRewardMiniGameData().budgetRounds;
+    return loaded.length > 0 ? loaded : FALLBACK_BUDGET_ROUNDS;
+  }, []);
+  const [step, setStep] = useState(0);
+  const [note, setNote] = useState<string | null>(null);
+  const current = budgetRounds[step % budgetRounds.length] || FALLBACK_BUDGET_ROUNDS[0];
 
   const handlePick = (bucket: 'operating' | 'reserve' | 'investment') => {
     if (bucket === current.correct) {
       setNote(null);
-      if (step + 1 >= BUDGET_ROUNDS.length) {
+      if (step + 1 >= budgetRounds.length) {
         onFinished();
       } else {
         setStep((s) => s + 1);
@@ -276,8 +386,8 @@ const BudgetBalanceGame: React.FC<{ onFinished: () => void }> = ({ onFinished })
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between text-xs font-extrabold text-[var(--primary-dark)]">
-        <span>Крок {step + 1} з {BUDGET_ROUNDS.length}</span>
-        <span className="text-[var(--text-muted)] font-mono tabular-nums">3 раунди</span>
+        <span>Крок {step + 1} з {budgetRounds.length}</span>
+        <span className="text-[var(--text-muted)] font-mono tabular-nums">{budgetRounds.length} раунди</span>
       </div>
 
       <div className="p-3.5 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)] text-xs font-bold text-[var(--text)] leading-relaxed">
@@ -316,9 +426,28 @@ export const RewardMiniGameModal: React.FC<RewardMiniGameModalProps> = ({
   onClose,
 }) => {
   const [selectedGame, setSelectedGame] = useState<RewardMiniGameConfig['id']>('mosaic');
+  const [deckMode, setDeckMode] = useState<'classic' | 'topic'>('classic');
   const [completedRunId, setCompletedRunId] = useState(0);
   const [finished, setFinished] = useState(false);
   const [claimedNow, setClaimedNow] = useState(false);
+
+  const currentQuestId = useSessionStore((s) => s.currentQuestId);
+  const selectedSubjectId = useSessionStore((s) => s.selectedSubjectId);
+
+  const topicPairs = useMemo(
+    () =>
+      currentQuestId
+        ? CurriculumContextBridge.extractLessonKeyPairs(currentQuestId, selectedSubjectId)
+        : [],
+    [currentQuestId, selectedSubjectId]
+  );
+  const hasTopicDeck = topicPairs.length >= 2;
+  const activeTopicMode = hasTopicDeck && deckMode === 'topic';
+
+  const gamesList = useMemo(() => {
+    const loaded = DevelopmentalContentService.getRewardMiniGameData().gamesMeta;
+    return loaded.length > 0 ? loaded : FALLBACK_GAMES;
+  }, []);
 
   const { claimRewardGameBonus } = useEconomyAccountsStore();
   const { notify } = useFeedbackStore();
@@ -342,6 +471,13 @@ export const RewardMiniGameModal: React.FC<RewardMiniGameModalProps> = ({
     setCompletedRunId((c) => c + 1);
   };
 
+  const handleToggleDeckMode = (nextMode: 'classic' | 'topic') => {
+    setDeckMode(nextMode);
+    setFinished(false);
+    setClaimedNow(false);
+    setCompletedRunId((c) => c + 1);
+  };
+
   return (
     <Modal
       isOpen={isOpen}
@@ -356,7 +492,7 @@ export const RewardMiniGameModal: React.FC<RewardMiniGameModalProps> = ({
 
         {/* Game Switcher */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-          {REWARD_GAMES.map((g) => (
+          {gamesList.map((g) => (
             <button
               key={g.id}
               type="button"
@@ -372,6 +508,34 @@ export const RewardMiniGameModal: React.FC<RewardMiniGameModalProps> = ({
             </button>
           ))}
         </div>
+
+        {/* Classic vs Lesson Pairs mode toggle (for memory pairs & balance/rounds) */}
+        {hasTopicDeck && (selectedGame === 'pairs' || selectedGame === 'buckets') && (
+          <div className="flex flex-wrap gap-1.5 p-1 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] text-[11px] font-bold">
+            <button
+              type="button"
+              onClick={() => handleToggleDeckMode('classic')}
+              className={`flex-1 py-1.5 px-2.5 rounded cursor-pointer transition-colors ${
+                deckMode === 'classic'
+                  ? 'bg-[var(--accent)] text-[var(--accent-text)] font-extrabold'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+              }`}
+            >
+              🌿 Спокійна класика
+            </button>
+            <button
+              type="button"
+              onClick={() => handleToggleDeckMode('topic')}
+              className={`flex-1 py-1.5 px-2.5 rounded cursor-pointer transition-colors ${
+                deckMode === 'topic'
+                  ? 'bg-[var(--accent)] text-[var(--accent-text)] font-extrabold'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+              }`}
+            >
+              📚 Закріплення теми (пари з уроку)
+            </button>
+          </div>
+        )}
 
         {/* Active finite game or completion state */}
         {finished ? (
@@ -393,10 +557,24 @@ export const RewardMiniGameModal: React.FC<RewardMiniGameModalProps> = ({
             </div>
           </div>
         ) : (
-          <div key={`${selectedGame}_${completedRunId}`} className="p-4 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-sm)]">
+          <div
+            key={`${selectedGame}_${deckMode}_${completedRunId}`}
+            className="p-4 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-sm)]"
+          >
             {selectedGame === 'mosaic' && <SymmetryMosaicGame onFinished={handleGameFinished} />}
-            {selectedGame === 'pairs' && <QuietMemoryGame onFinished={handleGameFinished} />}
-            {selectedGame === 'buckets' && <BudgetBalanceGame onFinished={handleGameFinished} />}
+            {selectedGame === 'pairs' && (
+              <QuietMemoryGame
+                onFinished={handleGameFinished}
+                topicPairs={topicPairs}
+                useTopicMode={activeTopicMode}
+              />
+            )}
+            {selectedGame === 'buckets' &&
+              (activeTopicMode ? (
+                <TopicQuickRoundsGame onFinished={handleGameFinished} topicPairs={topicPairs} />
+              ) : (
+                <BudgetBalanceGame onFinished={handleGameFinished} />
+              ))}
           </div>
         )}
       </div>

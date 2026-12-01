@@ -5,11 +5,12 @@ import { ComfortToggleControl } from '../comfort/ComfortToggleControl';
 import { ComfortQuickPresetsBar } from '../comfort/ComfortQuickPresetsBar';
 import { THEME_OPTIONS, useThemeStore } from '../../core/state/useThemeStore';
 import { useComfortStore } from '../../core/state/useComfortStore';
-import { useSettingsStore } from '../../core/state/useSettingsStore';
+import { BaseFontScale, useSettingsStore } from '../../core/state/useSettingsStore';
 import { useLayoutPrefsStore } from '../../core/state/useLayoutPrefsStore';
 import { useAuthorGateStore } from '../../core/state/useAuthorGateStore';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { useMusicStudioStore } from '../../features/music-studio/useMusicStudioStore';
+import { useNotebookStore } from '../../features/notebook/useNotebookStore';
 
 interface HeaderSettingsMenuProps {
   isOpen: boolean;
@@ -46,16 +47,21 @@ export const HeaderSettingsMenu: React.FC<HeaderSettingsMenuProps> = ({
     captchaDurationSec,
     captchaErrorThreshold,
     captchaMaxCycles,
+    baseFontScale,
+    typingAudioEnabled,
     setTypingSpeedMs,
     setVolume,
     setCaptchaDurationSec,
     setCaptchaErrorThreshold,
     setCaptchaMaxCycles,
+    setBaseFontScale,
+    setTypingAudioEnabled,
   } = useSettingsStore();
   const { prolongedAnimations, toggleProlongedAnimations } = useLayoutPrefsStore();
   const { requestAuthorAccess } = useAuthorGateStore();
-  const { setActiveView } = useSessionStore();
+  const { setActiveView, openDiary, openAudiobook } = useSessionStore();
   const { setStudioModalOpen } = useMusicStudioStore();
+  const openNotebookTab = useNotebookStore((s) => s.openWithTab);
 
   return (
     <ViewportPopover
@@ -262,28 +268,60 @@ export const HeaderSettingsMenu: React.FC<HeaderSettingsMenuProps> = ({
         >
           🎼 Відкрити Вільну музичну майстерню
         </Button>
+
+        <label className="flex items-center justify-between gap-2 text-xs font-bold cursor-pointer pt-1">
+          <span>⌨️ Тихий звук набору з клавіатури</span>
+          <input
+            type="checkbox"
+            checked={typingAudioEnabled}
+            onChange={(e) => setTypingAudioEnabled(e.target.checked)}
+            className="accent-[var(--accent)] w-4 h-4 cursor-pointer"
+          />
+        </label>
       </div>
 
-      {/* 3. Dialogue Typing Speed */}
-      <div className="settings-section">
-        <div className="settings-section-title">Читання та діалоги</div>
-        <div className="flex justify-between text-xs font-bold mb-1">
-          <span>Темп друку тексту</span>
-          <span className="tabular-nums font-mono">{typingSpeedMs} мс</span>
+      {/* 3. Dialogue Typing Speed & Base Typography Scale */}
+      <div className="settings-section space-y-2.5">
+        <div className="settings-section-title">Читання, шрифт і діалоги</div>
+        <div>
+          <div className="flex justify-between text-xs font-bold mb-1">
+            <span>Базовий розмір тексту</span>
+            <span className="tabular-nums font-mono">{Math.round(baseFontScale * 100)}%</span>
+          </div>
+          <div className="flex flex-wrap gap-1 min-w-0 max-w-full">
+            {([0.95, 1, 1.1, 1.2] as BaseFontScale[]).map((sc) => (
+              <Button
+                key={sc}
+                type="button"
+                size="sm"
+                variant={baseFontScale === sc ? 'accent' : 'outline'}
+                className="flex-1"
+                onClick={() => setBaseFontScale(sc)}
+              >
+                {Math.round(sc * 100)}%
+              </Button>
+            ))}
+          </div>
         </div>
-        <input
-          type="range"
-          min="20"
-          max="80"
-          step="5"
-          value={typingSpeedMs}
-          onChange={(e) => setTypingSpeedMs(Number(e.target.value))}
-          className="settings-range"
-          aria-label="Темп друку тексту"
-        />
-        <div className="flex justify-between text-[10px] font-semibold text-[var(--text-muted)]">
-          <span>Швидше</span>
-          <span>Спокійніше</span>
+        <div>
+          <div className="flex justify-between text-xs font-bold mb-1">
+            <span>Темп друку тексту</span>
+            <span className="tabular-nums font-mono">{typingSpeedMs} мс</span>
+          </div>
+          <input
+            type="range"
+            min="20"
+            max="80"
+            step="5"
+            value={typingSpeedMs}
+            onChange={(e) => setTypingSpeedMs(Number(e.target.value))}
+            className="settings-range"
+            aria-label="Темп друку тексту"
+          />
+          <div className="flex justify-between text-xs font-semibold text-[var(--text-muted)]">
+            <span>Швидше</span>
+            <span>Спокійніше</span>
+          </div>
         </div>
       </div>
 
@@ -358,6 +396,49 @@ export const HeaderSettingsMenu: React.FC<HeaderSettingsMenuProps> = ({
         <p className="text-[10px] text-[var(--text-muted)] leading-snug">
           Неактивні сцени автоматично переходять у сон (0% CPU).
         </p>
+      </div>
+
+      {/* 4.7 Quick Study Tools: Diary, Notebook, Audiobook */}
+      <div className="settings-section space-y-2">
+        <div className="settings-section-title">Навчальні інструменти учня</div>
+        <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            onClick={() => {
+              onClose();
+              openDiary('schedule');
+            }}
+          >
+            📅 Розклад і щоденник
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            onClick={() => {
+              onClose();
+              openNotebookTab('current');
+            }}
+          >
+            📓 Записничок
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-full"
+            onClick={() => {
+              onClose();
+              openAudiobook();
+            }}
+          >
+            🎧 Офлайн-аудіохрестоматія
+          </Button>
+        </div>
       </div>
 
       {/* 5. Protected Author Studio Access */}

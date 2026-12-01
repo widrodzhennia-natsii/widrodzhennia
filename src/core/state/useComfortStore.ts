@@ -2,24 +2,40 @@ import { create } from 'zustand';
 import { ThemeMode, useThemeStore } from './useThemeStore';
 import { DensityPreference, useLayoutPrefsStore } from './useLayoutPrefsStore';
 import { soundEngine } from '../../services/soundEngineService';
-import { advancedFormantSynth, speechAudio } from '../audio/formant-synth';
-import { musicalSynth } from '../audio/musical-synth';
+import { advancedFormantSynth } from '../audio/formant-synth';
 import {
-  ComfortQuickPreset,
+  DEFAULT_COMFORT_PRESETS,
+  MAX_COMFORT_PRESETS,
+} from './comfortPresets';
+import {
+  ALLOWED_SCALES,
+  ComfortPersistedState,
   ComfortToggleStyle,
   CvdMode,
-  DEFAULT_COMFORT_PRESETS,
   DualCodingMode,
   FontScale,
   LinkedComfortTheme,
   LinkedContrastTheme,
-  MAX_COMFORT_PRESETS,
   PresetDisplayMode,
   TextAiriness,
   TintPreset,
-  getPresetThemeGlyph,
-  sanitizeComfortPresets,
-} from './comfortPresets';
+  buildDefaultComfortState,
+} from './comfort/comfortTypes';
+import {
+  applyComfortToDom,
+  applyGlobalAudioMute,
+  getSystemPrefersMoreContrast,
+  getSystemPrefersReducedMotion,
+  resolveEffectiveDualCoding,
+} from './comfort/comfortDomBridge';
+import {
+  buildCustomComfortPreset,
+  clampOpacity,
+  loadComfortState,
+  persistComfortState,
+  pickComfortPersisted,
+  updatePresetWithCurrent,
+} from './comfort/comfortStorage';
 
 export type {
   ComfortQuickPreset,
@@ -33,189 +49,12 @@ export type {
   TextAiriness,
   TintPreset,
 } from './comfortPresets';
-
-export interface ComfortPersistedState {
-  theme: ThemeMode;
-  comfortPresetActive: boolean;
-  autoSwitchComfortTheme: boolean;
-  linkedComfortTheme: LinkedComfortTheme;
-  comfortToggleStyle: ComfortToggleStyle;
-  comfortHintDismissed: boolean;
-  presets: ComfortQuickPreset[];
-  activePresetId: string | null;
-  presetDisplayMode: PresetDisplayMode;
-  easyReadingFont: boolean;
-  textAiriness: TextAiriness;
-  fontScale: FontScale;
-  calmMode: boolean;
-  readingRuler: boolean;
-  flowDensity: DensityPreference;
-  dialogueRevealWithSound: boolean;
-  cvdMode: CvdMode;
-  highContrast: boolean;
-  followSystemContrast: boolean;
-  autoSwitchContrastTheme: boolean;
-  linkedContrastTheme: LinkedContrastTheme;
-  contrastHintDismissed: boolean;
-  dualCodingMode: DualCodingMode;
-  tintPreset: TintPreset;
-  tintOpacity: number;
-}
-
-const COMFORT_STORAGE_KEY = 'nush_comfort_v1';
-const ALLOWED_SCALES: FontScale[] = [1, 1.15, 1.3, 1.5];
-const ALLOWED_CVD_MODES: CvdMode[] = ['none', 'deuteranopia-protanopia', 'tritanopia'];
-const ALLOWED_DUAL_MODES: DualCodingMode[] = ['auto', 'on', 'off'];
-const ALLOWED_TINTS: TintPreset[] = ['none', 'warm-amber', 'cool-blue', 'soft-mint', 'rose-peach'];
-
-const getSystemPrefersReducedMotion = (): boolean => {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-};
-
-const getSystemPrefersMoreContrast = (): boolean => {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-  return window.matchMedia('(prefers-contrast: more)').matches;
-};
-
-export const resolveEffectiveDualCoding = (input: {
-  theme: ThemeMode;
-  cvdMode: CvdMode;
-  highContrast: boolean;
-  dualCodingMode: DualCodingMode;
-}): boolean => {
-  if (input.dualCodingMode === 'on') return true;
-  if (input.dualCodingMode === 'off') return false;
-  const isMono = input.theme === 'mono-light' || input.theme === 'mono-dark';
-  return isMono || input.cvdMode !== 'none' || input.highContrast;
-};
-
-const clampOpacity = (val: unknown): number => {
-  const num = Number(val);
-  if (!Number.isFinite(num)) return 0.1;
-  return Math.min(0.25, Math.max(0.05, Math.round(num * 100) / 100));
-};
-
-const loadComfortState = (): ComfortPersistedState => {
-  const baseTheme = useThemeStore.getState().themeMode;
-  const baseDensity = useLayoutPrefsStore.getState().densityMode;
-  const sysReduced = getSystemPrefersReducedMotion();
-  const sysContrast = getSystemPrefersMoreContrast();
-
-  const defaults: ComfortPersistedState = {
-    theme: baseTheme,
-    comfortPresetActive: false,
-    autoSwitchComfortTheme: false,
-    linkedComfortTheme: 'comfort-light',
-    comfortToggleStyle: 'switch',
-    comfortHintDismissed: false,
-    presets: DEFAULT_COMFORT_PRESETS.map((p) => ({ ...p })),
-    activePresetId: null,
-    presetDisplayMode: 'named_3',
-    easyReadingFont: false,
-    textAiriness: 'normal',
-    fontScale: 1,
-    calmMode: sysReduced,
-    readingRuler: false,
-    flowDensity: baseDensity,
-    dialogueRevealWithSound: true,
-    cvdMode: 'none',
-    highContrast: sysContrast,
-    followSystemContrast: true,
-    autoSwitchContrastTheme: false,
-    linkedContrastTheme: 'contrast-dark',
-    contrastHintDismissed: false,
-    dualCodingMode: 'auto',
-    tintPreset: 'none',
-    tintOpacity: 0.1,
-  };
-
-  if (typeof window === 'undefined') return defaults;
-  try {
-    const raw = window.localStorage.getItem(COMFORT_STORAGE_KEY);
-    if (!raw) return defaults;
-    const parsed = JSON.parse(raw);
-    const scaleNum = Number(parsed.fontScale) as FontScale;
-    const followSystemContrast =
-      parsed.followSystemContrast !== undefined ? Boolean(parsed.followSystemContrast) : true;
-    const storedHighContrast =
-      parsed.highContrast !== undefined ? Boolean(parsed.highContrast) : sysContrast;
-    const highContrast = followSystemContrast ? sysContrast || storedHighContrast : storedHighContrast;
-
-    return {
-      theme: baseTheme,
-      comfortPresetActive: Boolean(parsed.comfortPresetActive),
-      autoSwitchComfortTheme: Boolean(parsed.autoSwitchComfortTheme),
-      linkedComfortTheme:
-        parsed.linkedComfortTheme === 'comfort-dark' ? 'comfort-dark' : 'comfort-light',
-      comfortToggleStyle: parsed.comfortToggleStyle === 'button' ? 'button' : 'switch',
-      comfortHintDismissed: Boolean(parsed.comfortHintDismissed),
-      presets: sanitizeComfortPresets(parsed.presets),
-      activePresetId: typeof parsed.activePresetId === 'string' ? parsed.activePresetId : null,
-      presetDisplayMode: parsed.presetDisplayMode === 'numbered_5' ? 'numbered_5' : 'named_3',
-      easyReadingFont: Boolean(parsed.easyReadingFont),
-      textAiriness: parsed.textAiriness === 'relaxed' ? 'relaxed' : 'normal',
-      fontScale: ALLOWED_SCALES.includes(scaleNum) ? scaleNum : 1,
-      calmMode: parsed.calmMode !== undefined ? Boolean(parsed.calmMode) : sysReduced,
-      readingRuler: Boolean(parsed.readingRuler),
-      flowDensity: baseDensity,
-      dialogueRevealWithSound:
-        parsed.dialogueRevealWithSound !== undefined ? Boolean(parsed.dialogueRevealWithSound) : true,
-      cvdMode: ALLOWED_CVD_MODES.includes(parsed.cvdMode) ? parsed.cvdMode : 'none',
-      highContrast,
-      followSystemContrast,
-      autoSwitchContrastTheme: Boolean(parsed.autoSwitchContrastTheme),
-      linkedContrastTheme:
-        parsed.linkedContrastTheme === 'contrast-light' ? 'contrast-light' : 'contrast-dark',
-      contrastHintDismissed: Boolean(parsed.contrastHintDismissed),
-      dualCodingMode: ALLOWED_DUAL_MODES.includes(parsed.dualCodingMode)
-        ? parsed.dualCodingMode
-        : 'auto',
-      tintPreset: ALLOWED_TINTS.includes(parsed.tintPreset) ? parsed.tintPreset : 'none',
-      tintOpacity: clampOpacity(parsed.tintOpacity),
-    };
-  } catch {
-    return defaults;
-  }
-};
-
-const persistComfortState = (state: ComfortPersistedState) => {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(COMFORT_STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // ignore storage quota errors
-  }
-};
-
-export const applyComfortToDom = (state: ComfortPersistedState) => {
-  if (typeof document === 'undefined') return;
-  const dualActive = resolveEffectiveDualCoding(state);
-
-  document.documentElement.setAttribute('data-font-scale', String(state.fontScale));
-  document.documentElement.setAttribute('data-cvd', state.cvdMode);
-  document.documentElement.setAttribute('data-high-contrast', String(state.highContrast));
-  document.documentElement.setAttribute('data-tint', state.tintPreset);
-  document.documentElement.style.setProperty('--irlen-tint-opacity', String(state.tintOpacity));
-
-  if (document.body) {
-    document.body.setAttribute('data-easy-font', String(state.easyReadingFont));
-    document.body.setAttribute('data-airiness', state.textAiriness);
-    document.body.setAttribute('data-calm-mode', String(state.calmMode));
-    document.body.setAttribute('data-reading-ruler', String(state.readingRuler));
-    document.body.setAttribute('data-comfort-preset', String(state.comfortPresetActive));
-    document.body.setAttribute('data-dual-coding', String(dualActive));
-  }
-};
-
-export const applyGlobalAudioMute = (muted: boolean) => {
-  soundEngine.setMuted(muted);
-  speechAudio.setMuted(muted);
-  musicalSynth.setMuted(muted);
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('nush_audio_mute_sync', { detail: { muted } }));
-  }
-};
+export type { ComfortPersistedState } from './comfort/comfortTypes';
+export {
+  applyComfortToDom,
+  applyGlobalAudioMute,
+  resolveEffectiveDualCoding,
+} from './comfort/comfortDomBridge';
 
 const initialComfort = loadComfortState();
 applyComfortToDom(initialComfort);
@@ -267,33 +106,18 @@ interface ComfortStoreState extends ComfortPersistedState {
   resetComfortDefaults: () => void;
 }
 
-const pickPersisted = (s: ComfortStoreState): ComfortPersistedState => ({
-  theme: s.theme,
-  comfortPresetActive: s.comfortPresetActive,
-  autoSwitchComfortTheme: s.autoSwitchComfortTheme,
-  linkedComfortTheme: s.linkedComfortTheme,
-  comfortToggleStyle: s.comfortToggleStyle,
-  comfortHintDismissed: s.comfortHintDismissed,
-  presets: s.presets,
-  activePresetId: s.activePresetId,
-  presetDisplayMode: s.presetDisplayMode,
-  easyReadingFont: s.easyReadingFont,
-  textAiriness: s.textAiriness,
-  fontScale: s.fontScale,
-  calmMode: s.calmMode,
-  readingRuler: s.readingRuler,
-  flowDensity: s.flowDensity,
-  dialogueRevealWithSound: s.dialogueRevealWithSound,
-  cvdMode: s.cvdMode,
-  highContrast: s.highContrast,
-  followSystemContrast: s.followSystemContrast,
-  autoSwitchContrastTheme: s.autoSwitchContrastTheme,
-  linkedContrastTheme: s.linkedContrastTheme,
-  contrastHintDismissed: s.contrastHintDismissed,
-  dualCodingMode: s.dualCodingMode,
-  tintPreset: s.tintPreset,
-  tintOpacity: s.tintOpacity,
-});
+const commitPatch = (
+  set: (fn: (s: ComfortStoreState) => Partial<ComfortStoreState> | ComfortStoreState) => void,
+  buildPatch: (s: ComfortStoreState) => Partial<ComfortPersistedState>,
+  syncDom = false
+) =>
+  set((s) => {
+    const patch = buildPatch(s);
+    const next = { ...pickComfortPersisted(s), ...patch };
+    if (syncDom) applyComfortToDom(next);
+    persistComfortState(next);
+    return patch;
+  });
 
 export const useComfortStore = create<ComfortStoreState>((set, get) => ({
   ...initialComfort,
@@ -302,16 +126,10 @@ export const useComfortStore = create<ComfortStoreState>((set, get) => ({
   setPanelOpen: (isPanelOpen) => set({ isPanelOpen }),
   togglePanel: () => set((s) => ({ isPanelOpen: !s.isPanelOpen })),
 
-  // Зміна кольорової палітри завжди ортогональна і НЕ вимикає активні режими комфорту/контрасту
   setTheme: (theme) => {
     useThemeStore.getState().setThemeMode(theme);
     const syncedTheme = useThemeStore.getState().themeMode;
-    set((s) => {
-      const next = { ...pickPersisted(s), theme: syncedTheme };
-      applyComfortToDom(next);
-      persistComfortState(next);
-      return { theme: syncedTheme };
-    });
+    commitPatch(set, () => ({ theme: syncedTheme }), true);
   },
 
   activateComfortMode: () => {
@@ -325,27 +143,25 @@ export const useComfortStore = create<ComfortStoreState>((set, get) => ({
       targetTheme = useThemeStore.getState().themeMode;
     }
 
-    set((s) => {
-      const next: ComfortPersistedState = {
-        ...pickPersisted(s),
+    commitPatch(
+      set,
+      (s) => ({
         theme: targetTheme,
         comfortPresetActive: true,
         easyReadingFont: true,
         textAiriness: 'relaxed',
         calmMode: true,
         fontScale: s.fontScale === 1 ? 1.15 : s.fontScale,
-      };
-      applyComfortToDom(next);
-      persistComfortState(next);
-      return next;
-    });
+      }),
+      true
+    );
   },
 
   deactivateComfortMode: () => {
     const sysReduced = getSystemPrefersReducedMotion();
-    set((s) => {
-      const next: ComfortPersistedState = {
-        ...pickPersisted(s),
+    commitPatch(
+      set,
+      () => ({
         comfortPresetActive: false,
         activePresetId: null,
         easyReadingFont: false,
@@ -353,11 +169,9 @@ export const useComfortStore = create<ComfortStoreState>((set, get) => ({
         fontScale: 1,
         calmMode: sysReduced,
         readingRuler: false,
-      };
-      applyComfortToDom(next);
-      persistComfortState(next);
-      return next;
-    });
+      }),
+      true
+    );
   },
 
   toggleComfortMode: () => {
@@ -369,40 +183,14 @@ export const useComfortStore = create<ComfortStoreState>((set, get) => ({
   },
 
   setAutoSwitchComfortTheme: (autoSwitchComfortTheme) =>
-    set((s) => {
-      const next = { ...pickPersisted(s), autoSwitchComfortTheme };
-      persistComfortState(next);
-      return { autoSwitchComfortTheme };
-    }),
-
+    commitPatch(set, () => ({ autoSwitchComfortTheme })),
   setLinkedComfortTheme: (linkedComfortTheme) =>
-    set((s) => {
-      const next = { ...pickPersisted(s), linkedComfortTheme };
-      persistComfortState(next);
-      return { linkedComfortTheme };
-    }),
-
+    commitPatch(set, () => ({ linkedComfortTheme })),
   setComfortToggleStyle: (comfortToggleStyle) =>
-    set((s) => {
-      const next = { ...pickPersisted(s), comfortToggleStyle };
-      persistComfortState(next);
-      return { comfortToggleStyle };
-    }),
+    commitPatch(set, () => ({ comfortToggleStyle })),
+  dismissComfortHint: () => commitPatch(set, () => ({ comfortHintDismissed: true })),
 
-  dismissComfortHint: () =>
-    set((s) => {
-      const next = { ...pickPersisted(s), comfortHintDismissed: true };
-      persistComfortState(next);
-      return { comfortHintDismissed: true };
-    }),
-
-  setCvdMode: (cvdMode) =>
-    set((s) => {
-      const next = { ...pickPersisted(s), cvdMode };
-      applyComfortToDom(next);
-      persistComfortState(next);
-      return { cvdMode };
-    }),
+  setCvdMode: (cvdMode) => commitPatch(set, () => ({ cvdMode }), true),
 
   setHighContrast: (highContrast) => {
     const cur = get();
@@ -411,74 +199,35 @@ export const useComfortStore = create<ComfortStoreState>((set, get) => ({
       useThemeStore.getState().setThemeMode(cur.linkedContrastTheme);
       targetTheme = useThemeStore.getState().themeMode;
     }
-    set((s) => {
-      const next = { ...pickPersisted(s), highContrast, theme: targetTheme };
-      applyComfortToDom(next);
-      persistComfortState(next);
-      return { highContrast, theme: targetTheme };
-    });
+    commitPatch(set, () => ({ highContrast, theme: targetTheme }), true);
   },
 
   toggleHighContrast: () => {
-    const nextVal = !get().highContrast;
-    get().setHighContrast(nextVal);
+    get().setHighContrast(!get().highContrast);
   },
 
-  setFollowSystemContrast: (followSystemContrast) =>
-    set((s) => {
-      const sysContrast = getSystemPrefersMoreContrast();
-      const nextHighContrast = followSystemContrast ? sysContrast || s.highContrast : s.highContrast;
-      const next = { ...pickPersisted(s), followSystemContrast, highContrast: nextHighContrast };
-      applyComfortToDom(next);
-      persistComfortState(next);
-      return { followSystemContrast, highContrast: nextHighContrast };
-    }),
+  setFollowSystemContrast: (followSystemContrast) => {
+    const sysContrast = getSystemPrefersMoreContrast();
+    commitPatch(
+      set,
+      (s) => ({
+        followSystemContrast,
+        highContrast: followSystemContrast ? sysContrast || s.highContrast : s.highContrast,
+      }),
+      true
+    );
+  },
 
   setAutoSwitchContrastTheme: (autoSwitchContrastTheme) =>
-    set((s) => {
-      const next = { ...pickPersisted(s), autoSwitchContrastTheme };
-      persistComfortState(next);
-      return { autoSwitchContrastTheme };
-    }),
-
+    commitPatch(set, () => ({ autoSwitchContrastTheme })),
   setLinkedContrastTheme: (linkedContrastTheme) =>
-    set((s) => {
-      const next = { ...pickPersisted(s), linkedContrastTheme };
-      persistComfortState(next);
-      return { linkedContrastTheme };
-    }),
+    commitPatch(set, () => ({ linkedContrastTheme })),
+  dismissContrastHint: () => commitPatch(set, () => ({ contrastHintDismissed: true })),
 
-  dismissContrastHint: () =>
-    set((s) => {
-      const next = { ...pickPersisted(s), contrastHintDismissed: true };
-      persistComfortState(next);
-      return { contrastHintDismissed: true };
-    }),
-
-  setDualCodingMode: (dualCodingMode) =>
-    set((s) => {
-      const next = { ...pickPersisted(s), dualCodingMode };
-      applyComfortToDom(next);
-      persistComfortState(next);
-      return { dualCodingMode };
-    }),
-
-  setTintPreset: (tintPreset) =>
-    set((s) => {
-      const next = { ...pickPersisted(s), tintPreset };
-      applyComfortToDom(next);
-      persistComfortState(next);
-      return { tintPreset };
-    }),
-
+  setDualCodingMode: (dualCodingMode) => commitPatch(set, () => ({ dualCodingMode }), true),
+  setTintPreset: (tintPreset) => commitPatch(set, () => ({ tintPreset }), true),
   setTintOpacity: (opacity) =>
-    set((s) => {
-      const tintOpacity = clampOpacity(opacity);
-      const next = { ...pickPersisted(s), tintOpacity };
-      applyComfortToDom(next);
-      persistComfortState(next);
-      return { tintOpacity };
-    }),
+    commitPatch(set, () => ({ tintOpacity: clampOpacity(opacity) }), true),
 
   applyQuickPreset: (presetId) => {
     const cur = get();
@@ -493,9 +242,9 @@ export const useComfortStore = create<ComfortStoreState>((set, get) => ({
     }
     applyGlobalAudioMute(preset.audioMuted);
 
-    set((s) => {
-      const next: ComfortPersistedState = {
-        ...pickPersisted(s),
+    commitPatch(
+      set,
+      (s) => ({
         theme: syncedTheme,
         comfortPresetActive: true,
         activePresetId: preset.id,
@@ -509,164 +258,64 @@ export const useComfortStore = create<ComfortStoreState>((set, get) => ({
         cvdMode: preset.cvdMode ?? s.cvdMode,
         highContrast: preset.highContrast !== undefined ? preset.highContrast : s.highContrast,
         dualCodingMode: preset.dualCodingMode ?? s.dualCodingMode,
-      };
-      applyComfortToDom(next);
-      persistComfortState(next);
-      return next;
-    });
+      }),
+      true
+    );
   },
 
   saveNewPreset: (name) => {
     const cur = get();
     if (cur.presets.length >= MAX_COMFORT_PRESETS) return null;
-    const cleanName = (name || '').trim().slice(0, 22) || `Мій ${cur.presets.length + 1}`;
-    const newId = `preset_custom_${Date.now().toString(36)}`;
-    const newPreset: ComfortQuickPreset = {
-      id: newId,
-      name: cleanName,
-      icon: getPresetThemeGlyph(cur.theme),
-      isBuiltIn: false,
-      theme: cur.theme,
-      easyReadingFont: cur.easyReadingFont,
-      textAiriness: cur.textAiriness,
-      fontScale: cur.fontScale,
-      calmMode: cur.calmMode,
-      readingRuler: cur.readingRuler,
-      flowDensity: cur.flowDensity,
-      dialogueRevealWithSound: cur.dialogueRevealWithSound,
-      audioMuted: soundEngine.getIsMuted(),
-      cvdMode: cur.cvdMode,
-      highContrast: cur.highContrast,
-      dualCodingMode: cur.dualCodingMode,
-    };
-
-    set((s) => {
-      const updated = [...s.presets, newPreset].slice(0, MAX_COMFORT_PRESETS);
-      const next = { ...pickPersisted(s), presets: updated, activePresetId: newId };
-      persistComfortState(next);
-      return { presets: updated, activePresetId: newId };
-    });
-    return newId;
+    const newPreset = buildCustomComfortPreset(cur, name);
+    commitPatch(set, (s) => ({
+      presets: [...s.presets, newPreset].slice(0, MAX_COMFORT_PRESETS),
+      activePresetId: newPreset.id,
+    }));
+    return newPreset.id;
   },
 
   updatePresetFromCurrent: (presetId, customName) => {
     const cur = get();
-    const updated = cur.presets.map((p) => {
-      if (p.id !== presetId) return p;
-      const trimmed = typeof customName === 'string' && customName.trim() ? customName.trim().slice(0, 22) : p.name;
-      return {
-        ...p,
-        name: trimmed,
-        icon: getPresetThemeGlyph(cur.theme),
-        theme: cur.theme,
-        easyReadingFont: cur.easyReadingFont,
-        textAiriness: cur.textAiriness,
-        fontScale: cur.fontScale,
-        calmMode: cur.calmMode,
-        readingRuler: cur.readingRuler,
-        flowDensity: cur.flowDensity,
-        dialogueRevealWithSound: cur.dialogueRevealWithSound,
-        audioMuted: soundEngine.getIsMuted(),
-        cvdMode: cur.cvdMode,
-        highContrast: cur.highContrast,
-        dualCodingMode: cur.dualCodingMode,
-      };
-    });
-
-    set((s) => {
-      const next = { ...pickPersisted(s), presets: updated, activePresetId: presetId };
-      persistComfortState(next);
-      return { presets: updated, activePresetId: presetId };
-    });
+    const updated = cur.presets.map((p) =>
+      p.id === presetId ? updatePresetWithCurrent(p, cur, customName) : p
+    );
+    commitPatch(set, () => ({ presets: updated, activePresetId: presetId }));
   },
 
-  deleteCustomPreset: (presetId) => {
+  deleteCustomPreset: (presetId) =>
     set((s) => {
       if (s.presets.length <= 1) return s;
       const filtered = s.presets.filter((p) => p.id !== presetId);
       const nextActive = s.activePresetId === presetId ? null : s.activePresetId;
-      const next = { ...pickPersisted(s), presets: filtered, activePresetId: nextActive };
+      const next = { ...pickComfortPersisted(s), presets: filtered, activePresetId: nextActive };
       persistComfortState(next);
       return { presets: filtered, activePresetId: nextActive };
-    });
-  },
+    }),
 
   resetBuiltInPresets: () => {
-    set((s) => {
-      const fresh = DEFAULT_COMFORT_PRESETS.map((p) => ({ ...p }));
-      const next = { ...pickPersisted(s), presets: fresh, activePresetId: null };
-      persistComfortState(next);
-      return { presets: fresh, activePresetId: null };
-    });
+    const fresh = DEFAULT_COMFORT_PRESETS.map((p) => ({ ...p }));
+    commitPatch(set, () => ({ presets: fresh, activePresetId: null }));
   },
 
-  setPresetDisplayMode: (presetDisplayMode) =>
-    set((s) => {
-      const next = { ...pickPersisted(s), presetDisplayMode };
-      persistComfortState(next);
-      return { presetDisplayMode };
-    }),
-
+  setPresetDisplayMode: (presetDisplayMode) => commitPatch(set, () => ({ presetDisplayMode })),
   setEasyReadingFont: (easyReadingFont) =>
-    set((s) => {
-      const next = { ...pickPersisted(s), easyReadingFont };
-      applyComfortToDom(next);
-      persistComfortState(next);
-      return { easyReadingFont };
-    }),
-
-  setTextAiriness: (textAiriness) =>
-    set((s) => {
-      const next = { ...pickPersisted(s), textAiriness };
-      applyComfortToDom(next);
-      persistComfortState(next);
-      return { textAiriness };
-    }),
-
+    commitPatch(set, () => ({ easyReadingFont }), true),
+  setTextAiriness: (textAiriness) => commitPatch(set, () => ({ textAiriness }), true),
   setFontScale: (fontScale) =>
-    set((s) => {
-      const safeScale = ALLOWED_SCALES.includes(fontScale) ? fontScale : 1;
-      const next = { ...pickPersisted(s), fontScale: safeScale };
-      applyComfortToDom(next);
-      persistComfortState(next);
-      return { fontScale: safeScale };
-    }),
-
-  setCalmMode: (calmMode) =>
-    set((s) => {
-      if (calmMode) {
-        useLayoutPrefsStore.getState().setProlongedAnimations(false);
-      }
-      const next = { ...pickPersisted(s), calmMode };
-      applyComfortToDom(next);
-      persistComfortState(next);
-      return { calmMode };
-    }),
-
-  setReadingRuler: (readingRuler) =>
-    set((s) => {
-      const next = { ...pickPersisted(s), readingRuler };
-      applyComfortToDom(next);
-      persistComfortState(next);
-      return { readingRuler };
-    }),
-
+    commitPatch(set, () => ({ fontScale: ALLOWED_SCALES.includes(fontScale) ? fontScale : 1 }), true),
+  setCalmMode: (calmMode) => {
+    if (calmMode) {
+      useLayoutPrefsStore.getState().setProlongedAnimations(false);
+    }
+    commitPatch(set, () => ({ calmMode }), true);
+  },
+  setReadingRuler: (readingRuler) => commitPatch(set, () => ({ readingRuler }), true),
   setFlowDensity: (flowDensity) => {
     useLayoutPrefsStore.getState().setDensityMode(flowDensity);
-    set((s) => {
-      const next = { ...pickPersisted(s), flowDensity };
-      applyComfortToDom(next);
-      persistComfortState(next);
-      return { flowDensity };
-    });
+    commitPatch(set, () => ({ flowDensity }), true);
   },
-
   setDialogueRevealWithSound: (dialogueRevealWithSound) =>
-    set((s) => {
-      const next = { ...pickPersisted(s), dialogueRevealWithSound };
-      persistComfortState(next);
-      return { dialogueRevealWithSound };
-    }),
+    commitPatch(set, () => ({ dialogueRevealWithSound })),
 
   playStaticAudioPreview: () => {
     soundEngine.playQuietPreview();
@@ -674,48 +323,22 @@ export const useComfortStore = create<ComfortStoreState>((set, get) => ({
   },
 
   resetComfortDefaults: () => {
-    const sysReduced = getSystemPrefersReducedMotion();
-    const sysContrast = getSystemPrefersMoreContrast();
-    const curTheme = useThemeStore.getState().themeMode;
-    const curDensity = useLayoutPrefsStore.getState().densityMode;
-    const next: ComfortPersistedState = {
-      theme: curTheme,
-      comfortPresetActive: false,
-      autoSwitchComfortTheme: false,
-      linkedComfortTheme: 'comfort-light',
-      comfortToggleStyle: 'switch',
-      comfortHintDismissed: false,
-      presets: DEFAULT_COMFORT_PRESETS.map((p) => ({ ...p })),
-      activePresetId: null,
-      presetDisplayMode: 'named_3',
-      easyReadingFont: false,
-      textAiriness: 'normal',
-      fontScale: 1,
-      calmMode: sysReduced,
-      readingRuler: false,
-      flowDensity: curDensity,
-      dialogueRevealWithSound: true,
-      cvdMode: 'none',
-      highContrast: sysContrast,
-      followSystemContrast: true,
-      autoSwitchContrastTheme: false,
-      linkedContrastTheme: 'contrast-dark',
-      contrastHintDismissed: false,
-      dualCodingMode: 'auto',
-      tintPreset: 'none',
-      tintOpacity: 0.1,
-    };
+    const next = buildDefaultComfortState({
+      theme: useThemeStore.getState().themeMode,
+      flowDensity: useLayoutPrefsStore.getState().densityMode,
+      calmMode: getSystemPrefersReducedMotion(),
+      highContrast: getSystemPrefersMoreContrast(),
+    });
     applyComfortToDom(next);
     persistComfortState(next);
     set(next);
   },
 }));
 
-// Синхронізація при зовнішній зміні теми, щільності чи системних медіа-переваг
 useThemeStore.subscribe((state) => {
   const cur = useComfortStore.getState();
   if (cur.theme !== state.themeMode) {
-    const next = { ...pickPersisted(cur), theme: state.themeMode };
+    const next = { ...pickComfortPersisted(cur), theme: state.themeMode };
     applyComfortToDom(next);
     persistComfortState(next);
     useComfortStore.setState({ theme: state.themeMode });
@@ -725,20 +348,18 @@ useThemeStore.subscribe((state) => {
 useLayoutPrefsStore.subscribe((state) => {
   const cur = useComfortStore.getState();
   if (cur.flowDensity !== state.densityMode) {
-    const next = { ...pickPersisted(cur), flowDensity: state.densityMode };
+    const next = { ...pickComfortPersisted(cur), flowDensity: state.densityMode };
     persistComfortState(next);
     useComfortStore.setState({ flowDensity: state.densityMode });
   }
 });
 
 if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-  const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  reducedMotionQuery.addEventListener?.('change', (ev) => {
+  window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', (ev) => {
     useComfortStore.getState().setCalmMode(ev.matches);
   });
 
-  const contrastQuery = window.matchMedia('(prefers-contrast: more)');
-  contrastQuery.addEventListener?.('change', (ev) => {
+  window.matchMedia('(prefers-contrast: more)').addEventListener?.('change', (ev) => {
     const st = useComfortStore.getState();
     if (st.followSystemContrast) {
       st.setHighContrast(ev.matches);

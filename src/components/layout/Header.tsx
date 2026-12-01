@@ -2,8 +2,10 @@ import React, { useRef, useState } from 'react';
 import { Button } from '../ui/Button';
 import { RadialThemeMenu } from './RadialThemeMenu';
 import { HeaderSettingsMenu } from './HeaderSettingsMenu';
+import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { useMusicStudioStore } from '../../features/music-studio/useMusicStudioStore';
+import { useNotebookStore } from '../../features/notebook/useNotebookStore';
 import { ActiveView } from '../../app/appTypes';
 
 interface HeaderProps {
@@ -32,6 +34,7 @@ export const Header: React.FC<HeaderProps> = ({
   const settingsBtnRef = useRef<HTMLButtonElement | null>(null);
   const { openGlossary, selectedSubjectId } = useSessionStore();
   const { setStudioModalOpen } = useMusicStudioStore();
+  const { isOpen: isNotebookOpen, toggleOpen: toggleNotebook } = useNotebookStore();
 
   const getBackTitle = () => {
     switch (activeView) {
@@ -64,9 +67,9 @@ export const Header: React.FC<HeaderProps> = ({
           <span className="sm:hidden">НУШ</span>
         </button>
 
-        {/* Compact Resource Strip in Game Mode */}
+        {/* Desktop Resource Strip centered in Game Mode */}
         {isGameMode && (
-          <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0 max-w-full" aria-label="Ресурси учня">
+          <div className="hidden sm:flex flex-wrap items-center gap-1.5 min-w-0 max-w-full" aria-label="Ресурси учня">
             <span className="header-resource-pill" title="Деревина">
               <span>🪵</span>
               <span>{resources.wood}</span>
@@ -82,8 +85,9 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         )}
 
-        {/* Single-Row Right Controls: Radial Theme Picker + Glossary + Profile + Unified [⚙️] Settings */}
-        <div className="flex flex-wrap items-center justify-end gap-1 sm:gap-2 min-w-0 max-w-full">
+        {/* Symmetrical Right Controls: Radial Theme Picker + Glossary + Profile + Unified [⚙️] Settings */}
+        <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 min-w-0 max-w-full">
+          <PWAInstallButton />
           <RadialThemeMenu />
 
           <Button
@@ -93,9 +97,22 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => setStudioModalOpen(true)}
             aria-label="Вільна музична майстерня"
             title="Вільна музична майстерня"
-            className="hidden sm:inline-flex shrink-0"
+            className="hidden sm:inline-flex"
           >
             <span>🎼</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant={isNotebookOpen ? 'primary' : 'outline'}
+            size="sm"
+            onClick={toggleNotebook}
+            aria-pressed={isNotebookOpen}
+            aria-label="Глобальний записничок учня"
+            title="Глобальний записничок учня"
+          >
+            <span>📓</span>
+            <span className="hidden lg:inline">Записник</span>
           </Button>
 
           <Button
@@ -105,7 +122,6 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => openGlossary('', selectedSubjectId)}
             aria-label="Офлайн-довідник орфограм, формул та Фейнман SRS"
             title="Офлайн-довідник і повторення"
-            className="shrink-0"
           >
             <span>📚</span>
             <span className="hidden md:inline">Довідник</span>
@@ -117,7 +133,6 @@ export const Header: React.FC<HeaderProps> = ({
             size="sm"
             onClick={onOpenProfile}
             aria-label="Відкрити профіль учня"
-            className="shrink-0"
           >
             <span>👤</span>
             <span className="hidden sm:inline">Профіль</span>
@@ -130,7 +145,7 @@ export const Header: React.FC<HeaderProps> = ({
             aria-expanded={isSettingsOpen}
             aria-label="Налаштування інтерфейсу та звуку"
             title="Налаштування"
-            className="btn btn-outline btn-sm shrink-0"
+            className="btn btn-outline btn-sm"
           >
             <span>⚙️</span>
             <span className="hidden md:inline">Налаштування</span>
@@ -147,6 +162,27 @@ export const Header: React.FC<HeaderProps> = ({
           />
         </div>
       </div>
+
+      {/* Dedicated slim mobile resource row in Game Mode so top icons never crowd or wrap unevenly */}
+      {isGameMode && (
+        <div
+          className="sm:hidden flex items-center justify-center gap-2 px-2 py-1 border-t border-[var(--border)] bg-[var(--surface-alt)] min-w-0 max-w-full"
+          aria-label="Ресурси учня"
+        >
+          <span className="header-resource-pill" title="Деревина">
+            <span>🪵</span>
+            <span>{resources.wood}</span>
+          </span>
+          <span className="header-resource-pill" title="Камінь">
+            <span>🪨</span>
+            <span>{resources.stone}</span>
+          </span>
+          <span className="header-resource-pill" title="Енергія">
+            <span>⚡</span>
+            <span>{resources.energy}</span>
+          </span>
+        </div>
+      )}
     </header>
   );
 };

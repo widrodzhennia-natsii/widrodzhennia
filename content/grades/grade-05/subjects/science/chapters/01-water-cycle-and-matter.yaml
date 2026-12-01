@@ -6,6 +6,10 @@ description: "Дослідження станів води в природі, з
 speaker: "Ботанік Мирослава"
 speakerAvatar: "🌿"
 islandStageName: "Ботанічна оранжерея"
+estimatedMinutes: 13
+gradeBand: "5-6"
+teacherHook: "Чому вода на планеті не закінчується, навіть якщо річки мільйони років впадають у моря?"
+familyMission: "Поспостерігайте на кухні за парою над чайником і краплинками конденсату на кришці — обговоріть, що відбувається в хмарах."
 
 blocks:
   - id: "sci-01-fact"
@@ -36,8 +40,17 @@ blocks:
 
   - id: "sci-03-quiz"
     type: "block_recognition_quiz"
+    conceptId: "sci_water_cycle_states"
+    conceptLabel: "Етапи кругообігу води"
+    difficultyTier: "core"
+    theoryRefId: "sci-02-theory"
     multiSelect: true
     question: "Оберіть УСІ процеси, які безпосередньо входять до природного кругообігу води (множинний вибір):"
+    diagnosticTraps:
+      - optionIndex: 2
+        misconceptionTag: "living_nonliving_confusion"
+        misconceptionTitle: "Плутанина живої й неживої природи"
+        diagnosticFeedback: "Фотосинтез здійснюють рослини (жива природа), а не мінерали чи гірські породи."
     options:
       - text: "Випаровування води з морів і річок"
         isCorrect: true

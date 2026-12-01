@@ -1,0 +1,92 @@
+id: "02-historical-time-bc-ad"
+title: "Лічба часу в історії: до н. е. — н. е. та контурна карта"
+subjectId: "history"
+gradeId: "grade-05"
+description: "Поділ історичного часу на дві ери без нульового року, визначення століть і робота з масштабом історичної карти."
+speaker: "Історик Марко"
+speakerAvatar: "📜"
+islandStageName: "Межа ер"
+estimatedMinutes: 15
+gradeBand: "5-6"
+teacherHook: "Чому 1 століття н. е. почалося одразу після 1 року до н. е., і скільки насправді років минуло між цими датами?"
+familyMission: "Перевірте вдома рік видання старої книги чи рік заснування вашого міста й визначте, до якого століття вони належать."
+
+blocks:
+  - id: "hist2-01-fact"
+    type: "block_anchor_fact"
+    headline: "Чому на стрічці історичного часу немає нульового року"
+    locationLabel: "Межа ер"
+    conceptId: "hist_bc_ad_zero_year"
+    conceptLabel: "Відлік до н. е. та н. е."
+    difficultyTier: "scaffold"
+    contentSummary: |
+      [[thesis:Літочислення в історії переходить від 1 року до нашої ери (до н. е.) безпосередньо до 1 року нашої ери (н. е.).]]
+
+      Дати **до нашої ери** рухаються у зворотному порядку: `550 р. до н. е.` був раніше за `200 р. до н. е.`.
+      {{timeline:events="550 до н.е.:Заснування Ольвії|1 до н.е.:Останній рік до н. е.|1 н.е.:Початок нашої ери|988 н.е.:Хрещення Русі"}}
+
+  - id: "hist2-02-theory"
+    type: "block_theory_rule"
+    title: "Формула обчислення відстані між датами різних ер"
+    conceptId: "hist_bc_ad_intervals"
+    conceptLabel: "Інтервали між подіями"
+    ruleSummary: |
+      1. Якщо **обидві події в одній ері** (обидві до н. е. або обидві н. е.) — від більшого числа віднімаємо менше.
+      2. Якщо події лежать **по різні боки від межі ер** (одна до н. е., інша н. е.) — числа додаємо й **віднімаємо 1**, бо нульового року не існує.
+
+      [[warn:Типова пастка — додавати роки без виправлення на відсутній нульовий рік (-1).]]
+    formulaText: "Δt (різні ери) = Рік(до н.е.) + Рік(н.е.) − 1"
+    stepByStepBreakdown:
+      - "Перевірте ери обох дат: однакові чи різні."
+      - "Для однакових ер віднімайте менший рік від більшого."
+      - "Для різних ер додайте обидва значення та відніміть 1."
+
+  - id: "hist2-03-atlas"
+    type: "block_interactive_sandbox"
+    engineId: "historical-atlas-bc-ad"
+    conceptId: "hist_bc_ad_intervals"
+    conceptLabel: "Хронологія до н. е. — н. е. та масштаб карти"
+    difficultyTier: "core"
+    theoryRefId: "hist2-02-theory"
+    instruction: "Дослідіть історичні шари на контурній карті й перевірте інтервал між 1 р. до н. е. та 1 р. н. е. на лінії часу."
+    engineConfig:
+      mode: "both"
+      kmPerUnit: 15
+      instruction: "Поєднайте вимірювання масштабу маршруту на карті України та впорядкування дат різних ер."
+
+  - id: "hist2-04-bc-ad-quiz"
+    type: "block_recognition_quiz"
+    conceptId: "hist_bc_ad_intervals"
+    conceptLabel: "Обчислення тривалості між ерами"
+    difficultyTier: "core"
+    theoryRefId: "hist2-02-theory"
+    regenerateOnRetry: true
+    domainGenerator:
+      kind: "history_bc_ad"
+      min: 150
+      max: 650
+    question: "Скільки повних років минуло між подією у {{yearLabelA}} та подією у {{yearLabelB}}?"
+    options:
+      - text: "{{durationYears}} років"
+        isCorrect: true
+        feedbackSuccess: "Бездоганно! Оскільки нульового року не існувало, маємо {{bcYear}} + {{adYear}} − 1 = {{durationYears}} років."
+    explanation: "Рахуємо роки в обох ерах і враховуємо перехід без нульового року: {{bcYear}} + {{adYear}} − 1 = {{durationYears}}."
+
+  - id: "hist2-05-century-notebook"
+    type: "block_notebook_task"
+    title: "Визначення століття за роком"
+    conceptId: "hist_century_calculation"
+    conceptLabel: "Переведення року в століття"
+    difficultyTier: "core"
+    theoryRefId: "hist2-02-theory"
+    vars:
+      baseCentury: "randInt(10, 19)"
+      yearOffset: "randInt(12, 88)"
+      sampleYear: "(baseCentury - 1) * 100 + yearOffset"
+    notebookPrompt: |
+      Відома історична пам’ятка була створена у **{{sampleYear}} році н. е.**
+
+      До якого **століття** (вкажіть числом, наприклад `16`) належить цей рік?
+    correctAnswer: "{{baseCentury}}"
+    unit: "століття"
+    hint: "Відокремте останні дві цифри року ({{yearOffset}}). Оскільки вони більші за 00, додайте 1 до сотень!"

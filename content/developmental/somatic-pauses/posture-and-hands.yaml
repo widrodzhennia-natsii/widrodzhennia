@@ -1,0 +1,69 @@
+scenarios:
+  - id: "muscle-squeeze-classic"
+    category: "somatic_pause"
+    activityId: "muscle_squeeze"
+    gradeRange: [1, 12]
+    tags: ["долоні", "постава", "міорелаксація"]
+    title: "✊ Стискання та розслаблення кулачків"
+    subtitle: "Зняття м’язового затиску після письма або мишки"
+    instruction: "На вдиху стисніть кулачки, відчуйте силу, а на довгому видиху повністю розтисніть і розслабте долоні."
+    durationSec: 24
+    visualMode: "breathing_circle"
+    guideVoiceText: "Стисніть долоні на вдиху, затримайте на мить і повністю відпустіть на видиху."
+    breathPhases:
+      - kind: "inhale"
+        label: "Стисніть кулачки"
+        hint: "Вдих і м’яке напруження долонь"
+        durationSec: 3.5
+      - kind: "hold"
+        label: "Утримайте напругу"
+        hint: "Відчуйте силу в долонях"
+        durationSec: 1.5
+      - kind: "exhale"
+        label: "Розслабте руки"
+        hint: "Повільний видих і повне розтискання"
+        durationSec: 5.0
+      - kind: "rest"
+        label: "Спокій"
+        hint: "Легкість у долонях і плечах"
+        durationSec: 1.5
+    reward:
+      resilienceXp: 15
+      trait: "selfRegulation"
+      traitPoints: 14
+
+  - id: "shoulder-posture-reset"
+    category: "somatic_pause"
+    activityId: "muscle_squeeze"
+    gradeRange: [3, 12]
+    tags: ["плечі", "шия", "постава"]
+    title: "🪶 Розправлення плечей і «Легка шия»"
+    subtitle: "Коротке перезавантаження постави за партою"
+    instruction: "Підніміть плечі трохи вгору на вдиху й плавно опустіть назад та вниз на видиху, витягуючи маківку догори."
+    durationSec: 22
+    visualMode: "step_cards"
+    guideVoiceText: "Потягніться маківкою вгору, плечі м’яко опускаємо вниз і назад."
+    breathPhases:
+      - kind: "inhale"
+        label: "Плечі вгору"
+        hint: "Плавний вдих, піднімаємо плечі до вух"
+        durationSec: 3.0
+      - kind: "exhale"
+        label: "Опустити й розкрити"
+        hint: "Відводимо плечі назад і вниз на довгому видиху"
+        durationSec: 5.0
+      - kind: "rest"
+        label: "Рівна спина"
+        hint: "Стопи спираються на підлогу, шия вільна"
+        durationSec: 3.0
+    speechPlay:
+      cues:
+        - "1. Стопи рівно на підлозі"
+        - "2. Плечі плавно назад і вниз"
+        - "3. Маківкою легке витягування вгору"
+      playPrompt: "Рухайтеся плавно без різких нахилів голови."
+      selfCheckPrompt: "Чи стало легше дихати глибоко?"
+    reward:
+      resilienceXp: 15
+      trait: "selfRegulation"
+      traitPoints: 12

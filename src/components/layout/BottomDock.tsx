@@ -88,7 +88,9 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
   return (
     <nav
-      className="bottom-dock md:hidden"
+      id="bottom-dock-nav"
+      tabIndex={-1}
+      className="bottom-dock md:hidden outline-none"
       aria-label="Мобільна навігація уроку"
     >
       <button

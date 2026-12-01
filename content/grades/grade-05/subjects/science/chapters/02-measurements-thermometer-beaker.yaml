@@ -6,6 +6,10 @@ description: "Визначення ціни поділки шкали, вимі�
 speaker: "Ботанік Мирослава"
 speakerAvatar: "🌿"
 islandStageName: "Лабораторія вимірювань"
+estimatedMinutes: 15
+gradeBand: "5-6"
+teacherHook: "Чому не можна просто прочитати число на шкалі, не знаючи ціни найменшої поділки?"
+familyMission: "Знайдіть удома мірну склянку або кімнатний термометр і визначте ціну однієї поділки разом із батьками."
 
 blocks:
   - id: "sci2-01-theory"
@@ -25,6 +29,10 @@ blocks:
   - id: "sci2-02-thermometer"
     type: "block_interactive_sandbox"
     engineId: "number-line-scales"
+    conceptId: "sci_scale_division_reading"
+    conceptLabel: "Шкала термометра та ціна поділки"
+    difficultyTier: "scaffold"
+    theoryRefId: "sci2-01-theory"
     instruction: "Встановіть на лабораторному термометрі температуру 26 °C (ціна поділки — 2 °C)."
     engineConfig:
       scaleType: "thermometer"
@@ -38,19 +46,36 @@ blocks:
   - id: "sci2-03-beaker"
     type: "block_interactive_sandbox"
     engineId: "number-line-scales"
-    instruction: "Відмірте у вимірювальній мензурці 175 мл води для досліду (ціна поділки — 25 мл)."
+    conceptId: "sci_scale_division_reading"
+    conceptLabel: "Вимірювання об’єму мензуркою"
+    difficultyTier: "core"
+    theoryRefId: "sci2-01-theory"
+    vars:
+      targetMl: "randInt(3, 8) * 25"
+    difficultyProfiles:
+      scaffold:
+        targetMl: "randInt(2, 4) * 50"
+      core:
+        targetMl: "randInt(3, 8) * 25"
+      extension:
+        targetMl: "randInt(4, 9) * 25"
+    instruction: "Відмірте у вимірювальній мензурці {{targetMl}} мл води для досліду (ціна поділки — 25 мл)."
     engineConfig:
       scaleType: "beaker"
       min: 0
       max: 250
       step: 25
       initialValue: 50
-      targetValue: 175
+      targetValue: "{{targetMl}}"
       unit: "мл"
 
   - id: "sci2-04-sorter"
     type: "block_interactive_sandbox"
     engineId: "drag-sorter-protocol"
+    conceptId: "sci_living_nonliving_classification"
+    conceptLabel: "Класифікація тіл природи"
+    difficultyTier: "core"
+    theoryRefId: "sci2-01-theory"
     instruction: "Розсортуйте об’єкти природи у два кошики: тіла живої природи та об’єкти неживої природи."
     engineConfig:
       mode: "baskets"

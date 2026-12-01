@@ -1,0 +1,114 @@
+id: "02-phonetics-and-transcription"
+title: "Фонетика, склади, наголос і звукова транскрипція"
+subjectId: "ukrainian"
+gradeId: "grade-05"
+description: "Розбір слова на звуки й букви, поділ на склади, перевірка наголосу та орфографічний практикум."
+speaker: "Мовознавиця Софія"
+speakerAvatar: "🦉"
+islandStageName: "Звукова дзвіниця"
+estimatedMinutes: 15
+gradeBand: "5-6"
+teacherHook: "Чому в слові «ґудзик» чи «місто» кількість букв може не збігатися з кількістю звуків, а наголос змінює зміст слова?"
+familyMission: "Виберіть 3 слова зі словничка наголосів (наприклад, «ви́падок», «ру́сло», «чита́ння») і перевірте одне одного ввечері."
+
+blocks:
+  - id: "ukr2-01-fact"
+    type: "block_anchor_fact"
+    headline: "Буква — це знак на папері, а звук — те, що ми вимовляємо"
+    locationLabel: "Звукова дзвіниця"
+    conceptId: "ukr_phonetics_sounds_letters"
+    conceptLabel: "Звуки і букви української мови"
+    difficultyTier: "scaffold"
+    contentSummary: |
+      [[thesis:Голосні звуки творять склад: скільки в слові голосних, стільки й складів.]]
+
+      Наголошений склад звучить виразніше й довше. Саме наголос допомагає перевірити сумнівні ненаголошені **е** та **и**: наприклад, [[ortho:в[е/и]сна]] → **ве́сни**, [[ortho:з[е/и]мовий]] → **зи́ми**.
+      {{deep_dive:title="Коли букв і звуків не порівну";body="Літери Я, Ю, Є на початку слова, після голосного та після апострофа позначають два звуки ([йа], [йу], [йе]). Літера Ї завжди дає два звуки [йі], а Ь не позначає жодного звука, лише пом’якшує попередній приголосний."}}
+
+  - id: "ukr2-02-theory"
+    type: "block_theory_rule"
+    title: "Правила поділу на склади й фонетичної транскрипції"
+    conceptId: "ukr_phonetics_transcription"
+    conceptLabel: "Транскрипція та наголошування"
+    ruleSummary: |
+      Фонетичну транскрипцію записують у квадратних дужках `[...]`. М’якість приголосного позначають рискою `'` (наприклад, `[л']`), а наголошений звук вимовляють із більшою силою.
+
+      [[warn:Не плутайте букву і звук: літера «ї» завжди дає [йі], а «щ» — [шч].]]
+    formulaText: "Склад = 1 голосний (+ приголосні)   |   Я, Ю, Є (після гол./апостр./на поч.) = 2 звуки"
+    stepByStepBreakdown:
+      - "Полічіть голосні літери — так визначите кількість складів."
+      - "Вимовте слово цілком і знайдіть склад, що тягнеться найсильніше — це наголос."
+      - "Перевірте м’які приголосні та звуки, що позначаються двома знаками."
+
+  - id: "ukr2-03-phonetics-lab"
+    type: "block_interactive_sandbox"
+    engineId: "phonetic-transcription"
+    conceptId: "ukr_phonetics_transcription"
+    conceptLabel: "Складоподіл і звуковий запис"
+    difficultyTier: "core"
+    theoryRefId: "ukr2-02-theory"
+    instruction: "Поділіть слово «місто» на склади, позначте наголошений голосний і зберіть фонетичну транскрипцію."
+    engineConfig:
+      word: "місто"
+      targetSyllables: "міс-то"
+      targetStressedIndex: 1
+      targetTranscription: "[місто]"
+      phonemeBank: ["м", "м'", "і", "с", "т", "о", "а", "у", "к", "р", "ь"]
+      instruction: "Поділіть «місто» на два склади, поставте наголос на «і» та зберіть транскрипцію [місто]."
+
+  - id: "ukr2-04-marking"
+    type: "block_text_marking"
+    title: "Пошук слів із перевірною орфограмою"
+    conceptId: "ukr_ortho_unstressed"
+    conceptLabel: "Ненаголошені голосні в корені"
+    difficultyTier: "core"
+    theoryRefId: "ukr2-02-theory"
+    prompt: "Знайдіть і позначте інструментом орфограму (слова з ненаголошеним [е]/[и], що перевіряються наголосом):"
+    sentence: "Ранковий туман вкриває [[ortho:широкий]] степ і [[ortho:зимовий]] ліс."
+    availableTools:
+      - "ortho"
+    toleranceMode: "exact"
+    explanation: "«Широкий» перевіряємо словом «ши́роко», а «зимовий» — словом «зи́ми»."
+
+  - id: "ukr2-05-ortho-quiz"
+    type: "block_recognition_quiz"
+    conceptId: "ukr_ortho_unstressed"
+    conceptLabel: "Перевірка ненаголошених [е] та [и]"
+    difficultyTier: "core"
+    theoryRefId: "ukr2-02-theory"
+    regenerateOnRetry: true
+    domainGenerator:
+      kind: "language_ortho_tuple"
+      pool:
+        - wordMasked: "з[е/и]мовий"
+          answer: "и"
+          fullWord: "зимовий"
+          checkWord: "зи́ми"
+          orthoRuleId: "unstressed_e_i"
+        - wordMasked: "в[е/и]сняний"
+          answer: "е"
+          fullWord: "весняний"
+          checkWord: "ве́сни"
+          orthoRuleId: "unstressed_e_i"
+        - wordMasked: "ш[е/и]рокий"
+          answer: "и"
+          fullWord: "широкий"
+          checkWord: "ши́роко"
+          orthoRuleId: "unstressed_e_i"
+        - wordMasked: "л[е/и]стопад"
+          answer: "и"
+          fullWord: "листопад"
+          checkWord: "ли́ст"
+          orthoRuleId: "unstressed_e_i"
+    question: "Яку літеру потрібно вставити у слові «{{wordMasked}}»?"
+    options:
+      - text: "{{answer}}"
+        isCorrect: true
+        feedbackSuccess: "Правильно! Отримуємо слово «{{fullWord}}» (перевірка: {{checkWord}})."
+      - text: "о"
+        isCorrect: false
+        feedbackFail: "Зверніть увагу: тут вибір між ненаголошеними [е] та [и], а не [о]."
+      - text: "а"
+        isCorrect: false
+        feedbackFail: "Доберіть наголошений склад у спільнокореневому слові «{{checkWord}}»."
+    explanation: "Змінюємо слово так, щоб сумнівний голосний став під наголос: «{{checkWord}}» → «{{fullWord}}»."
