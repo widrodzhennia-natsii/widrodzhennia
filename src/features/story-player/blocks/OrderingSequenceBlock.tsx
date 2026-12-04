@@ -137,7 +137,7 @@ export const OrderingSequenceBlock: React.FC<OrderingSequenceBlockProps> = ({ st
           return (
             <li
               key={`ord_${idx}_${item}`}
-              className={`p-3 rounded-[var(--radius-sm)] border-2 flex items-center gap-3 transition-colors ${
+              className={`p-3 rounded-[var(--radius-sm)] border-2 flex flex-wrap items-center gap-2.5 sm:gap-3 transition-colors ${
                 status === true
                   ? 'bg-[var(--ok-bg)] border-[var(--ok-border)] text-[var(--ok-text)]'
                   : status === false
@@ -148,7 +148,7 @@ export const OrderingSequenceBlock: React.FC<OrderingSequenceBlockProps> = ({ st
               <span className="w-7 h-7 flex items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent)] text-[var(--accent-text)] font-mono text-xs font-extrabold shrink-0">
                 {idx + 1}
               </span>
-              <div className="flex-1 min-w-0 text-xs sm:text-sm font-bold">
+              <div className="flex-prose-safe text-xs sm:text-sm font-bold">
                 <RichBlockText text={item} vars={ctx.resolvedVars} />
               </div>
               {!ctx.previewMode && (

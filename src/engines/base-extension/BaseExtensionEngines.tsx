@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
+import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 
 /* -------------------------------------------------------------------------- */
 /* 1. THESIS OUTLINE BUILDER (Структурний конструктор текстів-опор)           */
@@ -267,39 +268,37 @@ export const DensityMassLabEngine: React.FC<EngineProps<DensityMassConfig>> = ({
             ))}
           </div>
 
-          <label className="block space-y-1 text-xs font-bold">
-            <div className="flex justify-between">
-              <span>Маса (m):</span>
-              <span className="font-mono">{massG} г</span>
-            </div>
-            <input
-              type="range"
-              min={5}
-              max={200}
-              step={1}
-              disabled={isReadOnly}
-              value={massG}
-              onChange={(e) => setMassG(Number(e.target.value))}
-              className="settings-range"
-            />
-          </label>
+          <PrecisionRangeControl
+            label="Маса (m)"
+            value={massG}
+            min={1}
+            max={500}
+            step={1}
+            fineStep={0.5}
+            allowDecimals
+            unit="г"
+            disabled={isReadOnly}
+            onChange={(val) => {
+              setMassG(val);
+              setFeedback(null);
+            }}
+          />
 
-          <label className="block space-y-1 text-xs font-bold">
-            <div className="flex justify-between">
-              <span>Об’єм (V):</span>
-              <span className="font-mono">{volumeCm3} см³</span>
-            </div>
-            <input
-              type="range"
-              min={5}
-              max={60}
-              step={1}
-              disabled={isReadOnly}
-              value={volumeCm3}
-              onChange={(e) => setVolumeCm3(Number(e.target.value))}
-              className="settings-range"
-            />
-          </label>
+          <PrecisionRangeControl
+            label="Об’єм (V)"
+            value={volumeCm3}
+            min={1}
+            max={100}
+            step={1}
+            fineStep={0.5}
+            allowDecimals
+            unit="см³"
+            disabled={isReadOnly}
+            onChange={(val) => {
+              setVolumeCm3(val);
+              setFeedback(null);
+            }}
+          />
 
           <div className="p-2 rounded border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-mono font-black text-center">
             ρ = {massG} / {volumeCm3} = {rho.toFixed(2)} г/см³
@@ -394,31 +393,28 @@ export const EcoBalanceSimEngine: React.FC<EngineProps<EcoBalanceConfig>> = ({
         </div>
       </div>
 
-      <div className="space-y-2.5 p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)]">
+      <div className="space-y-3 p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)]">
         {[
           { label: '🌳 Відновлення лісів і зелених смуг', val: treesPct, set: setTreesPct },
           { label: '💧 Раціональне водокористування', val: waterSavePct, set: setWaterSavePct },
           { label: '☀️ Частка відновлюваної енергії', val: cleanEnergyPct, set: setCleanEnergyPct },
         ].map((item) => (
-          <label key={item.label} className="block space-y-1 text-xs font-bold">
-            <div className="flex justify-between">
-              <span>{item.label}</span>
-              <span className="font-mono">{item.val}%</span>
-            </div>
-            <input
-              type="range"
-              min={10}
-              max={100}
-              step={5}
-              disabled={isReadOnly}
-              value={item.val}
-              onChange={(e) => {
-                item.set(Number(e.target.value));
-                setFeedback(null);
-              }}
-              className="settings-range"
-            />
-          </label>
+          <PrecisionRangeControl
+            key={item.label}
+            label={item.label}
+            value={item.val}
+            min={0}
+            max={100}
+            step={5}
+            fineStep={1}
+            allowDecimals={false}
+            unit="%"
+            disabled={isReadOnly}
+            onChange={(val) => {
+              item.set(val);
+              setFeedback(null);
+            }}
+          />
         ))}
       </div>
 

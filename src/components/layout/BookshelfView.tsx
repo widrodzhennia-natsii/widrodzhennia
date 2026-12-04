@@ -5,6 +5,7 @@ import { ContentLoaderService } from '../../services/contentLoaderService';
 import { SubjectConfig } from '../../curriculum/types';
 import { useMusicStudioStore } from '../../features/music-studio/useMusicStudioStore';
 import { useSessionStore } from '../../core/state/useSessionStore';
+import { LessonBookExportModal } from '../../features/export/LessonBookExportModal';
 
 interface BookshelfViewProps {
   selectedGradeId: string;
@@ -20,6 +21,7 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
   onOpenYamlImporter,
 }) => {
   const [refreshKey, setRefreshKey] = useState(0);
+  const [exportSubjectTarget, setExportSubjectTarget] = useState<{ id: string; title: string } | null>(null);
   const { setStudioModalOpen } = useMusicStudioStore();
   const { openCartridges, openCoop, openSimulatorLab } = useSessionStore();
 
@@ -183,15 +185,33 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="pt-3 mt-3 border-t border-[var(--color-border)] flex items-center gap-1.5">
+                  <div className="pt-3 mt-3 border-t border-[var(--color-border)] flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
                     <Button
                       variant="primary"
                       size="sm"
                       onClick={() => onOpenSubject(subject.id)}
-                      className="w-full text-xs font-bold"
+                      className="flex-1 min-w-[140px] text-xs font-bold"
                     >
                       📖 Відкрити предмет
                     </Button>
+                    {chaptersCount > 0 && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setExportSubjectTarget({
+                            id: subject.id,
+                            title: isSeparateCourseTitle
+                              ? `${subjectCategoryTitle} — ${subject.name}`
+                              : subjectCategoryTitle,
+                          })
+                        }
+                        className="text-xs font-bold"
+                        title="Експортувати всю книгу предмета у PDF, HTML або Markdown"
+                      >
+                        📥 Книга
+                      </Button>
+                    )}
                   </div>
                 </div>
               );
@@ -214,6 +234,15 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
           </div>
         )}
       </Card>
+
+      <LessonBookExportModal
+        isOpen={Boolean(exportSubjectTarget)}
+        onClose={() => setExportSubjectTarget(null)}
+        defaultScope="book"
+        subjectId={exportSubjectTarget?.id}
+        gradeId={selectedGradeId}
+        subjectTitle={exportSubjectTarget?.title}
+      />
     </div>
   );
 };

@@ -422,7 +422,7 @@ export const AudiobookLibraryModal: React.FC<AudiobookLibraryModalProps> = ({
         {/* Active Player & On-Demand Audio Attachment */}
         <div className="p-3.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex-prose-safe space-y-0.5">
               <h3 className="text-sm font-extrabold text-[var(--primary-dark)]">{activeWork.title}</h3>
               <p className="text-[11px] text-[var(--text-muted)]">
                 {activeWork.author} · {activeWork.recommendedCodec} · {activeWork.estimatedSizeLabel}

@@ -89,7 +89,7 @@ export const SomaticPauseStepBlock: React.FC<DialogueSomaticProps> = ({ step, ct
 
   return (
     <div className="p-4 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-md)] flex flex-wrap items-center justify-between gap-3">
-      <div className="space-y-0.5 min-w-0 flex-1">
+      <div className="space-y-0.5 flex-prose-safe">
         <div className="text-xs font-extrabold text-[var(--primary-dark)]">
           {resolvedScenario?.title || '🌬️ Дихальна та мовленнєва пауза'} ({durationSec} с)
         </div>

@@ -212,7 +212,7 @@ export const InterleavingPracticePanel: React.FC<InterleavingPracticePanelProps>
   return (
     <div className="space-y-3">
       <div className="p-3.5 rounded-[var(--radius-md)] bg-[var(--hl-bg)] border border-[var(--hl-border)] flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="space-y-0.5 min-w-0 flex-1">
+        <div className="space-y-0.5 flex-prose-safe">
           <div className="font-extrabold text-[var(--hl-text)]">
             🔀 Змішана практика (Interleaving) · {interleaved.length} задач із {distinctTopicCount} тем
           </div>
@@ -546,7 +546,7 @@ export const DiagnosticCheckInPanel: React.FC<DiagnosticCheckInPanelProps> = ({
                       key={g.exercise.id}
                       className="p-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs"
                     >
-                      <div className="min-w-0 flex-1">
+                      <div className="flex-prose-safe">
                         <div className="font-extrabold truncate">{g.exercise.chapterTitle}</div>
                         <div className="text-[11px] text-[var(--text-muted)]">
                           {g.skipped ? 'Позначено для вивчення' : 'Потребує тренування'}
@@ -731,7 +731,7 @@ export const MisconceptionBankPanel: React.FC = () => {
             }`}
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="space-y-0.5 min-w-0 flex-1">
+              <div className="space-y-0.5 flex-prose-safe">
                 <div className="text-[11px] font-bold text-[var(--text-muted)] tabular-nums">
                   {item.subjectId} · Повторюваність: {item.occurrences}×
                   {item.sampleWrongAnswer ? ` · Приклад: «${item.sampleWrongAnswer}»` : ''}

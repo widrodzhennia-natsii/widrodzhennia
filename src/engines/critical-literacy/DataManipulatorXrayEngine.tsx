@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
+import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 
 export interface XrayCaseSpec {
   id: string;
@@ -137,6 +138,12 @@ export const DataManipulatorXrayEngine: React.FC<EngineProps> = ({
   const [yBase, setYBase] = useState<number>(activeCase.truncatedMin);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    setYBase(activeCase.truncatedMin);
+    setSelectedTags([]);
+    setFeedback(null);
+  }, [activeCase.id, activeCase.truncatedMin, config]);
 
   const switchCase = (idx: number) => {
     const next = DEFAULT_CASES[idx] || DEFAULT_CASES[0];
@@ -301,23 +308,25 @@ export const DataManipulatorXrayEngine: React.FC<EngineProps> = ({
         </svg>
 
         {activeCase.truncatedMin > activeCase.honestMin && (
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <label className="text-xs font-bold text-[var(--text)] flex-1 min-w-[200px] flex items-center gap-2">
-              <span className="shrink-0">Масштаб Y від:</span>
-              <input
-                type="range"
+          <div className="flex flex-wrap items-end gap-3 pt-1 min-w-0 max-w-full">
+            <div className="flex-1 min-w-[220px]">
+              <PrecisionRangeControl
+                label="Масштаб осі Y (початок шкали)"
+                value={yBase}
                 min={activeCase.honestMin}
                 max={activeCase.truncatedMin}
-                value={yBase}
+                step={activeCase.maxVal <= 20 ? 0.5 : 1}
+                fineStep={activeCase.maxVal <= 20 ? 0.5 : 1}
+                allowDecimals={activeCase.maxVal <= 20}
+                unit={activeCase.unit}
                 disabled={isReadOnly}
-                onChange={(e) => {
-                  setYBase(Number(e.target.value));
+                onChange={(val) => {
+                  setYBase(val);
                   setFeedback(null);
                 }}
-                aria-label="Налаштування початкового значення осі Y"
-                className="flex-1"
+                compact
               />
-            </label>
+            </div>
             <Button
               type="button"
               variant="outline"

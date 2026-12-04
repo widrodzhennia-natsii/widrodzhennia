@@ -147,7 +147,7 @@ export const SafeCanvasStage: React.FC<SafeCanvasStageProps> = ({
 
         {/* 1-Line Mobile Hint + Textual Twin + Fullscreen Expand + Bottom Sheet Details */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] text-xs min-w-0 max-w-full">
-          <span className="truncate font-semibold text-[var(--text)] flex-1 min-w-0">
+          <span className="truncate font-semibold text-[var(--text)] flex-prose-safe">
             {mobileHint || mobileFullHelp || 'Інтерактивна сцена'}
           </span>
           <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
@@ -225,7 +225,7 @@ export const SafeCanvasStage: React.FC<SafeCanvasStageProps> = ({
           >
             <div className="bottom-sheet-panel" onClick={(e) => e.stopPropagation()}>
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)] min-w-0">
-                <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--primary-dark)] min-w-0 flex-1">
+                <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--primary-dark)] flex-prose-safe">
                   📋 Пояснення до сцени
                 </span>
                 <button

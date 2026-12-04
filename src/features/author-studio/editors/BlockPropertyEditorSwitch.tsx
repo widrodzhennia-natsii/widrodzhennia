@@ -186,7 +186,15 @@ export const BlockPropertyEditorSwitch: React.FC<BlockPropertyEditorSwitchProps>
         <summary className="cursor-pointer font-bold text-[var(--primary-dark)] select-none">
           🧠 Педагогіка та ZPD
           {block.conceptId ? ` · ${block.conceptId}` : ''}
-          {block.difficultyTier ? ` · ${block.difficultyTier}` : ''}
+          {block.difficultyTier
+            ? ` · ${
+                block.difficultyTier === 'scaffold'
+                  ? 'Підтримка'
+                  : block.difficultyTier === 'extension'
+                  ? 'Поглиблений'
+                  : 'Базовий'
+              }`
+            : ''}
         </summary>
         <div className="mt-2.5 space-y-2.5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">

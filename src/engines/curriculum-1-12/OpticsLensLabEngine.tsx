@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
+import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 
 export interface OpticsLensConfig {
   focalLengthCm?: number;
+  objectDistanceCm?: number;
   targetImageDistCm?: number;
+  lensType?: 'converging' | 'diverging';
   instruction?: string;
 }
 
@@ -14,11 +17,19 @@ export const OpticsLensLabEngine: React.FC<EngineProps<OpticsLensConfig>> = ({
   onSubmitAnswer,
   isReadOnly = false,
 }) => {
-  const [lensType, setLensType] = useState<'converging' | 'diverging'>('converging');
+  const [lensType, setLensType] = useState<'converging' | 'diverging'>(config.lensType ?? 'converging');
   const [focalCm, setFocalCm] = useState(config.focalLengthCm ?? 20);
-  const [objectDistCm, setObjectDistCm] = useState(40);
+  const [objectDistCm, setObjectDistCm] = useState(config.objectDistanceCm ?? 40);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isCorrect, setIsCorrect] = useState(false);
+
+  useEffect(() => {
+    setLensType(config.lensType ?? 'converging');
+    setFocalCm(config.focalLengthCm ?? 20);
+    setObjectDistCm(config.objectDistanceCm ?? 40);
+    setFeedback(null);
+    setIsCorrect(false);
+  }, [config]);
 
   // Thin lens formula: 1/f = 1/F - 1/d  -> f = (F * d) / (d - F)
   const signedF = lensType === 'converging' ? focalCm : -focalCm;
@@ -53,10 +64,10 @@ export const OpticsLensLabEngine: React.FC<EngineProps<OpticsLensConfig>> = ({
   const scale = 2.0; // 1 cm -> 2 px
   const lensX = 180;
   const axisY = 90;
-  const objX = Math.max(22, lensX - objectDistCm * scale);
+  const objX = Math.max(22, Math.min(lensX - 10, lensX - objectDistCm * scale));
   const objH = 26;
-  const fLeftX = lensX - focalCm * scale;
-  const fRightX = lensX + focalCm * scale;
+  const fLeftX = Math.max(18, lensX - focalCm * scale);
+  const fRightX = Math.min(342, lensX + focalCm * scale);
   const imgX = Number.isFinite(imageDistCm)
     ? Math.max(20, Math.min(340, lensX + imageDistCm * scale))
     : 340;
@@ -72,7 +83,7 @@ export const OpticsLensLabEngine: React.FC<EngineProps<OpticsLensConfig>> = ({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
           <Button
             type="button"
             size="sm"
@@ -92,7 +103,7 @@ export const OpticsLensLabEngine: React.FC<EngineProps<OpticsLensConfig>> = ({
             🪞 Розсіювальна (−F)
           </Button>
         </div>
-        <span className="font-mono text-xs font-black text-[var(--primary-dark)]">
+        <span className="font-mono text-xs font-black text-[var(--primary-dark)] tabular-nums">
           f = {Number.isFinite(imageDistCm) ? `${imageDistCm.toFixed(1)} см` : '∞'} · Γ = {magnification.toFixed(2)}×
         </span>
       </div>
@@ -143,39 +154,31 @@ export const OpticsLensLabEngine: React.FC<EngineProps<OpticsLensConfig>> = ({
       </div>
 
       <div className="grid sm:grid-cols-2 gap-3">
-        <label className="block space-y-1 text-xs font-bold">
-          <div className="flex justify-between">
-            <span>Фокусна відстань (|F|):</span>
-            <span className="font-mono">{focalCm} см</span>
-          </div>
-          <input
-            type="range"
-            min={10}
-            max={40}
-            step={2}
-            disabled={isReadOnly}
-            value={focalCm}
-            onChange={(e) => setFocalCm(Number(e.target.value))}
-            className="settings-range"
-          />
-        </label>
+        <PrecisionRangeControl
+          label="Фокусна відстань (|F|)"
+          value={focalCm}
+          min={5}
+          max={50}
+          step={1}
+          fineStep={0.5}
+          allowDecimals
+          unit="см"
+          disabled={isReadOnly}
+          onChange={setFocalCm}
+        />
 
-        <label className="block space-y-1 text-xs font-bold">
-          <div className="flex justify-between">
-            <span>Відстань до предмета (d):</span>
-            <span className="font-mono">{objectDistCm} см</span>
-          </div>
-          <input
-            type="range"
-            min={12}
-            max={75}
-            step={2}
-            disabled={isReadOnly}
-            value={objectDistCm}
-            onChange={(e) => setObjectDistCm(Number(e.target.value))}
-            className="settings-range"
-          />
-        </label>
+        <PrecisionRangeControl
+          label="Відстань до предмета (d)"
+          value={objectDistCm}
+          min={5}
+          max={100}
+          step={1}
+          fineStep={0.5}
+          allowDecimals
+          unit="см"
+          disabled={isReadOnly}
+          onChange={setObjectDistCm}
+        />
       </div>
 
       <div className="flex justify-end">

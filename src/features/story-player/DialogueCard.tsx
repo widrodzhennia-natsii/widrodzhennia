@@ -208,7 +208,7 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
       </div>
 
       {/* Main Dialogue Content */}
-      <div className="flex gap-3.5 sm:gap-4 items-start">
+      <div className="flex flex-wrap gap-3.5 sm:gap-4 items-start">
         {/* Strictly Stationary Avatar Frame; ONLY inner sprite animates while speaking */}
         <div className="relative shrink-0">
           <div className="dialogue-avatar-frame text-3xl">
@@ -233,7 +233,7 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
         </div>
 
         {/* Text Container */}
-        <div className="space-y-2 flex-1 min-w-0">
+        <div className="space-y-2 flex-prose-safe">
           <div className="reading-focus-item p-3.5 sm:p-4 bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-sm)] shadow-xs">
             {isComplete ? (
               <div className="text-sm font-semibold text-[var(--text)] leading-relaxed">

@@ -23,6 +23,7 @@ interface DensityToolbarProps {
   activeStepType?: StoryBlock['type'];
   onOpenNotebook?: () => void;
   onOpenAudiobook?: () => void;
+  onOpenExport?: () => void;
 }
 
 const DENSITY_OPTIONS: Array<{ id: DensityPreference; label: string }> = [
@@ -52,6 +53,7 @@ export const DensityToolbar: React.FC<DensityToolbarProps> = ({
   activeStepType,
   onOpenNotebook,
   onOpenAudiobook,
+  onOpenExport,
 }) => {
   const showMobileLensRow =
     effectiveDensity === 'document' ||
@@ -89,6 +91,17 @@ export const DensityToolbar: React.FC<DensityToolbarProps> = ({
           >
             📖 Сторінка книги
           </button>
+
+          {onOpenExport && (
+            <button
+              type="button"
+              onClick={onOpenExport}
+              className={`density-seg-btn ${bookPageMode ? 'density-seg-btn--active' : ''}`}
+              title="Експортувати поточний урок або всю книгу предмета у PDF, HTML чи Markdown"
+            >
+              📥 Експорт (Урок / Книга)
+            </button>
+          )}
 
           {effectiveDensity === 'document' && (
             <button
@@ -178,6 +191,15 @@ export const DensityToolbar: React.FC<DensityToolbarProps> = ({
                 className="px-2 py-0.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] text-[10px] font-extrabold cursor-pointer"
               >
                 📓 Записник
+              </button>
+            )}
+            {onOpenExport && (
+              <button
+                type="button"
+                onClick={onOpenExport}
+                className="px-2 py-0.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] text-[10px] font-extrabold cursor-pointer"
+              >
+                📥 Експорт
               </button>
             )}
             {lessonScopeChanged && (

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
+import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 import {
   buildScaleTicks,
   clampScaleNumeric,
@@ -64,6 +65,13 @@ export const NumberLineScalesEngine: React.FC<EngineProps<NumberLineScalesConfig
   const handleSetValue = (next: number) => {
     if (isReadOnly) return;
     setValue(clampScaleNumeric(next, min, safeMax, step));
+    setFeedback(null);
+    setIsSuccessState(false);
+  };
+
+  const handleExactValue = (next: number) => {
+    if (isReadOnly) return;
+    setValue(roundPrecision(Math.max(min, Math.min(safeMax, next))));
     setFeedback(null);
     setIsSuccessState(false);
   };
@@ -175,17 +183,19 @@ export const NumberLineScalesEngine: React.FC<EngineProps<NumberLineScalesConfig
         <div className="space-y-3">
           {!isClock ? (
             <>
-              <input
-                type="range"
+              <PrecisionRangeControl
+                ariaLabel="Значення шкали приладу"
+                value={value}
                 min={min}
                 max={safeMax}
                 step={step}
-                value={value}
-                onChange={(e) => handleSetValue(Number(e.target.value))}
-                className="settings-range"
-                aria-label="Повзунок значення шкали"
+                fineStep={step >= 1 ? 1 : step}
+                allowDecimals
+                unit={unit}
+                disabled={isReadOnly}
+                onChange={handleExactValue}
               />
-              <div className="flex flex-wrap items-center justify-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-center gap-1.5 min-w-0 max-w-full">
                 <Button type="button" variant="outline" size="sm" disabled={value <= min} onClick={() => handleSetValue(value - step * 5)}>
                   −{roundPrecision(step * 5)}
                 </Button>
@@ -201,13 +211,53 @@ export const NumberLineScalesEngine: React.FC<EngineProps<NumberLineScalesConfig
               </div>
             </>
           ) : (
-            <div className="flex flex-wrap items-center justify-center gap-1.5">
-              <Button type="button" variant="outline" size="sm" onClick={() => adjustClockMinutes(-60)}>−1 год</Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => adjustClockMinutes(60)}>+1 год</Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => adjustClockMinutes(-5)}>−5 хв</Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => adjustClockMinutes(5)}>+5 хв</Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => adjustClockMinutes(-1)}>−1 хв</Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => adjustClockMinutes(1)}>+1 хв</Button>
+            <div className="space-y-2.5">
+              {!config.hideDigital && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <PrecisionRangeControl
+                    label="Години"
+                    value={hour}
+                    min={1}
+                    max={12}
+                    step={1}
+                    fineStep={1}
+                    allowDecimals={false}
+                    unit="год"
+                    disabled={isReadOnly}
+                    onChange={(nextH) => {
+                      setHour(normalizeHour(nextH));
+                      setFeedback(null);
+                      setIsSuccessState(false);
+                    }}
+                    compact
+                  />
+                  <PrecisionRangeControl
+                    label="Хвилини"
+                    value={minute}
+                    min={0}
+                    max={59}
+                    step={5}
+                    fineStep={1}
+                    allowDecimals={false}
+                    unit="хв"
+                    disabled={isReadOnly}
+                    onChange={(nextM) => {
+                      setMinute(normalizeMinute(nextM));
+                      setFeedback(null);
+                      setIsSuccessState(false);
+                    }}
+                    compact
+                  />
+                </div>
+              )}
+              <div className="flex flex-wrap items-center justify-center gap-1.5 min-w-0 max-w-full">
+                <Button type="button" variant="outline" size="sm" onClick={() => adjustClockMinutes(-60)}>−1 год</Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => adjustClockMinutes(60)}>+1 год</Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => adjustClockMinutes(-5)}>−5 хв</Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => adjustClockMinutes(5)}>+5 хв</Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => adjustClockMinutes(-1)}>−1 хв</Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => adjustClockMinutes(1)}>+1 хв</Button>
+              </div>
             </div>
           )}
         </div>

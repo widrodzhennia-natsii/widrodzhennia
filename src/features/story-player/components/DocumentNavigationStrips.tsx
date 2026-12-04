@@ -3,11 +3,7 @@ import { StoryBlock } from '../../../core/contracts/campaign.contract';
 import { ResolvedDensityMode } from '../../../core/state/useLayoutPrefsStore';
 import { Button } from '../../../components/ui/Button';
 import { extractStepLabel } from '../blocks/blockCapabilities';
-import {
-  exportBookMarksAsMarkdown,
-  useBookReaderStore,
-} from '../../notebook/useBookReaderStore';
-import { useFeedbackStore } from '../../../core/state/useFeedbackStore';
+import { useBookReaderStore } from '../../notebook/useBookReaderStore';
 
 interface DocumentNavigationStripsProps {
   questId: string;
@@ -31,11 +27,11 @@ interface DocumentNavigationStripsProps {
   onReturnFromTheory: () => void;
   isPracticeModeOnly: boolean;
   onExitPracticeMode: () => void;
+  onOpenExport?: () => void;
 }
 
 export const DocumentNavigationStrips: React.FC<DocumentNavigationStripsProps> = ({
   questId,
-  questTitle,
   effectiveDensity,
   bookPageMode,
   toggleBookPageMode,
@@ -55,28 +51,16 @@ export const DocumentNavigationStrips: React.FC<DocumentNavigationStripsProps> =
   onReturnFromTheory,
   isPracticeModeOnly,
   onExitPracticeMode,
+  onOpenExport,
 }) => {
   const marksByLesson = useBookReaderStore((s) => s.marksByLesson);
-  const { notify } = useFeedbackStore();
   const lessonMarks = marksByLesson[questId] || [];
   const bookmarks = lessonMarks.filter((m) => m.kind === 'bookmark');
 
-  const handleExportBookMarks = () => {
-    const md = exportBookMarksAsMarkdown(questTitle || questId, lessonMarks);
-    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `konspekt_${questId}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
-    notify('⬇️ Конспект із закладками та маркерами збережено у .md', 'success');
-  };
-
   return (
     <>
-      {/* Document Mode: Compact Sequential Jump Strip synchronized with live scroll */}
-      {effectiveDensity === 'document' && totalSteps > 1 && (
+      {/* Document / Book Mode: Compact Sequential Jump Strip + Full Lesson/Book Export */}
+      {(effectiveDensity === 'document' && (totalSteps > 1 || bookPageMode)) && (
         <div className="p-2.5 sm:p-3 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-md)] space-y-2 comfort-no-print">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-extrabold text-[var(--primary-dark)] uppercase tracking-wide">
             <span>{bookPageMode ? '📖 Сторінка книги' : '📑 Послідовний конспект уроку'}</span>
@@ -100,23 +84,14 @@ export const DocumentNavigationStrips: React.FC<DocumentNavigationStripsProps> =
               >
                 {autoPlayDialoguesInDoc ? '💬 Друк: Авто' : '💬 Діалоги одразу'}
               </button>
-              {bookPageMode && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="px-2 py-0.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text)] font-bold normal-case cursor-pointer"
-                  >
-                    🖨️ Друк
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleExportBookMarks}
-                    className="px-2 py-0.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text)] font-bold normal-case cursor-pointer"
-                  >
-                    ⬇️ Конспект (.md)
-                  </button>
-                </>
+              {onOpenExport && (
+                <button
+                  type="button"
+                  onClick={onOpenExport}
+                  className="px-2 py-0.5 rounded-[var(--radius-sm)] border border-[var(--hl-border)] bg-[var(--hl-bg)] text-[var(--hl-text)] font-bold normal-case cursor-pointer"
+                >
+                  📥 Експорт (Урок / Книга)
+                </button>
               )}
               <span className="tabular-nums font-mono text-[var(--text-muted)]">
                 {docScrollPercent}% · {Math.min(docActiveStepIndex + 1, totalSteps)} / {totalSteps}
@@ -144,32 +119,34 @@ export const DocumentNavigationStrips: React.FC<DocumentNavigationStripsProps> =
             </div>
           )}
 
-          <div className="flex flex-wrap gap-1.5">
-            {activePipelineSteps.map((st, idx) => {
-              const isCurrentSection = idx === Math.min(docActiveStepIndex, totalSteps - 1);
-              const title = extractStepLabel(st) || `Крок ${idx + 1}`;
-              return (
-                <button
-                  key={st.id || idx}
-                  type="button"
-                  onClick={() => {
-                    goToStep(idx);
-                    const el = document.getElementById(`lesson-step-${idx}`);
-                    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
-                  className={`text-left px-2 py-1 rounded-[var(--radius-sm)] border text-[11px] transition-all cursor-pointer max-w-[200px] truncate ${
-                    isCurrentSection
-                      ? 'bg-[var(--hl-bg)] border-[var(--hl-border)] text-[var(--hl-text)] font-extrabold'
-                      : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)] font-semibold'
-                  }`}
-                  title={title}
-                >
-                  <span className="font-mono opacity-75 mr-1">{idx + 1}.</span>
-                  <span>{title}</span>
-                </button>
-              );
-            })}
-          </div>
+          {totalSteps > 1 && (
+            <div className="flex flex-wrap gap-1.5">
+              {activePipelineSteps.map((st, idx) => {
+                const isCurrentSection = idx === Math.min(docActiveStepIndex, totalSteps - 1);
+                const title = extractStepLabel(st) || `Крок ${idx + 1}`;
+                return (
+                  <button
+                    key={st.id || idx}
+                    type="button"
+                    onClick={() => {
+                      goToStep(idx);
+                      const el = document.getElementById(`lesson-step-${idx}`);
+                      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className={`text-left px-2 py-1 rounded-[var(--radius-sm)] border text-[11px] transition-all cursor-pointer max-w-[200px] truncate ${
+                      isCurrentSection
+                        ? 'bg-[var(--hl-bg)] border-[var(--hl-border)] text-[var(--hl-text)] font-extrabold'
+                        : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)] font-semibold'
+                    }`}
+                    title={title}
+                  >
+                    <span className="font-mono opacity-75 mr-1">{idx + 1}.</span>
+                    <span>{title}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

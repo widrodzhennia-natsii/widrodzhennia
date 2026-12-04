@@ -66,7 +66,7 @@ export const ReactionBubble: React.FC<{ reaction: ReactionZone | null }> = ({ re
   const emoteIcon = getEmoteBadge(reaction.emote);
 
   return (
-    <div className="surface-subtle rounded-[var(--radius-sm)] border-2 border-[var(--hl-border)] p-3 flex items-start gap-3 animate-fadeIn">
+    <div className="surface-subtle rounded-[var(--radius-sm)] border-2 border-[var(--hl-border)] p-3 flex flex-wrap items-start gap-3 animate-fadeIn">
       <div className="relative shrink-0">
         <div className="w-11 h-11 rounded-xl bg-[var(--surface)] border border-[var(--accent)] flex items-center justify-center text-xl">
           {reaction.avatar || '🧭'}
@@ -77,7 +77,7 @@ export const ReactionBubble: React.FC<{ reaction: ReactionZone | null }> = ({ re
           </span>
         )}
       </div>
-      <div className="min-w-0 flex-1 space-y-0.5 text-left">
+      <div className="flex-prose-safe space-y-0.5 text-left">
         <div className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--primary-dark)]">
           {reaction.speaker || 'Наставник'}
         </div>

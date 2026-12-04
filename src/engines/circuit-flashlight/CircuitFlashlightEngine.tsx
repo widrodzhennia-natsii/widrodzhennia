@@ -1,15 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
+import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 import type { CircuitFlashlightConfig } from './circuitFlashlight.types';
 
 export interface CircuitFlashlightEngineConfig extends Partial<CircuitFlashlightConfig> {
+  sourceVoltage?: number;
+  ledDropVoltage?: number;
+  maxSafeCurrentMa?: number;
   targetCurrentMinMa?: number;
   targetCurrentMaxMa?: number;
+  availableResistorsOhm?: number[];
   instruction?: string;
 }
 
-const RESISTOR_PRESETS = [47, 100, 150, 220, 330, 470, 680, 1000];
+const DEFAULT_RESISTOR_PRESETS = [47, 100, 150, 220, 330, 470, 680, 1000];
 
 export const CircuitFlashlightEngine: React.FC<EngineProps<CircuitFlashlightEngineConfig>> = ({
   config,
@@ -17,24 +22,33 @@ export const CircuitFlashlightEngine: React.FC<EngineProps<CircuitFlashlightEngi
   onSubmitAnswer,
   isReadOnly = false,
 }) => {
-  const voltageV = config.voltageV ?? 3.7;
-  const ledForwardV = config.ledForwardV ?? 2.1;
+  const voltageV = config.voltageV ?? config.sourceVoltage ?? 3.7;
+  const ledForwardV = config.ledForwardV ?? config.ledDropVoltage ?? 2.1;
   const targetMin = config.targetCurrentMinMa ?? 8;
-  const targetMax = config.targetCurrentMaxMa ?? 20;
+  const targetMax = config.targetCurrentMaxMa ?? config.maxSafeCurrentMa ?? 20;
+  const resistorPresets =
+    Array.isArray(config.availableResistorsOhm) && config.availableResistorsOhm.length > 0
+      ? config.availableResistorsOhm
+      : DEFAULT_RESISTOR_PRESETS;
 
   const [isSwitchOn, setIsSwitchOn] = useState(true);
-  const [resistorOhm, setResistorOhm] = useState(config.resistorOhm ?? 470);
+  const [resistorOhm, setResistorOhm] = useState(config.resistorOhm ?? resistorPresets[0] ?? 470);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
-    setResistorOhm(config.resistorOhm ?? 470);
+    const nextPresets =
+      Array.isArray(config.availableResistorsOhm) && config.availableResistorsOhm.length > 0
+        ? config.availableResistorsOhm
+        : DEFAULT_RESISTOR_PRESETS;
+    setResistorOhm(config.resistorOhm ?? nextPresets[0] ?? 470);
     setIsSwitchOn(true);
     setFeedback(null);
   }, [config]);
 
   const netV = Math.max(0, voltageV - ledForwardV);
   const currentMa = isSwitchOn && resistorOhm > 0 ? (netV / resistorOhm) * 1000 : 0;
-  const isBurnedOut = isSwitchOn && currentMa > 25;
+  const burnLimitMa = Math.max(25, targetMax + 5);
+  const isBurnedOut = isSwitchOn && currentMa > burnLimitMa;
   const isUnderpowered = isSwitchOn && currentMa > 0 && currentMa < targetMin;
   const isOptimal = isSwitchOn && currentMa >= targetMin && currentMa <= targetMax;
 
@@ -180,13 +194,25 @@ export const CircuitFlashlightEngine: React.FC<EngineProps<CircuitFlashlightEngi
       </div>
 
       {/* Controls */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2 text-xs font-bold">
-          <span>Опір резистора (Ом):</span>
-          <span className="font-mono text-[var(--primary-dark)]">{resistorOhm} Ом</span>
-        </div>
-        <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
-          {RESISTOR_PRESETS.map((ohm) => (
+      <div className="space-y-3">
+        <PrecisionRangeControl
+          label="Опір резистора R (точний вибір або повзунок)"
+          readoutSuffix={`Струм: ${currentMa.toFixed(1)} мА`}
+          value={resistorOhm}
+          min={10}
+          max={2200}
+          step={10}
+          fineStep={1}
+          allowDecimals={false}
+          unit="Ω"
+          disabled={isReadOnly}
+          onChange={(val) => {
+            setResistorOhm(val);
+            setFeedback(null);
+          }}
+        />
+        <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
+          {resistorPresets.map((ohm) => (
             <Button
               key={ohm}
               type="button"
@@ -194,7 +220,7 @@ export const CircuitFlashlightEngine: React.FC<EngineProps<CircuitFlashlightEngi
               variant={resistorOhm === ohm ? 'primary' : 'outline'}
               disabled={isReadOnly}
               onClick={() => handleSelectResistor(ohm)}
-              className="font-mono text-xs px-1"
+              className="font-mono text-xs px-2.5"
             >
               {ohm}Ω
             </Button>

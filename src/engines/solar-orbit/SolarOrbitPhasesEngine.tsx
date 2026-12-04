@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
+import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 import { SafeCanvasStage } from '../../components/canvas/SafeCanvasStage';
 import { useVisualThemeKey } from '../../hooks/useVisualThemeKey';
 import { createCanvasHatchPattern, drawDualCodedMarker, readThemeColors } from '../../utils/themeColors';
@@ -9,6 +10,7 @@ export interface SolarOrbitPhasesConfig {
   mode?: 'day_night_seasons' | 'moon_phases_eclipses' | 'both';
   targetSeason?: 'spring' | 'summer' | 'autumn' | 'winter';
   targetMoonPhase?: 'new' | 'first_quarter' | 'full' | 'last_quarter' | 'solar_eclipse' | 'lunar_eclipse';
+  focusPhase?: 'new' | 'first_quarter' | 'full' | 'last_quarter' | 'solar_eclipse' | 'lunar_eclipse';
   instruction?: string;
 }
 
@@ -48,8 +50,11 @@ export const SolarOrbitPhasesEngine: React.FC<EngineProps<SolarOrbitPhasesConfig
 }) => {
   const visualThemeKey = useVisualThemeKey();
   const mode = config.mode ?? 'both';
+  const requestedMoonTab = Boolean(config.targetMoonPhase || config.focusPhase);
+  const effectiveTargetMoonPhase = config.targetMoonPhase ?? config.focusPhase;
+
   const [activeTab, setActiveTab] = useState<'seasons' | 'moon'>(
-    mode === 'moon_phases_eclipses' ? 'moon' : 'seasons'
+    mode === 'moon_phases_eclipses' || (mode === 'both' && requestedMoonTab) ? 'moon' : 'seasons'
   );
 
   // Day/night & seasons
@@ -67,10 +72,12 @@ export const SolarOrbitPhasesEngine: React.FC<EngineProps<SolarOrbitPhasesConfig
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    setActiveTab(mode === 'moon_phases_eclipses' ? 'moon' : 'seasons');
+    setActiveTab(
+      mode === 'moon_phases_eclipses' || (mode === 'both' && requestedMoonTab) ? 'moon' : 'seasons'
+    );
     setFeedback(null);
     setIsSuccess(false);
-  }, [config, mode]);
+  }, [config, mode, requestedMoonTab]);
 
   const currentSeason =
     SEASON_PRESETS.reduce((best, cur) =>
@@ -251,8 +258,8 @@ export const SolarOrbitPhasesEngine: React.FC<EngineProps<SolarOrbitPhasesConfig
       }
       return;
     }
-    if (activeTab === 'moon' && config.targetMoonPhase) {
-      if (moonPhaseInfo.key === config.targetMoonPhase) {
+    if (activeTab === 'moon' && effectiveTargetMoonPhase) {
+      if (moonPhaseInfo.key === effectiveTargetMoonPhase) {
         setIsSuccess(true);
         setFeedback(`✅ Точно! Фаза підтверджена: ${moonPhaseInfo.name}.`);
         onSubmitAnswer?.({ moonPhase: moonPhaseInfo.key, moonAngleDeg });
@@ -317,23 +324,62 @@ export const SolarOrbitPhasesEngine: React.FC<EngineProps<SolarOrbitPhasesConfig
               </Button>
             ))}
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-bold">
-            <label className="space-y-1">
-              <span>Нахил осі Землі: <strong className="font-mono">{axialTiltDeg}°</strong></span>
-              <input type="range" min={0} max={23.5} step={0.5} value={axialTiltDeg} disabled={isReadOnly} onChange={(e) => setAxialTiltDeg(Number(e.target.value))} className="w-full" />
-            </label>
-            <label className="space-y-1">
-              <span>Обертання (година доби): <strong className="font-mono">{rotationHour}:00 ({isUkraineDay ? '☀️ День' : '🌌 Ніч'})</strong></span>
-              <input type="range" min={0} max={23} step={1} value={rotationHour} disabled={isReadOnly} onChange={(e) => setRotationHour(Number(e.target.value))} className="w-full" />
-            </label>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <PrecisionRangeControl
+              label="Положення на орбіті"
+              value={orbitDeg}
+              min={0}
+              max={360}
+              step={5}
+              fineStep={1}
+              unit="°"
+              disabled={isReadOnly}
+              onChange={setOrbitDeg}
+              compact
+            />
+            <PrecisionRangeControl
+              label="Нахил осі Землі"
+              value={axialTiltDeg}
+              min={0}
+              max={23.5}
+              step={0.5}
+              fineStep={0.1}
+              allowDecimals
+              unit="°"
+              disabled={isReadOnly}
+              onChange={setAxialTiltDeg}
+              compact
+            />
+            <PrecisionRangeControl
+              label="Година доби (Україна)"
+              readoutSuffix={isUkraineDay ? '☀️ День' : '🌌 Ніч'}
+              value={rotationHour}
+              min={0}
+              max={23}
+              step={1}
+              fineStep={1}
+              allowDecimals={false}
+              unit="год"
+              disabled={isReadOnly}
+              onChange={setRotationHour}
+              compact
+            />
           </div>
         </div>
       ) : (
         <div className="space-y-2.5">
-          <label className="block text-xs font-bold space-y-1">
-            <span>Положення Місяця на орбіті: <strong className="font-mono">{moonAngleDeg}°</strong> — {moonPhaseInfo.name}</span>
-            <input type="range" min={0} max={360} step={5} value={moonAngleDeg} disabled={isReadOnly} onChange={(e) => setMoonAngleDeg(Number(e.target.value))} className="w-full" />
-          </label>
+          <PrecisionRangeControl
+            label="Положення Місяця на орбіті"
+            readoutSuffix={moonPhaseInfo.name}
+            value={moonAngleDeg}
+            min={0}
+            max={360}
+            step={5}
+            fineStep={1}
+            unit="°"
+            disabled={isReadOnly}
+            onChange={setMoonAngleDeg}
+          />
           <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 max-w-full">
             <Button
               type="button"

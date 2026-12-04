@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
 import { Blueprint } from '../../core/contracts/blueprint.schema';
-import { formatBlueprintSpec } from './diagrams/blueprintSpecMeta';
+import { formatBlueprintSpec, isInternalBlueprintMetaKey } from './diagrams/blueprintSpecMeta';
 import { GateElevationSvg } from './diagrams/GateElevationSvg';
 import { BridgeElevationSvg, GenericSchematicSvg } from './diagrams/BridgeAndGenericSvg';
 
@@ -36,8 +36,10 @@ export const BlueprintDiagramCard: React.FC<BlueprintDiagramCardProps> = ({
     ...(blueprint?.geometry || {}),
     ...(geometry || {}),
   };
-  const materialEntries = Object.entries(blueprint?.materials || {});
-  const geoEntries = Object.entries(geo);
+  const materialEntries = Object.entries(blueprint?.materials || {}).filter(
+    ([key]) => !isInternalBlueprintMetaKey(key)
+  );
+  const geoEntries = Object.entries(geo).filter(([key]) => !isInternalBlueprintMetaKey(key));
 
   if (!blueprint && geoEntries.length === 0) return null;
 

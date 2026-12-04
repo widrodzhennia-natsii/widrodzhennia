@@ -1,13 +1,14 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BeforeAfterDrawer } from '../../features/story-player/BeforeAfterDrawer';
 import { ArgumentMindMap, MindMapBranch } from '../../features/story-player/ArgumentMindMap';
 import { useLessonScopeStore } from '../../core/vars/useLessonScopeStore';
 import { evaluateSafeExpression } from '../../core/vars/var-engine';
 import { ParsedWidgetArgs, WidgetDefinition, parseWidgetArgString, strArg } from './widget.types';
+import { clampAndRoundPrecision, parsePrecisionDraft } from '../ui/precisionRangeUtils';
 
 /**
- * Inline Tangle Scrubber: allows dragging horizontally on a highlighted number
- * directly inside prose or adjusting via compact +/- controls, synchronizing
+ * Inline Tangle Scrubber: allows dragging horizontally on a highlighted number,
+ * clicking to type an exact value, or adjusting via compact +/- controls, synchronizing
  * reactive LessonScope variables and dependent formulas/SVG widgets.
  */
 export const InlineTangleNumber: React.FC<{ rawArgs: string }> = ({ rawArgs }) => {
@@ -32,6 +33,9 @@ export const InlineTangleNumber: React.FC<{ rawArgs: string }> = ({ rawArgs }) =
   const currentNum =
     typeof rawCurrent === 'number' && Number.isFinite(rawCurrent) ? rawCurrent : defaultVal;
 
+  const [isEditing, setIsEditing] = useState(false);
+  const [draft, setDraft] = useState(String(currentNum));
+
   const dragRef = useRef<{ startX: number; startVal: number; moved: boolean } | null>(null);
 
   const clampAndStep = (val: number) => {
@@ -42,6 +46,7 @@ export const InlineTangleNumber: React.FC<{ rawArgs: string }> = ({ rawArgs }) =
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLSpanElement>) => {
+    if (isEditing) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = { startX: e.clientX, startVal: currentNum, moved: false };
   };
@@ -58,6 +63,7 @@ export const InlineTangleNumber: React.FC<{ rawArgs: string }> = ({ rawArgs }) =
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLSpanElement>) => {
+    const wasTap = dragRef.current && !dragRef.current.moved;
     if (dragRef.current) {
       try {
         e.currentTarget.releasePointerCapture(e.pointerId);
@@ -66,6 +72,18 @@ export const InlineTangleNumber: React.FC<{ rawArgs: string }> = ({ rawArgs }) =
       }
       dragRef.current = null;
     }
+    if (wasTap) {
+      setDraft(String(currentNum));
+      setIsEditing(true);
+    }
+  };
+
+  const commitInlineEdit = () => {
+    const parsedNum = parsePrecisionDraft(draft, true);
+    if (parsedNum !== null) {
+      setVar(varName, clampAndRoundPrecision(parsedNum, min, max, 2));
+    }
+    setIsEditing(false);
   };
 
   return (
@@ -81,32 +99,59 @@ export const InlineTangleNumber: React.FC<{ rawArgs: string }> = ({ rawArgs }) =
       >
         −
       </button>
-      <span
-        role="slider"
-        tabIndex={0}
-        aria-label={label || `Змінна ${varName}`}
-        aria-valuemin={min}
-        aria-valuemax={max}
-        aria-valuenow={currentNum}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
-            e.preventDefault();
-            setVar(varName, clampAndStep(currentNum + step));
-          } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
-            e.preventDefault();
-            setVar(varName, clampAndStep(currentNum - step));
-          }
-        }}
-        title="Потягніть ліворуч/праворуч або скористайтесь − / +"
-        className="px-1 font-mono font-extrabold tabular-nums cursor-ew-resize text-[var(--primary-dark)]"
-      >
-        {currentNum}
-        {unit ? ` ${unit}` : ''}
-      </span>
+      {isEditing ? (
+        <input
+          type="text"
+          inputMode="decimal"
+          autoFocus
+          value={draft}
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commitInlineEdit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commitInlineEdit();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              setIsEditing(false);
+            }
+          }}
+          aria-label={`Ввести точне значення для ${label || varName}`}
+          className="w-12 px-1 bg-[var(--surface)] border border-[var(--accent)] rounded font-mono font-extrabold text-center text-[var(--primary-dark)] text-xs outline-none"
+        />
+      ) : (
+        <span
+          role="slider"
+          tabIndex={0}
+          aria-label={label || `Змінна ${varName}`}
+          aria-valuemin={min}
+          aria-valuemax={max}
+          aria-valuenow={currentNum}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              setVar(varName, clampAndStep(currentNum + step));
+            } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+              e.preventDefault();
+              setVar(varName, clampAndStep(currentNum - step));
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              setDraft(String(currentNum));
+              setIsEditing(true);
+            }
+          }}
+          title="Потягніть або натисніть, щоб ввести точне число"
+          className="px-1 font-mono font-extrabold tabular-nums cursor-ew-resize text-[var(--primary-dark)]"
+        >
+          {currentNum}
+          {unit ? ` ${unit}` : ''}
+        </span>
+      )}
       <button
         type="button"
         onClick={() => setVar(varName, clampAndStep(currentNum + step))}

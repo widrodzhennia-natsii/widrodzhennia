@@ -194,7 +194,10 @@ export const MainHubRouter: React.FC = () => {
                   <QuestPipeline
                     questId={nav.currentChapter?.id || 'lesson'}
                     questTitle={nav.currentChapter?.title}
+                    questDescription={nav.currentChapter?.description}
+                    questStoryText={nav.currentChapter?.lesson?.storyText}
                     subjectId={nav.selectedSubjectId}
+                    gradeId={nav.selectedGradeId}
                     steps={steps}
                     hasNextChapter={hasNextChapter}
                     nextChapterTitle={nextChapter?.title}

@@ -138,7 +138,7 @@ export const BeforeAfterDrawer: React.FC<BeforeAfterDrawerProps> = ({
       </label>
 
       {/* Readable Side-by-Side Summary Cards (especially clear on narrow screens & print) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs">
+      <div className="combined-block-grid pt-1 text-xs">
         <div className="p-2.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)]">
           <div className="text-[10px] font-extrabold uppercase tracking-wide text-[var(--text-muted)] mb-1">
             {pair.beforeLabel}

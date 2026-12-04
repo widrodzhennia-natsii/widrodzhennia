@@ -154,7 +154,7 @@ export const MatchingPairsBlock: React.FC<MatchingPairsBlockProps> = ({ step, ct
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="combined-block-grid gap-3">
         <div className="space-y-2" role="group" aria-label="Поняття або умови (ліва колонка)">
           <div className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--text-muted)]">
             1. Оберіть елемент ліворуч

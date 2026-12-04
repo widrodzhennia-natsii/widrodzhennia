@@ -34,6 +34,7 @@ import { DensityToolbar } from './components/DensityToolbar';
 import { DocumentNavigationStrips } from './components/DocumentNavigationStrips';
 import { QuestCompletionSummary } from './components/QuestCompletionSummary';
 import { SomaticPauseModal } from './SomaticPauseModal';
+import { LessonBookExportModal } from '../export/LessonBookExportModal';
 import { DevelopmentalContentService } from '../../services/developmentalContentService';
 import { extractGradeNumber } from '../../services/content/contentPathRouter';
 import type { DevelopmentalScenario } from '../../core/contracts/developmental.schema';
@@ -41,7 +42,10 @@ import type { DevelopmentalScenario } from '../../core/contracts/developmental.s
 interface QuestPipelineProps {
   questId: string;
   questTitle?: string;
+  questDescription?: string;
+  questStoryText?: string;
   subjectId?: string;
+  gradeId?: string;
   steps: StoryBlock[];
   hasNextChapter?: boolean;
   nextChapterTitle?: string;
@@ -55,7 +59,10 @@ interface QuestPipelineProps {
 export const QuestPipeline: React.FC<QuestPipelineProps> = ({
   questId,
   questTitle,
+  questDescription,
+  questStoryText,
   subjectId = '',
+  gradeId,
   steps,
   hasNextChapter = false,
   nextChapterTitle,
@@ -120,6 +127,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
   const [cleanFirstTryStreakInLesson, setCleanFirstTryStreakInLesson] = useState<number>(0);
   const [dismissedFastTrack, setDismissedFastTrack] = useState<boolean>(false);
   const [activeCareScenario, setActiveCareScenario] = useState<DevelopmentalScenario | null>(null);
+  const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
   const [freshRetestBlocks, setFreshRetestBlocks] = useState<Record<string, boolean>>({});
   const [freshCleanEligible, setFreshCleanEligible] = useState<Record<string, boolean>>({});
   const stepEnteredAtRef = useRef<number>(Date.now());
@@ -468,6 +476,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
         activeStepType={activeRawStep.type}
         onOpenNotebook={() => useNotebookStore.getState().openWithTab('current')}
         onOpenAudiobook={openAudiobook}
+        onOpenExport={() => setIsExportModalOpen(true)}
       />
 
       <DocumentNavigationStrips
@@ -492,6 +501,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
         onReturnFromTheory={returnFromTheory}
         isPracticeModeOnly={isPracticeModeOnly}
         onExitPracticeMode={() => setPracticeModeOnly(false)}
+        onOpenExport={() => setIsExportModalOpen(true)}
       />
 
       {/* ZPD High-Mastery Fast-Track Banner */}
@@ -501,7 +511,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
           aria-label="Адаптивний перехід до складнішого кейсу"
           className="p-3 rounded-[var(--radius-md)] bg-[var(--ok-bg)] border border-[var(--ok-border)] text-[var(--ok-text)] flex flex-wrap items-center justify-between gap-2 text-xs"
         >
-          <div className="space-y-0.5 min-w-0 flex-1">
+          <div className="space-y-0.5 flex-prose-safe">
             <div className="font-extrabold">
               ⚡ {zpd.fastTrackOffer.reason} · Зона найближчого розвитку
             </div>
@@ -668,7 +678,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
         activeRawStep.type !== 'somatic_break' &&
         !zpd.scaffoldSupport && (
           <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs">
-            <span className="text-[var(--text-muted)] font-semibold">
+            <span className="flex-prose-safe text-[var(--text-muted)] font-semibold">
               🌿 Режим турботи: зробіть коротку перерву для очей або голосу, щоб зберегти ясність уваги
             </span>
             <Button
@@ -706,6 +716,21 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
           onClose={() => setActiveCareScenario(null)}
         />
       )}
+
+      <LessonBookExportModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        defaultScope="lesson"
+        currentLesson={{
+          questId,
+          questTitle,
+          description: questDescription,
+          storyText: questStoryText,
+          steps,
+        }}
+        subjectId={subjectId || undefined}
+        gradeId={gradeId}
+      />
     </div>
   );
 };

@@ -125,7 +125,7 @@ export const VisualAccessibilitySection: React.FC = () => {
       {/* 2. Високий контраст та системне налаштування prefers-contrast */}
       <div className="surface-subtle p-3.5 rounded-[var(--radius-sm)] space-y-2.5 min-w-0 max-w-full">
         <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 max-w-full">
-          <div className="space-y-0.5 min-w-0 flex-1">
+          <div className="space-y-0.5 flex-prose-safe">
             <div className="text-xs font-extrabold text-[var(--primary-dark)] uppercase tracking-wide">
               ◈ Високий контраст інтерфейсу
             </div>

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Button } from '../ui/Button';
+import { PrecisionRangeControl } from '../ui/PrecisionRangeControl';
 import { STEM_WIDGETS } from './StemWidgets';
 import { HUMANITIES_AND_SUBJECT_WIDGETS } from './HumanitiesAndSubjectWidgets';
 import { REACTIVE_STAGE2_WIDGETS } from './ReactiveStage2Widgets';
@@ -164,12 +165,54 @@ export const InlineWidgetRenderer: React.FC<InlineWidgetRendererProps> = ({
   const explicitAriaSummary = def.getAriaSummary
     ? def.getAriaSummary(parsedArgs, overrides)
     : null;
+  const WIDGET_ARIA_PARAM_LABELS: Record<string, string> = {
+    title: 'Назва',
+    label: 'Позначка',
+    beforeLabel: 'До',
+    beforeTitle: 'До',
+    afterLabel: 'Після',
+    afterTitle: 'Після',
+    beforeText: 'Стан до',
+    afterText: 'Стан після',
+    thesis: 'Теза',
+    root: 'Основа',
+    branches: 'Гілки',
+    evidence: 'Аргументи',
+    counter: 'Контраргумент',
+    conclusion: 'Висновок',
+    steps: 'Кроки',
+    parts: 'Складники',
+    bpm: 'Темп',
+    a: 'Значення A',
+    b: 'Значення B',
+    w: 'Ширина',
+    h: 'Висота',
+    r: 'Радіус',
+    deg: 'Кут',
+    num: 'Чисельник',
+    den: 'Знаменник',
+  };
+  const IGNORED_ARIA_PARAMS = new Set([
+    'kind',
+    'theme',
+    'varW',
+    'varH',
+    'varA',
+    'varB',
+    'varDeg',
+    'varNum',
+    'varDen',
+  ]);
   const fallbackArgDesc =
     parsedArgs.positional.length > 0
       ? parsedArgs.positional.join(', ')
       : Object.entries(parsedArgs.params)
+          .filter(([k]) => !IGNORED_ARIA_PARAMS.has(k))
           .slice(0, 4)
-          .map(([k, v]) => `${k}: ${v}`)
+          .map(([k, v]) => {
+            const lbl = WIDGET_ARIA_PARAM_LABELS[k];
+            return lbl ? `${lbl}: ${v}` : String(v);
+          })
           .join(', ');
   const ariaSummaryText =
     explicitAriaSummary ||
@@ -220,7 +263,7 @@ export const InlineWidgetRenderer: React.FC<InlineWidgetRendererProps> = ({
 
       {interactive && isExploreOpen && sliders.length > 0 && (
         <div className="mt-2.5 pt-2.5 border-t border-[var(--border)] space-y-2 min-w-0">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {sliders.map((sl) => {
               const currentVal = overrides[sl.key] !== undefined ? overrides[sl.key] : sl.defaultValue;
               const maxBound =
@@ -231,24 +274,19 @@ export const InlineWidgetRenderer: React.FC<InlineWidgetRendererProps> = ({
                   : sl.max;
 
               return (
-                <label key={sl.key} className="block space-y-1 text-xs font-bold min-w-0">
-                  <div className="flex items-center justify-between gap-2 min-w-0">
-                    <span className="truncate min-w-0">{sl.label}</span>
-                    <span className="font-mono tabular-nums text-[var(--primary-dark)] shrink-0 min-w-[3.25rem] text-right">
-                      {currentVal}
-                      {sl.unit ? ` ${sl.unit}` : ''}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={sl.min}
-                    max={maxBound}
-                    step={sl.step}
-                    value={Math.min(maxBound, currentVal)}
-                    onChange={(e) => updateOverride(sl.key, Number(e.target.value))}
-                    className="settings-range"
-                  />
-                </label>
+                <PrecisionRangeControl
+                  key={sl.key}
+                  label={sl.label}
+                  value={Math.min(maxBound, currentVal)}
+                  min={sl.min}
+                  max={maxBound}
+                  step={sl.step}
+                  fineStep={sl.step >= 1 ? 1 : sl.step}
+                  allowDecimals={sl.step < 1 || !Number.isInteger(currentVal)}
+                  unit={sl.unit}
+                  onChange={(nextVal) => updateOverride(sl.key, nextVal)}
+                  compact
+                />
               );
             })}
           </div>

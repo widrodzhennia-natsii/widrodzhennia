@@ -27,17 +27,38 @@ export const METRIC_META: Record<string, { label: string; icon: string }> = {
   budget: { label: 'Бюджет', icon: '💰' },
   time: { label: 'Час', icon: '⏱️' },
   hp: { label: 'Стан', icon: '❤️' },
+  heritage: { label: 'Спадщина', icon: '🏛️' },
+  ecology: { label: 'Екологія', icon: '🌿' },
+  morale: { label: 'Моральний дух', icon: '🔥' },
+  resources: { label: 'Ресурси', icon: '📦' },
+  knowledge: { label: 'Знання', icon: '📘' },
+  health: { label: 'Здоров’я', icon: '💚' },
+  energy: { label: 'Енергія', icon: '⚡' },
+  accuracy: { label: 'Точність', icon: '🎯' },
+  culture: { label: 'Культура', icon: '🎭' },
+  solidarity: { label: 'Згуртованість', icon: '🤲' },
 };
+
+export function resolveMetricLabel(
+  key: string,
+  customLabels?: Record<string, string>
+): { label: string; icon: string } {
+  const meta = METRIC_META[key];
+  const fallback = /[а-яА-ЯіІїЇєЄґҐ]/.test(key) ? key : 'Показник';
+  return {
+    label: customLabels?.[key] || meta?.label || fallback,
+    icon: meta?.icon || '📊',
+  };
+}
 
 export function formatMetricEffects(effects?: Record<string, number>, customLabels?: Record<string, string>): string {
   if (!effects) return '';
   const parts = Object.entries(effects)
     .filter(([, val]) => Number(val) !== 0)
     .map(([k, val]) => {
-      const meta = METRIC_META[k];
-      const lbl = customLabels?.[k] || meta?.label || k;
+      const resolved = resolveMetricLabel(k, customLabels);
       const sign = val > 0 ? `+${val}` : String(val);
-      return `${meta?.icon || '•'} ${lbl}: ${sign}`;
+      return `${resolved.icon} ${resolved.label}: ${sign}`;
     });
   return parts.join(' · ');
 }
@@ -74,14 +95,13 @@ export const BranchConsequenceMap: React.FC<BranchConsequenceMapProps> = ({
       {finalMetrics && Object.keys(finalMetrics).length > 0 && (
         <div className="flex flex-wrap gap-2">
           {Object.entries(finalMetrics).map(([k, val]) => {
-            const meta = METRIC_META[k];
-            const label = metricLabels?.[k] || meta?.label || k;
+            const resolved = resolveMetricLabel(k, metricLabels);
             return (
               <div
                 key={k}
                 className="px-2.5 py-1.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-xs font-extrabold tabular-nums text-[var(--text)]"
               >
-                {meta?.icon || '📊'} {label}: {val}
+                {resolved.icon} {resolved.label}: {val}
               </div>
             );
           })}

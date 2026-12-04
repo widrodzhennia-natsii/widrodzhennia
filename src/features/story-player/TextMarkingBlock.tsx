@@ -27,10 +27,28 @@ const TOOL_CATALOG: Record<string, ToolMeta> = {
   root: { id: 'root', label: 'Корінь', markerPreview: '⌒', className: 'morpheme-chip morpheme-root' },
   suffix: { id: 'suffix', label: 'Суфікс', markerPreview: '∧', className: 'morpheme-chip morpheme-suffix' },
   ending: { id: 'ending', label: 'Закінчення', markerPreview: '□', className: 'morpheme-chip morpheme-ending' },
+  stem: { id: 'stem', label: 'Основа', markerPreview: '⊔', className: 'morpheme-chip morpheme-root' },
+  postfix: { id: 'postfix', label: 'Постфікс', markerPreview: '⌝', className: 'morpheme-chip morpheme-suffix' },
   key_term: { id: 'key_term', label: 'Ключове слово', markerPreview: '◆', className: 'ortho-mark' },
-  evidence: { id: 'evidence', label: 'Історичний доказ', markerPreview: '📌', className: 'sem-thesis' },
+  evidence: { id: 'evidence', label: 'Аргумент / доказ', markerPreview: '📌', className: 'sem-thesis' },
   fine_print: { id: 'fine_print', label: 'Ризик / умова', markerPreview: '⚠️', className: 'sem-warn' },
+  thesis: { id: 'thesis', label: 'Головна теза', markerPreview: '★', className: 'sem-thesis' },
+  fact: { id: 'fact', label: 'Факт', markerPreview: '◈', className: 'sem-thesis' },
+  cause: { id: 'cause', label: 'Причина / наслідок', markerPreview: '→', className: 'sem-adv' },
+  rule: { id: 'rule', label: 'Правило', markerPreview: '⚖️', className: 'ortho-mark' },
+  warn: { id: 'warn', label: 'Застереження', markerPreview: '⚠️', className: 'sem-warn' },
 };
+
+function resolveToolMeta(id: string): ToolMeta {
+  const normalized = String(id || '').trim().toLowerCase();
+  if (TOOL_CATALOG[normalized]) return TOOL_CATALOG[normalized];
+  return {
+    id,
+    label: /[а-яА-ЯіІїЇєЄґҐ]/.test(id) ? id : 'Позначка фрагмента',
+    markerPreview: '•',
+    className: 'ortho-mark',
+  };
+}
 
 function parseSentenceToTokens(
   sentence: string,
@@ -132,13 +150,7 @@ export const TextMarkingBlock: React.FC<TextMarkingBlockProps> = ({
   const tools = useMemo(
     () =>
       (availableTools && availableTools.length > 0 ? availableTools : ['subj', 'pred']).map(
-        (id) =>
-          TOOL_CATALOG[id] || {
-            id,
-            label: id,
-            markerPreview: '•',
-            className: 'ortho-mark',
-          }
+        (id) => resolveToolMeta(id)
       ),
     [availableTools]
   );
@@ -275,7 +287,7 @@ export const TextMarkingBlock: React.FC<TextMarkingBlockProps> = ({
       <div className="p-4 sm:p-5 bg-[var(--notebook-bg)] border-2 border-[var(--border)] rounded-[var(--radius-sm)] flex flex-wrap items-baseline gap-x-2 gap-y-3 leading-loose">
         {tokens.map((tok) => {
           const markedRole = userMarks[tok.index];
-          const toolMeta = markedRole ? TOOL_CATALOG[markedRole] : null;
+          const toolMeta = markedRole ? resolveToolMeta(markedRole) : null;
           const isChecked = checkedResult !== null;
           const isWrong = isChecked && checkedResult.wrongIndices.includes(tok.index);
           const isMissed = isChecked && checkedResult.missedIndices.includes(tok.index);

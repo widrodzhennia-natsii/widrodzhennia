@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
+import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 
 export interface PolyhedronNetConfig {
   shape?: 'cube' | 'prism' | 'pyramid';
@@ -36,6 +37,12 @@ export const PolyhedronNet3DEngine: React.FC<EngineProps<PolyhedronNetConfig>> =
   const [isDone, setIsDone] = useState(false);
 
   const spec = SOLIDS.find((s) => s.id === shape) || SOLIDS[0];
+
+  useEffect(() => {
+    setShape(config.shape ?? 'cube');
+    setFeedback(null);
+    setIsDone(false);
+  }, [config]);
 
   useEffect(() => {
     onStateChange?.({ shape, foldPct });
@@ -208,16 +215,19 @@ export const PolyhedronNet3DEngine: React.FC<EngineProps<PolyhedronNetConfig>> =
             </text>
           </svg>
 
-          <input
-            type="range"
+          <PrecisionRangeControl
+            label="Згортання розгортки"
+            value={foldPct}
             min={0}
             max={100}
             step={5}
+            fineStep={1}
+            allowDecimals={false}
+            unit="%"
             disabled={isReadOnly}
-            value={foldPct}
-            onChange={(e) => setFoldPct(Number(e.target.value))}
-            className="settings-range max-w-[240px]"
-            aria-label="Кут згортання розгортки"
+            onChange={setFoldPct}
+            compact
+            className="w-full max-w-[280px]"
           />
         </div>
 

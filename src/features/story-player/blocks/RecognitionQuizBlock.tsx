@@ -73,7 +73,7 @@ export const RecognitionQuizBlock: React.FC<RecognitionQuizBlockProps> = ({ step
   return (
     <div className="p-5 bg-[var(--color-quiz-bg)] border border-[var(--color-quiz-border)] rounded-[var(--radius-md)] shadow-card space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2 min-w-0">
-        <div className="reading-focus-item space-y-1 min-w-0 flex-1 p-1">
+        <div className="reading-focus-item space-y-1 flex-prose-safe p-1">
           <span className="text-xs font-extrabold text-[var(--color-primary-dark)] uppercase tracking-wide">
             🎯 {isMulti ? 'Тест (кілька правильних варіантів)' : 'Тест на розуміння'}
           </span>
@@ -119,7 +119,7 @@ export const RecognitionQuizBlock: React.FC<RecognitionQuizBlockProps> = ({ step
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div className="combined-block-grid">
         {opts.map((opt, idx) => {
           const isSelected = selectedIndices.includes(idx);
           const isCorrect = isOptionCorrect(idx);
@@ -176,7 +176,7 @@ export const RecognitionQuizBlock: React.FC<RecognitionQuizBlockProps> = ({ step
       {selectedIndices.length > 0 && (
         <div className={`status-panel ${solvedQuiz ? 'status-panel--success' : 'status-panel--warning'}`}>
           {solvedQuiz ? (
-            <div className="flex items-start gap-1.5">
+            <div className="flex flex-wrap items-start gap-1.5">
               <span className="shrink-0">✅ Вірно!</span>
               <RichBlockText
                 text={
@@ -186,12 +186,12 @@ export const RecognitionQuizBlock: React.FC<RecognitionQuizBlockProps> = ({ step
                   'Розрахунок точний!'
                 }
                 vars={ctx.resolvedVars}
-                className="flex-1 min-w-0"
+                className="flex-prose-safe"
               />
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-start gap-1.5 flex-1 min-w-0">
+              <div className="flex items-start gap-1.5 flex-prose-safe">
                 <span className="shrink-0">💡</span>
                 <RichBlockText
                   text={

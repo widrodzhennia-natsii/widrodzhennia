@@ -90,17 +90,38 @@ export const GenericSchematicSvg: React.FC<BlueprintSceneSvgProps> = ({
   const w =
     toFiniteNumber(dims?.width) ??
     toFiniteNumber(dims?.length) ??
+    toFiniteNumber(geo.widthMm) ??
+    toFiniteNumber(geo.lengthMm) ??
     toFiniteNumber(geo.width) ??
+    toFiniteNumber(geo.widthCm) ??
     toFiniteNumber(geo.totalWidthCm) ??
     (blueprint?.totalSpanMeters ? Math.round(blueprint.totalSpanMeters * 100) : 100);
   const h =
     toFiniteNumber(dims?.height) ??
+    toFiniteNumber(geo.heightMm) ??
     toFiniteNumber(geo.height) ??
+    toFiniteNumber(geo.heightCm) ??
     toFiniteNumber(geo.archHeightCm) ??
     60;
-  const unitLabel = geo.totalWidthCm || geo.archHeightCm ? 'см' : blueprint?.totalSpanMeters ? 'м' : 'од.';
-  const wKey = geo.totalWidthCm !== undefined ? 'totalWidthCm' : 'width';
-  const hKey = geo.archHeightCm !== undefined ? 'archHeightCm' : 'height';
+  const hasMm = geo.widthMm !== undefined || geo.heightMm !== undefined || geo.lengthMm !== undefined;
+  const hasCm = geo.totalWidthCm !== undefined || geo.archHeightCm !== undefined || geo.widthCm !== undefined || geo.heightCm !== undefined;
+  const unitLabel = hasMm ? 'мм' : hasCm ? 'см' : blueprint?.totalSpanMeters ? 'м' : 'од.';
+  const wKey =
+    geo.widthMm !== undefined
+      ? 'widthMm'
+      : geo.totalWidthCm !== undefined
+      ? 'totalWidthCm'
+      : geo.widthCm !== undefined
+      ? 'widthCm'
+      : 'width';
+  const hKey =
+    geo.heightMm !== undefined
+      ? 'heightMm'
+      : geo.archHeightCm !== undefined
+      ? 'archHeightCm'
+      : geo.heightCm !== undefined
+      ? 'heightCm'
+      : 'height';
   const wColors = resolveBlueprintBoxColors(isMasked, isUnlocked, wKey);
   const hColors = resolveBlueprintBoxColors(isMasked, isUnlocked, hKey);
 

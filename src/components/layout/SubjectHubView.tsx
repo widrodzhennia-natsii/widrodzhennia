@@ -12,6 +12,7 @@ import {
   ChapterMasteryRecommendation,
   getChapterMasterySummary,
 } from '../../core/pedagogy/chapterMasterySummary';
+import { LessonBookExportModal } from '../../features/export/LessonBookExportModal';
 const SubjectDiagnosticCheckIn = React.lazy(() =>
   import('../../features/question-bank/SubjectDiagnosticCheckIn').then((m) => ({
     default: m.SubjectDiagnosticCheckIn,
@@ -47,6 +48,7 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
   const { conceptMastery, hydrated, hydrateMastery } = useMasteryStore();
   const [isDiagnosticOpen, setIsDiagnosticOpen] = useState(false);
   const [dismissDiagBanner, setDismissDiagBanner] = useState(false);
+  const [isBookExportOpen, setIsBookExportOpen] = useState(false);
 
   useEffect(() => {
     void hydrateMastery();
@@ -142,14 +144,24 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
           </div>
 
           {chapters.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsDiagnosticOpen(true)}
-              className="font-bold text-xs py-1 sm:py-1.5"
-            >
-              🧭 Вхідний скринінг знань
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsBookExportOpen(true)}
+                className="font-bold text-xs py-1 sm:py-1.5"
+              >
+                📥 Експорт книги
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsDiagnosticOpen(true)}
+                className="font-bold text-xs py-1 sm:py-1.5"
+              >
+                🧭 Вхідний скринінг знань
+              </Button>
+            </>
           )}
 
           {onOpenQuestionBank && (
@@ -176,7 +188,7 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
 
       {hydrated && !hasSubjectMastery && !dismissDiagBanner && chapters.length > 0 && (
         <div className="p-3 rounded-[var(--radius-md)] border border-[var(--hl-border)] bg-[var(--hl-bg)] text-[var(--hl-text)] flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="min-w-0 flex-1">
+          <div className="flex-prose-safe">
             <span className="font-extrabold">🧭 Новий у предметі «{subjectTitle}»?</span>{' '}
             <span className="opacity-90">
               Пройдіть короткий 4–6-кроковий скринінг знань, щоб підсвітити сильні теми та прогалини на мапі.
@@ -247,6 +259,15 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
           </Suspense>
         </Modal>
       )}
+
+      <LessonBookExportModal
+        isOpen={isBookExportOpen}
+        onClose={() => setIsBookExportOpen(false)}
+        defaultScope="book"
+        subjectId={selectedSubjectId}
+        gradeId={selectedGradeId}
+        subjectTitle={hasSeparateTitle ? `${subjectCategoryName} — ${subjectTitle}` : subjectCategoryName}
+      />
     </div>
   );
 };

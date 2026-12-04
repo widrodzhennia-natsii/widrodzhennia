@@ -461,7 +461,7 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
                     setSelectedStepId(null);
                   }
                 }}
-                className={`p-3 rounded-[var(--radius-sm)] border-2 flex items-center justify-between gap-3 transition-colors min-w-0 ${
+                className={`p-3 rounded-[var(--radius-sm)] border-2 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 transition-colors min-w-0 ${
                   hasWarn
                     ? 'bg-[var(--warn-bg)] border-[var(--warn-border)] text-[var(--warn-text)]'
                     : isSelected
@@ -469,7 +469,7 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
                     : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)]'
                 } ${!isReadOnly ? 'cursor-pointer' : ''}`}
               >
-                <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                <div className="flex items-start gap-2.5 flex-prose-safe">
                   <span className="w-6 h-6 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border-hover)] text-[var(--primary-dark)] font-mono text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums">
                     {idx + 1}
                   </span>

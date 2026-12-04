@@ -132,7 +132,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       <div className="space-y-4 min-w-0 max-w-full">
         {/* Name Header */}
         <div className="p-4 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-[var(--radius-sm)] flex flex-wrap items-center justify-between gap-2 min-w-0">
-          <div className="min-w-0 flex-1">
+          <div className="flex-prose-safe">
             <span className="text-xs font-bold text-[var(--color-muted)] uppercase tracking-wide">
               Ім&apos;я дослідника:
             </span>

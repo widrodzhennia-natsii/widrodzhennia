@@ -8,7 +8,7 @@ import {
   BranchConsequenceMap,
   BranchHistoryEntry,
   formatMetricEffects,
-  METRIC_META,
+  resolveMetricLabel,
 } from './BranchConsequenceMap';
 
 interface BranchingDecisionBlockProps {
@@ -163,8 +163,7 @@ export const BranchingDecisionBlock: React.FC<BranchingDecisionBlockProps> = ({ 
           aria-label="Поточні показники симуляції"
         >
           {Object.entries(currentMetrics).map(([k, val]) => {
-            const meta = METRIC_META[k];
-            const label = metricLabels?.[k] || meta?.label || k;
+            const resolved = resolveMetricLabel(k, metricLabels);
             const delta = selectedChoice?.effects?.[k] || 0;
             return (
               <div
@@ -172,7 +171,7 @@ export const BranchingDecisionBlock: React.FC<BranchingDecisionBlockProps> = ({ 
                 className="px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] text-xs"
               >
                 <div className="text-[11px] font-bold text-[var(--text-muted)]">
-                  {meta?.icon || '📊'} {label}
+                  {resolved.icon} {resolved.label}
                 </div>
                 <div className="font-mono font-extrabold text-sm tabular-nums text-[var(--text)] flex items-center gap-1.5">
                   <span>{val}</span>

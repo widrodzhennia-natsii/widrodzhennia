@@ -2,14 +2,17 @@ import React, { useState, useEffect, useRef } from 'react';
 import { EngineProps } from '../adapter';
 import { useVisualThemeKey } from '../../hooks/useVisualThemeKey';
 import { createCanvasHatchPattern, drawDualCodedMarker, readThemeColors } from '../../utils/themeColors';
+import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 
 export interface GeometryCannonConfig {
   title?: string;
   targetDistance?: number;
+  targetDistanceMeters?: number;
   targetLabel?: string;
   launcherLabel?: string;
   correctAngle?: number;
   tolerance?: number;
+  toleranceMeters?: number;
   instruction?: string;
   successMessage?: string;
 }
@@ -20,9 +23,11 @@ export const GeometryCannonEngine: React.FC<EngineProps<GeometryCannonConfig>> =
   isReadOnly = false,
 }) => {
   const visualThemeKey = useVisualThemeKey();
-  const targetAngle = config.correctAngle ?? 45;
-  const tolerance = config.tolerance ?? 5;
-  const distanceMeters = config.targetDistance ?? 450;
+  const distanceMeters = config.targetDistanceMeters ?? config.targetDistance ?? 450;
+  const targetAngle =
+    config.correctAngle ??
+    Math.min(75, Math.max(15, Math.round(15 + ((distanceMeters - 200) / 400) * 35)));
+  const tolerance = config.tolerance ?? Math.max(3, Math.round((config.toleranceMeters ?? 35) / 8));
   const targetLabel = config.targetLabel || `Ціль (${distanceMeters}м)`;
   const launcherLabel = config.launcherLabel || 'Позиція';
 
@@ -247,31 +252,39 @@ export const GeometryCannonEngine: React.FC<EngineProps<GeometryCannonConfig>> =
 
       {!isReadOnly && (
         <div className="space-y-3 pt-1">
-          <div className="flex items-center justify-center gap-3 sm:gap-4">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
             <button
               type="button"
               disabled={isFiring}
               onClick={() => { setAngle((prev) => Math.max(0, prev - 5)); setHitResult(null); }}
-              className="btn btn-outline px-4 py-2 text-xs font-bold"
+              className="btn btn-outline px-3 py-1.5 text-xs font-bold"
             >
-              - 5°
+              − 5°
             </button>
 
-            <input
-              type="range"
-              min="0"
-              max="90"
-              disabled={isFiring}
-              value={angle}
-              onChange={(e) => { setAngle(Number(e.target.value)); setHitResult(null); }}
-              className="w-40 sm:w-48 accent-[var(--accent)] cursor-pointer"
-            />
+            <div className="flex-1 min-w-[200px]">
+              <PrecisionRangeControl
+                ariaLabel="Кут траєкторії"
+                value={angle}
+                min={0}
+                max={90}
+                step={1}
+                fineStep={1}
+                allowDecimals
+                unit="°"
+                disabled={isFiring}
+                onChange={(val) => {
+                  setAngle(val);
+                  setHitResult(null);
+                }}
+              />
+            </div>
 
             <button
               type="button"
               disabled={isFiring}
               onClick={() => { setAngle((prev) => Math.min(90, prev + 5)); setHitResult(null); }}
-              className="btn btn-outline px-4 py-2 text-xs font-bold"
+              className="btn btn-outline px-3 py-1.5 text-xs font-bold"
             >
               + 5°
             </button>

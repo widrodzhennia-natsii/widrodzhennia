@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
 import { SvgHatchDefs, useWidgetHatchIds } from '../../components/widgets/SvgHatchDefs';
+import { clampAndRoundPrecision, parsePrecisionDraft } from '../../components/ui/precisionRangeUtils';
 
 export interface HistoricalMilestone {
   id: string;
@@ -294,29 +295,55 @@ export const HistoricalAtlasBcAdEngine: React.FC<EngineProps<HistoricalAtlasConf
               🧮 Калькулятор проміжку часу (нульового року не існує!)
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-bold">
-              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
                 <span>Подія 1:</span>
-                <Button type="button" size="sm" variant="outline" onClick={() => setYearLeft((y) => Math.max(1, y - 50))}>-50</Button>
-                <span className="font-mono">{yearLeft}</span>
-                <Button type="button" size="sm" variant="outline" onClick={() => setYearLeft((y) => y + 50)}>+50</Button>
+                <Button type="button" size="sm" variant="outline" disabled={isReadOnly} onClick={() => setYearLeft((y) => Math.max(1, y - 50))}>−50</Button>
+                <input
+                  type="number"
+                  min={1}
+                  max={5000}
+                  disabled={isReadOnly}
+                  value={yearLeft}
+                  onChange={(e) => {
+                    const parsed = parsePrecisionDraft(e.target.value, false);
+                    if (parsed !== null) setYearLeft(clampAndRoundPrecision(parsed, 1, 5000, 0));
+                  }}
+                  aria-label="Рік події 1"
+                  className="w-16 px-1.5 py-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] font-mono font-extrabold text-center text-[var(--primary-dark)] tabular-nums"
+                />
+                <Button type="button" size="sm" variant="outline" disabled={isReadOnly} onClick={() => setYearLeft((y) => Math.min(5000, y + 50))}>+50</Button>
                 <Button
                   type="button"
                   size="sm"
                   variant={eraLeft === 'BC' ? 'primary' : 'outline'}
+                  disabled={isReadOnly}
                   onClick={() => setEraLeft((e) => (e === 'BC' ? 'AD' : 'BC'))}
                 >
                   {eraLeft === 'BC' ? 'до н. е.' : 'н. е.'}
                 </Button>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
                 <span>Подія 2:</span>
-                <Button type="button" size="sm" variant="outline" onClick={() => setYearRight((y) => Math.max(1, y - 50))}>-50</Button>
-                <span className="font-mono">{yearRight}</span>
-                <Button type="button" size="sm" variant="outline" onClick={() => setYearRight((y) => y + 50)}>+50</Button>
+                <Button type="button" size="sm" variant="outline" disabled={isReadOnly} onClick={() => setYearRight((y) => Math.max(1, y - 50))}>−50</Button>
+                <input
+                  type="number"
+                  min={1}
+                  max={5000}
+                  disabled={isReadOnly}
+                  value={yearRight}
+                  onChange={(e) => {
+                    const parsed = parsePrecisionDraft(e.target.value, false);
+                    if (parsed !== null) setYearRight(clampAndRoundPrecision(parsed, 1, 5000, 0));
+                  }}
+                  aria-label="Рік події 2"
+                  className="w-16 px-1.5 py-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] font-mono font-extrabold text-center text-[var(--primary-dark)] tabular-nums"
+                />
+                <Button type="button" size="sm" variant="outline" disabled={isReadOnly} onClick={() => setYearRight((y) => Math.min(5000, y + 50))}>+50</Button>
                 <Button
                   type="button"
                   size="sm"
                   variant={eraRight === 'AD' ? 'primary' : 'outline'}
+                  disabled={isReadOnly}
                   onClick={() => setEraRight((e) => (e === 'BC' ? 'AD' : 'BC'))}
                 >
                   {eraRight === 'BC' ? 'до н. е.' : 'н. е.'}

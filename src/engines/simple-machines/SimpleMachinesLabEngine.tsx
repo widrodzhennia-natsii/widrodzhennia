@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
+import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 import { SvgHatchDefs, useWidgetHatchIds } from '../../components/widgets/SvgHatchDefs';
 
 export type MachineTab = 'lever' | 'pulley' | 'inclined_plane';
@@ -45,23 +46,27 @@ export const SimpleMachinesLabEngine: React.FC<EngineProps<SimpleMachinesConfig>
 
   useEffect(() => {
     setActiveTab(mode === 'all' ? 'lever' : mode);
+    if (config.targetLoadN !== undefined) {
+      setPulleyLoadN(config.targetLoadN);
+      setRampLoadN(config.targetLoadN);
+    }
     setFeedback(null);
     setIsSuccess(false);
   }, [config, mode]);
 
-  const momentLeft = f1 * d1;
-  const momentRight = f2 * d2;
-  const isLeverBalanced = momentLeft === momentRight;
+  const momentLeft = Number((f1 * d1).toFixed(2));
+  const momentRight = Number((f2 * d2).toFixed(2));
+  const isLeverBalanced = Math.abs(momentLeft - momentRight) < 0.05;
   const tiltDeg = isLeverBalanced ? 0 : Math.max(-14, Math.min(14, (momentRight - momentLeft) / 14));
 
   const pulleyAdvantage = pulleyType === 'movable' ? 2 : 1;
-  const pulleyEffortN = pulleyLoadN / pulleyAdvantage;
+  const pulleyEffortN = Number((pulleyLoadN / pulleyAdvantage).toFixed(2));
   const pulleyRopeM = liftHeightM * pulleyAdvantage;
-  const pulleyWorkJ = pulleyEffortN * pulleyRopeM;
+  const pulleyWorkJ = Number((pulleyEffortN * pulleyRopeM).toFixed(2));
 
   const rampAdvantage = Number((rampLengthM / rampHeightM).toFixed(2));
   const rampEffortN = Number(((rampLoadN * rampHeightM) / rampLengthM).toFixed(1));
-  const rampWorkJ = rampLoadN * rampHeightM;
+  const rampWorkJ = Number((rampLoadN * rampHeightM).toFixed(2));
 
   useEffect(() => {
     onStateChange?.({
@@ -160,20 +165,60 @@ export const SimpleMachinesLabEngine: React.FC<EngineProps<SimpleMachinesConfig>
           </svg>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-bold">
-            <label className="space-y-1">
-              <span>Сила ліворуч F₁: <strong className="font-mono">{f1} Н</strong> · Плече d₁: <strong className="font-mono">{d1} м</strong></span>
-              <div className="flex gap-2">
-                <input type="range" min={10} max={100} step={10} value={f1} disabled={isReadOnly} onChange={(e) => setF1(Number(e.target.value))} className="w-full" />
-                <input type="range" min={1} max={4} step={1} value={d1} disabled={isReadOnly} onChange={(e) => setD1(Number(e.target.value))} className="w-24" />
-              </div>
-            </label>
-            <label className="space-y-1">
-              <span>Сила праворуч F₂: <strong className="font-mono">{f2} Н</strong> · Плече d₂: <strong className="font-mono">{d2} м</strong></span>
-              <div className="flex gap-2">
-                <input type="range" min={10} max={100} step={10} value={f2} disabled={isReadOnly} onChange={(e) => setF2(Number(e.target.value))} className="w-full" />
-                <input type="range" min={1} max={4} step={1} value={d2} disabled={isReadOnly} onChange={(e) => setD2(Number(e.target.value))} className="w-24" />
-              </div>
-            </label>
+            <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] space-y-2">
+              <PrecisionRangeControl
+                label="Сила ліворуч F₁"
+                value={f1}
+                min={5}
+                max={200}
+                step={5}
+                fineStep={1}
+                unit="Н"
+                disabled={isReadOnly}
+                onChange={setF1}
+                compact
+              />
+              <PrecisionRangeControl
+                label="Плече d₁"
+                value={d1}
+                min={0.5}
+                max={4}
+                step={0.5}
+                fineStep={0.1}
+                allowDecimals
+                unit="м"
+                disabled={isReadOnly}
+                onChange={setD1}
+                compact
+              />
+            </div>
+            <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] space-y-2">
+              <PrecisionRangeControl
+                label="Сила праворуч F₂"
+                value={f2}
+                min={5}
+                max={200}
+                step={5}
+                fineStep={1}
+                unit="Н"
+                disabled={isReadOnly}
+                onChange={setF2}
+                compact
+              />
+              <PrecisionRangeControl
+                label="Плече d₂"
+                value={d2}
+                min={0.5}
+                max={4}
+                step={0.5}
+                fineStep={0.1}
+                allowDecimals
+                unit="м"
+                disabled={isReadOnly}
+                onChange={setD2}
+                compact
+              />
+            </div>
           </div>
           <div className="text-xs font-mono text-center text-[var(--text-muted)]">
             M₁ = {f1} × {d1} = <strong>{momentLeft} Н·м</strong> · M₂ = {f2} × {d2} = <strong>{momentRight} Н·м</strong>
@@ -215,10 +260,17 @@ export const SimpleMachinesLabEngine: React.FC<EngineProps<SimpleMachinesConfig>
               </>
             )}
           </svg>
-          <label className="block text-xs font-bold space-y-1">
-            <span>Вага вантажу P: <strong className="font-mono">{pulleyLoadN} Н</strong></span>
-            <input type="range" min={40} max={240} step={20} value={pulleyLoadN} disabled={isReadOnly} onChange={(e) => setPulleyLoadN(Number(e.target.value))} className="w-full" />
-          </label>
+          <PrecisionRangeControl
+            label="Вага вантажу P"
+            value={pulleyLoadN}
+            min={10}
+            max={300}
+            step={10}
+            fineStep={1}
+            unit="Н"
+            disabled={isReadOnly}
+            onChange={setPulleyLoadN}
+          />
           <div className="text-xs font-mono text-[var(--text-muted)] text-center">
             Виграш: <strong>{pulleyAdvantage}×</strong> · Потрібна сила F = <strong>{pulleyEffortN} Н</strong> · Довжина мотузки s = <strong>{pulleyRopeM} м</strong> · Робота A = <strong>{pulleyWorkJ} Дж</strong>
           </div>
@@ -229,24 +281,53 @@ export const SimpleMachinesLabEngine: React.FC<EngineProps<SimpleMachinesConfig>
         <div className="p-4 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-3">
           <svg viewBox="0 0 360 155" className="w-full max-w-[460px] mx-auto h-auto bg-[var(--bg)] rounded border border-[var(--border)]" role="img" aria-label="Похила площина">
             <SvgHatchDefs ids={hatchIds} />
-            <polygon points={`40,130 300,130 300,${130 - rampHeightM * 22}`} fill={`url(#${hatchIds.cross})`} stroke="var(--text)" strokeWidth="2.5" />
-            <text x="310" y={130 - rampHeightM * 11} fontSize="10" fontWeight="900" fill="var(--text)">h={rampHeightM}м</text>
+            <polygon points={`40,130 300,130 300,${130 - Math.min(105, rampHeightM * 22)}`} fill={`url(#${hatchIds.cross})`} stroke="var(--text)" strokeWidth="2.5" />
+            <text x="310" y={130 - Math.min(105, rampHeightM * 22) * 0.5} fontSize="10" fontWeight="900" fill="var(--text)">h={rampHeightM}м</text>
             <text x="160" y="72" fontSize="10.5" fontWeight="900" fill="var(--primary-dark)">L={rampLengthM} м · F={rampEffortN} Н</text>
             <text x="165" y="146" textAnchor="middle" fontSize="10" fontWeight="800" fill="var(--text-muted)">Вантаж P = {rampLoadN} Н</text>
           </svg>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-bold">
-            <label className="space-y-1">
-              <span>Вага P: <strong className="font-mono">{rampLoadN} Н</strong></span>
-              <input type="range" min={60} max={240} step={20} value={rampLoadN} disabled={isReadOnly} onChange={(e) => setRampLoadN(Number(e.target.value))} className="w-full" />
-            </label>
-            <label className="space-y-1">
-              <span>Висота h: <strong className="font-mono">{rampHeightM} м</strong></span>
-              <input type="range" min={1} max={4} step={0.5} value={rampHeightM} disabled={isReadOnly} onChange={(e) => setRampHeightM(Number(e.target.value))} className="w-full" />
-            </label>
-            <label className="space-y-1">
-              <span>Довжина L: <strong className="font-mono">{rampLengthM} м</strong></span>
-              <input type="range" min={2} max={8} step={1} value={rampLengthM} disabled={isReadOnly} onChange={(e) => setRampLengthM(Number(e.target.value))} className="w-full" />
-            </label>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            <PrecisionRangeControl
+              label="Вага P"
+              value={rampLoadN}
+              min={10}
+              max={300}
+              step={10}
+              fineStep={1}
+              unit="Н"
+              disabled={isReadOnly}
+              onChange={setRampLoadN}
+              compact
+            />
+            <PrecisionRangeControl
+              label="Висота h"
+              value={rampHeightM}
+              min={0.5}
+              max={4.5}
+              step={0.5}
+              fineStep={0.1}
+              allowDecimals
+              unit="м"
+              disabled={isReadOnly}
+              onChange={(nextH) => {
+                setRampHeightM(nextH);
+                if (rampLengthM < nextH) setRampLengthM(nextH);
+              }}
+              compact
+            />
+            <PrecisionRangeControl
+              label="Довжина L"
+              value={rampLengthM}
+              min={1}
+              max={10}
+              step={0.5}
+              fineStep={0.1}
+              allowDecimals
+              unit="м"
+              disabled={isReadOnly}
+              onChange={(nextL) => setRampLengthM(Math.max(rampHeightM, nextL))}
+              compact
+            />
           </div>
           <div className="text-xs font-mono text-[var(--text-muted)] text-center">
             F = P · h / L = <strong>{rampEffortN} Н</strong> · Виграш у силі: <strong>{rampAdvantage}×</strong> · Робота A = <strong>{rampWorkJ} Дж</strong>

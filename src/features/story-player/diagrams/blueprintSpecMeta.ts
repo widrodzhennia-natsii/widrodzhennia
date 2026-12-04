@@ -1,7 +1,69 @@
+export const INTERNAL_BLUEPRINT_META_KEYS = new Set([
+  'type',
+  'kind',
+  'shape',
+  'mode',
+  'id',
+  'preset',
+  'template',
+  'variant',
+  'category',
+  'schema',
+  'version',
+  'rendermode',
+  'layout',
+]);
+
+export function isInternalBlueprintMetaKey(rawKey: string): boolean {
+  const normalized = String(rawKey || '').trim().toLowerCase();
+  return !normalized || INTERNAL_BLUEPRINT_META_KEYS.has(normalized);
+}
+
+const TOKEN_TRANSLATIONS: Record<string, string> = {
+  width: 'Ширина',
+  height: 'Висота',
+  depth: 'Глибина',
+  length: 'Довжина',
+  thickness: 'Товщина',
+  radius: 'Радіус',
+  diameter: 'Діаметр',
+  span: 'Проліт',
+  angle: 'Кут',
+  gap: 'Зазор',
+  clearance: 'Просвіт',
+  allowance: 'Припуск',
+  total: 'Загальний',
+  left: 'Ліва',
+  right: 'Права',
+  center: 'Центр',
+  top: 'Верх',
+  bottom: 'Низ',
+  min: 'Мін.',
+  max: 'Макс.',
+  area: 'Площа',
+  perimeter: 'Периметр',
+  volume: 'Об’єм',
+  mass: 'Маса',
+  weight: 'Вага',
+  pillars: 'Опори',
+  beams: 'Балки',
+  planks: 'Дошки',
+  nails: 'Кріплення',
+  bolts: 'Болти',
+  sheets: 'Листи',
+  wood: 'Деревина',
+  oak: 'Дуб',
+  pine: 'Сосна',
+  plywood: 'Фанера',
+  steel: 'Сталь',
+  required: 'потрібно',
+};
+
 export const KEY_TRANSLATIONS: Record<string, { label: string; unit?: string }> = {
   totalWidthCm: { label: 'Загальна ширина', unit: 'см' },
   totalWidth: { label: 'Загальна ширина', unit: 'см' },
   widthCm: { label: 'Ширина', unit: 'см' },
+  widthMm: { label: 'Ширина', unit: 'мм' },
   width: { label: 'Ширина' },
   doorLeftWidthCm: { label: 'Ліва стулка', unit: 'см' },
   doorRightWidthCm: { label: 'Права стулка', unit: 'см' },
@@ -10,13 +72,17 @@ export const KEY_TRANSLATIONS: Record<string, { label: string; unit?: string }> 
   rightWidthCm: { label: 'Права частина', unit: 'см' },
   beamThicknessCm: { label: 'Товщина бічної балки', unit: 'см' },
   thicknessCm: { label: 'Товщина елемента', unit: 'см' },
+  thicknessMm: { label: 'Товщина елемента', unit: 'мм' },
   archHeightCm: { label: 'Висота арки', unit: 'см' },
   heightCm: { label: 'Висота', unit: 'см' },
+  heightMm: { label: 'Висота', unit: 'мм' },
   height: { label: 'Висота' },
   heightMeters: { label: 'Висота', unit: 'м' },
   lengthCm: { label: 'Довжина', unit: 'см' },
+  lengthMm: { label: 'Довжина', unit: 'мм' },
   length: { label: 'Довжина' },
   depthCm: { label: 'Глибина', unit: 'см' },
+  depthMm: { label: 'Глибина', unit: 'мм' },
   depth: { label: 'Глибина' },
   spanMeters: { label: 'Проліт', unit: 'м' },
   totalSpanMeters: { label: 'Загальний проліт', unit: 'м' },
@@ -31,6 +97,9 @@ export const KEY_TRANSLATIONS: Record<string, { label: string; unit?: string }> 
   loadCapacityTons: { label: 'Несуча здатність', unit: 'т' },
   angleDeg: { label: 'Кут нахилу', unit: '°' },
   radiusCm: { label: 'Радіус дуги', unit: 'см' },
+  radiusMm: { label: 'Радіус дуги', unit: 'мм' },
+  diameterCm: { label: 'Діаметр', unit: 'см' },
+  diameterMm: { label: 'Діаметр', unit: 'мм' },
 };
 
 export function formatBlueprintSpec(
@@ -58,15 +127,34 @@ export function formatBlueprintSpec(
   } else if (/Tons?$/i.test(cleanKey)) {
     unit = 'т';
     cleanKey = cleanKey.replace(/Tons?$/i, '');
+  } else if (/Deg$/i.test(cleanKey)) {
+    unit = '°';
+    cleanKey = cleanKey.replace(/Deg$/i, '');
   }
 
-  const spaced = cleanKey
+  const tokens = cleanKey
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/[_-]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  const translatedTokens = tokens.map((tok) => {
+    const lower = tok.toLowerCase();
+    if (TOKEN_TRANSLATIONS[lower]) return TOKEN_TRANSLATIONS[lower];
+    return /[а-яА-ЯіІїЇєЄґҐ]/.test(tok) ? tok : '';
+  }).filter(Boolean);
+
+  const joinedLabel = translatedTokens
+    .map((word, idx) => (idx === 0 ? word : word.toLowerCase()))
+    .join(' ')
     .trim();
-  const capitalized = spaced.charAt(0).toUpperCase() + spaced.slice(1);
+  const capitalized = joinedLabel
+    ? joinedLabel.charAt(0).toUpperCase() + joinedLabel.slice(1)
+    : 'Параметр';
+
   return {
-    label: capitalized || 'Параметр',
+    label: capitalized,
     value: typeof rawVal === 'number' && unit ? `${rawVal} ${unit}` : String(rawVal),
     unit,
   };

@@ -3,6 +3,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
+import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 import {
   INSTRUMENT_REGISTRY,
   MusicScaleId,
@@ -384,21 +385,18 @@ export const MusicStudioWorkspace: React.FC<MusicStudioWorkspaceProps> = ({ onCl
           </select>
         </label>
 
-        <div className="space-y-1 font-bold">
-          <div className="flex justify-between text-[11px] text-[var(--text-muted)]">
-            <span>Темп (BPM)</span>
-            <span className="font-mono tabular-nums text-[var(--primary-dark)]">{tempoBpm} BPM</span>
-          </div>
-          <input
-            type="range"
-            min={50}
-            max={180}
-            step={2}
-            value={tempoBpm}
-            onChange={(e) => setTempoBpm(Number(e.target.value))}
-            className="settings-range"
-          />
-        </div>
+        <PrecisionRangeControl
+          label="Темп (BPM)"
+          value={tempoBpm}
+          min={50}
+          max={180}
+          step={2}
+          fineStep={1}
+          allowDecimals={false}
+          unit="BPM"
+          onChange={setTempoBpm}
+          compact
+        />
       </div>
 
       {/* Playback, Recording, Meter, Step Count */}

@@ -125,8 +125,8 @@ export const BookPageReaderToolsBar: React.FC<BookPageReaderToolsBarProps> = ({
       )}
 
       {stepMarginNote && !isEditingMargin && (
-        <div className="p-2.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] text-[11px] flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
+        <div className="p-2.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] text-[11px] flex flex-wrap items-start justify-between gap-2">
+          <div className="flex-prose-safe">
             <span className="font-extrabold text-[var(--primary-dark)]">📝 На полях: </span>
             <span className="text-[var(--text)] break-words">{stepMarginNote.noteText}</span>
           </div>

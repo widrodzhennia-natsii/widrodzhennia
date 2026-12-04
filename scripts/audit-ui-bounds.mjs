@@ -97,6 +97,12 @@ if (!/overflow-x:\s*clip/.test(resetCss)) {
 if (!/\.main-container\s*\{[^}]*?min-width:\s*0;/.test(layoutCss)) {
   errors.push('src/styles/layout.css: `.main-container` must declare `min-width: 0`.');
 }
+if (
+  !/\.flex-prose-safe\s*\{[^}]*?min\(240px,\s*100%\)/.test(componentsCss) ||
+  !/\.combined-block-grid\s*\{[^}]*?auto-fit/.test(componentsCss)
+) {
+  errors.push('src/styles/components/primitives.css: Missing `.flex-prose-safe` or `.combined-block-grid` anti-narrow-strip rules.');
+}
 
 function extractBalancedDivBlock(lines, startIdx) {
   let depth = 0;
@@ -140,6 +146,21 @@ for (const file of walk(SRC_DIR)) {
     if ((/className=.*(radial-theme-popover|settings-popover)/.test(t)) && !file.endsWith('RadialThemeMenu.tsx') && !file.endsWith('HeaderSettingsMenu.tsx')) {
       errors.push(`${rel}:${ln}: Use \`<ViewportPopover>\` for popovers instead of raw absolute popover classes.`);
     }
+
+    // Guard against narrow-strip prose squeezing in flex-wrap combined blocks (prose + buttons/actions)
+    if (/<div[^>]*\bflex-wrap\b/.test(t) && !/modal-overlay|density-seg-group/.test(t)) {
+      const block = extractBalancedDivBlock(lines, idx);
+      const hasSqueezedProse =
+        /<(div|span|p|RichBlockText)\b[^>]*\b(?:flex-1\s+min-w-0|min-w-0\s+flex-1)\b/.test(block) &&
+        !/\bflex-prose-safe\b|\bflex-\[1_1_/.test(block) &&
+        !/<input\b[^>]*\bflex-1\s+min-w-0\b/.test(block);
+      const hasSiblingControls = /<(Button|button|ReadAloudBar)\b/.test(block);
+      if (hasSqueezedProse && hasSiblingControls) {
+        errors.push(
+          `${rel}:${ln}: Combined \`flex-wrap\` block pairs prose (\`flex-1 min-w-0\`) with controls; use \`.flex-prose-safe\` so text wraps instead of squeezing into a narrow vertical strip.`
+        );
+      }
+    }
   });
 }
 
@@ -148,4 +169,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log('UI bounds audit passed: zero button-group shrink-0, modal, or popover viewport overflow risks detected.');
+console.log('UI bounds audit passed: zero button-group shrink-0, narrow-strip prose, modal, or popover viewport overflow risks detected.');

@@ -1,13 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
+import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 import type { TimelineCompassEvent } from './timelineCompass.types';
 
 export interface TimelineCompassMapConfig {
   mode?: 'compass' | 'timeline' | 'both';
   targetAzimuthDeg?: number;
   azimuthToleranceDeg?: number;
-  events?: TimelineCompassEvent[];
+  events?: Array<TimelineCompassEvent | string>;
   instruction?: string;
 }
 
@@ -16,6 +17,26 @@ const DEFAULT_EVENTS: TimelineCompassEvent[] = [
   { year: 1648, label: 'Початок Національно-визвольної війни' },
   { year: 1991, label: 'Акт проголошення незалежності України' },
 ];
+
+function normalizeTimelineEvents(
+  rawEvents?: Array<TimelineCompassEvent | string>
+): TimelineCompassEvent[] {
+  if (!Array.isArray(rawEvents) || rawEvents.length === 0) return DEFAULT_EVENTS;
+  const normalized: TimelineCompassEvent[] = [];
+  for (const item of rawEvents) {
+    if (typeof item === 'string') {
+      const match = item.match(/^\s*(-?\d+)\s*[:\-—–]\s*(.+)$/);
+      if (match) {
+        normalized.push({ year: Number(match[1]), label: match[2].trim() });
+      } else {
+        normalized.push({ year: normalized.length + 1, label: item.trim() });
+      }
+    } else if (item && typeof item === 'object' && Number.isFinite(Number(item.year))) {
+      normalized.push({ year: Number(item.year), label: String(item.label || '') });
+    }
+  }
+  return normalized.length > 0 ? normalized : DEFAULT_EVENTS;
+}
 
 const CARDINALS: Array<{ label: string; deg: number }> = [
   { label: 'Пн (0°)', deg: 0 },
@@ -40,7 +61,7 @@ export const TimelineCompassMapEngine: React.FC<EngineProps<TimelineCompassMapCo
   const targetDeg = config.targetAzimuthDeg ?? 90;
   const toleranceDeg = config.azimuthToleranceDeg ?? 10;
 
-  const sourceEvents = config.events && config.events.length > 0 ? config.events : DEFAULT_EVENTS;
+  const sourceEvents = useMemo(() => normalizeTimelineEvents(config.events), [config.events]);
 
   const [azimuthDeg, setAzimuthDeg] = useState(0);
   const [orderedEvents, setOrderedEvents] = useState<TimelineCompassEvent[]>(() =>
@@ -54,7 +75,7 @@ export const TimelineCompassMapEngine: React.FC<EngineProps<TimelineCompassMapCo
     setOrderedEvents([...sourceEvents].sort((a, b) => b.year - a.year));
     setFeedback(null);
     setIsSuccess(false);
-  }, [config]);
+  }, [config, sourceEvents]);
 
   useEffect(() => {
     onStateChange?.({ azimuthDeg, orderedYears: orderedEvents.map((e) => e.year) });
@@ -149,19 +170,20 @@ export const TimelineCompassMapEngine: React.FC<EngineProps<TimelineCompassMapCo
               </svg>
             </div>
 
-            <input
-              type="range"
-              min={0}
-              max={355}
-              step={5}
-              disabled={isReadOnly}
+            <PrecisionRangeControl
+              ariaLabel="Кут азимуту"
               value={azimuthDeg}
-              onChange={(e) => {
-                setAzimuthDeg(Number(e.target.value));
+              min={0}
+              max={359}
+              step={5}
+              fineStep={1}
+              allowDecimals={false}
+              unit="°"
+              disabled={isReadOnly}
+              onChange={(val) => {
+                setAzimuthDeg(val);
                 setFeedback(null);
               }}
-              className="settings-range"
-              aria-label="Кут азимуту"
             />
 
             <div className="grid grid-cols-4 gap-1">

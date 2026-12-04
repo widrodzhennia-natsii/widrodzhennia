@@ -24,7 +24,7 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
   return (
     <div className="space-y-3">
       <div className="p-3 bg-[var(--hl-bg)] border border-[var(--hl-border)] rounded-[var(--radius-sm)] text-xs font-bold text-[var(--hl-text)] flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-start gap-1.5 flex-1 min-w-0">
+        <div className="flex items-start gap-1.5 flex-prose-safe">
           <span aria-hidden="true">💡</span>
           <RichBlockText text={s.instruction} vars={ctx.resolvedVars} />
         </div>

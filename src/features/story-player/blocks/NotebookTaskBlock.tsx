@@ -121,9 +121,9 @@ export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx 
         )}
 
         {s.scaffoldTemplate && (
-          <div className="p-2.5 bg-[var(--surface)] rounded border border-[var(--border)] font-mono text-xs text-[var(--primary-dark)] flex items-start gap-1.5">
+          <div className="p-2.5 bg-[var(--surface)] rounded border border-[var(--border)] font-mono text-xs text-[var(--primary-dark)] flex flex-wrap items-start gap-1.5">
             <span className="shrink-0">Шаблон запису:</span>
-            <RichBlockText text={s.scaffoldTemplate} vars={ctx.resolvedVars} className="flex-1 min-w-0" />
+            <RichBlockText text={s.scaffoldTemplate} vars={ctx.resolvedVars} className="flex-prose-safe" />
           </div>
         )}
         <p className="text-[11px] font-medium text-[var(--text-muted)] italic pt-1 border-t border-[var(--border)]">

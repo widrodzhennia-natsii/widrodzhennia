@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
+import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 import { SafeCanvasStage } from '../../components/canvas/SafeCanvasStage';
 import { useVisualThemeKey } from '../../hooks/useVisualThemeKey';
 import { createCanvasHatchPattern, drawDualCodedMarker, readThemeColors } from '../../utils/themeColors';
@@ -855,70 +856,108 @@ export const BlueprintProjectionStudioEngine: React.FC<EngineProps<BlueprintProj
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] flex flex-wrap items-center justify-between gap-1.5 text-xs font-bold">
-              <span>Довжина L: <strong className="font-mono tabular-nums text-[var(--primary-dark)]">{lengthMm} мм</strong></span>
-              {!isReadOnly && (
-                <div className="flex flex-wrap gap-1 min-w-0 max-w-full">
-                  <Button type="button" size="sm" variant="outline" onClick={() => setLengthMm((v) => clamp(v - 10, 30, 120))}>−10</Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => setLengthMm((v) => clamp(v + 10, 30, 120))}>+10</Button>
-                </div>
-              )}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)]">
+              <PrecisionRangeControl
+                label="Довжина L"
+                value={lengthMm}
+                min={30}
+                max={120}
+                step={5}
+                fineStep={1}
+                allowDecimals={false}
+                unit="мм"
+                disabled={isReadOnly}
+                onChange={setLengthMm}
+                compact
+              />
             </div>
 
-            <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] flex flex-wrap items-center justify-between gap-1.5 text-xs font-bold">
-              <span>Ширина W: <strong className="font-mono tabular-nums text-[var(--primary-dark)]">{depthMm} мм</strong></span>
-              {!isReadOnly && (
-                <div className="flex flex-wrap gap-1 min-w-0 max-w-full">
-                  <Button type="button" size="sm" variant="outline" onClick={() => setDepthMm((v) => clamp(v - 5, 20, 80))}>−5</Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => setDepthMm((v) => clamp(v + 5, 20, 80))}>+5</Button>
-                </div>
-              )}
+            <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)]">
+              <PrecisionRangeControl
+                label="Ширина W"
+                value={depthMm}
+                min={20}
+                max={80}
+                step={5}
+                fineStep={1}
+                allowDecimals={false}
+                unit="мм"
+                disabled={isReadOnly}
+                onChange={setDepthMm}
+                compact
+              />
             </div>
 
-            <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] flex flex-wrap items-center justify-between gap-1.5 text-xs font-bold">
-              <span>Висота H: <strong className="font-mono tabular-nums text-[var(--primary-dark)]">{heightMm} мм</strong></span>
-              {!isReadOnly && (
-                <div className="flex flex-wrap gap-1 min-w-0 max-w-full">
-                  <Button type="button" size="sm" variant="outline" onClick={() => setHeightMm((v) => clamp(v - 5, 20, 90))}>−5</Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => setHeightMm((v) => clamp(v + 5, 20, 90))}>+5</Button>
-                </div>
-              )}
+            <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)]">
+              <PrecisionRangeControl
+                label="Висота H"
+                value={heightMm}
+                min={20}
+                max={90}
+                step={5}
+                fineStep={1}
+                allowDecimals={false}
+                unit="мм"
+                disabled={isReadOnly}
+                onChange={setHeightMm}
+                compact
+              />
             </div>
           </div>
 
           {profile !== 'block' && !isReadOnly && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] flex flex-wrap items-center justify-between gap-1.5 text-xs font-bold">
-                <span>Ширина вирізу: <strong className="font-mono tabular-nums text-[var(--primary-dark)]">{effectiveStepW} мм</strong></span>
-                <div className="flex flex-wrap gap-1 min-w-0 max-w-full">
-                  <Button type="button" size="sm" variant="outline" onClick={() => setStepWMm((v) => clamp(v - 5, 10, 60))}>−5</Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => setStepWMm((v) => clamp(v + 5, 10, 60))}>+5</Button>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)]">
+                <PrecisionRangeControl
+                  label="Ширина вирізу"
+                  value={effectiveStepW}
+                  min={10}
+                  max={60}
+                  step={5}
+                  fineStep={1}
+                  allowDecimals={false}
+                  unit="мм"
+                  disabled={isReadOnly}
+                  onChange={setStepWMm}
+                  compact
+                />
               </div>
-              <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] flex flex-wrap items-center justify-between gap-1.5 text-xs font-bold">
-                <span>Глибина вирізу: <strong className="font-mono tabular-nums text-[var(--primary-dark)]">{effectiveStepH} мм</strong></span>
-                <div className="flex flex-wrap gap-1 min-w-0 max-w-full">
-                  <Button type="button" size="sm" variant="outline" onClick={() => setStepHMm((v) => clamp(v - 5, 10, 50))}>−5</Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => setStepHMm((v) => clamp(v + 5, 10, 50))}>+5</Button>
-                </div>
+              <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)]">
+                <PrecisionRangeControl
+                  label="Глибина вирізу"
+                  value={effectiveStepH}
+                  min={10}
+                  max={50}
+                  step={5}
+                  fineStep={1}
+                  allowDecimals={false}
+                  unit="мм"
+                  disabled={isReadOnly}
+                  onChange={setStepHMm}
+                  compact
+                />
               </div>
             </div>
           )}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-            <span>
-              Припуск на обробку: <strong className="font-mono tabular-nums text-[var(--primary-dark)]">{allowanceMm} мм</strong>
-              <span className="ml-1 text-[var(--text-muted)]">({blankW}×{blankH})</span>
-            </span>
-            {!isReadOnly && (
-              <div className="flex flex-wrap gap-1 min-w-0 max-w-full">
-                <Button type="button" size="sm" variant="outline" onClick={() => setAllowanceMm((v) => clamp(v - 1, 0, 10))}>−1</Button>
-                <Button type="button" size="sm" variant="outline" onClick={() => setAllowanceMm((v) => clamp(v + 1, 0, 10))}>+1</Button>
-              </div>
-            )}
+          <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)]">
+            <PrecisionRangeControl
+              label="Припуск на обробку"
+              readoutSuffix={`Заготовка: ${blankW}×${blankH} мм`}
+              value={allowanceMm}
+              min={0}
+              max={10}
+              step={1}
+              fineStep={1}
+              allowDecimals={false}
+              unit="мм"
+              disabled={isReadOnly}
+              onChange={setAllowanceMm}
+              compact
+            />
           </div>
 
           <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] flex flex-wrap items-center justify-between gap-2 text-xs font-bold">

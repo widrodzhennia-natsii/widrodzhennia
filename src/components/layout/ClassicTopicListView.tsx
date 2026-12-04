@@ -49,7 +49,7 @@ export const ClassicTopicListView: React.FC<ClassicTopicListViewProps> = ({
             return (
               <div
                 key={chapter.id}
-                className="p-4 border-2 rounded-[var(--radius-md)] transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+                className="p-4 border-2 rounded-[var(--radius-md)] transition-all flex flex-wrap items-start sm:items-center justify-between gap-3"
                 style={{
                   borderColor: isCompleted
                     ? 'var(--color-success-border)'
@@ -61,7 +61,7 @@ export const ClassicTopicListView: React.FC<ClassicTopicListViewProps> = ({
                     : 'var(--color-surface)',
                 }}
               >
-                <div className="space-y-1.5 flex-1 min-w-0">
+                <div className="space-y-1.5 flex-prose-safe">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-mono font-bold text-[var(--color-primary-dark)]">
                       Тема {idx + 1}.

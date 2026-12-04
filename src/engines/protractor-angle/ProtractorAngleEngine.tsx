@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { EngineProps } from '../adapter';
 import { useVisualThemeKey } from '../../hooks/useVisualThemeKey';
 import { createCanvasHatchPattern, drawDualCodedMarker, readThemeColors } from '../../utils/themeColors';
+import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 
 export interface ProtractorAngleConfig {
   targetAngle?: number;
@@ -22,6 +23,11 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
 
   const [angle, setAngle] = useState<number>(30);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    setAngle(30);
+    setFeedback(null);
+  }, [config]);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -192,28 +198,37 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
 
       {!isReadOnly && (
         <div className="space-y-3 pt-1">
-          <div className="flex items-center justify-center gap-4">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
             <button
               type="button"
               onClick={() => { setAngle((prev) => Math.max(0, prev - 5)); setFeedback(null); }}
-              className="btn btn-outline px-4 py-2 text-xs font-bold"
+              className="btn btn-outline px-3 py-1.5 text-xs font-bold"
             >
-              - 5°
+              − 5°
             </button>
 
-            <input
-              type="range"
-              min="0"
-              max="180"
-              value={angle}
-              onChange={(e) => { setAngle(Number(e.target.value)); setFeedback(null); }}
-              className="w-48 accent-[var(--accent)] cursor-pointer"
-            />
+            <div className="flex-1 min-w-[200px]">
+              <PrecisionRangeControl
+                ariaLabel="Кут ∠AOB"
+                value={angle}
+                min={0}
+                max={180}
+                step={1}
+                fineStep={1}
+                allowDecimals
+                unit="°"
+                disabled={isReadOnly}
+                onChange={(val) => {
+                  setAngle(val);
+                  setFeedback(null);
+                }}
+              />
+            </div>
 
             <button
               type="button"
               onClick={() => { setAngle((prev) => Math.min(180, prev + 5)); setFeedback(null); }}
-              className="btn btn-outline px-4 py-2 text-xs font-bold"
+              className="btn btn-outline px-3 py-1.5 text-xs font-bold"
             >
               + 5°
             </button>

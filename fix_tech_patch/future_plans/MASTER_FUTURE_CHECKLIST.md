@@ -28,6 +28,7 @@
 - [x] **Режими щільності (`slides`/`cascade`/`document`)** — автовизначення за шириною + ручний перемикач + розширений режим документа
 - [x] **«Золота тріада» і мікро-якір** — фіксація умови + віджета + поля вводу (~75px якір на мобільних)
 - [x] **Стабільність макета, мобільний `<canvas>` (Fullscreen) і гармонія шапки (`Zero CLS`)** — усунення «підстрибування» кнопок при появі діалогів (`reserveOverlaySpace` + резерв зони кнопок), зменшені мобільні падінги `.main-container`/`.card`, кнопка `⛶ Розгорнути` у `SafeCanvasStage` без перемонтування `<canvas>` та симетрична мобільна шапка в `Header` із виділеною смужкою ресурсів — [`MOBILE_CANVAS_AND_LAYOUT_STABILITY_FUTURE_PLAN.md`](./MOBILE_CANVAS_AND_LAYOUT_STABILITY_FUTURE_PLAN.md)
+- [~] **Аудит технічних полів `[x]` + Теоретичний план мобільного портретного простору та повного багатошарового PDF-експорту `[ ]`** — прибирання службових ключів (`type: rectangle_grid`, `*Mm`, `morpheme_builder`, `TextMarkingBlock`, метрики розвилки), бюджет першого екрана ≥70% на мобільних, `SafeCanvasStage` + зовнішній `StageHudTray` для 28 рушіїв, та експорт сторінки конспекту / цілого уроку у PDF/HTML/MD із розгортанням багатошарових інтерактивів (`before_after`, `hotspot_diagram`, вкладки рушіїв) у окремі вікна — [`MOBILE_PORTRAIT_EXPORT_AND_FIELD_AUDIT_PLAN.md`](./MOBILE_PORTRAIT_EXPORT_AND_FIELD_AUDIT_PLAN.md)
 
 
 ---

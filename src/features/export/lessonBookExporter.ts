@@ -1,0 +1,756 @@
+import { StoryBlock } from '../../core/contracts/campaign.contract';
+import { StoredBookReaderMark, StoredStudentNote } from '../../core/storage/db';
+import { applyVarsToValue, generateVarScope } from '../../core/vars/var-engine';
+import { resolveDomainGenerator } from '../../core/vars/domainGenerators';
+import {
+  extractAnchorFactSummary,
+  extractFallbackBodyText,
+  extractStepLabel,
+  extractTheoryRuleSummary,
+} from '../story-player/blocks/blockCapabilities';
+import {
+  formatBlueprintSpec,
+  isInternalBlueprintMetaKey,
+} from '../story-player/diagrams/blueprintSpecMeta';
+import { resolveMetricLabel } from '../story-player/blocks/BranchConsequenceMap';
+import {
+  escapeHtml,
+  renderExportRichHtml,
+  renderExportRichMarkdown,
+} from './exportRichTextUnroller';
+
+export interface ExportLessonEntry {
+  lessonId: string;
+  title: string;
+  description?: string;
+  storyText?: string;
+  steps: StoryBlock[];
+  readerMarks?: StoredBookReaderMark[];
+  studentNotes?: StoredStudentNote[];
+}
+
+export interface ExportBookInput {
+  bookTitle: string;
+  gradeLabel?: string;
+  authorLabel?: string;
+  description?: string;
+  lessons: ExportLessonEntry[];
+}
+
+export interface LessonBookExportOptions {
+  includeStudentNotes: boolean;
+  includeAnswerKeys: boolean;
+}
+
+const NOTE_TYPE_NAMES: Record<string, string> = {
+  thought: 'Думка',
+  rule: 'Правило своїми словами',
+  question: 'Запитання',
+  conclusion: 'Висновок',
+  oral: 'Усна практика',
+};
+
+function resolveExportStep(rawStep: StoryBlock, lessonId: string, stepIdx: number): StoryBlock {
+  const blockId = rawStep.id || `step_${stepIdx}`;
+  const hasVars = Boolean(
+    (rawStep.vars && Object.keys(rawStep.vars).length > 0) ||
+      rawStep.difficultyProfiles ||
+      rawStep.domainGenerator ||
+      rawStep.generatorSpecs
+  );
+  if (!hasVars) return rawStep;
+
+  const domainScope = resolveDomainGenerator(
+    rawStep.domainGenerator,
+    `export::${blockId}::${lessonId}`
+  );
+  const scope = generateVarScope(
+    { ...(rawStep.generatorSpecs?.vars || {}), ...(rawStep.vars || {}) },
+    {
+      difficultyProfiles: rawStep.difficultyProfiles,
+      tier: 'core',
+      where: rawStep.generatorSpecs?.where,
+      domainVars: domainScope.vars,
+      seedContext: { profileSeed: 'export', lessonId: blockId, chapterId: lessonId, variantNonce: 0 },
+    }
+  );
+  return Object.keys(scope).length > 0 ? applyVarsToValue(rawStep, scope) : rawStep;
+}
+
+function buildBlueprintHtml(bp: any): string {
+  if (!bp || typeof bp !== 'object') return '';
+  const specs =
+    bp.specs && typeof bp.specs === 'object'
+      ? Object.entries(bp.specs).filter(([k]) => !isInternalBlueprintMetaKey(k))
+      : [];
+  if (!bp.title && specs.length === 0) return '';
+  const items = specs
+    .map(([k, v]) => {
+      const formatted = formatBlueprintSpec(k, v);
+      return `<li><strong>${escapeHtml(formatted.label)}:</strong> ${escapeHtml(formatted.value)}</li>`;
+    })
+    .join('');
+  return `
+    <div class="export-layer-window">
+      <div class="export-layer-badge">📐 Креслення${bp.title ? `: ${escapeHtml(bp.title)}` : ''}</div>
+      ${items ? `<ul>${items}</ul>` : ''}
+    </div>`;
+}
+
+function buildBlueprintMarkdown(bp: any): string {
+  if (!bp || typeof bp !== 'object') return '';
+  const specs =
+    bp.specs && typeof bp.specs === 'object'
+      ? Object.entries(bp.specs).filter(([k]) => !isInternalBlueprintMetaKey(k))
+      : [];
+  if (!bp.title && specs.length === 0) return '';
+  const lines = [`**📐 Креслення${bp.title ? `: ${bp.title}` : ''}**`];
+  specs.forEach(([k, v]) => {
+    const formatted = formatBlueprintSpec(k, v);
+    lines.push(`- **${formatted.label}:** ${formatted.value}`);
+  });
+  return lines.join('\n');
+}
+
+function renderStepHtml(
+  rawStep: StoryBlock,
+  stepIdx: number,
+  lessonId: string,
+  options: LessonBookExportOptions
+): string {
+  const step = resolveExportStep(rawStep, lessonId, stepIdx);
+  const s = step as any;
+  const label = extractStepLabel(step);
+  const t = step.type;
+
+  if (t === 'block_dialogue' || t === 'dialogue') {
+    return `
+      <section class="export-step export-step--dialogue">
+        <div class="export-step-tag">💬 ${escapeHtml(s.speaker || 'Наставник')}</div>
+        <div class="export-step-body">${renderExportRichHtml(s.text || s.content || s.title || '')}</div>
+      </section>`;
+  }
+
+  if (t === 'block_anchor_fact') {
+    const body = extractAnchorFactSummary(s);
+    const stepsList = Array.isArray(s.stepByStepBreakdown) && s.stepByStepBreakdown.length > 0
+      ? `<ol>${s.stepByStepBreakdown.map((item: string) => `<li>${renderExportRichHtml(item)}</li>`).join('')}</ol>`
+      : '';
+    return `
+      <section class="export-step export-step--theory">
+        <div class="export-step-tag">📜 ${escapeHtml(s.locationLabel || 'Контекст уроку')}</div>
+        ${s.headline ? `<h3>${escapeHtml(s.headline)}</h3>` : ''}
+        <div class="export-step-body">${renderExportRichHtml(body, s.codeSnippet, s.codeLanguage)}</div>
+        ${s.formulaText ? `<div class="export-formula-box">${renderExportRichHtml(String(s.formulaText))}</div>` : ''}
+        ${buildBlueprintHtml(s.blueprint || s.geometry)}
+        ${stepsList}
+      </section>`;
+  }
+
+  if (t === 'block_theory_rule') {
+    const body = extractTheoryRuleSummary(s);
+    const stepsList = Array.isArray(s.stepByStepBreakdown) && s.stepByStepBreakdown.length > 0
+      ? `<div class="export-sublabel">Покроковий алгоритм:</div><ol>${s.stepByStepBreakdown
+          .map((item: string) => `<li>${renderExportRichHtml(item)}</li>`)
+          .join('')}</ol>`
+      : '';
+    return `
+      <section class="export-step export-step--theory">
+        <div class="export-step-tag">📖 Опорний конспект</div>
+        ${s.title ? `<h3>${escapeHtml(s.title)}</h3>` : ''}
+        <div class="export-step-body">${renderExportRichHtml(body, s.codeSnippet, s.codeLanguage)}</div>
+        ${s.formulaText ? `<div class="export-formula-box">${renderExportRichHtml(String(s.formulaText))}</div>` : ''}
+        ${buildBlueprintHtml(s.blueprint || s.geometry)}
+        ${stepsList}
+      </section>`;
+  }
+
+  if (t === 'block_interactive_sandbox' || t === 'sandbox') {
+    return `
+      <section class="export-step export-step--task">
+        <div class="export-step-tag">🧪 Інтерактивна модель${s.title ? ` · ${escapeHtml(s.title)}` : ''}</div>
+        <div class="export-step-body">${renderExportRichHtml(s.instruction || s.prompt || '')}</div>
+      </section>`;
+  }
+
+  if (t === 'block_recognition_quiz') {
+    const opts: any[] = Array.isArray(s.options) ? s.options : [];
+    const correctSet = new Set<number>(
+      Array.isArray(s.correctIndices) ? s.correctIndices : typeof s.correctIndex === 'number' ? [s.correctIndex] : []
+    );
+    const answerHtml = options.includeAnswerKeys && (s.explanation || s.feedbackSuccess)
+      ? `<div class="export-answer-box"><strong>Відповідь та пояснення:</strong> ${renderExportRichHtml(
+          s.explanation || s.feedbackSuccess
+        )}</div>`
+      : '';
+
+    return `
+      <section class="export-step export-step--task">
+        <div class="export-step-tag">🎯 Перевірка розуміння</div>
+        <div class="export-step-body">${renderExportRichHtml(s.question || s.prompt || '', s.codeSnippet, s.codeLanguage)}</div>
+        <ul class="export-options-list">
+          ${opts
+            .map((opt, idx) => {
+              const txt = typeof opt === 'string' ? opt : opt?.text || '';
+              const isOk = typeof opt === 'object' && opt?.isCorrect !== undefined ? Boolean(opt.isCorrect) : correctSet.has(idx);
+              const mark = options.includeAnswerKeys && isOk ? ' ✓' : '';
+              return `<li><strong>${String.fromCharCode(65 + idx)}.</strong> ${renderExportRichHtml(txt)}${mark}</li>`;
+            })
+            .join('')}
+        </ul>
+        ${answerHtml}
+      </section>`;
+  }
+
+  if (t === 'block_notebook_task' || t === 'block_boss_challenge') {
+    const prompt = s.notebookPrompt || s.instruction || s.prompt || s.contextStory || '';
+    const target = s.correctAnswer ?? s.expectedValue ?? s.expected ?? s.validation?.expected;
+    const unit = s.unit ? ` ${s.unit}` : '';
+    const calcHtml = Array.isArray(s.calculationSteps) && s.calculationSteps.length > 0
+      ? `<ol>${s.calculationSteps
+          .map(
+            (cs: any) =>
+              `<li><strong>${escapeHtml(cs.label)}:</strong> ${renderExportRichHtml(cs.prompt)}${
+                options.includeAnswerKeys && cs.correctAnswer !== undefined
+                  ? ` <em>(відповідь: ${escapeHtml(cs.correctAnswer)}${cs.unit ? ` ${escapeHtml(cs.unit)}` : ''})</em>`
+                  : ''
+              }</li>`
+          )
+          .join('')}</ol>`
+      : '';
+
+    return `
+      <section class="export-step export-step--task">
+        <div class="export-step-tag">${t === 'block_boss_challenge' ? '🏆 Самостійна робота' : '📝 Практичне завдання'}</div>
+        ${s.title ? `<h3>${escapeHtml(s.title)}</h3>` : ''}
+        ${s.contextStory && s.contextStory !== prompt ? `<div class="export-meta-line">${renderExportRichHtml(s.contextStory)}</div>` : ''}
+        <div class="export-step-body">${renderExportRichHtml(prompt, s.codeSnippet, s.codeLanguage)}</div>
+        ${buildBlueprintHtml(s.blueprint || s.geometry)}
+        ${calcHtml}
+        ${s.scaffoldTemplate ? `<div class="export-layer-window"><strong>Шаблон запису:</strong> ${renderExportRichHtml(s.scaffoldTemplate)}</div>` : ''}
+        ${
+          options.includeAnswerKeys && target !== undefined && String(target).trim() !== ''
+            ? `<div class="export-answer-box"><strong>Очікувана відповідь:</strong> ${escapeHtml(target)}${escapeHtml(unit)}</div>`
+            : ''
+        }
+      </section>`;
+  }
+
+  if (t === 'block_branching_decision') {
+    const choices: any[] = Array.isArray(s.choices) ? s.choices : [];
+    const metricsHtml = s.initialMetrics
+      ? `<div class="export-meta-line">Початкові показники: ${Object.entries(s.initialMetrics)
+          .map(([k, v]) => `${resolveMetricLabel(k, s.metricLabels).label}: ${v}`)
+          .join(' · ')}</div>`
+      : '';
+    const branchesHtml = choices.length > 0
+      ? `<div class="export-layer-group">
+          <div class="export-layer-title">🔀 Гілки вибору (окремі сценарії)</div>
+          <div class="export-layer-windows">
+            ${choices
+              .map(
+                (ch, cIdx) => `
+              <div class="export-layer-window">
+                <div class="export-layer-badge">Варіант ${cIdx + 1}: ${escapeHtml(ch.label)}</div>
+                ${
+                  options.includeAnswerKeys || ch.outcomeText
+                    ? `<div class="export-layer-body">${renderExportRichHtml(ch.outcomeText || '')}</div>`
+                    : ''
+                }
+              </div>`
+              )
+              .join('')}
+          </div>
+        </div>`
+      : '';
+
+    return `
+      <section class="export-step export-step--task">
+        <div class="export-step-tag">🔀 Ситуація вибору${s.title ? ` · ${escapeHtml(s.title)}` : ''}</div>
+        ${metricsHtml}
+        <div class="export-step-body">${renderExportRichHtml(s.scenarioPrompt || '')}</div>
+        ${branchesHtml}
+      </section>`;
+  }
+
+  if (t === 'block_matching_pairs') {
+    const pairs: Array<{ left: string; right: string }> = Array.isArray(s.pairs) ? s.pairs : [];
+    return `
+      <section class="export-step export-step--task">
+        <div class="export-step-tag">🔗 Встановлення відповідностей</div>
+        ${s.title ? `<h3>${escapeHtml(s.title)}</h3>` : ''}
+        ${s.prompt ? `<div class="export-step-body">${renderExportRichHtml(s.prompt)}</div>` : ''}
+        <div class="export-layer-windows">
+          ${pairs
+            .map(
+              (p, idx) => `
+            <div class="export-layer-window">
+              <div class="export-layer-badge">Пара ${idx + 1}</div>
+              <div>${renderExportRichHtml(p.left)}${
+                options.includeAnswerKeys ? ` ↔ <strong>${renderExportRichHtml(p.right)}</strong>` : ''
+              }</div>
+            </div>`
+            )
+            .join('')}
+        </div>
+      </section>`;
+  }
+
+  if (t === 'block_ordering_sequence') {
+    const items: string[] = Array.isArray(s.items) ? s.items : [];
+    return `
+      <section class="export-step export-step--task">
+        <div class="export-step-tag">🔢 Послідовність дій</div>
+        ${s.title ? `<h3>${escapeHtml(s.title)}</h3>` : ''}
+        ${s.prompt ? `<div class="export-step-body">${renderExportRichHtml(s.prompt)}</div>` : ''}
+        <ol>${items.map((it) => `<li>${renderExportRichHtml(it)}</li>`).join('')}</ol>
+      </section>`;
+  }
+
+  if (t === 'block_text_marking') {
+    return `
+      <section class="export-step export-step--task">
+        <div class="export-step-tag">✍️ Аналітичний розбір тексту</div>
+        ${s.title ? `<h3>${escapeHtml(s.title)}</h3>` : ''}
+        <div class="export-step-body">${renderExportRichHtml(s.prompt)}</div>
+        <div class="export-layer-window">${renderExportRichHtml(s.sentence)}</div>
+        ${options.includeAnswerKeys && s.explanation ? `<div class="export-answer-box">${renderExportRichHtml(s.explanation)}</div>` : ''}
+      </section>`;
+  }
+
+  if (t === 'block_cloze_fill') {
+    const templateClean = String(s.templateText || '').replace(/\[\[gap:([^\]]+)\]\]/g, (_m, ans) =>
+      options.includeAnswerKeys ? `<strong>[${escapeHtml(String(ans).split('|')[0])}]</strong>` : '[ ______ ]'
+    );
+    return `
+      <section class="export-step export-step--task">
+        <div class="export-step-tag">🧩 Завдання з пропусками</div>
+        ${s.title ? `<h3>${escapeHtml(s.title)}</h3>` : ''}
+        ${s.prompt ? `<div class="export-step-body">${renderExportRichHtml(s.prompt)}</div>` : ''}
+        <div class="export-layer-window">${templateClean}</div>
+      </section>`;
+  }
+
+  if (t === 'block_logic_review' || t === 'block_bias_detector') {
+    return `
+      <section class="export-step export-step--task">
+        <div class="export-step-tag">🧠 Критична перевірка даних</div>
+        ${s.title ? `<h3>${escapeHtml(s.title)}</h3>` : ''}
+        ${buildBlueprintHtml(s.blueprint || s.geometry)}
+        <div class="export-step-body">${renderExportRichHtml(s.scenarioPrompt || s.claimText || '')}</div>
+        ${options.includeAnswerKeys && s.explanation ? `<div class="export-answer-box">${renderExportRichHtml(s.explanation)}</div>` : ''}
+      </section>`;
+  }
+
+  if (t === 'block_somatic_pause' || t === 'somatic_break') {
+    return `
+      <section class="export-step export-step--pause">
+        <div class="export-step-tag">🌿 Пауза для відновлення уваги</div>
+        <p>${escapeHtml(s.guideVoiceText || 'Зробіть 2–3 спокійні вдихи й короткий перепочинок для очей.')}</p>
+      </section>`;
+  }
+
+  const fallback = extractFallbackBodyText(s);
+  return `
+    <section class="export-step">
+      ${label ? `<h3>${escapeHtml(label)}</h3>` : ''}
+      <div class="export-step-body">${renderExportRichHtml(fallback, s.codeSnippet, s.codeLanguage)}</div>
+    </section>`;
+}
+
+function renderStepMarkdown(
+  rawStep: StoryBlock,
+  stepIdx: number,
+  lessonId: string,
+  options: LessonBookExportOptions
+): string {
+  const step = resolveExportStep(rawStep, lessonId, stepIdx);
+  const s = step as any;
+  const t = step.type;
+  const parts: string[] = [];
+
+  if (t === 'block_dialogue' || t === 'dialogue') {
+    parts.push(`**💬 ${s.speaker || 'Наставник'}:** ${renderExportRichMarkdown(s.text || s.content || s.title || '')}`);
+  } else if (t === 'block_anchor_fact') {
+    parts.push(`### 📜 ${s.headline || s.locationLabel || `Етап ${stepIdx + 1}`}`);
+    parts.push(renderExportRichMarkdown(extractAnchorFactSummary(s), s.codeSnippet, s.codeLanguage));
+    if (s.formulaText) parts.push(`\n**Формула:** \`${s.formulaText}\``);
+    const bpMd = buildBlueprintMarkdown(s.blueprint || s.geometry);
+    if (bpMd) parts.push(bpMd);
+    if (Array.isArray(s.stepByStepBreakdown) && s.stepByStepBreakdown.length > 0) {
+      parts.push(s.stepByStepBreakdown.map((item: string, i: number) => `${i + 1}. ${renderExportRichMarkdown(item)}`).join('\n'));
+    }
+  } else if (t === 'block_theory_rule') {
+    parts.push(`### 📖 ${s.title || `Опорний конспект ${stepIdx + 1}`}`);
+    parts.push(renderExportRichMarkdown(extractTheoryRuleSummary(s), s.codeSnippet, s.codeLanguage));
+    if (s.formulaText) parts.push(`\n**Формула:** \`${s.formulaText}\``);
+    const bpMd = buildBlueprintMarkdown(s.blueprint || s.geometry);
+    if (bpMd) parts.push(bpMd);
+    if (Array.isArray(s.stepByStepBreakdown) && s.stepByStepBreakdown.length > 0) {
+      parts.push('**Покроковий алгоритм:**\n' + s.stepByStepBreakdown.map((item: string, i: number) => `${i + 1}. ${renderExportRichMarkdown(item)}`).join('\n'));
+    }
+  } else if (t === 'block_recognition_quiz') {
+    parts.push(`### 🎯 Тест: ${renderExportRichMarkdown(s.question || s.prompt || '', s.codeSnippet, s.codeLanguage)}`);
+    const opts: any[] = Array.isArray(s.options) ? s.options : [];
+    const correctSet = new Set<number>(
+      Array.isArray(s.correctIndices) ? s.correctIndices : typeof s.correctIndex === 'number' ? [s.correctIndex] : []
+    );
+    opts.forEach((opt, idx) => {
+      const txt = typeof opt === 'string' ? opt : opt?.text || '';
+      const isOk = typeof opt === 'object' && opt?.isCorrect !== undefined ? Boolean(opt.isCorrect) : correctSet.has(idx);
+      parts.push(`- ${String.fromCharCode(65 + idx)}. ${renderExportRichMarkdown(txt)}${options.includeAnswerKeys && isOk ? ' ✓' : ''}`);
+    });
+    if (options.includeAnswerKeys && (s.explanation || s.feedbackSuccess)) {
+      parts.push(`\n> **Пояснення:** ${renderExportRichMarkdown(s.explanation || s.feedbackSuccess)}`);
+    }
+  } else if (t === 'block_branching_decision') {
+    parts.push(`### 🔀 ${s.title || 'Симуляція рішень'}`);
+    parts.push(renderExportRichMarkdown(s.scenarioPrompt || ''));
+    if (Array.isArray(s.choices)) {
+      s.choices.forEach((ch: any, cIdx: number) => {
+        parts.push(`- **Варіант ${cIdx + 1} (${ch.label}):** ${renderExportRichMarkdown(ch.outcomeText || '')}`);
+      });
+    }
+  } else if (t === 'block_notebook_task' || t === 'block_boss_challenge') {
+    parts.push(`### ${t === 'block_boss_challenge' ? '🏆 Самостійна робота' : '📝 Практичне завдання'}${s.title ? `: ${s.title}` : ''}`);
+    parts.push(renderExportRichMarkdown(s.notebookPrompt || s.instruction || s.prompt || s.contextStory || '', s.codeSnippet, s.codeLanguage));
+    const bpMd = buildBlueprintMarkdown(s.blueprint || s.geometry);
+    if (bpMd) parts.push(bpMd);
+    const target = s.correctAnswer ?? s.expectedValue ?? s.expected ?? s.validation?.expected;
+    if (options.includeAnswerKeys && target !== undefined && String(target).trim() !== '') {
+      parts.push(`> **Відповідь:** ${target}${s.unit ? ` ${s.unit}` : ''}`);
+    }
+  } else {
+    const label = extractStepLabel(step);
+    if (label) parts.push(`### ${label}`);
+    const fb = extractFallbackBodyText(s);
+    if (fb) parts.push(renderExportRichMarkdown(fb, s.codeSnippet, s.codeLanguage));
+  }
+
+  return parts.filter(Boolean).join('\n\n');
+}
+
+function renderStudentAppendixHtml(lesson: ExportLessonEntry): string {
+  const marks = lesson.readerMarks || [];
+  const notes = lesson.studentNotes || [];
+  if (marks.length === 0 && notes.length === 0) return '';
+
+  const bookmarks = marks.filter((m) => m.kind === 'bookmark');
+  const highlights = marks.filter((m) => m.kind === 'highlight');
+  const margins = marks.filter((m) => m.kind === 'margin_note');
+
+  return `
+    <aside class="export-student-appendix">
+      <h3>📓 Нотатки, виділення та закладки учня</h3>
+      ${
+        bookmarks.length > 0
+          ? `<p><strong>Закладки:</strong> ${bookmarks.map((b) => `Абзац ${b.stepIndex + 1}`).join(', ')}</p>`
+          : ''
+      }
+      ${
+        highlights.length > 0
+          ? `<div><strong>Виділені фрагменти:</strong><ul>${highlights
+              .map((h) => `<li>[Абзац ${h.stepIndex + 1}] «${escapeHtml(h.highlightText || '')}»</li>`)
+              .join('')}</ul></div>`
+          : ''
+      }
+      ${
+        margins.length > 0
+          ? `<div><strong>Коментарі на полях:</strong><ul>${margins
+              .map((m) => `<li>[Абзац ${m.stepIndex + 1}] ${escapeHtml(m.noteText || '')}</li>`)
+              .join('')}</ul></div>`
+          : ''
+      }
+      ${
+        notes.length > 0
+          ? `<div><strong>Записничок учня:</strong><ul>${notes
+              .map(
+                (n) =>
+                  `<li><strong>${escapeHtml(NOTE_TYPE_NAMES[n.noteType] || 'Нотатка')}:</strong> ${escapeHtml(
+                    n.text
+                  )}</li>`
+              )
+              .join('')}</ul></div>`
+          : ''
+      }
+    </aside>`;
+}
+
+function renderStudentAppendixMarkdown(lesson: ExportLessonEntry): string {
+  const marks = lesson.readerMarks || [];
+  const notes = lesson.studentNotes || [];
+  if (marks.length === 0 && notes.length === 0) return '';
+  const lines: string[] = ['#### 📓 Нотатки, маркери та закладки учня'];
+  const bookmarks = marks.filter((m) => m.kind === 'bookmark');
+  const highlights = marks.filter((m) => m.kind === 'highlight');
+  const margins = marks.filter((m) => m.kind === 'margin_note');
+
+  if (bookmarks.length > 0) lines.push(`- **Закладки:** ${bookmarks.map((b) => `Абзац ${b.stepIndex + 1}`).join(', ')}`);
+  highlights.forEach((h) => lines.push(`- 🖍️ [Абзац ${h.stepIndex + 1}] «${h.highlightText || ''}»`));
+  margins.forEach((m) => lines.push(`- 📝 [Абзац ${m.stepIndex + 1}] ${m.noteText || ''}`));
+  notes.forEach((n) => lines.push(`- **${NOTE_TYPE_NAMES[n.noteType] || 'Нотатка'}:** ${n.text}`));
+  return lines.join('\n');
+}
+
+function wrapStandaloneHtmlDocument(title: string, bodyHtml: string): string {
+  return `<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(title)}</title>
+  <style>
+    @page { size: A4; margin: 14mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      color: #1e293b;
+      background: #ffffff;
+      line-height: 1.58;
+      max-width: 820px;
+      margin: 24px auto;
+      padding: 0 18px 40px;
+      font-size: 14.5px;
+    }
+    h1 { font-size: 24px; line-height: 1.25; margin: 0 0 6px; color: #0f172a; }
+    h2 { font-size: 19px; margin: 28px 0 10px; padding-bottom: 5px; border-bottom: 2px solid #cbd5e1; color: #0f172a; }
+    h3 { font-size: 15.5px; margin: 8px 0 6px; color: #0f172a; }
+    h4 { font-size: 14px; margin: 8px 0 4px; color: #1e293b; }
+    p { margin: 6px 0; }
+    ul, ol { margin: 6px 0; padding-left: 22px; }
+    li { margin: 4px 0; }
+    .export-meta-line { font-size: 12.5px; color: #475569; margin-bottom: 10px; }
+    .export-toc { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 16px; background: #f8fafc; margin: 16px 0 24px; }
+    .export-toc h3 { margin-top: 0; }
+    .export-toc a { color: #0f172a; text-decoration: none; }
+    .export-toc a:hover { text-decoration: underline; }
+    .export-chapter { margin-bottom: 32px; }
+    .export-chapter--break { break-before: page; page-break-before: always; }
+    .export-step {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px 15px;
+      margin: 12px 0;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .export-step--theory { background: #f8fafc; border-left: 4px solid #334155; }
+    .export-step--dialogue { background: #ffffff; border-left: 4px solid #64748b; }
+    .export-step--task { background: #ffffff; border-left: 4px solid #0f172a; }
+    .export-step-tag { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: #334155; margin-bottom: 4px; }
+    .export-layer-group { margin: 10px 0; border: 1px dashed #94a3b8; border-radius: 8px; padding: 10px 12px; background: #f8fafc; }
+    .export-layer-title { font-size: 12.5px; font-weight: 800; margin-bottom: 8px; color: #0f172a; }
+    .export-layer-windows { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+    .export-layer-window { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; background: #ffffff; margin: 6px 0; break-inside: avoid; }
+    .export-layer-window--before { border-left: 3px solid #64748b; }
+    .export-layer-window--after { border-left: 3px solid #0f172a; }
+    .export-layer-window--callout { background: #f8fafc; border-left: 3px solid #475569; }
+    .export-layer-badge { font-size: 11.5px; font-weight: 800; text-transform: uppercase; color: #1e293b; margin-bottom: 4px; }
+    .export-formula-box { border: 1px solid #94a3b8; background: #f8fafc; border-radius: 6px; padding: 8px 12px; margin: 8px 0; text-align: center; font-family: ui-monospace, monospace; }
+    .export-math-inline { font-family: ui-monospace, monospace; font-weight: 700; padding: 0 3px; background: #f1f5f9; border-radius: 4px; }
+    .export-math-block { font-family: ui-monospace, monospace; font-weight: 700; padding: 8px; margin: 8px 0; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; text-align: center; }
+    .export-code-inline { font-family: ui-monospace, monospace; font-size: 0.9em; background: #f1f5f9; padding: 1px 5px; border-radius: 4px; border: 1px solid #cbd5e1; }
+    .export-code-block { border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; margin: 8px 0; overflow: hidden; }
+    .export-code-lang { font-size: 10.5px; font-weight: 700; padding: 4px 10px; border-bottom: 1px solid #cbd5e1; color: #475569; }
+    .export-code-block pre { margin: 0; padding: 10px; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 12.5px; }
+    .export-callout { padding: 8px 10px; margin: 6px 0; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; }
+    .export-sem--subj { border-bottom: 2px solid #0f172a; font-weight: 700; }
+    .export-sem--pred { border-bottom: 3px double #0f172a; font-weight: 700; }
+    .export-sem--obj { border-bottom: 2px dashed #475569; }
+    .export-sem--attr { text-decoration: underline wavy #334155; }
+    .export-sem--adv { border-bottom: 2px dotted #334155; }
+    .export-ortho { padding: 0 3px; border: 1px dashed #64748b; border-radius: 4px; font-weight: 700; }
+    .export-inline-pill { padding: 1px 6px; border: 1px solid #94a3b8; border-radius: 4px; background: #f8fafc; }
+    .export-answer-box { margin-top: 8px; padding: 7px 10px; border-radius: 6px; border: 1px solid #94a3b8; background: #f8fafc; font-size: 13px; }
+    .export-student-appendix { margin-top: 14px; padding: 12px 14px; border: 1.5px solid #64748b; border-radius: 8px; background: #f8fafc; }
+    @media print {
+      body { margin: 0; max-width: 100%; padding: 0; font-size: 11pt; }
+      .export-step, .export-layer-window, .export-student-appendix { background: #ffffff !important; }
+    }
+  </style>
+</head>
+<body>
+${bodyHtml}
+</body>
+</html>`;
+}
+
+export function buildLessonExportHtml(
+  lesson: ExportLessonEntry,
+  options: LessonBookExportOptions
+): string {
+  const dateText = escapeHtml(new Date().toLocaleString('uk-UA'));
+  const stepsHtml = lesson.steps
+    .map((st, idx) => renderStepHtml(st, idx, lesson.lessonId, options))
+    .join('\n');
+
+  const body = `
+    <header>
+      <h1>${escapeHtml(lesson.title)}</h1>
+      <div class="export-meta-line">Навчальний конспект уроку · Сформовано: ${dateText}</div>
+      ${lesson.description ? `<p>${renderExportRichHtml(lesson.description)}</p>` : ''}
+      ${lesson.storyText ? `<div class="export-callout">${renderExportRichHtml(lesson.storyText)}</div>` : ''}
+    </header>
+    ${stepsHtml}
+    ${options.includeStudentNotes ? renderStudentAppendixHtml(lesson) : ''}
+  `;
+  return wrapStandaloneHtmlDocument(lesson.title, body);
+}
+
+export function buildBookExportHtml(
+  book: ExportBookInput,
+  options: LessonBookExportOptions
+): string {
+  const dateText = escapeHtml(new Date().toLocaleString('uk-UA'));
+  const tocHtml = `
+    <nav class="export-toc">
+      <h3>📑 Зміст книги (${book.lessons.length} тем)</h3>
+      <ol>
+        ${book.lessons
+          .map(
+            (l, idx) =>
+              `<li><a href="#chapter-${idx + 1}">${escapeHtml(l.title)}</a></li>`
+          )
+          .join('')}
+      </ol>
+    </nav>`;
+
+  const chaptersHtml = book.lessons
+    .map((lesson, idx) => {
+      const stepsHtml = lesson.steps
+        .map((st, sIdx) => renderStepHtml(st, sIdx, lesson.lessonId, options))
+        .join('\n');
+      return `
+        <article id="chapter-${idx + 1}" class="export-chapter ${idx > 0 ? 'export-chapter--break' : ''}">
+          <h2>Розділ ${idx + 1}. ${escapeHtml(lesson.title)}</h2>
+          ${lesson.description ? `<p class="export-meta-line">${renderExportRichHtml(lesson.description)}</p>` : ''}
+          ${lesson.storyText ? `<div class="export-callout">${renderExportRichHtml(lesson.storyText)}</div>` : ''}
+          ${stepsHtml || '<p class="export-meta-line">Матеріали цього розділу ще готуються.</p>'}
+          ${options.includeStudentNotes ? renderStudentAppendixHtml(lesson) : ''}
+        </article>`;
+    })
+    .join('\n');
+
+  const metaParts = [book.gradeLabel, book.authorLabel, `Сформовано: ${dateText}`].filter(Boolean);
+  const body = `
+    <header>
+      <h1>${escapeHtml(book.bookTitle)}</h1>
+      <div class="export-meta-line">${escapeHtml(metaParts.join(' · '))}</div>
+      ${book.description ? `<p>${renderExportRichHtml(book.description)}</p>` : ''}
+    </header>
+    ${tocHtml}
+    ${chaptersHtml}
+  `;
+  return wrapStandaloneHtmlDocument(book.bookTitle, body);
+}
+
+export function buildLessonExportMarkdown(
+  lesson: ExportLessonEntry,
+  options: LessonBookExportOptions
+): string {
+  const lines: string[] = [
+    `# ${lesson.title}`,
+    `_Експортовано: ${new Date().toLocaleString('uk-UA')}_`,
+    '',
+  ];
+  if (lesson.description) lines.push(renderExportRichMarkdown(lesson.description), '');
+  if (lesson.storyText) lines.push(`> ${renderExportRichMarkdown(lesson.storyText)}`, '');
+
+  lesson.steps.forEach((st, idx) => {
+    const stepMd = renderStepMarkdown(st, idx, lesson.lessonId, options);
+    if (stepMd) lines.push(stepMd, '');
+  });
+
+  if (options.includeStudentNotes) {
+    const appendix = renderStudentAppendixMarkdown(lesson);
+    if (appendix) lines.push('---', appendix, '');
+  }
+
+  return lines.join('\n');
+}
+
+export function buildBookExportMarkdown(
+  book: ExportBookInput,
+  options: LessonBookExportOptions
+): string {
+  const lines: string[] = [
+    `# 📚 ${book.bookTitle}`,
+    `_${[book.gradeLabel, book.authorLabel, `Експортовано: ${new Date().toLocaleString('uk-UA')}`]
+      .filter(Boolean)
+      .join(' · ')}_`,
+    '',
+  ];
+  if (book.description) lines.push(renderExportRichMarkdown(book.description), '');
+
+  lines.push('## Зміст книги');
+  book.lessons.forEach((l, idx) => lines.push(`${idx + 1}. ${l.title}`));
+  lines.push('');
+
+  book.lessons.forEach((lesson, idx) => {
+    lines.push('---', '', `## Розділ ${idx + 1}. ${lesson.title}`, '');
+    if (lesson.description) lines.push(renderExportRichMarkdown(lesson.description), '');
+    if (lesson.storyText) lines.push(`> ${renderExportRichMarkdown(lesson.storyText)}`, '');
+    lesson.steps.forEach((st, sIdx) => {
+      const stepMd = renderStepMarkdown(st, sIdx, lesson.lessonId, options);
+      if (stepMd) lines.push(stepMd, '');
+    });
+    if (options.includeStudentNotes) {
+      const appendix = renderStudentAppendixMarkdown(lesson);
+      if (appendix) lines.push(appendix, '');
+    }
+  });
+
+  return lines.join('\n');
+}
+
+export function downloadTextFile(filename: string, content: string, mimeType: string): void {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * Prints a standalone HTML document via a hidden same-origin iframe (never uses window.open).
+ * Returns false if browser blocks iframe printing so caller can trigger HTML fallback download.
+ */
+export function printHtmlDocument(html: string): boolean {
+  if (typeof document === 'undefined') return false;
+  try {
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!doc || !iframe.contentWindow) {
+      document.body.removeChild(iframe);
+      return false;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    window.setTimeout(() => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+      } finally {
+        window.setTimeout(() => {
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        }, 1200);
+      }
+    }, 120);
+    return true;
+  } catch {
+    return false;
+  }
+}

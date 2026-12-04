@@ -7,6 +7,7 @@ import { useLayoutPrefsStore } from '../../core/state/useLayoutPrefsStore';
 import { ReactionZone } from '../../core/contracts/campaign.contract';
 import { ReactionBubble, evaluateReactionZones } from '../../components/widgets/ReactionBubble';
 import { SafeCanvasStage } from '../../components/canvas/SafeCanvasStage';
+import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 import {
   BALLISTIC_BOUNDS,
   BallisticPhysicsConfig,
@@ -268,15 +269,31 @@ export const BallisticPhysicsEngine: React.FC<EngineProps<BallisticPhysicsConfig
         </div>
       </SafeCanvasStage>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 surface-subtle p-4 rounded-[var(--radius-sm)] items-center">
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-bold text-[var(--text-muted)]">Кут запуску: <span className="text-[var(--primary-dark)] font-extrabold">{angle}°</span></label>
-          <input type="range" min="5" max="85" disabled={isFlying || isReadOnly} value={angle} onChange={(e) => setAngle(Number(e.target.value))} className="accent-[var(--accent)] cursor-pointer" />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-bold text-[var(--text-muted)]">Початкова швидкість: <span className="text-[var(--primary-dark)] font-extrabold">{power} м/с</span></label>
-          <input type="range" min="30" max="120" disabled={isFlying || isReadOnly} value={power} onChange={(e) => setPower(Number(e.target.value))} className="accent-[var(--accent)] cursor-pointer" />
-        </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 surface-subtle p-4 rounded-[var(--radius-sm)] items-end">
+        <PrecisionRangeControl
+          label="Кут запуску"
+          value={angle}
+          min={5}
+          max={85}
+          step={1}
+          fineStep={0.5}
+          allowDecimals
+          unit="°"
+          disabled={isFlying || isReadOnly}
+          onChange={setAngle}
+        />
+        <PrecisionRangeControl
+          label="Початкова швидкість"
+          value={power}
+          min={30}
+          max={120}
+          step={1}
+          fineStep={0.5}
+          allowDecimals
+          unit="м/с"
+          disabled={isFlying || isReadOnly}
+          onChange={setPower}
+        />
         <button type="button" disabled={isFlying || isReadOnly} onClick={launchProjectile} className="btn btn-accent text-xs py-3 px-6">
           {isFlying ? '⏳ Політ снаряда...' : '🚀 Запустити траєкторію'}
         </button>

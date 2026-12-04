@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { Button } from '../../components/ui/Button';
+import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 import { SvgHatchDefs, useWidgetHatchIds } from '../../components/widgets/SvgHatchDefs';
 
 interface PerspectiveSceneViewProps {
@@ -107,20 +108,32 @@ export const PerspectiveSceneView: React.FC<PerspectiveSceneViewProps> = ({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)]">
-        <label className="block space-y-1 text-xs font-bold">
-          <div className="flex justify-between tabular-nums">
-            <span>Висота лінії горизонту:</span>
-            <span className="font-mono text-[var(--primary-dark)]">{horizonPct}%</span>
-          </div>
-          <input type="range" min={20} max={80} disabled={isDisabled} value={horizonPct} onChange={(e) => onChangeHorizon(Number(e.target.value))} className="settings-range" />
-        </label>
-        <label className="block space-y-1 text-xs font-bold">
-          <div className="flex justify-between tabular-nums">
-            <span>Положення точки сходу F:</span>
-            <span className="font-mono text-[var(--primary-dark)]">{vanishingPct}%</span>
-          </div>
-          <input type="range" min={15} max={85} disabled={isDisabled} value={vanishingPct} onChange={(e) => onChangeVanishing(Number(e.target.value))} className="settings-range" />
-        </label>
+        <PrecisionRangeControl
+          label="Висота лінії горизонту"
+          value={horizonPct}
+          min={20}
+          max={80}
+          step={1}
+          fineStep={1}
+          allowDecimals={false}
+          unit="%"
+          disabled={isDisabled}
+          onChange={onChangeHorizon}
+          compact
+        />
+        <PrecisionRangeControl
+          label="Положення точки сходу F"
+          value={vanishingPct}
+          min={15}
+          max={85}
+          step={1}
+          fineStep={1}
+          allowDecimals={false}
+          unit="%"
+          disabled={isDisabled}
+          onChange={onChangeVanishing}
+          compact
+        />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -186,20 +199,32 @@ export const ShadingSceneView: React.FC<ShadingSceneViewProps> = ({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)]">
-        <label className="block space-y-1 text-xs font-bold">
-          <div className="flex justify-between tabular-nums">
-            <span>Кут джерела світла:</span>
-            <span className="font-mono text-[var(--primary-dark)]">{lightAngle}°</span>
-          </div>
-          <input type="range" min={20} max={160} disabled={isDisabled} value={lightAngle} onChange={(e) => onChangeLightAngle(Number(e.target.value))} className="settings-range" />
-        </label>
-        <label className="block space-y-1 text-xs font-bold">
-          <div className="flex justify-between tabular-nums">
-            <span>Насиченість штрихування:</span>
-            <span className="font-mono text-[var(--primary-dark)]">{hatchDensity}/5</span>
-          </div>
-          <input type="range" min={1} max={5} step={1} disabled={isDisabled} value={hatchDensity} onChange={(e) => onChangeHatchDensity(Number(e.target.value))} className="settings-range" />
-        </label>
+        <PrecisionRangeControl
+          label="Кут джерела світла"
+          value={lightAngle}
+          min={20}
+          max={160}
+          step={1}
+          fineStep={1}
+          allowDecimals={false}
+          unit="°"
+          disabled={isDisabled}
+          onChange={onChangeLightAngle}
+          compact
+        />
+        <PrecisionRangeControl
+          label="Насиченість штрихування"
+          value={hatchDensity}
+          min={1}
+          max={5}
+          step={1}
+          fineStep={1}
+          allowDecimals={false}
+          unit="/5"
+          disabled={isDisabled}
+          onChange={onChangeHatchDensity}
+          compact
+        />
       </div>
 
       <div className="flex justify-end">

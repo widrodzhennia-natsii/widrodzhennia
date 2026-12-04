@@ -4,6 +4,15 @@ import { WidgetDefinition, numArg, strArg } from '../widget.types';
 import { soundEngine } from '../../../services/soundEngineService';
 import { musicalSynth } from '../../../core/audio/musical-synth';
 
+const MORPHEME_KIND_LABELS: Record<string, string> = {
+  prefix: 'Префікс',
+  root: 'Корінь',
+  suffix: 'Суфікс',
+  ending: 'Закінчення',
+  stem: 'Основа слова',
+  postfix: 'Постфікс',
+};
+
 export const MorphemeBuilder: React.FC<{ partsRaw: string }> = ({ partsRaw }) => {
   const chunks = partsRaw
     .split('|')
@@ -19,11 +28,15 @@ export const MorphemeBuilder: React.FC<{ partsRaw: string }> = ({ partsRaw }) =>
 
   return (
     <div className="inline-flex flex-wrap items-end gap-1 surface-subtle px-3 py-2 rounded-[var(--radius-sm)] border border-[var(--border)] my-1">
-      {chunks.map((c, idx) => (
-        <span key={idx} className={`morpheme-chip morpheme-${c.kind}`} title={c.kind}>
-          {c.text}
-        </span>
-      ))}
+      {chunks.map((c, idx) => {
+        const kindKey = c.kind.toLowerCase();
+        const kindLabel = MORPHEME_KIND_LABELS[kindKey] || 'Морфема';
+        return (
+          <span key={idx} className={`morpheme-chip morpheme-${kindKey}`} title={kindLabel}>
+            {c.text}
+          </span>
+        );
+      })}
     </div>
   );
 };

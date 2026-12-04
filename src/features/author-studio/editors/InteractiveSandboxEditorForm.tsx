@@ -64,7 +64,9 @@ export const InteractiveSandboxEditorForm: React.FC<InteractiveSandboxEditorForm
               </option>
             ))}
             {!allEngines.some((e) => e.engineId === engId) && (
-              <option value={engId}>{engId}</option>
+              <option value={engId}>
+                {EngineRegistry.getEngine(engId)?.title || `Симулятор (${engId})`}
+              </option>
             )}
           </select>
         </div>

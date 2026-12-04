@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { EngineProps } from '../adapter';
+import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 
 interface NumberLineConfig {
   startNumber?: number;
   addend?: number;
+  max?: number;
   instruction?: string;
 }
 
@@ -14,6 +16,8 @@ export const NumberLineEngine: React.FC<EngineProps<NumberLineConfig>> = ({
 }) => {
   const startNumber = config.startNumber ?? 0;
   const addend = config.addend ?? 10;
+  const maxAxisVal = Math.max(startNumber + addend, config.max ?? startNumber + Math.max(addend * 2, 20));
+  const maxJump = Math.max(1, maxAxisVal - startNumber);
 
   const [jumpStep, setJumpStep] = useState(0);
 
@@ -26,7 +30,7 @@ export const NumberLineEngine: React.FC<EngineProps<NumberLineConfig>> = ({
 
   const handleJump = (step: number) => {
     if (isReadOnly) return;
-    setJumpStep((prev) => Math.max(0, prev + step));
+    setJumpStep((prev) => Math.max(0, Math.min(maxJump, prev + step)));
   };
 
   const handleCheck = () => {
@@ -71,28 +75,49 @@ export const NumberLineEngine: React.FC<EngineProps<NumberLineConfig>> = ({
       </div>
 
       {!isReadOnly && (
-        <div className="flex flex-wrap gap-2 justify-center">
-          <button
-            type="button"
-            onClick={() => handleJump(10)}
-            className="btn btn-primary px-3.5 py-1.5 text-xs font-bold"
-          >
-            Стрибок +10
-          </button>
-          <button
-            type="button"
-            onClick={() => handleJump(1)}
-            className="btn btn-accent px-3.5 py-1.5 text-xs font-bold"
-          >
-            Стрибок +1
-          </button>
-          <button
-            type="button"
-            onClick={() => setJumpStep(0)}
-            className="btn btn-outline px-3 py-1.5 text-xs font-bold"
-          >
-            Скинути
-          </button>
+        <div className="space-y-3">
+          <PrecisionRangeControl
+            label="Величина стрибка"
+            readoutSuffix={`Позиція: ${currentPosition}`}
+            value={jumpStep}
+            min={0}
+            max={maxJump}
+            step={1}
+            fineStep={1}
+            allowDecimals={false}
+            disabled={isReadOnly}
+            onChange={setJumpStep}
+          />
+          <div className="flex flex-wrap gap-2 justify-center min-w-0 max-w-full">
+            <button
+              type="button"
+              onClick={() => handleJump(-1)}
+              className="btn btn-outline px-3 py-1.5 text-xs font-bold"
+            >
+              −1
+            </button>
+            <button
+              type="button"
+              onClick={() => handleJump(1)}
+              className="btn btn-accent px-3.5 py-1.5 text-xs font-bold"
+            >
+              Стрибок +1
+            </button>
+            <button
+              type="button"
+              onClick={() => handleJump(10)}
+              className="btn btn-primary px-3.5 py-1.5 text-xs font-bold"
+            >
+              Стрибок +10
+            </button>
+            <button
+              type="button"
+              onClick={() => setJumpStep(0)}
+              className="btn btn-outline px-3 py-1.5 text-xs font-bold"
+            >
+              Скинути
+            </button>
+          </div>
         </div>
       )}
 
@@ -108,3 +133,4 @@ export const NumberLineEngine: React.FC<EngineProps<NumberLineConfig>> = ({
     </div>
   );
 };
+
