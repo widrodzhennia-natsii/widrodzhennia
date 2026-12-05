@@ -33,12 +33,24 @@ export interface StoredDevelopmentalPack {
   bundle: DevelopmentalBundleData;
 }
 
+let cachedPacksRaw: string | null | undefined = undefined;
+let cachedPacksList: StoredDevelopmentalPack[] = [];
+let cachedMergedBundle: DevelopmentalBundleData | null = null;
+let cachedMergedRef: DevelopmentalBundleData | null = null;
+let cachedMergedPacksRef: StoredDevelopmentalPack[] | null = null;
+
 function readStoredPacks(): StoredDevelopmentalPack[] {
   try {
     const raw = localStorage.getItem(CUSTOM_DEVELOPMENTAL_PACKS_KEY);
-    if (!raw) return [];
+    if (cachedPacksRaw === raw) return cachedPacksList;
+    cachedPacksRaw = raw;
+    if (!raw) {
+      cachedPacksList = [];
+      return cachedPacksList;
+    }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    cachedPacksList = Array.isArray(parsed) ? parsed : [];
+    return cachedPacksList;
   } catch {
     return [];
   }
@@ -46,7 +58,11 @@ function readStoredPacks(): StoredDevelopmentalPack[] {
 
 function writeStoredPacks(packs: StoredDevelopmentalPack[]): void {
   try {
-    localStorage.setItem(CUSTOM_DEVELOPMENTAL_PACKS_KEY, JSON.stringify(packs));
+    const serialized = JSON.stringify(packs);
+    localStorage.setItem(CUSTOM_DEVELOPMENTAL_PACKS_KEY, serialized);
+    cachedPacksRaw = serialized;
+    cachedPacksList = packs;
+    cachedMergedBundle = null;
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('nush_developmental_change'));
     }
@@ -72,6 +88,14 @@ function getMergedBundle(): DevelopmentalBundleData {
 
   if (customPacks.length === 0) {
     return developmentalBundle;
+  }
+
+  if (
+    cachedMergedBundle &&
+    cachedMergedRef === developmentalBundle &&
+    cachedMergedPacksRef === customPacks
+  ) {
+    return cachedMergedBundle;
   }
 
   const merged: DevelopmentalBundleData = {
@@ -110,6 +134,9 @@ function getMergedBundle(): DevelopmentalBundleData {
     if (Array.isArray(b.budgetRounds)) merged.budgetRounds.push(...b.budgetRounds);
   });
 
+  cachedMergedRef = developmentalBundle;
+  cachedMergedPacksRef = customPacks;
+  cachedMergedBundle = merged;
   return merged;
 }
 

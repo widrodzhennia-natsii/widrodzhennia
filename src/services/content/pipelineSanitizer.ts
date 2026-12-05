@@ -20,11 +20,20 @@ const CANONICAL_TYPES = new Set([
   'world_event',
 ]);
 
+const sanitizedPipelineCache = new WeakMap<
+  StoryBlock[],
+  Map<string, { blocks: StoryBlock[]; changed: boolean }>
+>();
+
 export function sanitizePipelineBlocks(
   blocks: StoryBlock[],
   chapterId: string = 'ch'
 ): { blocks: StoryBlock[]; changed: boolean } {
   if (!Array.isArray(blocks)) return { blocks: [], changed: true };
+  let byChapter = sanitizedPipelineCache.get(blocks);
+  const cached = byChapter?.get(chapterId);
+  if (cached) return cached;
+
   let changed = false;
   const cleanedBlocks: StoryBlock[] = [];
 
@@ -174,7 +183,13 @@ export function sanitizePipelineBlocks(
     }
   });
 
-  return { blocks: cleanedBlocks, changed };
+  const result = { blocks: cleanedBlocks, changed };
+  if (!byChapter) {
+    byChapter = new Map();
+    sanitizedPipelineCache.set(blocks, byChapter);
+  }
+  byChapter.set(chapterId, result);
+  return result;
 }
 
 function repairChapterDescriptions(

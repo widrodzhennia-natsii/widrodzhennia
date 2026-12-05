@@ -10,9 +10,84 @@ import { getFallbackSubjectLabel } from './subjectFallbackCatalog';
 const CUSTOM_BOOKS_STORAGE_KEY = 'nush_custom_books_v1';
 const SUBJECT_OVERLAYS_STORAGE_KEY = 'nush_subject_overlays_v1';
 
+let storageRevision = 0;
+const storageListeners = new Set<() => void>();
+
+let cachedVolumesRaw: string | null | undefined = undefined;
+let cachedVolumes: StoredCustomVolume[] | null = null;
+
+let cachedOverlaysRaw: string | null | undefined = undefined;
+let cachedOverlays: Record<string, SubjectOverlay> | null = null;
+
+const registeredCharacterKeys = new Set<string>();
+
+function emitStorageChanged() {
+  storageRevision += 1;
+  storageListeners.forEach((cb) => {
+    try {
+      cb();
+    } catch {
+      // ignore subscriber errors
+    }
+  });
+}
+
+export function invalidateCustomStorageCache(): void {
+  cachedVolumesRaw = undefined;
+  cachedVolumes = null;
+  cachedOverlaysRaw = undefined;
+  cachedOverlays = null;
+  emitStorageChanged();
+}
+
+export function getStorageRevision(): number {
+  return storageRevision;
+}
+
+export function subscribeStorageRevision(listener: () => void): () => void {
+  storageListeners.add(listener);
+  return () => {
+    storageListeners.delete(listener);
+  };
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('nush_storage_change', () => {
+    cachedVolumesRaw = undefined;
+    cachedVolumes = null;
+    cachedOverlaysRaw = undefined;
+    cachedOverlays = null;
+    emitStorageChanged();
+  });
+  window.addEventListener('storage', (e) => {
+    if (!e.key || e.key === CUSTOM_BOOKS_STORAGE_KEY || e.key === SUBJECT_OVERLAYS_STORAGE_KEY) {
+      cachedVolumesRaw = undefined;
+      cachedVolumes = null;
+      cachedOverlaysRaw = undefined;
+      cachedOverlays = null;
+      emitStorageChanged();
+    }
+  });
+}
+
+function registerCharactersOnce(characters?: StoredCustomVolume['characters']) {
+  characters?.forEach((c) => {
+    const sig = `${c.id}::${c.name}::${c.voice?.pitch || 1}::${c.voice?.speed || 1}`;
+    if (registeredCharacterKeys.has(sig)) return;
+    registeredCharacterKeys.add(sig);
+    YamlCurriculumParser.parseCharacterYaml(
+      `id: "${c.id}"\nname: "${c.name}"\navatar: "${c.avatar}"\npitch: ${c.voice?.pitch || 1}\nspeed: ${c.voice?.speed || 1}\ntone: "${c.voice?.tone || ''}"`
+    );
+  });
+}
+
 export function saveStoredCustomVolumes(volumes: StoredCustomVolume[]): void {
   try {
-    localStorage.setItem(CUSTOM_BOOKS_STORAGE_KEY, JSON.stringify(volumes));
+    const serialized = JSON.stringify(volumes);
+    localStorage.setItem(CUSTOM_BOOKS_STORAGE_KEY, serialized);
+    cachedVolumesRaw = serialized;
+    cachedVolumes = volumes;
+    emitStorageChanged();
   } catch (err) {
     console.error('Failed to save custom volumes:', err);
   }
@@ -21,18 +96,20 @@ export function saveStoredCustomVolumes(volumes: StoredCustomVolume[]): void {
 export function getStoredCustomVolumes(): StoredCustomVolume[] {
   try {
     const data = localStorage.getItem(CUSTOM_BOOKS_STORAGE_KEY);
+    if (cachedVolumes !== null && cachedVolumesRaw === data) {
+      return cachedVolumes;
+    }
     const rawVolumes: StoredCustomVolume[] = data ? JSON.parse(data) : [];
     const { volumes, changed } = sanitizeStoredVolumes(rawVolumes);
+    cachedVolumes = volumes;
     if (changed) {
-      saveStoredCustomVolumes(volumes);
+      const nextSerialized = JSON.stringify(volumes);
+      localStorage.setItem(CUSTOM_BOOKS_STORAGE_KEY, nextSerialized);
+      cachedVolumesRaw = nextSerialized;
+    } else {
+      cachedVolumesRaw = data;
     }
-    volumes.forEach((vol) => {
-      vol.characters?.forEach((c) => {
-        YamlCurriculumParser.parseCharacterYaml(
-          `id: "${c.id}"\nname: "${c.name}"\navatar: "${c.avatar}"\npitch: ${c.voice?.pitch || 1}\nspeed: ${c.voice?.speed || 1}\ntone: "${c.voice?.tone || ''}"`
-        );
-      });
-    });
+    volumes.forEach((vol) => registerCharactersOnce(vol.characters));
     return volumes;
   } catch {
     return [];
@@ -41,7 +118,11 @@ export function getStoredCustomVolumes(): StoredCustomVolume[] {
 
 export function saveSubjectOverlays(overlays: Record<string, SubjectOverlay>): void {
   try {
-    localStorage.setItem(SUBJECT_OVERLAYS_STORAGE_KEY, JSON.stringify(overlays));
+    const serialized = JSON.stringify(overlays);
+    localStorage.setItem(SUBJECT_OVERLAYS_STORAGE_KEY, serialized);
+    cachedOverlaysRaw = serialized;
+    cachedOverlays = overlays;
+    emitStorageChanged();
   } catch (err) {
     console.error('Failed to save subject overlays:', err);
   }
@@ -50,18 +131,20 @@ export function saveSubjectOverlays(overlays: Record<string, SubjectOverlay>): v
 export function getSubjectOverlays(): Record<string, SubjectOverlay> {
   try {
     const data = localStorage.getItem(SUBJECT_OVERLAYS_STORAGE_KEY);
+    if (cachedOverlays !== null && cachedOverlaysRaw === data) {
+      return cachedOverlays;
+    }
     const rawParsed: Record<string, SubjectOverlay> = data ? JSON.parse(data) : {};
     const { overlays: parsed, changed } = sanitizeSubjectOverlays(rawParsed);
+    cachedOverlays = parsed;
     if (changed) {
-      saveSubjectOverlays(parsed);
+      const nextSerialized = JSON.stringify(parsed);
+      localStorage.setItem(SUBJECT_OVERLAYS_STORAGE_KEY, nextSerialized);
+      cachedOverlaysRaw = nextSerialized;
+    } else {
+      cachedOverlaysRaw = data;
     }
-    Object.values(parsed).forEach((ov) => {
-      ov.characters?.forEach((c) => {
-        YamlCurriculumParser.parseCharacterYaml(
-          `id: "${c.id}"\nname: "${c.name}"\navatar: "${c.avatar}"\npitch: ${c.voice?.pitch || 1}\nspeed: ${c.voice?.speed || 1}\ntone: "${c.voice?.tone || ''}"`
-        );
-      });
-    });
+    Object.values(parsed).forEach((ov) => registerCharactersOnce(ov.characters));
     return parsed;
   } catch {
     return {};

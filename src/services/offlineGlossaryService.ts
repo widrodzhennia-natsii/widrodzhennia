@@ -196,25 +196,40 @@ export function extractDynamicCurriculumTerms(): Array<Omit<StoredGlossaryTerm, 
   return extracted;
 }
 
-let lastIndexedContentVersion = -1;
+let lastIndexedCatalogVersion = '';
+let cachedAllTerms: StoredGlossaryTerm[] | null = null;
+let cachedDynamicCatalogVersion = '';
+let cachedDynamicTerms: Array<Omit<StoredGlossaryTerm, 'updatedAt'>> = [];
 
 export class OfflineGlossaryService {
   public static resetIndexCacheForTests(): void {
     seededOnce = false;
-    lastIndexedContentVersion = -1;
+    lastIndexedCatalogVersion = '';
+    cachedAllTerms = null;
+    cachedDynamicCatalogVersion = '';
+    cachedDynamicTerms = [];
   }
 
   public static async ensureIndexed(): Promise<StoredGlossaryTerm[]> {
+    const currentVersion = ContentLoaderService.getCatalogVersion();
+    if (seededOnce && lastIndexedCatalogVersion === currentVersion && cachedAllTerms) {
+      return cachedAllTerms;
+    }
+
     const now = Date.now();
-    const currentVersion = ContentLoaderService.getContentVersion();
-    const seeds = [...getBaseGlossarySeeds(), ...extractDynamicCurriculumTerms()].map((item) => ({
+    if (cachedDynamicCatalogVersion !== currentVersion) {
+      cachedDynamicCatalogVersion = currentVersion;
+      cachedDynamicTerms = extractDynamicCurriculumTerms();
+    }
+
+    const seeds = [...getBaseGlossarySeeds(), ...cachedDynamicTerms].map((item) => ({
       ...item,
       updatedAt: now,
     }));
 
-    if (!seededOnce || lastIndexedContentVersion !== currentVersion) {
+    if (!seededOnce || lastIndexedCatalogVersion !== currentVersion) {
       seededOnce = true;
-      lastIndexedContentVersion = currentVersion;
+      lastIndexedCatalogVersion = currentVersion;
       try {
         await db.upsertGlossaryTerms(seeds);
       } catch {
@@ -224,10 +239,14 @@ export class OfflineGlossaryService {
 
     try {
       const stored = await db.getAllGlossaryTerms();
-      if (stored.length > 0) return stored;
+      if (stored.length > 0) {
+        cachedAllTerms = stored;
+        return stored;
+      }
     } catch {
       // Fallback
     }
+    cachedAllTerms = seeds;
     return seeds;
   }
 

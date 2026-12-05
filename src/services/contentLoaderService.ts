@@ -17,16 +17,187 @@ import {
 import {
   deleteChapterFromVolumeRecord,
   deleteCustomVolumeRecord,
+  getStorageRevision,
   getStoredCustomVolumes,
   getSubjectOverlays,
   registerCustomVolumeRecord,
   reorderVolumeChaptersRecord,
   saveStoredCustomVolumes,
+  subscribeStorageRevision,
   upsertChapterInVolumeRecord,
 } from './content/customStorageRepository';
 import { RegisterVolumeParams, StoredCustomVolume, SubjectOverlay } from './content/contentTypes';
 
 export type { StoredCustomVolume, SubjectOverlay, RegisterVolumeParams };
+
+interface CatalogSnapshot {
+  contentVersion: number;
+  storageRevision: number;
+  grades: GradeConfig[];
+  gradeById: Map<string, GradeConfig>;
+  subjectByGradeAndKey: Map<string, SubjectConfig>;
+  subjectByAnyKey: Map<string, SubjectConfig>;
+  worldMapByKey: Map<string, WorldMapSchema>;
+  allChapters: Chapter[] | null;
+}
+
+let cachedCatalog: CatalogSnapshot | null = null;
+
+function buildCatalogSnapshot(): CatalogSnapshot {
+  const cVer = getContentVersion();
+  const sRev = getStorageRevision();
+  if (
+    cachedCatalog &&
+    cachedCatalog.contentVersion === cVer &&
+    cachedCatalog.storageRevision === sRev
+  ) {
+    return cachedCatalog;
+  }
+
+  const { bundledSubjects } = getBundledCache();
+  const storedVolumes = getStoredCustomVolumes();
+  const overlays = getSubjectOverlays();
+
+  const subjectsByGradeNum = new Map<string, SubjectConfig[]>();
+  const customVolumesByGrade = new Map<string, StoredCustomVolume[]>();
+
+  for (const vol of storedVolumes) {
+    const gId = normalizeGradeId(vol.gradeId);
+    const list = customVolumesByGrade.get(gId);
+    if (list) list.push(vol);
+    else customVolumesByGrade.set(gId, [vol]);
+  }
+
+  bundledSubjects.forEach((bucket) => {
+    const gradeId = bucket.gradeId;
+    const overlayKey = `${gradeId}::${bucket.id}`;
+    const overlay = overlays[overlayKey] || overlays[bucket.id];
+    const fallbackLabel = getFallbackSubjectLabel(bucket.id);
+
+    const baseChapters = bucket.quests.map((q) => formatQuestToChapter(q));
+    const appendedChapters = overlay?.appendedChapters || [];
+    const allChapters = appendedChapters.length > 0 ? [...baseChapters] : baseChapters;
+    if (appendedChapters.length > 0) {
+      const existingIds = new Set(allChapters.map((c) => c.id));
+      appendedChapters.forEach((ch) => {
+        if (!existingIds.has(ch.id)) {
+          existingIds.add(ch.id);
+          allChapters.push(ch);
+        }
+      });
+    }
+
+    const mergedBlueprints: Record<string, Blueprint> =
+      overlay?.blueprints && Object.keys(overlay.blueprints).length > 0
+        ? { ...bucket.blueprints, ...overlay.blueprints }
+        : bucket.blueprints;
+
+    const subjectUniqueId = `${gradeId}_${bucket.id}`;
+    const plannedChapterCount = Math.max(allChapters.length, bucket.lazyChapterCount || 0);
+    const hasChapters = plannedChapterCount > 0;
+    let desc = overlay?.description || bucket.meta?.description || fallbackLabel.desc;
+    if (!hasChapters && Object.keys(mergedBlueprints).length > 0) {
+      desc += ' (Додано креслення; очікуються уроки)';
+    }
+
+    const subjectConfig: SubjectConfig = {
+      id: subjectUniqueId,
+      subjectCategory: bucket.id,
+      gradeId,
+      name: overlay?.name || bucket.meta?.name || fallbackLabel.name,
+      description: desc,
+      iconName: overlay?.iconName || bucket.meta?.iconName || fallbackLabel.icon,
+      authorLabel: bucket.meta?.authorLabel || 'Програма курсу',
+      isAvailable: bucket.meta?.isAvailable ?? true,
+      isCustom: false,
+      chapters: allChapters,
+      plannedChapterCount,
+      blueprints: mergedBlueprints,
+    };
+
+    const list = subjectsByGradeNum.get(gradeId);
+    if (list) list.push(subjectConfig);
+    else subjectsByGradeNum.set(gradeId, [subjectConfig]);
+  });
+
+  const grades: GradeConfig[] = [];
+  const gradeById = new Map<string, GradeConfig>();
+  const subjectByGradeAndKey = new Map<string, SubjectConfig>();
+  const subjectByAnyKey = new Map<string, SubjectConfig>();
+
+  for (let gradeNum = 1; gradeNum <= 12; gradeNum++) {
+    const gradeId = `grade_${gradeNum}`;
+    const subjects: SubjectConfig[] = [...(subjectsByGradeNum.get(gradeId) || [])];
+
+    const gradeCustom = customVolumesByGrade.get(gradeId) || [];
+    for (const vol of gradeCustom) {
+      subjects.push({
+        id: vol.id,
+        subjectCategory: vol.subjectCategory,
+        gradeId,
+        name: vol.name,
+        description: vol.description,
+        iconName: vol.iconName,
+        authorLabel: vol.authorLabel,
+        isAvailable: vol.isAvailable,
+        isCustom: true,
+        chapters: vol.chapters,
+        plannedChapterCount: vol.chapters.length,
+        blueprints: vol.blueprints || {},
+      });
+    }
+
+    let totalChapters = 0;
+    for (const s of subjects) {
+      totalChapters += Math.max(s.chapters.length, s.plannedChapterCount || 0);
+      subjectByGradeAndKey.set(`${gradeId}::${s.id}`, s);
+      if (s.subjectCategory && !subjectByGradeAndKey.has(`${gradeId}::${s.subjectCategory}`)) {
+        subjectByGradeAndKey.set(`${gradeId}::${s.subjectCategory}`, s);
+      }
+      if (!subjectByAnyKey.has(s.id)) {
+        subjectByAnyKey.set(s.id, s);
+      }
+      if (s.subjectCategory && !subjectByAnyKey.has(s.subjectCategory)) {
+        subjectByAnyKey.set(s.subjectCategory, s);
+      }
+    }
+
+    const hasAnySubject = subjects.length > 0;
+    const isComplete = totalChapters > 0;
+    const hasPartial = hasAnySubject && !isComplete;
+
+    let description = 'Матеріали для цього класу ще відсутні. Додайте курс через /content/ або імпортуйте пакет.';
+    if (isComplete) {
+      description = `Доступно предметів: ${subjects.length} · Уроків: ${totalChapters}.`;
+    } else if (hasPartial) {
+      description = 'Матеріали неповні: предмети створені, але уроки ще не додані.';
+    }
+
+    const gradeObj: GradeConfig = {
+      id: gradeId,
+      gradeNumber: gradeNum,
+      name: `${gradeNum} Клас`,
+      description,
+      isAvailable: isComplete,
+      hasPartialMaterials: hasPartial,
+      subjects,
+    };
+    grades.push(gradeObj);
+    gradeById.set(gradeId, gradeObj);
+  }
+
+  cachedCatalog = {
+    contentVersion: cVer,
+    storageRevision: sRev,
+    grades,
+    gradeById,
+    subjectByGradeAndKey,
+    subjectByAnyKey,
+    worldMapByKey: new Map(),
+    allChapters: null,
+  };
+  return cachedCatalog;
+}
 
 export class ContentLoaderService {
   public static normalizeGradeId(gradeId?: string | number): string {
@@ -78,135 +249,46 @@ export class ContentLoaderService {
     return subscribeContentVersion(listener);
   }
 
+  public static getCatalogVersion(): string {
+    return `${getContentVersion()}:${getStorageRevision()}`;
+  }
+
+  public static subscribeCatalogVersion(listener: () => void): () => void {
+    const unsubContent = subscribeContentVersion(listener);
+    const unsubStorage = subscribeStorageRevision(listener);
+    return () => {
+      unsubContent();
+      unsubStorage();
+    };
+  }
+
   /**
-   * Build all 12 grades (1–12) dynamically from `/content/` + overlays + custom volumes
+   * Build/return memoized 12 grades (1–12) from `/content/` + overlays + custom volumes
    */
   public static getGrades(): GradeConfig[] {
-    const { bundledSubjects } = getBundledCache();
-    const storedVolumes = getStoredCustomVolumes();
-    const overlays = getSubjectOverlays();
-
-    const grades: GradeConfig[] = [];
-
-    for (let gradeNum = 1; gradeNum <= 12; gradeNum++) {
-      const gradeId = `grade_${gradeNum}`;
-      const subjects: SubjectConfig[] = [];
-
-      bundledSubjects.forEach((bucket) => {
-        if (bucket.gradeId !== gradeId) return;
-
-        const overlayKey = `${gradeId}::${bucket.id}`;
-        const overlay = overlays[overlayKey] || overlays[bucket.id];
-        const fallbackLabel = getFallbackSubjectLabel(bucket.id);
-
-        const baseChapters = bucket.quests.map((q) => formatQuestToChapter(q));
-        const appendedChapters = overlay?.appendedChapters || [];
-        const allChapters = [...baseChapters];
-        appendedChapters.forEach((ch) => {
-          if (!allChapters.some((existing) => existing.id === ch.id)) {
-            allChapters.push(ch);
-          }
-        });
-
-        const mergedBlueprints: Record<string, Blueprint> = {
-          ...bucket.blueprints,
-          ...(overlay?.blueprints || {}),
-        };
-
-        const subjectUniqueId = `${gradeId}_${bucket.id}`;
-        const plannedChapterCount = Math.max(allChapters.length, bucket.lazyChapterCount || 0);
-        const hasChapters = plannedChapterCount > 0;
-
-        subjects.push({
-          id: subjectUniqueId,
-          subjectCategory: bucket.id,
-          gradeId,
-          name: overlay?.name || bucket.meta?.name || fallbackLabel.name,
-          description: overlay?.description || bucket.meta?.description || fallbackLabel.desc,
-          iconName: overlay?.iconName || bucket.meta?.iconName || fallbackLabel.icon,
-          authorLabel: bucket.meta?.authorLabel || 'Програма курсу',
-          isAvailable: bucket.meta?.isAvailable ?? true,
-          isCustom: false,
-          chapters: allChapters,
-          plannedChapterCount,
-          blueprints: mergedBlueprints,
-        });
-
-        if (!hasChapters && Object.keys(mergedBlueprints).length > 0) {
-          subjects[subjects.length - 1].description += ' (Додано креслення; очікуються уроки)';
-        }
-      });
-
-      const gradeCustom = storedVolumes.filter((v) => normalizeGradeId(v.gradeId) === gradeId);
-      gradeCustom.forEach((vol) => {
-        subjects.push({
-          id: vol.id,
-          subjectCategory: vol.subjectCategory,
-          gradeId,
-          name: vol.name,
-          description: vol.description,
-          iconName: vol.iconName,
-          authorLabel: vol.authorLabel,
-          isAvailable: vol.isAvailable,
-          isCustom: true,
-          chapters: vol.chapters,
-          plannedChapterCount: vol.chapters.length,
-          blueprints: vol.blueprints || {},
-        });
-      });
-
-      const totalChapters = subjects.reduce(
-        (sum, s) => sum + Math.max(s.chapters.length, s.plannedChapterCount || 0),
-        0
-      );
-      const hasAnySubject = subjects.length > 0;
-      const isComplete = totalChapters > 0;
-      const hasPartial = hasAnySubject && !isComplete;
-
-      let description = 'Матеріали для цього класу ще відсутні. Додайте курс через /content/ або імпортуйте пакет.';
-      if (isComplete) {
-        description = `Доступно предметів: ${subjects.length} · Уроків: ${totalChapters}.`;
-      } else if (hasPartial) {
-        description = 'Матеріали неповні: предмети створені, але уроки ще не додані.';
-      }
-
-      grades.push({
-        id: gradeId,
-        gradeNumber: gradeNum,
-        name: `${gradeNum} Клас`,
-        description,
-        isAvailable: isComplete,
-        hasPartialMaterials: hasPartial,
-        subjects,
-      });
-    }
-
-    return grades;
+    return buildCatalogSnapshot().grades;
   }
 
   public static getSubjectById(subjectId: string, gradeId?: string): SubjectConfig | undefined {
-    const grades = this.getGrades();
+    if (!subjectId) return undefined;
+    const snap = buildCatalogSnapshot();
     if (gradeId) {
       const normalized = normalizeGradeId(gradeId);
-      const g = grades.find((gr) => gr.id === normalized);
-      if (g) {
-        const direct = g.subjects.find((s) => s.id === subjectId || s.subjectCategory === subjectId);
-        if (direct) return direct;
-      }
+      const direct = snap.subjectByGradeAndKey.get(`${normalized}::${subjectId}`);
+      if (direct) return direct;
     }
-    for (const g of grades) {
-      const found = g.subjects.find((s) => s.id === subjectId || s.subjectCategory === subjectId);
-      if (found) return found;
-    }
-    return undefined;
+    return snap.subjectByAnyKey.get(subjectId);
   }
 
   public static getChapters(): Chapter[] {
+    const snap = buildCatalogSnapshot();
+    if (snap.allChapters) return snap.allChapters;
     const { bundledQuests } = getBundledCache();
     const chapters: Chapter[] = [];
     bundledQuests.forEach((quest) => {
       chapters.push(formatQuestToChapter(quest));
     });
+    snap.allChapters = chapters;
     return chapters;
   }
 
@@ -220,23 +302,25 @@ export class ContentLoaderService {
     const { bundledQuests } = getBundledCache();
     const overlays = getSubjectOverlays();
 
-    const findOverlayExtension = (): StoryBlock[] => {
+    const findOverlayExtension = (): StoryBlock[] | null => {
       for (const ov of Object.values(overlays)) {
         if (ov.extendedBlocksByChapter && ov.extendedBlocksByChapter[chapterId]) {
           return ov.extendedBlocksByChapter[chapterId];
         }
       }
-      return [];
+      return null;
     };
 
     const bundledQuest = bundledQuests.get(chapterId);
     if (bundledQuest && bundledQuest.pipeline.length > 0) {
-      return [...bundledQuest.pipeline, ...findOverlayExtension()];
+      const ext = findOverlayExtension();
+      return ext && ext.length > 0 ? [...bundledQuest.pipeline, ...ext] : bundledQuest.pipeline;
     }
 
     for (const ov of Object.values(overlays)) {
       if (ov.pipelines && ov.pipelines[chapterId]) {
-        return [...ov.pipelines[chapterId], ...findOverlayExtension()];
+        const ext = findOverlayExtension();
+        return ext && ext.length > 0 ? [...ov.pipelines[chapterId], ...ext] : ov.pipelines[chapterId];
       }
     }
 
@@ -285,51 +369,62 @@ export class ContentLoaderService {
   }
 
   public static getWorldMapSchemaForSubject(subjectId: string, gradeId?: string): WorldMapSchema {
+    const snap = buildCatalogSnapshot();
+    const normalizedGrade = gradeId ? normalizeGradeId(gradeId) : '';
+    const cacheKey = `${normalizedGrade}::${subjectId}`;
+    const cachedMap = snap.worldMapByKey.get(cacheKey);
+    if (cachedMap) return cachedMap;
+
     const { bundledSubjects } = getBundledCache();
     const subject = this.getSubjectById(subjectId, gradeId);
-    const chapters = this.getChaptersForSubject(subjectId, gradeId);
+    const chapters = subject?.chapters || [];
     const mapTitle = subject ? `Сюжетна мапа: ${subject.name}` : 'Сюжетна мапа курсу';
+
+    let resolved: WorldMapSchema | null = null;
 
     const customVolumes = getStoredCustomVolumes();
     const volIndex = customVolumes.findIndex((v) => v.id === subjectId);
     if (volIndex !== -1) {
       const customVol = customVolumes[volIndex];
       if (customVol.mapSchema && customVol.mapSchema.nodes && customVol.mapSchema.nodes.length > 0) {
-        return customVol.mapSchema;
-      }
-      if (customVol.chapters && customVol.chapters.length > 0) {
+        resolved = customVol.mapSchema;
+      } else if (customVol.chapters && customVol.chapters.length > 0) {
         const autoMap = YamlCurriculumParser.generateNonOverlappingMapLayout(customVol.chapters, mapTitle);
         customVol.mapSchema = autoMap;
         customVolumes[volIndex] = customVol;
         saveStoredCustomVolumes(customVolumes);
-        return autoMap;
+        resolved = autoMap;
       }
     }
 
-    const overlays = getSubjectOverlays();
-    const overlayKey = subject ? `${subject.gradeId}::${subject.subjectCategory}` : subjectId;
-    const overlay = overlays[overlayKey] || overlays[subjectId];
-    if (overlay?.mapSchema && overlay.mapSchema.nodes.length > 0) {
-      return overlay.mapSchema;
+    if (!resolved) {
+      const overlays = getSubjectOverlays();
+      const overlayKey = subject ? `${subject.gradeId}::${subject.subjectCategory}` : subjectId;
+      const overlay = overlays[overlayKey] || overlays[subjectId];
+      if (overlay?.mapSchema && overlay.mapSchema.nodes.length > 0) {
+        resolved = overlay.mapSchema;
+      }
     }
 
-    if (subject) {
+    if (!resolved && subject) {
       const bucketKey = `${subject.gradeId}::${subject.subjectCategory || subject.id}`;
       const bucket = bundledSubjects.get(bucketKey);
       if (bucket?.mapSchema && bucket.mapSchema.nodes.length > 0) {
-        return bucket.mapSchema;
+        resolved = bucket.mapSchema;
       }
     }
 
-    if (chapters.length === 1 && chapters[0].mapTopology && chapters[0].mapTopology.nodes.length > 0) {
-      return chapters[0].mapTopology;
+    if (!resolved && chapters.length === 1 && chapters[0].mapTopology && chapters[0].mapTopology.nodes.length > 0) {
+      resolved = chapters[0].mapTopology;
     }
 
-    if (chapters.length > 0) {
-      return YamlCurriculumParser.generateNonOverlappingMapLayout(chapters, mapTitle);
+    if (!resolved && chapters.length > 0) {
+      resolved = YamlCurriculumParser.generateNonOverlappingMapLayout(chapters, mapTitle);
     }
 
-    return { mapTitle, nodes: [] };
+    const finalMap = resolved || { mapTitle, nodes: [] };
+    snap.worldMapByKey.set(cacheKey, finalMap);
+    return finalMap;
   }
 
   public static registerCustomVolume(params: RegisterVolumeParams): { volumeId: string; questId: string } {

@@ -1,0 +1,116 @@
+name: "Desktop Build (Windows)"
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  validate:
+    name: "Pre-check dependencies & build"
+    runs-on: windows-latest
+    steps:
+      - name: "Checkout code repository"
+        uses: actions/checkout@v4
+
+      - name: "Set up Node.js"
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: "Verify Tauri & Crate Versions"
+        run: npm run check:tauri
+
+      - name: "Install Rust"
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: "Verify Cargo Dependency Resolution"
+        shell: bash
+        run: cargo metadata --manifest-path src-tauri/Cargo.toml --format-version 1 > /dev/null
+
+      - name: "Install Frontend Dependencies"
+        run: npm install --legacy-peer-deps
+
+      - name: "Quick Tauri Check"
+        shell: bash
+        run: |
+          npx tauri info
+          ICON_PATH="app-icon.png"
+          if [ -f "src-tauri/app-icon.png" ]; then
+            ICON_PATH="src-tauri/app-icon.png"
+          elif [ -f "app-icon.png" ]; then
+            ICON_PATH="app-icon.png"
+          elif [ -f "src-tauri/icons/icon.png" ]; then
+            ICON_PATH="src-tauri/icons/icon.png"
+          fi
+          if [ -f "$ICON_PATH" ]; then
+            npx tauri icon "$ICON_PATH"
+          fi
+
+      - name: "Quick Build Check"
+        run: npm run build
+
+  build-windows:
+    needs: validate
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Generate Icons
+        shell: bash
+        run: |
+          ICON_PATH="app-icon.png"
+          if [ -f "src-tauri/app-icon.png" ]; then
+            ICON_PATH="src-tauri/app-icon.png"
+          elif [ -f "app-icon.png" ]; then
+            ICON_PATH="app-icon.png"
+          elif [ -f "src-tauri/icons/icon.png" ]; then
+            ICON_PATH="src-tauri/icons/icon.png"
+          fi
+          if [ -f "$ICON_PATH" ]; then
+            npx tauri icon "$ICON_PATH"
+          fi
+
+      - name: Build Web
+        run: npm run build
+
+      - name: Build Desktop (Windows)
+        run: npx tauri build
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Get package metadata
+        id: package-version
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          DISPLAY_NAME=$(node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')); const t=fs.existsSync('src-tauri/tauri.conf.json')?JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json','utf8')):{}; console.log(t.productName||p.name||'Release')")
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "display_name=$DISPLAY_NAME" >> $GITHUB_OUTPUT
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.package-version.outputs.version }}
+          name: ${{ steps.package-version.outputs.display_name }} v${{ steps.package-version.outputs.version }}
+          draft: true
+          files: |
+            src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/nsis/*.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

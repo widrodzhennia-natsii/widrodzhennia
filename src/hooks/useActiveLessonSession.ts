@@ -19,6 +19,8 @@ export function computeCascadeWindow(
   return { start, end };
 }
 
+const EMPTY_STEPS: ReturnType<typeof ScenarioBuilderService.buildStepsForChapter> = [];
+
 export function useActiveLessonSession() {
   const nav = useAppNavigation();
   const {
@@ -40,13 +42,14 @@ export function useActiveLessonSession() {
   );
 
   useEffect(() => {
+    if (nav.activeView !== 'game') return;
     const handleResize = () => setViewportWidth(window.innerWidth);
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  }, [nav.activeView]);
 
   const steps = useMemo(() => {
-    if (nav.activeView !== 'game') return [];
+    if (nav.activeView !== 'game') return EMPTY_STEPS;
     const hasMatchingActiveSteps =
       activeSteps.length > 0 &&
       (!nav.currentChapter?.id || currentQuestId === nav.currentChapter.id);

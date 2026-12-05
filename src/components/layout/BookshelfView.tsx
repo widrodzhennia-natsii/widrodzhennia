@@ -1,11 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect } from 'react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { ContentLoaderService } from '../../services/contentLoaderService';
 import { SubjectConfig } from '../../curriculum/types';
 import { useMusicStudioStore } from '../../features/music-studio/useMusicStudioStore';
 import { useSessionStore } from '../../core/state/useSessionStore';
-import { LessonBookExportModal } from '../../features/export/LessonBookExportModal';
+
+const LessonBookExportModal = React.lazy(() =>
+  import('../../features/export/LessonBookExportModal').then((m) => ({
+    default: m.LessonBookExportModal,
+  }))
+);
 
 interface BookshelfViewProps {
   selectedGradeId: string;
@@ -136,7 +141,10 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 mt-2">
             {grade.subjects.map((subject) => {
               const icon = getSubjectIcon(subject);
-              const chaptersCount = subject.chapters ? subject.chapters.length : 0;
+              const chaptersCount = Math.max(
+                subject.chapters ? subject.chapters.length : 0,
+                subject.plannedChapterCount || 0
+              );
               const subjectCategoryTitle = ContentLoaderService.getSubjectCategoryName(
                 subject.subjectCategory || subject.id
               );
@@ -235,14 +243,18 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
         )}
       </Card>
 
-      <LessonBookExportModal
-        isOpen={Boolean(exportSubjectTarget)}
-        onClose={() => setExportSubjectTarget(null)}
-        defaultScope="book"
-        subjectId={exportSubjectTarget?.id}
-        gradeId={selectedGradeId}
-        subjectTitle={exportSubjectTarget?.title}
-      />
+      {exportSubjectTarget && (
+        <Suspense fallback={null}>
+          <LessonBookExportModal
+            isOpen={true}
+            onClose={() => setExportSubjectTarget(null)}
+            defaultScope="book"
+            subjectId={exportSubjectTarget.id}
+            gradeId={selectedGradeId}
+            subjectTitle={exportSubjectTarget.title}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

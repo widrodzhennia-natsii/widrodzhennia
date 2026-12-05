@@ -1,7 +1,12 @@
 import { Chapter } from '../../curriculum/types';
 import { ParsedYamlQuest } from '../yamlCurriculumParser';
 
+const questChapterCache = new WeakMap<ParsedYamlQuest, Chapter>();
+
 export function formatQuestToChapter(quest: ParsedYamlQuest): Chapter {
+  const cached = questChapterCache.get(quest);
+  if (cached) return cached;
+
   const cleanTitle = quest.title || 'Навчальний епізод';
 
   let cleanDesc =
@@ -111,7 +116,7 @@ export function formatQuestToChapter(quest: ParsedYamlQuest): Chapter {
       }
     : undefined;
 
-  return {
+  const formatted: Chapter = {
     id: quest.id,
     title: cleanTitle,
     description: cleanDesc,
@@ -149,4 +154,7 @@ export function formatQuestToChapter(quest: ParsedYamlQuest): Chapter {
       independentChallengeTask: bossChallenge,
     },
   };
+
+  questChapterCache.set(quest, formatted);
+  return formatted;
 }

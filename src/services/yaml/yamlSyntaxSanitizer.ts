@@ -12,11 +12,14 @@ export function stripCodeFence(rawText: string): string {
 }
 
 export function normalizeYamlSyntax(text: string): string {
-  return text
-    .replace(/^\uFEFF/, '')
-    .replace(/\u00A0/g, ' ')
-    .replace(/\r\n?/g, '\n')
-    .replace(/^[ \t]+/gm, (indent) => indent.replace(/\t/g, '  '));
+  let out = text;
+  if (out.charCodeAt(0) === 0xfeff) out = out.slice(1);
+  if (out.includes('\u00A0')) out = out.replace(/\u00A0/g, ' ');
+  if (out.includes('\r')) out = out.replace(/\r\n?/g, '\n');
+  if (out.includes('\t')) {
+    out = out.replace(/^[ \t]+/gm, (indent) => indent.replace(/\t/g, '  '));
+  }
+  return out;
 }
 
 function isBalancedDelimited(val: string, open: string, close: string): boolean {
@@ -70,6 +73,7 @@ export function autoQuoteProblematicColons(text: string): string {
 }
 
 export function escapeBadDoubleQuoteBackslashes(text: string): string {
+  if (!text.includes('\\')) return text;
   return text.replace(/"([^"\n]*)"/g, (full, inner) => {
     if (!inner.includes('\\')) return full;
     let fixed = inner.replace(
@@ -99,6 +103,7 @@ function parseYamlDocuments(text: string): any {
 }
 
 export function safeLoadYaml(rawText: string): any {
+  if (!rawText) return null;
   const cleaned = escapeBadDoubleQuoteBackslashes(normalizeYamlSyntax(stripCodeFence(rawText)));
   if (!cleaned) return null;
   try {

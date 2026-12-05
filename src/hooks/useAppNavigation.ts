@@ -37,11 +37,11 @@ export function useAppNavigation() {
     setSelectedSubject,
   } = useProfileStore();
 
-  const contentVersion = useSyncExternalStore(
-    ContentLoaderService.subscribeContentVersion,
-    ContentLoaderService.getContentVersion
+  const catalogVersion = useSyncExternalStore(
+    ContentLoaderService.subscribeCatalogVersion,
+    ContentLoaderService.getCatalogVersion
   );
-  void contentVersion;
+  void catalogVersion;
 
   const grades = ContentLoaderService.getGrades();
   const currentGrade = grades.find((g) => g.id === selectedGradeId) || grades[4] || grades[0];

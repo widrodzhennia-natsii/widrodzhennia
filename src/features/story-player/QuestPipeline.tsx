@@ -34,8 +34,13 @@ import { DensityToolbar } from './components/DensityToolbar';
 import { DocumentNavigationStrips } from './components/DocumentNavigationStrips';
 import { QuestCompletionSummary } from './components/QuestCompletionSummary';
 import { SomaticPauseModal } from './SomaticPauseModal';
-import { LessonBookExportModal } from '../export/LessonBookExportModal';
 import { DevelopmentalContentService } from '../../services/developmentalContentService';
+
+const LessonBookExportModal = React.lazy(() =>
+  import('../export/LessonBookExportModal').then((m) => ({
+    default: m.LessonBookExportModal,
+  }))
+);
 import { extractGradeNumber } from '../../services/content/contentPathRouter';
 import type { DevelopmentalScenario } from '../../core/contracts/developmental.schema';
 
@@ -717,20 +722,24 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
         />
       )}
 
-      <LessonBookExportModal
-        isOpen={isExportModalOpen}
-        onClose={() => setIsExportModalOpen(false)}
-        defaultScope="lesson"
-        currentLesson={{
-          questId,
-          questTitle,
-          description: questDescription,
-          storyText: questStoryText,
-          steps,
-        }}
-        subjectId={subjectId || undefined}
-        gradeId={gradeId}
-      />
+      {isExportModalOpen && (
+        <React.Suspense fallback={null}>
+          <LessonBookExportModal
+            isOpen={true}
+            onClose={() => setIsExportModalOpen(false)}
+            defaultScope="lesson"
+            currentLesson={{
+              questId,
+              questTitle,
+              description: questDescription,
+              storyText: questStoryText,
+              steps,
+            }}
+            subjectId={subjectId || undefined}
+            gradeId={gradeId}
+          />
+        </React.Suspense>
+      )}
     </div>
   );
 };

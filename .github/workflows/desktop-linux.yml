@@ -1,0 +1,124 @@
+name: "Desktop Build (Linux)"
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  validate:
+    name: "Pre-check dependencies & build"
+    runs-on: ubuntu-26.04
+    steps:
+      - name: "Checkout code repository"
+        uses: actions/checkout@v4
+
+      - name: "Set up Node.js"
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: "Verify Tauri & Crate Versions"
+        run: npm run check:tauri
+
+      - name: "Install Rust"
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: "Verify Cargo Dependency Resolution"
+        run: cargo metadata --manifest-path src-tauri/Cargo.toml --format-version 1 > /dev/null
+
+      - name: "Install System Dependencies for Tauri info"
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf rpm
+
+      - name: "Install Frontend Dependencies"
+        run: npm install --legacy-peer-deps
+
+      - name: "Quick Tauri Check"
+        run: |
+          npx tauri info
+          ICON_PATH="app-icon.png"
+          if [ -f "src-tauri/app-icon.png" ]; then
+            ICON_PATH="src-tauri/app-icon.png"
+          elif [ -f "app-icon.png" ]; then
+            ICON_PATH="app-icon.png"
+          elif [ -f "src-tauri/icons/icon.png" ]; then
+            ICON_PATH="src-tauri/icons/icon.png"
+          fi
+          if [ -f "$ICON_PATH" ]; then
+            npx tauri icon "$ICON_PATH"
+          fi
+
+      - name: "Quick Build Check"
+        run: npm run build
+
+  build-linux:
+    needs: validate
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies (Ubuntu 26.04)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf rpm
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Generate Icons
+        run: |
+          ICON_PATH="app-icon.png"
+          if [ -f "src-tauri/app-icon.png" ]; then
+            ICON_PATH="src-tauri/app-icon.png"
+          elif [ -f "app-icon.png" ]; then
+            ICON_PATH="app-icon.png"
+          elif [ -f "src-tauri/icons/icon.png" ]; then
+            ICON_PATH="src-tauri/icons/icon.png"
+          fi
+          if [ -f "$ICON_PATH" ]; then
+            npx tauri icon "$ICON_PATH"
+          fi
+
+      - name: Build Web
+        run: npm run build
+
+      - name: Build Desktop (Linux)
+        run: npx tauri build
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Get package metadata
+        id: package-version
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          DISPLAY_NAME=$(node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')); const t=fs.existsSync('src-tauri/tauri.conf.json')?JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json','utf8')):{}; console.log(t.productName||p.name||'Release')")
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "display_name=$DISPLAY_NAME" >> $GITHUB_OUTPUT
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.package-version.outputs.version }}
+          name: ${{ steps.package-version.outputs.display_name }} v${{ steps.package-version.outputs.version }}
+          draft: true
+          files: |
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/rpm/*.rpm
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

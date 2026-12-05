@@ -12,7 +12,11 @@ import {
   ChapterMasteryRecommendation,
   getChapterMasterySummary,
 } from '../../core/pedagogy/chapterMasterySummary';
-import { LessonBookExportModal } from '../../features/export/LessonBookExportModal';
+const LessonBookExportModal = React.lazy(() =>
+  import('../../features/export/LessonBookExportModal').then((m) => ({
+    default: m.LessonBookExportModal,
+  }))
+);
 const SubjectDiagnosticCheckIn = React.lazy(() =>
   import('../../features/question-bank/SubjectDiagnosticCheckIn').then((m) => ({
     default: m.SubjectDiagnosticCheckIn,
@@ -70,6 +74,9 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
 
   const chapterRecommendations = useMemo(() => {
     const map: Record<string, ChapterMasteryRecommendation> = {};
+    if (Object.keys(conceptMastery).length === 0) {
+      return map;
+    }
     chapters.forEach((ch) => {
       const pipeline = ContentLoaderService.getPipelineForChapter(ch.id, selectedSubjectId) || [];
       map[ch.id] = getChapterMasterySummary({
@@ -260,14 +267,18 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
         </Modal>
       )}
 
-      <LessonBookExportModal
-        isOpen={isBookExportOpen}
-        onClose={() => setIsBookExportOpen(false)}
-        defaultScope="book"
-        subjectId={selectedSubjectId}
-        gradeId={selectedGradeId}
-        subjectTitle={hasSeparateTitle ? `${subjectCategoryName} — ${subjectTitle}` : subjectCategoryName}
-      />
+      {isBookExportOpen && (
+        <Suspense fallback={null}>
+          <LessonBookExportModal
+            isOpen={true}
+            onClose={() => setIsBookExportOpen(false)}
+            defaultScope="book"
+            subjectId={selectedSubjectId}
+            gradeId={selectedGradeId}
+            subjectTitle={hasSeparateTitle ? `${subjectCategoryName} — ${subjectTitle}` : subjectCategoryName}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

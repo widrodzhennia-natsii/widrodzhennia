@@ -1,3 +1,4 @@
+import gradeIndex from 'virtual:nush-grade-index';
 import { Blueprint } from '../../core/contracts/blueprint.schema';
 import { DevelopmentalBundleData } from '../../core/contracts/developmental.schema';
 import { ParsedYamlQuest, YamlBlueprintParser, YamlCurriculumParser } from '../yamlCurriculumParser';
@@ -6,6 +7,7 @@ import { normalizeGradeId, parseContentPath } from './contentPathRouter';
 import { BundledSubjectBucket } from './contentTypes';
 
 let isInitialized = false;
+let isDevelopmentalInitialized = false;
 let contentVersion = 0;
 const listeners = new Set<() => void>();
 
@@ -16,11 +18,43 @@ const developmentalScenarios = new Map<string, ParsedYamlQuest[]>();
 const lifeCartridgeScenarios = new Map<string, ParsedYamlQuest[]>();
 let developmentalBundle: DevelopmentalBundleData = createEmptyDevelopmentalBundle();
 
-type LazyYamlLoader = () => Promise<string>;
-
-const lazyFilesByGrade = new Map<string, Array<{ filePath: string; loader: LazyYamlLoader }>>();
 const loadedGrades = new Set<string>();
 const inFlightGradeLoads = new Map<string, Promise<void>>();
+const availableLazyGrades = new Set<string>();
+
+let eagerDevelopmentalEntries: Array<[string, string]> = [];
+let eagerLifeCartridgeEntries: Array<[string, string]> = [];
+
+async function importGradePack(normalizedGradeId: string): Promise<Record<string, string>> {
+  switch (normalizedGradeId) {
+    case 'grade_1':
+      return (await import('virtual:nush-grade-1')).default;
+    case 'grade_2':
+      return (await import('virtual:nush-grade-2')).default;
+    case 'grade_3':
+      return (await import('virtual:nush-grade-3')).default;
+    case 'grade_4':
+      return (await import('virtual:nush-grade-4')).default;
+    case 'grade_5':
+      return (await import('virtual:nush-grade-5')).default;
+    case 'grade_6':
+      return (await import('virtual:nush-grade-6')).default;
+    case 'grade_7':
+      return (await import('virtual:nush-grade-7')).default;
+    case 'grade_8':
+      return (await import('virtual:nush-grade-8')).default;
+    case 'grade_9':
+      return (await import('virtual:nush-grade-9')).default;
+    case 'grade_10':
+      return (await import('virtual:nush-grade-10')).default;
+    case 'grade_11':
+      return (await import('virtual:nush-grade-11')).default;
+    case 'grade_12':
+      return (await import('virtual:nush-grade-12')).default;
+    default:
+      return {};
+  }
+}
 
 function emitContentChanged() {
   contentVersion += 1;
@@ -121,13 +155,69 @@ function ingestGradeYamlEntry(filePath: string, rawContent: string) {
   }
 }
 
+export function ensureDevelopmentalInitialized() {
+  ensureBundledContentInitialized();
+  if (isDevelopmentalInitialized) return;
+  isDevelopmentalInitialized = true;
+
+  eagerDevelopmentalEntries.forEach(([filePath, rawContent]) => {
+    if (!rawContent) return;
+    const pathInfo = parseContentPath(filePath);
+    const fileName = filePath.split('/').pop() || 'item.yaml';
+    try {
+      YamlDevelopmentalParser.parseIntoBundle(
+        rawContent,
+        filePath,
+        'developmental',
+        pathInfo.categoryKey,
+        developmentalBundle
+      );
+      if (looksLikeQuestDocument(rawContent)) {
+        const parsed = YamlCurriculumParser.parseQuestYaml(rawContent, fileName);
+        if (parsed?.id) {
+          const list = developmentalScenarios.get(pathInfo.categoryKey) || [];
+          list.push(parsed);
+          developmentalScenarios.set(pathInfo.categoryKey, list);
+        }
+      }
+    } catch (err) {
+      console.warn('Failed to parse developmental YAML:', filePath, err);
+    }
+  });
+
+  eagerLifeCartridgeEntries.forEach(([filePath, rawContent]) => {
+    if (!rawContent) return;
+    const pathInfo = parseContentPath(filePath);
+    const fileName = filePath.split('/').pop() || 'item.yaml';
+    try {
+      YamlDevelopmentalParser.parseIntoBundle(
+        rawContent,
+        filePath,
+        'life_cartridge',
+        pathInfo.categoryKey,
+        developmentalBundle
+      );
+      if (looksLikeQuestDocument(rawContent)) {
+        const parsed = YamlCurriculumParser.parseQuestYaml(rawContent, fileName);
+        if (parsed?.id) {
+          const list = lifeCartridgeScenarios.get(pathInfo.categoryKey) || [];
+          list.push(parsed);
+          lifeCartridgeScenarios.set(pathInfo.categoryKey, list);
+        }
+      }
+    } catch (err) {
+      console.warn('Failed to parse life-cartridge YAML:', filePath, err);
+    }
+  });
+}
+
 export function ensureBundledContentInitialized() {
   if (isInitialized) return;
   isInitialized = true;
   developmentalBundle = createEmptyDevelopmentalBundle();
 
   try {
-    // 1. Eagerly load small manifests & isolated non-grade contours
+    // 1. Eagerly load small subject manifests; defer developmental/life-cartridge parsing until first use
     const eagerSubjectManifests = import.meta.glob<string>('/content/grades/**/subject.yaml', {
       query: '?raw',
       import: 'default',
@@ -144,101 +234,22 @@ export function ensureBundledContentInitialized() {
       eager: true,
     });
 
-    Object.entries(eagerDevelopmental).forEach(([filePath, rawContent]) => {
-      if (!rawContent) return;
-      const pathInfo = parseContentPath(filePath);
-      const fileName = filePath.split('/').pop() || 'item.yaml';
-      try {
-        YamlDevelopmentalParser.parseIntoBundle(
-          rawContent,
-          filePath,
-          'developmental',
-          pathInfo.categoryKey,
-          developmentalBundle
-        );
-        if (looksLikeQuestDocument(rawContent)) {
-          const parsed = YamlCurriculumParser.parseQuestYaml(rawContent, fileName);
-          if (parsed?.id) {
-            const list = developmentalScenarios.get(pathInfo.categoryKey) || [];
-            list.push(parsed);
-            developmentalScenarios.set(pathInfo.categoryKey, list);
-          }
-        }
-      } catch (err) {
-        console.warn('Failed to parse developmental YAML:', filePath, err);
-      }
-    });
-
-    Object.entries(eagerLifeCartridges).forEach(([filePath, rawContent]) => {
-      if (!rawContent) return;
-      const pathInfo = parseContentPath(filePath);
-      const fileName = filePath.split('/').pop() || 'item.yaml';
-      try {
-        YamlDevelopmentalParser.parseIntoBundle(
-          rawContent,
-          filePath,
-          'life_cartridge',
-          pathInfo.categoryKey,
-          developmentalBundle
-        );
-        if (looksLikeQuestDocument(rawContent)) {
-          const parsed = YamlCurriculumParser.parseQuestYaml(rawContent, fileName);
-          if (parsed?.id) {
-            const list = lifeCartridgeScenarios.get(pathInfo.categoryKey) || [];
-            list.push(parsed);
-            lifeCartridgeScenarios.set(pathInfo.categoryKey, list);
-          }
-        }
-      } catch (err) {
-        console.warn('Failed to parse life-cartridge YAML:', filePath, err);
-      }
-    });
+    eagerDevelopmentalEntries = Object.entries(eagerDevelopmental);
+    eagerLifeCartridgeEntries = Object.entries(eagerLifeCartridges);
 
     Object.entries(eagerSubjectManifests).forEach(([filePath, rawContent]) => {
       ingestGradeYamlEntry(filePath, rawContent);
     });
 
-    // 2. Register lazy per-grade chapter, blueprint, map, and character YAML files (excluded from initial JS bundle!)
-    const lazyChapterFiles = import.meta.glob<string>('/content/grades/**/chapters/*.yaml', {
-      query: '?raw',
-      import: 'default',
-      eager: false,
-    });
-    const lazyBlueprintFiles = import.meta.glob<string>('/content/grades/**/blueprints/*.yaml', {
-      query: '?raw',
-      import: 'default',
-      eager: false,
-    });
-    const lazyMapFiles = import.meta.glob<string>('/content/grades/**/map.yaml', {
-      query: '?raw',
-      import: 'default',
-      eager: false,
-    });
-    const lazyCharacterFiles = import.meta.glob<string>('/content/grades/**/characters/*.yaml', {
-      query: '?raw',
-      import: 'default',
-      eager: false,
-    });
-
-    const registerLazyGroup = (entries: Record<string, LazyYamlLoader>, countAsChapter: boolean) => {
-      Object.entries(entries).forEach(([filePath, loader]) => {
-        const pathInfo = parseContentPath(filePath);
-        if (pathInfo.contour !== 'curriculum') return;
-        const list = lazyFilesByGrade.get(pathInfo.gradeId) || [];
-        list.push({ filePath, loader });
-        lazyFilesByGrade.set(pathInfo.gradeId, list);
-
-        if (countAsChapter) {
-          const bucket = getOrCreateBundledBucket(pathInfo.gradeId, pathInfo.subjectId);
-          bucket.lazyChapterCount = (bucket.lazyChapterCount || 0) + 1;
-        }
+    // 2. Register lazy grade pack index (1 bundled module per grade, zero chunk waterfall!)
+    Object.entries(gradeIndex || {}).forEach(([gradeId, subjects]) => {
+      const normalized = normalizeGradeId(gradeId);
+      availableLazyGrades.add(normalized);
+      Object.entries(subjects || {}).forEach(([subjectId, chapterCount]) => {
+        const bucket = getOrCreateBundledBucket(normalized, subjectId);
+        bucket.lazyChapterCount = Math.max(bucket.lazyChapterCount || 0, Number(chapterCount) || 0);
       });
-    };
-
-    registerLazyGroup(lazyChapterFiles, true);
-    registerLazyGroup(lazyBlueprintFiles, false);
-    registerLazyGroup(lazyMapFiles, false);
-    registerLazyGroup(lazyCharacterFiles, false);
+    });
   } catch (err) {
     console.warn('No bundled content files found:', err);
   }
@@ -247,7 +258,7 @@ export function ensureBundledContentInitialized() {
 export function isGradeContentLoaded(gradeId?: string): boolean {
   ensureBundledContentInitialized();
   const normalized = normalizeGradeId(gradeId);
-  return loadedGrades.has(normalized) || !lazyFilesByGrade.has(normalized);
+  return loadedGrades.has(normalized) || !availableLazyGrades.has(normalized);
 }
 
 export async function loadGradeContent(gradeId?: string): Promise<void> {
@@ -255,37 +266,32 @@ export async function loadGradeContent(gradeId?: string): Promise<void> {
   const normalized = normalizeGradeId(gradeId);
   if (loadedGrades.has(normalized)) return;
 
+  if (!availableLazyGrades.has(normalized)) {
+    loadedGrades.add(normalized);
+    return;
+  }
+
   const pending = inFlightGradeLoads.get(normalized);
   if (pending) return pending;
 
-  const entries = lazyFilesByGrade.get(normalized) || [];
   const promise = (async () => {
     try {
-      if (entries.length > 0) {
-        const loaded = await Promise.all(
-          entries.map(async ({ filePath, loader }) => {
-            try {
-              const rawContent = await loader();
-              return { filePath, rawContent };
-            } catch (err) {
-              console.warn('Failed to lazy-load YAML:', filePath, err);
-              return { filePath, rawContent: '' };
-            }
-          })
-        );
+      const filesMap = await importGradePack(normalized);
+      const entries = Object.entries(filesMap || {});
+      entries.forEach(([filePath, rawContent]) => {
+        ingestGradeYamlEntry(filePath, rawContent);
+      });
 
-        loaded.forEach(({ filePath, rawContent }) => {
-          ingestGradeYamlEntry(filePath, rawContent);
-        });
+      bundledSubjects.forEach((bucket) => {
+        if (bucket.gradeId === normalized && bucket.quests.length > 1) {
+          bucket.quests.sort((a, b) => YamlCurriculumParser.naturalCompare(a.id, b.id));
+        }
+      });
 
-        bundledSubjects.forEach((bucket) => {
-          if (bucket.gradeId === normalized) {
-            bucket.quests.sort((a, b) => YamlCurriculumParser.naturalCompare(a.id, b.id));
-          }
-        });
-      }
       loadedGrades.add(normalized);
       emitContentChanged();
+    } catch (err) {
+      console.warn('Failed to load bundled grade pack:', normalized, err);
     } finally {
       inFlightGradeLoads.delete(normalized);
     }
@@ -297,7 +303,7 @@ export async function loadGradeContent(gradeId?: string): Promise<void> {
 
 export async function loadAllGradesContent(): Promise<void> {
   ensureBundledContentInitialized();
-  const allGradeIds = Array.from(lazyFilesByGrade.keys());
+  const allGradeIds = Array.from(availableLazyGrades);
   await Promise.all(allGradeIds.map((gid) => loadGradeContent(gid)));
 }
 
@@ -307,8 +313,17 @@ export function getBundledCache() {
     bundledQuests,
     bundledSubjects,
     bundledBlueprints,
-    developmentalScenarios,
-    lifeCartridgeScenarios,
-    developmentalBundle,
+    get developmentalScenarios() {
+      ensureDevelopmentalInitialized();
+      return developmentalScenarios;
+    },
+    get lifeCartridgeScenarios() {
+      ensureDevelopmentalInitialized();
+      return lifeCartridgeScenarios;
+    },
+    get developmentalBundle() {
+      ensureDevelopmentalInitialized();
+      return developmentalBundle;
+    },
   };
 }

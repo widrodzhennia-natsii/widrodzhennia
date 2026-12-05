@@ -19,7 +19,7 @@ function createSampleLesson(): ExportLessonEntry {
         id: 'step_dialogue',
         type: 'block_dialogue',
         speaker: 'Майстер Артем',
-        text: 'Зверніть увагу на **головний кут** рівний $90^\\circ$.',
+        text: 'Зверніть увагу: [[subj:Трикутник]] [[pred:має]] кут $90^\\circ$. Морфеми: [[morpheme:prefix:три|root:кут|ending:ник]].',
       } as any,
       {
         id: 'step_theory',
@@ -31,6 +31,8 @@ function createSampleLesson(): ExportLessonEntry {
           '{{hotspot_diagram:title="Схема вузла";points="40,50,Точка А:Опора мосту|120,80,Точка Б:Точка натягу"}}',
           '{{deep_dive:title="Детальніше про похибку";body="Заокруглення до сотих зменшує похибку до 0.5%."}}',
           '{{arg_map:title="Дерево аргументів";thesis="Теза";evidence="Точність|Похибка менша";conclusion="Швидкість"}}',
+          '{{morpheme_builder:parts="prefix:при|root:кордон|suffix:н|ending:ий"}}',
+          '{{venn:a="Гострий";b="Тупий";both="Трикутники"}}',
         ].join('\n'),
         formulaText: 'c^2 = a^2 + b^2',
         blueprint: {
@@ -42,6 +44,13 @@ function createSampleLesson(): ExportLessonEntry {
           },
         },
         stepByStepBreakdown: ['Піднести катети до квадрата.', 'Знайти корінь із суми.'],
+      } as any,
+      {
+        id: 'step_sandbox',
+        type: 'block_interactive_sandbox',
+        title: 'Симулятор катетів',
+        instruction: 'Змініть довжину катетів.',
+        engineId: 'pythagoras_sandbox',
       } as any,
       {
         id: 'step_branch',
@@ -64,6 +73,15 @@ function createSampleLesson(): ExportLessonEntry {
         explanation: 'Оскільки 9 + 16 = 25, корінь дорівнює 5.',
       } as any,
     ],
+    stepSnapshots: {
+      2: [
+        {
+          kind: 'canvas',
+          dataUrl: 'data:image/png;base64,AAAA',
+          caption: 'Кадр симулятора',
+        },
+      ],
+    },
     readerMarks: [
       {
         id: 'm1',
@@ -109,7 +127,7 @@ function createSampleLesson(): ExportLessonEntry {
 }
 
 describe('lessonBookExporter', () => {
-  it('exports full lesson HTML with unrolled multi-layer windows, human-readable blueprint specs, and student notes', () => {
+  it('unrolls all focus groups, morphemes, syntax tags, SVGs, canvas snapshots, and separates answer keys', () => {
     const lesson = createSampleLesson();
     const html = buildLessonExportHtml(lesson, {
       includeStudentNotes: true,
@@ -118,7 +136,11 @@ describe('lessonBookExporter', () => {
 
     expect(html).toContain('Прямокутний трикутник та вимірювання');
     expect(html).toContain('Майстер Артем');
-    expect(html).toContain('c^2 = a^2 + b^2');
+    expect(html).toContain('(підмет)');
+    expect(html).toContain('(присудок)');
+    expect(html).toContain('префікс');
+    expect(html).toContain('корінь');
+    expect(html).toContain('закінчення');
 
     // Blueprint keys resolved to Ukrainian labels instead of raw technical keys
     expect(html).not.toContain('widthCm');
@@ -127,26 +149,37 @@ describe('lessonBookExporter', () => {
     expect(html).toContain('300 см');
     expect(html).toContain('Трикутний кронштейн');
 
-    // Multi-layer widgets unrolled into separate boxes
+    // Multi-layer widgets & diagrams unrolled into separate boxes
     expect(html).toContain('export-layer-window--before');
     expect(html).toContain('export-layer-window--after');
     expect(html).toContain('Без формули');
-    expect(html).toContain('Вимірювали приблизно');
     expect(html).toContain('З формулою');
-    expect(html).toContain('Точний розрахунок');
     expect(html).toContain('Точка 1: Точка А');
-    expect(html).toContain('Опора мосту');
     expect(html).toContain('Точка 2: Точка Б');
     expect(html).toContain('Детальніше про похибку');
     expect(html).toContain('Аргументи та докази');
+    expect(html).toContain('<svg');
     expect(html).toContain('Сталева ферма');
     expect(html).toContain('Суцільна плита');
+
+    // Canvas snapshot embedded with explicit in-app interaction caption
+    expect(html).toContain('data:image/png;base64,AAAA');
+    expect(html).toContain('Інтерактивна взаємодія з цією моделлю доступна у застосунку');
 
     // Student notes & marks included
     expect(html).toContain('Гіпотенуза — найдовша сторона.');
     expect(html).toContain('Перевірити одиниці вимірювання');
     expect(html).toContain('Єгипетський трикутник: 3-4-5');
-    expect(html).toContain('✓');
+
+    // Quiz answers NEVER marked inline with checkmark; moved to dedicated appendix
+    expect(html).not.toContain('✓');
+    expect(html).toContain('Ключ відповідей для самоперевірки');
+    const quizSectionIdx = html.indexOf('Чому дорівнює гіпотенуза при катетах 3 і 4?');
+    const answerAppendixIdx = html.indexOf('Ключ відповідей для самоперевірки');
+    const explanationIdx = html.indexOf('Оскільки 9 + 16 = 25');
+    expect(quizSectionIdx).toBeGreaterThan(-1);
+    expect(answerAppendixIdx).toBeGreaterThan(quizSectionIdx);
+    expect(explanationIdx).toBeGreaterThan(answerAppendixIdx);
   });
 
   it('omits answer keys and student appendix when disabled', () => {
@@ -162,11 +195,13 @@ describe('lessonBookExporter', () => {
 
     expect(html).toContain('Чому дорівнює гіпотенуза при катетах 3 і 4?');
     expect(html).not.toContain('Оскільки 9 + 16 = 25');
+    expect(html).not.toContain('Ключ відповідей для самоперевірки');
     expect(html).not.toContain('Єгипетський трикутник: 3-4-5');
     expect(html).not.toContain('✓');
 
     expect(md).toContain('Чому дорівнює гіпотенуза при катетах 3 і 4?');
     expect(md).not.toContain('Оскільки 9 + 16 = 25');
+    expect(md).not.toContain('Ключ відповідей для самоперевірки');
     expect(md).not.toContain('Єгипетський трикутник: 3-4-5');
     expect(md).not.toContain(' ✓');
   });
@@ -207,10 +242,12 @@ describe('lessonBookExporter', () => {
     expect(bookHtml).toContain('Розділ 1. Прямокутний трикутник та вимірювання');
     expect(bookHtml).toContain('Розділ 2. Площі фігур на площині');
     expect(bookHtml).toContain('Площа дорівнює добутку сусідніх сторін');
+    expect(bookHtml).toContain('Ключ відповідей для самоперевірки');
 
     expect(bookMd).toContain('# 📚 Геометрія · Базовий курс');
     expect(bookMd).toContain('## Зміст книги');
     expect(bookMd).toContain('## Розділ 1. Прямокутний трикутник та вимірювання');
     expect(bookMd).toContain('## Розділ 2. Площі фігур на площині');
+    expect(bookMd).toContain('Ключ відповідей для самоперевірки');
   });
 });

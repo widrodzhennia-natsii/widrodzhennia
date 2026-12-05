@@ -3,7 +3,8 @@ import {
   sanitizeProseSegment,
   scanInlineTokens,
 } from '../../components/ui/richtext/inlineTokenScanner';
-import { parseWidgetArgString, strArg } from '../../components/widgets/widget.types';
+import { numArg, parseWidgetArgString, strArg } from '../../components/widgets/widget.types';
+import { buildStandaloneWidgetSvg } from './exportSvgSnapshotters';
 
 export function escapeHtml(str: unknown): string {
   return String(str ?? '')
@@ -14,8 +15,65 @@ export function escapeHtml(str: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
+const MORPHEME_ROLE_LABELS: Record<string, string> = {
+  prefix: 'префікс',
+  root: 'корінь',
+  suffix: 'суфікс',
+  ending: 'закінчення',
+  stem: 'основа',
+  postfix: 'постфікс',
+};
+
+const SYNTAX_ROLE_LABELS: Record<string, string> = {
+  subj: 'підмет',
+  pred: 'присудок',
+  attr: 'означення',
+  obj: 'додаток',
+  adv: 'обставина',
+};
+
+function renderMorphemeWindowHtml(
+  parts: Array<{ partKind: string; text: string }>,
+  title = 'Морфемний розбір (фокусні частини)'
+): string {
+  if (parts.length === 0) return '';
+  return `
+    <div class="export-layer-group">
+      <div class="export-layer-title">🔤 ${escapeHtml(title)}</div>
+      <div class="export-morpheme-row">
+        ${parts
+          .map((mp) => {
+            const roleLabel = MORPHEME_ROLE_LABELS[mp.partKind.toLowerCase()] || 'морфема';
+            return `
+              <div class="export-morpheme-cell">
+                <span class="export-morpheme-role">${escapeHtml(roleLabel)}</span>
+                <strong class="export-morpheme-val">${escapeHtml(mp.text)}</strong>
+              </div>`;
+          })
+          .join('')}
+      </div>
+    </div>`;
+}
+
 function unrollWidgetToHtml(widgetType: string, rawArgs: string): string {
   const args = parseWidgetArgString(rawArgs);
+  const svgDiagram = buildStandaloneWidgetSvg(widgetType, rawArgs);
+
+  if (widgetType === 'morpheme_builder') {
+    const rawParts = strArg(args, ['parts'], 'prefix:при|root:кордон|suffix:н|ending:ий', 0);
+    const parts = rawParts
+      .split('|')
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .map((p) => {
+        const idx = p.indexOf(':');
+        if (idx > 0) {
+          return { partKind: p.slice(0, idx).trim(), text: p.slice(idx + 1).trim() };
+        }
+        return { partKind: 'root', text: p };
+      });
+    return renderMorphemeWindowHtml(parts, strArg(args, ['title'], 'Морфемний розбір слова'));
+  }
 
   if (widgetType === 'before_after') {
     const title = strArg(args, ['title'], 'Порівняння станів: До та Після');
@@ -69,7 +127,7 @@ function unrollWidgetToHtml(widgetType: string, rawArgs: string): string {
 
     return `
       <div class="export-layer-group">
-        <div class="export-layer-title">📍 ${escapeHtml(title)}</div>
+        <div class="export-layer-title">📍 ${escapeHtml(title)} (розгорнуті фокус-точки)</div>
         <div class="export-layer-windows">
           ${points
             .map(
@@ -95,16 +153,32 @@ function unrollWidgetToHtml(widgetType: string, rawArgs: string): string {
   }
 
   if (widgetType === 'arg_map' || widgetType === 'mindmap') {
-    const title = strArg(args, ['title'], widgetType === 'arg_map' ? 'Карта аргументів' : 'Інтелект-карта');
+    const title = strArg(
+      args,
+      ['title'],
+      widgetType === 'arg_map' ? 'Карта аргументів' : 'Інтелект-карта'
+    );
     const root = strArg(args, ['thesis', 'root', 'claim', 'center'], 'Ключова теза', 0);
     const rows: Array<{ label: string; items: string[] }> = [];
     if (args.params.evidence || args.params.counter || args.params.conclusion || args.params.args) {
       const ev = strArg(args, ['evidence', 'args', 'proofs'], '');
-      if (ev) rows.push({ label: strArg(args, ['evidenceLabel'], 'Аргументи та докази'), items: ev.split('|').map((s) => s.trim()).filter(Boolean) });
+      if (ev)
+        rows.push({
+          label: strArg(args, ['evidenceLabel'], 'Аргументи та докази'),
+          items: ev.split('|').map((s) => s.trim()).filter(Boolean),
+        });
       const ct = strArg(args, ['counter', 'counterargument'], '');
-      if (ct) rows.push({ label: strArg(args, ['counterLabel'], 'Контраргумент / обмеження'), items: ct.split('|').map((s) => s.trim()).filter(Boolean) });
+      if (ct)
+        rows.push({
+          label: strArg(args, ['counterLabel'], 'Контраргумент / обмеження'),
+          items: ct.split('|').map((s) => s.trim()).filter(Boolean),
+        });
       const cc = strArg(args, ['conclusion', 'summary'], '');
-      if (cc) rows.push({ label: strArg(args, ['conclusionLabel'], 'Висновок'), items: cc.split('|').map((s) => s.trim()).filter(Boolean) });
+      if (cc)
+        rows.push({
+          label: strArg(args, ['conclusionLabel'], 'Висновок'),
+          items: cc.split('|').map((s) => s.trim()).filter(Boolean),
+        });
     } else {
       const rawB = strArg(args, ['branches', 'nodes'], '', 1);
       rawB
@@ -173,19 +247,150 @@ function unrollWidgetToHtml(widgetType: string, rawArgs: string): string {
     const rows = strArg(args, ['steps'], '', 0)
       .split('|')
       .map((s) => s.trim())
-      .filter(Boolean);
-    return `<div class="export-layer-window"><div class="export-layer-badge">💻 Трасування алгоритму${
-      initVars ? ` · ${escapeHtml(initVars)}` : ''
-    }</div><ol>${rows.map((r) => `<li><code>${escapeHtml(r)}</code></li>`).join('')}</ol></div>`;
+      .filter(Boolean)
+      .map((entry) => {
+        const ci = entry.indexOf(':');
+        return ci > 0 ? { op: entry.slice(0, ci).trim(), state: entry.slice(ci + 1).trim() } : { op: entry, state: '' };
+      });
+    return `
+      <div class="export-layer-group">
+        <div class="export-layer-title">💻 Трасування алгоритму${initVars ? ` · Старт: ${escapeHtml(initVars)}` : ''}</div>
+        <table class="export-table">
+          <thead><tr><th>#</th><th>Команда</th><th>Стан змінних</th></tr></thead>
+          <tbody>
+            ${rows
+              .map(
+                (r, idx) =>
+                  `<tr><td>${idx + 1}</td><td><code>${escapeHtml(r.op)}</code></td><td><code>${escapeHtml(r.state)}</code></td></tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>`;
   }
 
-  if (widgetType === 'protocol_steps' || widgetType === 'flow' || widgetType === 'flow_diagram' || widgetType === 'indented_diagram') {
+  if (widgetType === 'binary_bits') {
+    const bitsStr = args.params.bits;
+    const val = bitsStr ? parseInt(bitsStr, 2) || 0 : numArg(args, {}, ['value', 'val', 'n'], 10, 0);
+    const clamped = Math.max(0, Math.min(255, Math.round(val)));
+    const bits = Array.from({ length: 8 }).map((_, idx) => (clamped >> (7 - idx)) & 1);
+    return `
+      <div class="export-layer-group">
+        <div class="export-layer-title">🔢 8-бітний регістр: ${clamped}₁₀ = ${bits.join('')}₂</div>
+        <div class="export-morpheme-row">
+          ${bits
+            .map(
+              (b, idx) => `
+            <div class="export-morpheme-cell">
+              <span class="export-morpheme-role">${1 << (7 - idx)}</span>
+              <strong class="export-morpheme-val">${b}</strong>
+            </div>`
+            )
+            .join('')}
+        </div>
+      </div>`;
+  }
+
+  if (
+    widgetType === 'protocol_steps' ||
+    widgetType === 'flow' ||
+    widgetType === 'flow_diagram' ||
+    widgetType === 'indented_diagram'
+  ) {
     const title = strArg(args, ['title', 'label', 't'], 'Схема / Послідовність', 0);
-    const raw = strArg(args, ['steps', 'items', 'spec', 'src', 'text'], '', 1) || strArg(args, ['steps', 'items', 'spec', 'src', 'text'], '', 0);
-    const items = raw.split(/\||->|\n/).map((s) => s.trim()).filter(Boolean);
-    return `<div class="export-layer-window"><div class="export-layer-badge">📐 ${escapeHtml(title)}</div><ol>${items
-      .map((it) => `<li>${escapeHtml(it)}</li>`)
-      .join('')}</ol></div>`;
+    const raw =
+      strArg(args, ['steps', 'items', 'spec', 'src', 'text'], '', 1) ||
+      strArg(args, ['steps', 'items', 'spec', 'src', 'text'], '', 0);
+    const items = raw
+      .split(/\||->|\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return `
+      <div class="export-layer-group">
+        <div class="export-layer-title">📐 ${escapeHtml(title)}</div>
+        <div class="export-layer-windows">
+          ${items
+            .map(
+              (it, idx) => `
+            <div class="export-layer-window">
+              <div class="export-layer-badge">Крок ${idx + 1}</div>
+              <div class="export-layer-body">${renderExportRichHtml(it)}</div>
+            </div>`
+            )
+            .join('')}
+        </div>
+      </div>`;
+  }
+
+  if (widgetType === 'tree') {
+    const root = strArg(args, ['root'], 'Поняття', 0);
+    const children = strArg(args, ['children', 'nodes'], '', 1)
+      .split('|')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return `
+      <div class="export-layer-group">
+        <div class="export-layer-title">🌳 Ієрархія: ${escapeHtml(root)}</div>
+        <div class="export-layer-windows">
+          ${children
+            .map(
+              (ch, idx) => `
+            <div class="export-layer-window">
+              <div class="export-layer-badge">Гілка ${idx + 1}</div>
+              <div>${renderExportRichHtml(ch)}</div>
+            </div>`
+            )
+            .join('')}
+        </div>
+      </div>`;
+  }
+
+  if (widgetType === 'cycle_diagram') {
+    const title = strArg(args, ['title'], 'Замкнутий цикл');
+    const nodes = strArg(args, ['nodes', 'items'], '', 0)
+      .split('|')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return `
+      <div class="export-layer-group">
+        <div class="export-layer-title">🔄 ${escapeHtml(title)}</div>
+        <div class="export-layer-windows">
+          ${nodes
+            .map(
+              (n, idx) => `
+            <div class="export-layer-window">
+              <div class="export-layer-badge">Етап ${idx + 1}</div>
+              <div>${escapeHtml(n)}</div>
+            </div>`
+            )
+            .join('')}
+        </div>
+      </div>`;
+  }
+
+  if (widgetType === 'atom_shell') {
+    const element = strArg(args, ['element', 'el'], 'Карбон (C)', 0);
+    const protons = numArg(args, {}, ['protons', 'p'], 6, 1);
+    const shells = strArg(args, ['electrons', 'shells'], '2|4')
+      .split('|')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return `
+      <div class="export-layer-group">
+        <div class="export-layer-title">⚛️ Модель атома: ${escapeHtml(element)} (протонів: +${protons})</div>
+        ${svgDiagram ? `<div class="export-svg-box">${svgDiagram}</div>` : ''}
+        <div class="export-layer-windows">
+          ${shells
+            .map(
+              (cnt, idx) => `
+            <div class="export-layer-window">
+              <div class="export-layer-badge">Енергетичний рівень ${idx + 1}</div>
+              <div>Електронів: <strong>${escapeHtml(cnt)}</strong></div>
+            </div>`
+            )
+            .join('')}
+        </div>
+      </div>`;
   }
 
   if (widgetType === 'venn') {
@@ -196,6 +401,7 @@ function unrollWidgetToHtml(widgetType: string, rawArgs: string): string {
     return `
       <div class="export-layer-group">
         <div class="export-layer-title">◎ Діаграма Ейлера-Венна</div>
+        ${svgDiagram ? `<div class="export-svg-box">${svgDiagram}</div>` : ''}
         <div class="export-layer-windows">
           <div class="export-layer-window"><div class="export-layer-badge">Множина A</div><div>${escapeHtml(a)}</div></div>
           <div class="export-layer-window"><div class="export-layer-badge">Спільне (A ∩ B)</div><div>${escapeHtml(both)}</div></div>
@@ -206,13 +412,76 @@ function unrollWidgetToHtml(widgetType: string, rawArgs: string): string {
   }
 
   if (widgetType === 'timeline') {
-    const events = strArg(args, ['events', 'items'], '', 0).split('|').map((s) => s.trim()).filter(Boolean);
-    return `<div class="export-layer-window"><div class="export-layer-badge">⏳ Хронологічна стрічка</div><ul>${events
-      .map((ev) => `<li>${escapeHtml(ev)}</li>`)
-      .join('')}</ul></div>`;
+    const events = strArg(args, ['events', 'items'], '', 0)
+      .split('|')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return `
+      <div class="export-layer-group">
+        <div class="export-layer-title">⏳ Хронологічна стрічка</div>
+        <div class="export-layer-windows">
+          ${events
+            .map((ev, idx) => {
+              const ci = ev.indexOf(':');
+              const datePart = ci > 0 ? ev.slice(0, ci).trim() : `Подія ${idx + 1}`;
+              const labelPart = ci > 0 ? ev.slice(ci + 1).trim() : ev;
+              return `
+                <div class="export-layer-window">
+                  <div class="export-layer-badge">${escapeHtml(datePart)}</div>
+                  <div>${escapeHtml(labelPart)}</div>
+                </div>`;
+            })
+            .join('')}
+        </div>
+      </div>`;
   }
 
-  // Generic clean summary for STEM/visual inline widgets (fraction, rect_geo, angle, circuit, etc.)
+  if (widgetType === 'music_rhythm') {
+    const pattern = strArg(args, ['pattern'], '2|1|0|1', 0).split('|').filter(Boolean);
+    const bpm = numArg(args, {}, ['bpm', 'tempo'], 96, 1);
+    const beatNames: Record<string, string> = {
+      '2': 'Сильна доля (♩ ТУК)',
+      '1': 'Слабка доля (♩ ТА)',
+      '3': 'Восьма (♪ 1/8)',
+      '0': 'Пауза (𝄽)',
+    };
+    return `
+      <div class="export-layer-group">
+        <div class="export-layer-title">🎵 Музичний ритм · Темп ${bpm} BPM</div>
+        <div class="export-morpheme-row">
+          ${pattern
+            .map(
+              (p, idx) => `
+            <div class="export-morpheme-cell">
+              <span class="export-morpheme-role">Доля ${idx + 1}</span>
+              <strong class="export-morpheme-val">${escapeHtml(beatNames[p.trim()] || p)}</strong>
+            </div>`
+            )
+            .join('')}
+        </div>
+        <div class="export-interactive-note">🖱️ Озвучування такту доступне у застосунку</div>
+      </div>`;
+  }
+
+  if (widgetType === 'perspective_guide') {
+    const hPct = numArg(args, {}, ['horizon', 'h'], 40, 0);
+    const vPct = numArg(args, {}, ['vanishing', 'f', 'v'], 50, 1);
+    return `
+      <div class="export-layer-window">
+        <div class="export-layer-badge">🎨 Схема лінійної перспективи</div>
+        <div>Лінія горизонту: <strong>${hPct}%</strong> · Точка сходу F: <strong>${vPct}%</strong></div>
+      </div>`;
+  }
+
+  if (svgDiagram) {
+    return `
+      <div class="export-layer-group">
+        <div class="export-layer-title">📊 Візуальна схема</div>
+        <div class="export-svg-box">${svgDiagram}</div>
+        <div class="export-interactive-note">🖱️ Інтерактивне налаштування параметрів доступне у застосунку</div>
+      </div>`;
+  }
+
   const genericPairs = [
     ...args.positional,
     ...Object.entries(args.params)
@@ -229,6 +498,22 @@ function unrollWidgetToHtml(widgetType: string, rawArgs: string): string {
 
 function unrollWidgetToMarkdown(widgetType: string, rawArgs: string): string {
   const args = parseWidgetArgString(rawArgs);
+
+  if (widgetType === 'morpheme_builder') {
+    const rawParts = strArg(args, ['parts'], '', 0);
+    const mapped = rawParts
+      .split('|')
+      .map((p) => {
+        const ci = p.indexOf(':');
+        if (ci > 0) {
+          const role = MORPHEME_ROLE_LABELS[p.slice(0, ci).trim().toLowerCase()] || p.slice(0, ci).trim();
+          return `${p.slice(ci + 1).trim()} [${role}]`;
+        }
+        return p.trim();
+      })
+      .filter(Boolean);
+    return `**${mapped.join(' — ')}**`;
+  }
 
   if (widgetType === 'before_after') {
     const title = strArg(args, ['title'], 'Порівняння: До і Після');
@@ -310,12 +595,23 @@ function renderInlineTokensToHtml(line: string, depth = 0): string {
           return `<strong>${depth < 2 ? renderInlineTokensToHtml(tok.value, depth + 1) : escapeHtml(tok.value)}</strong>`;
         case 'italic':
           return `<em>${depth < 2 ? renderInlineTokensToHtml(tok.value, depth + 1) : escapeHtml(tok.value)}</em>`;
-        case 'syntax':
-          return `<span class="export-sem export-sem--${escapeHtml(tok.role)}">${escapeHtml(tok.value)}</span>`;
+        case 'syntax': {
+          const roleLabel = SYNTAX_ROLE_LABELS[tok.role] || tok.role;
+          return `<span class="export-sem export-sem--${escapeHtml(tok.role)}">${escapeHtml(
+            tok.value
+          )}<sup class="export-sem-tag">(${escapeHtml(roleLabel)})</sup></span>`;
+        }
         case 'ortho':
           return `<span class="export-ortho">${escapeHtml(tok.value)}</span>`;
         case 'morpheme':
-          return tok.parts.map((mp) => `[${escapeHtml(mp.text)}]`).join('');
+          return `<span class="export-morpheme-inline">${tok.parts
+            .map((mp) => {
+              const role = MORPHEME_ROLE_LABELS[mp.partKind.toLowerCase()] || '';
+              return `<span class="export-morpheme-chip">${escapeHtml(mp.text)}${
+                role ? `<sub>${escapeHtml(role)}</sub>` : ''
+              }</span>`;
+            })
+            .join('')}</span>`;
         case 'callout': {
           const icon = tok.role === 'quote' ? '❝ ' : tok.role === 'thesis' ? '📌 ' : '⚠️ ';
           return `<div class="export-callout export-callout--${escapeHtml(tok.role)}">${icon}${
@@ -421,11 +717,19 @@ export function renderExportRichMarkdown(input: unknown, codeSnippet?: string, c
             return `**${tok.value}**`;
           case 'italic':
             return `*${tok.value}*`;
-          case 'syntax':
+          case 'syntax': {
+            const roleLabel = SYNTAX_ROLE_LABELS[tok.role] || tok.role;
+            return `**${tok.value}** *(${roleLabel})*`;
+          }
           case 'ortho':
             return `**${tok.value}**`;
           case 'morpheme':
-            return tok.parts.map((mp) => mp.text).join('-');
+            return tok.parts
+              .map((mp) => {
+                const role = MORPHEME_ROLE_LABELS[mp.partKind.toLowerCase()] || '';
+                return role ? `${mp.text}[${role}]` : mp.text;
+              })
+              .join('-');
           case 'callout':
             return `\n> ${tok.role === 'quote' ? '❝' : tok.role === 'thesis' ? '📌' : '⚠️'} ${tok.value}\n`;
           case 'math':

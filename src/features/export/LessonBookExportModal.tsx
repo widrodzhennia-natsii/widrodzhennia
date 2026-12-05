@@ -15,9 +15,11 @@ import {
   buildCurrentLessonExportEntry,
   buildSubjectBookExportInput,
 } from './exportDataLoader';
+import { captureLiveLessonSnapshots } from './exportSvgSnapshotters';
+import { exportHtmlToPdfDownload } from './exportPdfGenerator';
 
 export type ExportScope = 'lesson' | 'book';
-export type ExportFormat = 'print' | 'html' | 'markdown';
+export type ExportFormat = 'pdf' | 'html' | 'markdown' | 'print';
 
 export interface CurrentLessonExportContext {
   questId: string;
@@ -67,7 +69,8 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
 
   const [scope, setScope] = useState<ExportScope>(resolvedInitialScope);
   const [includeStudentNotes, setIncludeStudentNotes] = useState(true);
-  const [includeAnswerKeys, setIncludeAnswerKeys] = useState(true);
+  // Hidden by default so quiz/task answers are never spoiled inline inside exercises
+  const [includeAnswerKeys, setIncludeAnswerKeys] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
@@ -84,15 +87,17 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
       const options = { includeStudentNotes, includeAnswerKeys };
 
       if (scope === 'lesson' && currentLesson) {
+        const liveSnapshots = captureLiveLessonSnapshots(currentLesson.steps.length);
         const entry = await buildCurrentLessonExportEntry({
           ...currentLesson,
           includeStudentNotes,
+          stepSnapshots: liveSnapshots,
         });
         const baseName = `urok_${slugifyExportName(entry.title || entry.lessonId)}`;
 
         if (format === 'markdown') {
           const md = buildLessonExportMarkdown(entry, options);
-          downloadTextFile(`${baseName}.md`, md, 'text/markdown;charset=utf-8');
+          await downloadTextFile(`${baseName}.md`, md, 'text/markdown;charset=utf-8');
           notify('📝 Конспект уроку збережено у Markdown (.md)', 'success');
           onClose();
           return;
@@ -100,18 +105,25 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
 
         const html = buildLessonExportHtml(entry, options);
         if (format === 'html') {
-          downloadTextFile(`${baseName}.html`, html, 'text/html;charset=utf-8');
+          await downloadTextFile(`${baseName}.html`, html, 'text/html;charset=utf-8');
           notify('🌐 Урок збережено як автономну HTML-сторінку', 'success');
+          onClose();
+          return;
+        }
+
+        if (format === 'pdf') {
+          await exportHtmlToPdfDownload(html, `${baseName}.pdf`);
+          notify('📥 PDF-файл уроку успішно завантажено', 'success');
           onClose();
           return;
         }
 
         const printed = printHtmlDocument(html);
         if (!printed) {
-          downloadTextFile(`${baseName}.html`, html, 'text/html;charset=utf-8');
-          notify('📄 Друк заблоковано браузером — збережено готовий HTML-файл для друку в PDF', 'info');
+          await downloadTextFile(`${baseName}.html`, html, 'text/html;charset=utf-8');
+          notify('📄 Системний друк заблоковано — збережено готовий HTML-файл', 'info');
         } else {
-          notify('🖨️ Підготовлено макет уроку для друку або збереження у PDF', 'success');
+          notify('🖨️ Відкрито вікно друку', 'info');
         }
         onClose();
         return;
@@ -132,7 +144,7 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
 
         if (format === 'markdown') {
           const md = buildBookExportMarkdown(bookInput, options);
-          downloadTextFile(`${baseName}.md`, md, 'text/markdown;charset=utf-8');
+          await downloadTextFile(`${baseName}.md`, md, 'text/markdown;charset=utf-8');
           notify(`📝 Книгу (${bookInput.lessons.length} тем) збережено у Markdown (.md)`, 'success');
           onClose();
           return;
@@ -140,23 +152,30 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
 
         const html = buildBookExportHtml(bookInput, options);
         if (format === 'html') {
-          downloadTextFile(`${baseName}.html`, html, 'text/html;charset=utf-8');
+          await downloadTextFile(`${baseName}.html`, html, 'text/html;charset=utf-8');
           notify(`🌐 Книгу (${bookInput.lessons.length} тем) збережено у HTML`, 'success');
+          onClose();
+          return;
+        }
+
+        if (format === 'pdf') {
+          await exportHtmlToPdfDownload(html, `${baseName}.pdf`);
+          notify(`📥 PDF-книгу (${bookInput.lessons.length} тем) успішно завантажено`, 'success');
           onClose();
           return;
         }
 
         const printed = printHtmlDocument(html);
         if (!printed) {
-          downloadTextFile(`${baseName}.html`, html, 'text/html;charset=utf-8');
-          notify('📄 Друк заблоковано — збережено HTML-книгу для друку в PDF', 'info');
+          await downloadTextFile(`${baseName}.html`, html, 'text/html;charset=utf-8');
+          notify('📄 Системний друк заблоковано — збережено HTML-книгу', 'info');
         } else {
-          notify(`🖨️ Підготовлено книгу (${bookInput.lessons.length} тем) для друку або PDF`, 'success');
+          notify(`🖨️ Відкрито друк книги (${bookInput.lessons.length} тем)`, 'info');
         }
         onClose();
       }
     } catch {
-      notify('Не вдалося сформувати файл експорту. Спробуйте ще раз.', 'error');
+      notify('Не вдалося сформувати файл експорту. Спробуйте ще раз або оберіть HTML/Markdown.', 'error');
     } finally {
       setIsExporting(false);
     }
@@ -171,8 +190,9 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
     >
       <div className="space-y-4 text-xs text-[var(--text)]">
         <p className="leading-relaxed text-[var(--text-muted)] font-medium">
-          Повний матеріал (теорія, діалоги, формули, задачі та нотатки) експортується з розгортанням
-          порівнянь «До / Після», схем і розгалужень в окремі послідовні віконця.
+          Повний матеріал (теорія, діалоги, формули, схеми, знімки канвасу, морфеми, «До / Після»
+          та нотатки) експортується з усіма окремими розгортками. Правильні відповіді до тестів
+          не показуються біля запитань.
         </p>
 
         {canExportLesson && canExportBook && (
@@ -232,7 +252,7 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
               className="mt-0.5 shrink-0"
             />
             <span className="flex-prose-safe leading-snug font-semibold">
-              Додати правильні відповіді та роз’яснення до тестів і завдань
+              Додати окремий ключ відповідей наприкінці документа (не показувати біля питань)
             </span>
           </label>
         </div>
@@ -247,10 +267,10 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
               variant="primary"
               size="md"
               disabled={isExporting}
-              onClick={() => void handleExport('print')}
+              onClick={() => void handleExport('pdf')}
               className="flex-prose-safe"
             >
-              🖨️ Друк / PDF
+              {isExporting ? '⏳ Формується PDF…' : '📥 Завантажити PDF (.pdf)'}
             </Button>
             <Button
               type="button"
@@ -271,6 +291,16 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
               className="flex-prose-safe"
             >
               📝 Конспект (.md)
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              disabled={isExporting}
+              onClick={() => void handleExport('print')}
+              className="flex-prose-safe"
+            >
+              🖨️ Друк
             </Button>
           </div>
         </div>

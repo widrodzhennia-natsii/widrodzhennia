@@ -2,6 +2,7 @@ import { StoryBlock } from '../../core/contracts/campaign.contract';
 import { db, StoredBookReaderMark, StoredStudentNote } from '../../core/storage/db';
 import { ContentLoaderService } from '../../services/contentLoaderService';
 import { ExportBookInput, ExportLessonEntry } from './lessonBookExporter';
+import { StepVisualSnapshot } from './exportSvgSnapshotters';
 
 interface LoadStudentNotesParams {
   lessonIds: string[];
@@ -58,6 +59,7 @@ export interface BuildCurrentLessonExportParams {
   storyText?: string;
   steps: StoryBlock[];
   includeStudentNotes: boolean;
+  stepSnapshots?: Record<number, StepVisualSnapshot[]>;
 }
 
 export async function buildCurrentLessonExportEntry({
@@ -67,6 +69,7 @@ export async function buildCurrentLessonExportEntry({
   storyText,
   steps,
   includeStudentNotes,
+  stepSnapshots,
 }: BuildCurrentLessonExportParams): Promise<ExportLessonEntry> {
   if (!includeStudentNotes) {
     return {
@@ -75,6 +78,7 @@ export async function buildCurrentLessonExportEntry({
       description,
       storyText,
       steps,
+      stepSnapshots,
     };
   }
 
@@ -88,6 +92,7 @@ export async function buildCurrentLessonExportEntry({
     description,
     storyText,
     steps,
+    stepSnapshots,
     readerMarks: marksByLesson[questId] || [],
     studentNotes: notesByLesson[questId] || [],
   };

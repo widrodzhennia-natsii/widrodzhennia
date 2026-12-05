@@ -165,6 +165,8 @@ export async function importOerCardsFromText(
   }
 
   await db.upsertGlossaryTerms(terms);
+  const { OfflineGlossaryService } = await import('../../services/offlineGlossaryService');
+  OfflineGlossaryService.resetIndexCacheForTests();
 
   let srsCardsAdded = 0;
   if (addToSrsQueue) {
