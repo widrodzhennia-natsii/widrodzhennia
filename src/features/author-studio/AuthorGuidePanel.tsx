@@ -148,6 +148,27 @@ export const AuthorGuidePanel: React.FC<AuthorGuidePanelProps> = ({
             </Button>
           )}
         </div>
+
+        <details className="p-2.5 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)] text-xs">
+          <summary className="cursor-pointer font-extrabold text-[var(--primary-dark)] select-none">
+            📐 Пам’ятка форматування для автора (екран + друк у PDF / EPUB)
+          </summary>
+          <ul className="mt-2 space-y-1 list-disc pl-5 text-[11px] leading-relaxed text-[var(--text)]">
+            <li>
+              <strong>Структура без сирого HTML:</strong> використовуйте лише типові YAML-блоки та інлайн-теги{' '}
+              <code className="code-inline">{'{{віджет:...}}'}</code> / <code className="code-inline">{'[[маркер:...]]'}</code> — при експорті у PDF/EPUB вони автоматично розгортаються у окремі картки.
+            </li>
+            <li>
+              <strong>Формули й дроби:</strong> записуйте у <code className="code-inline">{'$c^2 = a^2 + b^2$'}</code> або <code className="code-inline">{'$\\frac{3}{4}$'}</code> — застосунок рендерить їх через KaTeX, а PDF/EPUB перетворює на чіткі друковані формули.
+            </li>
+            <li>
+              <strong>Рівномірні тести:</strong> робіть варіанти відповідей стислими й приблизно однаковими за довжиною — тоді у PDF та книзі вони вирівнюються у компактні 2 колонки.
+            </li>
+            <li>
+              <strong>Промт для ШІ:</strong> у вкладці імпорту (<code className="code-inline">📥 Імпорт → Конструктор промта</code>) є готовий генератор інструкцій для ШІ з урахуванням класу, предмета та обраних рушіїв.
+            </li>
+          </ul>
+        </details>
       </div>
 
       {(subjectFilter === 'all' || subjectFilter === 'ukrainian' || subjectFilter === 'history') && (

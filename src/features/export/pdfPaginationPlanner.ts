@@ -1,0 +1,162 @@
+export interface MeasuredPdfBlock {
+  top: number;
+  bottom: number;
+  priority: 'card' | 'item' | 'heading';
+}
+
+export interface PdfSliceRange {
+  startY: number;
+  endY: number;
+}
+
+export interface PlanPdfSlicesInput {
+  totalHeightPx: number;
+  pageContentHeightPx: number;
+  forcedBreakYs?: number[];
+  blocks?: MeasuredPdfBlock[];
+}
+
+/**
+ * Computes exact A4 vertical slice boundaries (CSS pixels) so cards, quiz options,
+ * formulas, diagrams, and text lines are never sliced across PDF page edges.
+ */
+export function planSafePdfPageSlices({
+  totalHeightPx,
+  pageContentHeightPx,
+  forcedBreakYs = [],
+  blocks = [],
+}: PlanPdfSlicesInput): PdfSliceRange[] {
+  const safeTotal = Math.max(1, Math.ceil(totalHeightPx));
+  const safePageH = Math.max(120, Math.floor(pageContentHeightPx));
+  const minUsefulPx = Math.max(48, Math.floor(safePageH * 0.14));
+
+  const sortedForced = Array.from(
+    new Set(
+      forcedBreakYs
+        .map((y) => Math.floor(y))
+        .filter((y) => y > 0 && y < safeTotal)
+    )
+  ).sort((a, b) => a - b);
+
+  const normalizedBlocks = blocks
+    .filter((b) => Number.isFinite(b.top) && Number.isFinite(b.bottom) && b.bottom > b.top)
+    .map((b) => ({
+      top: Math.max(0, b.top),
+      bottom: Math.min(safeTotal, b.bottom),
+      priority: b.priority,
+    }))
+    .sort((a, b) => a.top - b.top || b.bottom - a.bottom);
+
+  const cards = normalizedBlocks.filter((b) => b.priority === 'card');
+  const items = normalizedBlocks.filter((b) => b.priority === 'item');
+  const headings = normalizedBlocks.filter((b) => b.priority === 'heading');
+
+  const slices: PdfSliceRange[] = [];
+  let currentY = 0;
+
+  while (currentY < safeTotal - 1) {
+    const idealEnd = Math.min(safeTotal, currentY + safePageH);
+    if (idealEnd >= safeTotal - 1) {
+      slices.push({ startY: currentY, endY: safeTotal });
+      break;
+    }
+
+    // 1. Respect explicit chapter/appendix page breaks inside this page window
+    const forced = sortedForced.find((y) => y > currentY + minUsefulPx && y <= idealEnd);
+    if (forced !== undefined) {
+      slices.push({ startY: currentY, endY: forced });
+      currentY = forced;
+      continue;
+    }
+
+    let candidateY = idealEnd;
+
+    // 2. Avoid splitting indivisible cards when they fit comfortably on one page
+    const straddlingCards = cards.filter((b) => b.top < candidateY && b.bottom > candidateY);
+    let resolvedByCard = false;
+
+    for (const card of straddlingCards) {
+      const cardHeight = card.bottom - card.top;
+      if (cardHeight <= safePageH * 0.94 && card.top > currentY + minUsefulPx) {
+        candidateY = Math.floor(card.top) - 4;
+        resolvedByCard = true;
+        break;
+      }
+    }
+
+    // 3. If a giant card spans >1 page (or started near top of page), split cleanly between inner items
+    if (!resolvedByCard) {
+      const straddlingItems = items.filter((b) => b.top < candidateY && b.bottom > candidateY);
+      const safeItem = straddlingItems.find(
+        (it) => it.top > currentY + minUsefulPx && it.bottom - it.top <= safePageH * 0.88
+      );
+      if (safeItem) {
+        candidateY = Math.floor(safeItem.top) - 3;
+      } else {
+        // Fallback to any straddling heading or item even if tall
+        const straddlingHeading = headings.find(
+          (h) => h.top < candidateY && h.bottom > candidateY && h.top > currentY + minUsefulPx
+        );
+        if (straddlingHeading) {
+          candidateY = Math.floor(straddlingHeading.top) - 4;
+        }
+      }
+    }
+
+    // 4. Prevent orphaned section/chapter headings sitting right above a page cut
+    for (const h of headings) {
+      if (
+        h.top > currentY + minUsefulPx &&
+        h.bottom <= candidateY &&
+        candidateY - h.bottom < 48
+      ) {
+        candidateY = Math.floor(h.top) - 4;
+        break;
+      }
+    }
+
+    const nextY = Math.min(safeTotal, Math.max(currentY + minUsefulPx, candidateY));
+    slices.push({ startY: currentY, endY: nextY });
+    currentY = nextY;
+  }
+
+  return slices;
+}
+
+/**
+ * Groups consecutive PDF pages into bounded CSS-height capture batches so html2canvas
+ * never hits browser max-canvas-height limits on large multi-chapter books.
+ */
+export function groupPdfSlicesIntoRenderBatches(
+  slices: PdfSliceRange[],
+  maxBatchHeightPx = 4200
+): Array<{ startY: number; endY: number; slices: PdfSliceRange[] }> {
+  if (slices.length === 0) return [];
+  const batches: Array<{ startY: number; endY: number; slices: PdfSliceRange[] }> = [];
+  let currentBatch: PdfSliceRange[] = [];
+  let batchStart = slices[0].startY;
+
+  for (const sl of slices) {
+    if (currentBatch.length > 0 && sl.endY - batchStart > maxBatchHeightPx) {
+      batches.push({
+        startY: batchStart,
+        endY: currentBatch[currentBatch.length - 1].endY,
+        slices: currentBatch,
+      });
+      currentBatch = [sl];
+      batchStart = sl.startY;
+    } else {
+      currentBatch.push(sl);
+    }
+  }
+
+  if (currentBatch.length > 0) {
+    batches.push({
+      startY: batchStart,
+      endY: currentBatch[currentBatch.length - 1].endY,
+      slices: currentBatch,
+    });
+  }
+
+  return batches;
+}

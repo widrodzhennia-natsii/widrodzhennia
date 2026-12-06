@@ -16,6 +16,61 @@ interface TheoryFactProps {
   ctx: ResolvedBlockContext;
 }
 
+const FormulaExpressionPart: React.FC<{
+  expr: string;
+  vars?: Record<string, any>;
+}> = ({ expr, vars }) => {
+  if (expr.includes('$')) {
+    return <RichBlockText text={expr} vars={vars} />;
+  }
+  if (looksLikeLatexFormula(expr)) {
+    return <MathFormulaRenderer latex={expr} displayMode />;
+  }
+  return <>{expr}</>;
+};
+
+const FormulaTextBox: React.FC<{
+  formulaText: unknown;
+  vars?: Record<string, any>;
+  variant?: 'fact' | 'rule';
+}> = ({ formulaText, vars, variant = 'fact' }) => {
+  const raw = String(formulaText || '').trim();
+  if (!raw) return null;
+
+  const segments = raw
+    .split(/\s+\|\s+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  const containerCls =
+    variant === 'rule'
+      ? 'p-4 bg-[var(--color-surface)] rounded border-2 border-[var(--color-primary)] text-center font-mono font-extrabold text-[var(--color-primary-dark)] shadow-sm'
+      : 'p-3 bg-[var(--color-bg)] rounded border-2 border-[var(--color-primary)] text-center font-mono font-extrabold text-[var(--color-primary-dark)] shadow-xs';
+
+  if (segments.length > 1) {
+    return (
+      <div className={containerCls}>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {segments.map((seg, idx) => (
+            <div
+              key={idx}
+              className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] text-sm sm:text-base font-mono font-extrabold text-[var(--color-primary-dark)]"
+            >
+              <FormulaExpressionPart expr={seg} vars={vars} />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`${containerCls} ${variant === 'rule' ? 'text-xl' : 'text-lg'}`}>
+      <FormulaExpressionPart expr={raw} vars={vars} />
+    </div>
+  );
+};
+
 export const AnchorFactBlock: React.FC<TheoryFactProps> = ({ step, ctx }) => {
   const s = step as any;
   const summaryText = extractAnchorFactSummary(s);
@@ -51,15 +106,7 @@ export const AnchorFactBlock: React.FC<TheoryFactProps> = ({ step, ctx }) => {
         />
 
         {s.formulaText && (
-          <div className="p-3 bg-[var(--color-bg)] rounded border-2 border-[var(--color-primary)] text-center font-mono font-extrabold text-lg text-[var(--color-primary-dark)] shadow-xs">
-            {String(s.formulaText).includes('$') ? (
-              <RichBlockText text={String(s.formulaText)} vars={ctx.resolvedVars} />
-            ) : looksLikeLatexFormula(String(s.formulaText)) ? (
-              <MathFormulaRenderer latex={String(s.formulaText)} displayMode />
-            ) : (
-              s.formulaText
-            )}
-          </div>
+          <FormulaTextBox formulaText={s.formulaText} vars={ctx.resolvedVars} variant="fact" />
         )}
 
         {s.stepByStepBreakdown && s.stepByStepBreakdown.length > 0 && (
@@ -139,15 +186,7 @@ export const TheoryRuleBlock: React.FC<TheoryFactProps> = ({ step, ctx }) => {
         </div>
 
         {s.formulaText && (
-          <div className="p-4 bg-[var(--color-surface)] rounded border-2 border-[var(--color-primary)] text-center font-mono font-extrabold text-xl text-[var(--color-primary-dark)] shadow-sm">
-            {String(s.formulaText).includes('$') ? (
-              <RichBlockText text={String(s.formulaText)} vars={ctx.resolvedVars} />
-            ) : looksLikeLatexFormula(String(s.formulaText)) ? (
-              <MathFormulaRenderer latex={String(s.formulaText)} displayMode />
-            ) : (
-              s.formulaText
-            )}
-          </div>
+          <FormulaTextBox formulaText={s.formulaText} vars={ctx.resolvedVars} variant="rule" />
         )}
       </div>
 

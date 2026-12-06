@@ -266,8 +266,8 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
     layer1Lines.push(`- ${blk.type}: ${blk.requiredFieldsSummary}`);
   }
   layer1Lines.push(
-    '- Правило тестів: у block_recognition_quiz завжди давай options[].isCorrect: true/false або correctIndex + explanation.',
-    '- Граф переходів (опційно): кожен блок може мати nextBlockId: "id_наступного_блоку".'
+    '- Правило тестів: у block_recognition_quiz завжди давай options[].isCorrect: true/false або correctIndex + explanation (варіанти пиши стисло для охайної верстки у 2 колонки).',
+    '- Формули та граф: математичні вирази пиши у `$...$` (напр. `$S = a \\cdot b$`); опційно кожен блок може мати nextBlockId: "id_наступного_блоку".'
   );
   sections.push(layer1Lines.join('\n'));
 

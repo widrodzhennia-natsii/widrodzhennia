@@ -17,6 +17,7 @@ const LessonBookExportModal = React.lazy(() =>
     default: m.LessonBookExportModal,
   }))
 );
+import { composeDescriptiveBookTitle } from '../../features/export/exportDataLoader';
 const SubjectDiagnosticCheckIn = React.lazy(() =>
   import('../../features/question-bank/SubjectDiagnosticCheckIn').then((m) => ({
     default: m.SubjectDiagnosticCheckIn,
@@ -275,7 +276,14 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
             defaultScope="book"
             subjectId={selectedSubjectId}
             gradeId={selectedGradeId}
-            subjectTitle={hasSeparateTitle ? `${subjectCategoryName} — ${subjectTitle}` : subjectCategoryName}
+            subjectTitle={
+              composeDescriptiveBookTitle({
+                subjectCategoryName,
+                subjectName: subject?.name,
+                gradeLabel: currentGrade ? `${currentGrade.gradeNumber} клас` : undefined,
+                isCustom: subject?.isCustom,
+              }).bookTitle
+            }
           />
         </Suspense>
       )}

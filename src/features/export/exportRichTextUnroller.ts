@@ -4,7 +4,11 @@ import {
   scanInlineTokens,
 } from '../../components/ui/richtext/inlineTokenScanner';
 import { numArg, parseWidgetArgString, strArg } from '../../components/widgets/widget.types';
-import { buildStandaloneWidgetSvg } from './exportSvgSnapshotters';
+import {
+  buildStandaloneWidgetSvg,
+  buildWidgetStoryboardFrames,
+} from './exportSvgSnapshotters';
+import { BW_PRINT_PALETTE, ExportThemePalette } from './exportThemeStyles';
 
 export function escapeHtml(str: unknown): string {
   return String(str ?? '')
@@ -55,9 +59,14 @@ function renderMorphemeWindowHtml(
     </div>`;
 }
 
-function unrollWidgetToHtml(widgetType: string, rawArgs: string): string {
+function unrollWidgetToHtml(
+  widgetType: string,
+  rawArgs: string,
+  palette: ExportThemePalette = BW_PRINT_PALETTE,
+  includeWidgetStoryboards = false
+): string {
   const args = parseWidgetArgString(rawArgs);
-  const svgDiagram = buildStandaloneWidgetSvg(widgetType, rawArgs);
+  const svgDiagram = buildStandaloneWidgetSvg(widgetType, rawArgs, palette);
 
   if (widgetType === 'morpheme_builder') {
     const rawParts = strArg(args, ['parts'], 'prefix:при|root:кордон|suffix:н|ending:ий', 0);
@@ -89,16 +98,14 @@ function unrollWidgetToHtml(widgetType: string, rawArgs: string): string {
         <div class="export-layer-title">⇆ ${escapeHtml(title)}</div>
         <div class="export-layer-windows">
           <div class="export-layer-window export-layer-window--before">
-            <div class="export-layer-badge">${escapeHtml(beforeLabel)}${
-              beforeMeta ? ` · ${escapeHtml(beforeMeta)}` : ''
-            }</div>
-            <div class="export-layer-body">${renderExportRichHtml(beforeText)}</div>
+            <div class="export-layer-badge">${escapeHtml(beforeLabel)}</div>
+            ${beforeMeta ? `<div class="export-layer-submeta">${escapeHtml(beforeMeta)}</div>` : ''}
+            <div class="export-layer-body">${renderExportRichHtml(beforeText, undefined, undefined, palette, includeWidgetStoryboards)}</div>
           </div>
           <div class="export-layer-window export-layer-window--after">
-            <div class="export-layer-badge">${escapeHtml(afterLabel)}${
-              afterMeta ? ` · ${escapeHtml(afterMeta)}` : ''
-            }</div>
-            <div class="export-layer-body">${renderExportRichHtml(afterText)}</div>
+            <div class="export-layer-badge">${escapeHtml(afterLabel)}</div>
+            ${afterMeta ? `<div class="export-layer-submeta">${escapeHtml(afterMeta)}</div>` : ''}
+            <div class="export-layer-body">${renderExportRichHtml(afterText, undefined, undefined, palette, includeWidgetStoryboards)}</div>
           </div>
         </div>
       </div>`;
@@ -134,7 +141,7 @@ function unrollWidgetToHtml(widgetType: string, rawArgs: string): string {
               (pt, idx) => `
             <div class="export-layer-window">
               <div class="export-layer-badge">Точка ${idx + 1}: ${escapeHtml(pt.title)}</div>
-              ${pt.desc ? `<div class="export-layer-body">${renderExportRichHtml(pt.desc)}</div>` : ''}
+              ${pt.desc ? `<div class="export-layer-body">${renderExportRichHtml(pt.desc, undefined, undefined, palette, includeWidgetStoryboards)}</div>` : ''}
             </div>`
             )
             .join('')}
@@ -148,7 +155,7 @@ function unrollWidgetToHtml(widgetType: string, rawArgs: string): string {
     return `
       <div class="export-layer-window export-layer-window--callout">
         <div class="export-layer-badge">🔍 Для допитливих: ${escapeHtml(title)}</div>
-        <div class="export-layer-body">${renderExportRichHtml(body)}</div>
+        <div class="export-layer-body">${renderExportRichHtml(body, undefined, undefined, palette, includeWidgetStoryboards)}</div>
       </div>`;
   }
 
@@ -209,7 +216,7 @@ function unrollWidgetToHtml(widgetType: string, rawArgs: string): string {
               <div class="export-layer-badge">${idx + 1}. ${escapeHtml(r.label)}</div>
               ${
                 r.items.length > 0
-                  ? `<ul>${r.items.map((it) => `<li>${renderExportRichHtml(it)}</li>`).join('')}</ul>`
+                  ? `<ul>${r.items.map((it) => `<li>${renderExportRichHtml(it, undefined, undefined, palette, includeWidgetStoryboards)}</li>`).join('')}</ul>`
                   : ''
               }
             </div>`
@@ -254,7 +261,8 @@ function unrollWidgetToHtml(widgetType: string, rawArgs: string): string {
       });
     return `
       <div class="export-layer-group">
-        <div class="export-layer-title">💻 Трасування алгоритму${initVars ? ` · Старт: ${escapeHtml(initVars)}` : ''}</div>
+        <div class="export-layer-title">💻 Трасування алгоритму</div>
+        ${initVars ? `<div class="export-layer-submeta">Початкові змінні: <code>${escapeHtml(initVars)}</code></div>` : ''}
         <table class="export-table">
           <thead><tr><th>#</th><th>Команда</th><th>Стан змінних</th></tr></thead>
           <tbody>
@@ -314,7 +322,7 @@ function unrollWidgetToHtml(widgetType: string, rawArgs: string): string {
               (it, idx) => `
             <div class="export-layer-window">
               <div class="export-layer-badge">Крок ${idx + 1}</div>
-              <div class="export-layer-body">${renderExportRichHtml(it)}</div>
+              <div class="export-layer-body">${renderExportRichHtml(it, undefined, undefined, palette, includeWidgetStoryboards)}</div>
             </div>`
             )
             .join('')}
@@ -337,7 +345,7 @@ function unrollWidgetToHtml(widgetType: string, rawArgs: string): string {
               (ch, idx) => `
             <div class="export-layer-window">
               <div class="export-layer-badge">Гілка ${idx + 1}</div>
-              <div>${renderExportRichHtml(ch)}</div>
+              <div>${renderExportRichHtml(ch, undefined, undefined, palette, includeWidgetStoryboards)}</div>
             </div>`
             )
             .join('')}
@@ -447,7 +455,8 @@ function unrollWidgetToHtml(widgetType: string, rawArgs: string): string {
     };
     return `
       <div class="export-layer-group">
-        <div class="export-layer-title">🎵 Музичний ритм · Темп ${bpm} BPM</div>
+        <div class="export-layer-title">🎵 Музичний ритм</div>
+        <div class="export-layer-submeta">Темп: <strong>${bpm} BPM</strong></div>
         <div class="export-morpheme-row">
           ${pattern
             .map(
@@ -469,8 +478,37 @@ function unrollWidgetToHtml(widgetType: string, rawArgs: string): string {
     return `
       <div class="export-layer-window">
         <div class="export-layer-badge">🎨 Схема лінійної перспективи</div>
-        <div>Лінія горизонту: <strong>${hPct}%</strong> · Точка сходу F: <strong>${vPct}%</strong></div>
+        <div class="export-chip-list">
+          <span class="export-chip-item">Лінія горизонту: <strong>${hPct}%</strong></span>
+          <span class="export-chip-item">Точка сходу F: <strong>${vPct}%</strong></span>
+        </div>
       </div>`;
+  }
+
+  if (includeWidgetStoryboards) {
+    const storyboardFrames = buildWidgetStoryboardFrames(widgetType, rawArgs, palette);
+    if (storyboardFrames.length >= 2) {
+      return `
+        <div class="export-layer-group">
+          <div class="export-layer-title">🎞️ Розкадровка станів моделі</div>
+          <div class="export-storyboard-grid">
+            ${storyboardFrames
+              .map(
+                (frame) => `
+              <div class="export-storyboard-card">
+                <div class="export-storyboard-head">
+                  <span class="export-storyboard-title">${escapeHtml(frame.title)}</span>
+                  ${frame.badge ? `<span class="export-storyboard-badge">${escapeHtml(frame.badge)}</span>` : ''}
+                </div>
+                <div class="export-storyboard-svg">${frame.svgMarkup}</div>
+                ${frame.note ? `<div class="export-storyboard-note">${escapeHtml(frame.note)}</div>` : ''}
+              </div>`
+              )
+              .join('')}
+          </div>
+          <div class="export-interactive-note">🖱️ Інтерактивне керування параметрами доступне у застосунку</div>
+        </div>`;
+    }
   }
 
   if (svgDiagram) {
@@ -482,22 +520,38 @@ function unrollWidgetToHtml(widgetType: string, rawArgs: string): string {
       </div>`;
   }
 
-  const genericPairs = [
+  const genericItems = [
     ...args.positional,
     ...Object.entries(args.params)
       .filter(([k]) => !['kind', 'theme', 'varW', 'varH', 'varA', 'varB', 'varDeg', 'varNum', 'varDen'].includes(k))
       .map(([, v]) => v),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  ].filter(Boolean);
 
-  return genericPairs
-    ? `<div class="export-layer-window"><span class="export-meta-line">📊 Схема:</span> ${escapeHtml(genericPairs)}</div>`
+  return genericItems.length > 0
+    ? `<div class="export-layer-window"><div class="export-layer-badge">📊 Схема</div><div class="export-chip-list">${genericItems
+        .map((item) => `<span class="export-chip-item">${escapeHtml(item)}</span>`)
+        .join('')}</div></div>`
     : '';
 }
 
-function unrollWidgetToMarkdown(widgetType: string, rawArgs: string): string {
+function unrollWidgetToMarkdown(
+  widgetType: string,
+  rawArgs: string,
+  includeWidgetStoryboards = false
+): string {
   const args = parseWidgetArgString(rawArgs);
+
+  if (includeWidgetStoryboards) {
+    const frames = buildWidgetStoryboardFrames(widgetType, rawArgs, BW_PRINT_PALETTE);
+    if (frames.length >= 2) {
+      return `\n> **🎞️ Розкадровка станів моделі:**\n${frames
+        .map(
+          (f) =>
+            `> - **${f.title}**${f.badge ? ` _(${f.badge})_` : ''}${f.note ? `: ${f.note}` : ''}`
+        )
+        .join('\n')}\n`;
+    }
+  }
 
   if (widgetType === 'morpheme_builder') {
     const rawParts = strArg(args, ['parts'], '', 0);
@@ -584,7 +638,102 @@ function unrollWidgetToMarkdown(widgetType: string, rawArgs: string): string {
   return genericPairs ? ` _[Схема: ${genericPairs}]_ ` : '';
 }
 
-function renderInlineTokensToHtml(line: string, depth = 0): string {
+const LATEX_SYMBOL_MAP: Record<string, string> = {
+  '\\cdot': '·',
+  '\\times': '×',
+  '\\div': '÷',
+  '\\pm': '±',
+  '\\mp': '∓',
+  '\\le': '≤',
+  '\\leq': '≤',
+  '\\ge': '≥',
+  '\\geq': '≥',
+  '\\neq': '≠',
+  '\\ne': '≠',
+  '\\approx': '≈',
+  '\\equiv': '≡',
+  '\\infty': '∞',
+  '\\circ': '°',
+  '\\degree': '°',
+  '\\alpha': 'α',
+  '\\beta': 'β',
+  '\\gamma': 'γ',
+  '\\delta': 'δ',
+  '\\Delta': 'Δ',
+  '\\theta': 'θ',
+  '\\lambda': 'λ',
+  '\\mu': 'μ',
+  '\\pi': 'π',
+  '\\rho': 'ρ',
+  '\\sigma': 'σ',
+  '\\phi': 'φ',
+  '\\omega': 'ω',
+  '\\Omega': 'Ω',
+  '\\sum': '∑',
+  '\\prod': '∏',
+  '\\int': '∫',
+  '\\rightarrow': '→',
+  '\\to': '→',
+  '\\leftarrow': '←',
+  '\\leftrightarrow': '↔',
+  '\\Rightarrow': '⇒',
+  '\\in': '∈',
+  '\\notin': '∉',
+  '\\subset': '⊂',
+  '\\cup': '∪',
+  '\\cap': '∩',
+  '\\angle': '∠',
+  '\\triangle': '△',
+  '\\perp': '⊥',
+  '\\parallel': '∥',
+  '\\%': '%',
+};
+
+export function formatLatexMathToExportHtml(rawLatex: string): string {
+  let expr = escapeHtml(String(rawLatex || '').trim());
+  if (!expr) return '';
+
+  // Remove \left and \right sizing directives and \text{...} wrapper
+  expr = expr
+    .replace(/\\(?:left|right)\s*/g, '')
+    .replace(/\\text\{([^{}]*)\}/g, '$1')
+    .replace(/\\mathrm\{([^{}]*)\}/g, '$1')
+    .replace(/\\mathbf\{([^{}]*)\}/g, '<strong>$1</strong>');
+
+  // Degree notation: 90^\circ or 90^{\circ} -> 90°
+  expr = expr.replace(/\^\{\\circ\}|\^\\circ/g, '°');
+
+  // Common LaTeX symbols
+  for (const [cmd, sym] of Object.entries(LATEX_SYMBOL_MAP)) {
+    const escapedCmd = cmd.replace(/\\/g, '\\\\');
+    expr = expr.replace(new RegExp(`${escapedCmd}(?![a-zA-Z])`, 'g'), sym);
+  }
+
+  // Simple nested-free \frac{a}{b} -> inline typographic fraction
+  for (let pass = 0; pass < 3; pass += 1) {
+    expr = expr.replace(
+      /\\(?:d?frac)\{([^{}]+)\}\{([^{}]+)\}/g,
+      '<span class="export-frac"><span class="export-frac-num">$1</span><span class="export-frac-den">$2</span></span>'
+    );
+    expr = expr.replace(/\\sqrt\{([^{}]+)\}/g, '√($1)');
+  }
+
+  // Braced and single-char superscripts / subscripts
+  expr = expr
+    .replace(/\^\{([^{}]+)\}/g, '<sup>$1</sup>')
+    .replace(/_\{([^{}]+)\}/g, '<sub>$1</sub>')
+    .replace(/\^([a-zA-Z0-9])/g, '<sup>$1</sup>')
+    .replace(/_([a-zA-Z0-9])/g, '<sub>$1</sub>');
+
+  return expr.replace(/\\([a-zA-Z]+)/g, '$1');
+}
+
+function renderInlineTokensToHtml(
+  line: string,
+  depth = 0,
+  palette: ExportThemePalette = BW_PRINT_PALETTE,
+  includeWidgetStoryboards = false
+): string {
   const tokens = scanInlineTokens(line);
   return tokens
     .map((tok) => {
@@ -592,9 +741,17 @@ function renderInlineTokensToHtml(line: string, depth = 0): string {
         case 'code':
           return `<code class="export-code-inline">${escapeHtml(tok.value)}</code>`;
         case 'bold':
-          return `<strong>${depth < 2 ? renderInlineTokensToHtml(tok.value, depth + 1) : escapeHtml(tok.value)}</strong>`;
+          return `<strong>${
+            depth < 2
+              ? renderInlineTokensToHtml(tok.value, depth + 1, palette, includeWidgetStoryboards)
+              : escapeHtml(tok.value)
+          }</strong>`;
         case 'italic':
-          return `<em>${depth < 2 ? renderInlineTokensToHtml(tok.value, depth + 1) : escapeHtml(tok.value)}</em>`;
+          return `<em>${
+            depth < 2
+              ? renderInlineTokensToHtml(tok.value, depth + 1, palette, includeWidgetStoryboards)
+              : escapeHtml(tok.value)
+          }</em>`;
         case 'syntax': {
           const roleLabel = SYNTAX_ROLE_LABELS[tok.role] || tok.role;
           return `<span class="export-sem export-sem--${escapeHtml(tok.role)}">${escapeHtml(
@@ -615,15 +772,19 @@ function renderInlineTokensToHtml(line: string, depth = 0): string {
         case 'callout': {
           const icon = tok.role === 'quote' ? '❝ ' : tok.role === 'thesis' ? '📌 ' : '⚠️ ';
           return `<div class="export-callout export-callout--${escapeHtml(tok.role)}">${icon}${
-            depth < 2 ? renderInlineTokensToHtml(tok.value, depth + 1) : escapeHtml(tok.value)
+            depth < 2
+              ? renderInlineTokensToHtml(tok.value, depth + 1, palette, includeWidgetStoryboards)
+              : escapeHtml(tok.value)
           }</div>`;
         }
-        case 'math':
+        case 'math': {
+          const formattedMath = formatLatexMathToExportHtml(tok.value);
           return tok.displayMode
-            ? `<div class="export-math-block">${escapeHtml(tok.value)}</div>`
-            : `<span class="export-math-inline">${escapeHtml(tok.value)}</span>`;
+            ? `<div class="export-math-block">${formattedMath}</div>`
+            : `<span class="export-math-inline">${formattedMath}</span>`;
+        }
         case 'widget':
-          return unrollWidgetToHtml(tok.widgetType, tok.rawArgs);
+          return unrollWidgetToHtml(tok.widgetType, tok.rawArgs, palette, includeWidgetStoryboards);
         default:
           return escapeHtml(tok.value);
       }
@@ -631,7 +792,13 @@ function renderInlineTokensToHtml(line: string, depth = 0): string {
     .join('');
 }
 
-export function renderExportRichHtml(input: unknown, codeSnippet?: string, codeLanguage?: string): string {
+export function renderExportRichHtml(
+  input: unknown,
+  codeSnippet?: string,
+  codeLanguage?: string,
+  palette: ExportThemePalette = BW_PRINT_PALETTE,
+  includeWidgetStoryboards = false
+): string {
   const safeRawText = normalizeReadableText(input);
   const safeRawCode = normalizeReadableText(codeSnippet).trim();
   const parts: Array<{ kind: 'text' | 'code'; content: string; lang?: string }> = [];
@@ -677,7 +844,14 @@ export function renderExportRichHtml(input: unknown, codeSnippet?: string, codeL
             out.push('<ul>');
             inList = true;
           }
-          out.push(`<li>${renderInlineTokensToHtml(bulletMatch[1])}</li>`);
+          out.push(
+            `<li>${renderInlineTokensToHtml(
+              bulletMatch[1],
+              0,
+              palette,
+              includeWidgetStoryboards
+            )}</li>`
+          );
           continue;
         }
 
@@ -687,9 +861,18 @@ export function renderExportRichHtml(input: unknown, codeSnippet?: string, codeL
         }
 
         if (headingMatch) {
-          out.push(`<h4>${renderInlineTokensToHtml(headingMatch[2])}</h4>`);
+          out.push(
+            `<h4>${renderInlineTokensToHtml(
+              headingMatch[2],
+              0,
+              palette,
+              includeWidgetStoryboards
+            )}</h4>`
+          );
         } else if (line.trim()) {
-          out.push(`<p>${renderInlineTokensToHtml(line)}</p>`);
+          out.push(
+            `<p>${renderInlineTokensToHtml(line, 0, palette, includeWidgetStoryboards)}</p>`
+          );
         }
       }
       if (inList) out.push('</ul>');
@@ -698,7 +881,12 @@ export function renderExportRichHtml(input: unknown, codeSnippet?: string, codeL
     .join('\n');
 }
 
-export function renderExportRichMarkdown(input: unknown, codeSnippet?: string, codeLanguage?: string): string {
+export function renderExportRichMarkdown(
+  input: unknown,
+  codeSnippet?: string,
+  codeLanguage?: string,
+  includeWidgetStoryboards = false
+): string {
   const safeRawText = normalizeReadableText(input);
   const safeRawCode = normalizeReadableText(codeSnippet).trim();
   const parts: string[] = [];
@@ -735,7 +923,7 @@ export function renderExportRichMarkdown(input: unknown, codeSnippet?: string, c
           case 'math':
             return tok.displayMode ? `\n$$${tok.value}$$\n` : `$${tok.value}$`;
           case 'widget':
-            return unrollWidgetToMarkdown(tok.widgetType, tok.rawArgs);
+            return unrollWidgetToMarkdown(tok.widgetType, tok.rawArgs, includeWidgetStoryboards);
           default:
             return tok.value;
         }

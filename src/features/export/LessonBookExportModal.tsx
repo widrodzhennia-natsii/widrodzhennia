@@ -14,12 +14,14 @@ import {
 import {
   buildCurrentLessonExportEntry,
   buildSubjectBookExportInput,
+  slugifyExportFilePart,
 } from './exportDataLoader';
 import { captureLiveLessonSnapshots } from './exportSvgSnapshotters';
 import { exportHtmlToPdfDownload } from './exportPdfGenerator';
+import { ExportColorTheme, resolveExportThemePalette } from './exportThemeStyles';
 
 export type ExportScope = 'lesson' | 'book';
-export type ExportFormat = 'pdf' | 'html' | 'markdown' | 'print';
+export type ExportFormat = 'pdf' | 'epub' | 'html' | 'markdown' | 'print';
 
 export interface CurrentLessonExportContext {
   questId: string;
@@ -37,14 +39,6 @@ interface LessonBookExportModalProps {
   subjectId?: string;
   gradeId?: string;
   subjectTitle?: string;
-}
-
-function slugifyExportName(raw: string): string {
-  const cleaned = raw
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}_-]+/gu, '_')
-    .replace(/^_+|_+$/g, '');
-  return cleaned.slice(0, 64) || 'material';
 }
 
 export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
@@ -68,10 +62,12 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
       : 'book';
 
   const [scope, setScope] = useState<ExportScope>(resolvedInitialScope);
+  const [colorTheme, setColorTheme] = useState<ExportColorTheme>('active');
   const [includeStudentNotes, setIncludeStudentNotes] = useState(true);
+  const [includeWidgetStoryboards, setIncludeWidgetStoryboards] = useState(true);
   // Hidden by default so quiz/task answers are never spoiled inline inside exercises
   const [includeAnswerKeys, setIncludeAnswerKeys] = useState(false);
-  const [isExporting, setIsExporting] = useState(false);
+  const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -79,26 +75,52 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
     }
   }, [isOpen, resolvedInitialScope]);
 
+  const isExporting = exportingFormat !== null;
+
   const handleExport = async (format: ExportFormat) => {
     if (isExporting) return;
-    setIsExporting(true);
+    setExportingFormat(format);
 
     try {
-      const options = { includeStudentNotes, includeAnswerKeys };
+      const resolvedPalette = resolveExportThemePalette(colorTheme);
+      const options = {
+        includeStudentNotes,
+        includeAnswerKeys,
+        includeWidgetStoryboards,
+        colorTheme,
+        paletteOverride: resolvedPalette,
+      };
 
       if (scope === 'lesson' && currentLesson) {
-        const liveSnapshots = captureLiveLessonSnapshots(currentLesson.steps.length);
+        const liveSnapshots = captureLiveLessonSnapshots(
+          currentLesson.steps.length,
+          resolvedPalette
+        );
         const entry = await buildCurrentLessonExportEntry({
           ...currentLesson,
           includeStudentNotes,
           stepSnapshots: liveSnapshots,
+          subjectId,
+          gradeId,
+          subjectTitle,
         });
-        const baseName = `urok_${slugifyExportName(entry.title || entry.lessonId)}`;
+        const lessonFileLabel = [entry.gradeLabel, entry.subjectLabel, entry.title || entry.lessonId]
+          .filter(Boolean)
+          .join(' ');
+        const baseName = `urok_${slugifyExportFilePart(lessonFileLabel)}`;
 
         if (format === 'markdown') {
           const md = buildLessonExportMarkdown(entry, options);
           await downloadTextFile(`${baseName}.md`, md, 'text/markdown;charset=utf-8');
           notify('📝 Конспект уроку збережено у Markdown (.md)', 'success');
+          onClose();
+          return;
+        }
+
+        if (format === 'epub') {
+          const { downloadLessonEpubFile } = await import('./exportEpubGenerator');
+          await downloadLessonEpubFile(entry, options, `${baseName}.epub`);
+          notify('📱 Книгу для читалки (.epub) успішно збережено', 'success');
           onClose();
           return;
         }
@@ -137,15 +159,25 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
         });
         if (bookInput.lessons.length === 0) {
           notify('Для цього предмета ще немає тем для експорту.', 'info');
-          setIsExporting(false);
+          setExportingFormat(null);
           return;
         }
-        const baseName = `knyga_${slugifyExportName(bookInput.bookTitle || subjectTitle || subjectId)}`;
+        const baseName =
+          bookInput.suggestedFilenameBase ||
+          `knyga_${slugifyExportFilePart(bookInput.bookTitle || subjectTitle || subjectId)}`;
 
         if (format === 'markdown') {
           const md = buildBookExportMarkdown(bookInput, options);
           await downloadTextFile(`${baseName}.md`, md, 'text/markdown;charset=utf-8');
           notify(`📝 Книгу (${bookInput.lessons.length} тем) збережено у Markdown (.md)`, 'success');
+          onClose();
+          return;
+        }
+
+        if (format === 'epub') {
+          const { downloadBookEpubFile } = await import('./exportEpubGenerator');
+          await downloadBookEpubFile(bookInput, options, `${baseName}.epub`);
+          notify(`📱 EPUB-книгу (${bookInput.lessons.length} тем) збережено для читалки`, 'success');
           onClose();
           return;
         }
@@ -175,9 +207,9 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
         onClose();
       }
     } catch {
-      notify('Не вдалося сформувати файл експорту. Спробуйте ще раз або оберіть HTML/Markdown.', 'error');
+      notify('Не вдалося сформувати файл експорту. Спробуйте ще раз або оберіть EPUB / HTML.', 'error');
     } finally {
-      setIsExporting(false);
+      setExportingFormat(null);
     }
   };
 
@@ -191,8 +223,8 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
       <div className="space-y-4 text-xs text-[var(--text)]">
         <p className="leading-relaxed text-[var(--text-muted)] font-medium">
           Повний матеріал (теорія, діалоги, формули, схеми, знімки канвасу, морфеми, «До / Після»
-          та нотатки) експортується з усіма окремими розгортками. Правильні відповіді до тестів
-          не показуються біля запитань.
+          та нотатки) формується цілими нерозривними блоками з усіма розгортками. Правильні
+          відповіді не підказуються біля запитань.
         </p>
 
         {canExportLesson && canExportBook && (
@@ -225,14 +257,51 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
 
         {!canExportLesson && subjectTitle && (
           <div className="p-2.5 rounded-[var(--radius-sm)] bg-[var(--hl-bg)] border border-[var(--hl-border)] text-[var(--hl-text)] font-bold">
-            📚 Експорт повної книги предмета: {subjectTitle}
+            📚 Експорт книги: {subjectTitle}
           </div>
         )}
+
+        <div className="space-y-1.5">
+          <div className="font-extrabold text-[var(--primary-dark)] uppercase tracking-wide text-[11px]">
+            Оформлення та шрифт (PDF / EPUB / HTML)
+          </div>
+          <div className="combined-block-grid">
+            <Button
+              type="button"
+              variant={colorTheme === 'active' ? 'primary' : 'outline'}
+              size="sm"
+              onClick={() => setColorTheme('active')}
+              className="w-full"
+            >
+              🎨 Як у застосунку (активна тема)
+            </Button>
+            <Button
+              type="button"
+              variant={colorTheme === 'bw' ? 'primary' : 'outline'}
+              size="sm"
+              onClick={() => setColorTheme('bw')}
+              className="w-full"
+            >
+              🖨️ Чорно-білий (для друку)
+            </Button>
+          </div>
+        </div>
 
         <div className="space-y-2 p-3 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)]">
           <div className="font-extrabold text-[var(--primary-dark)] uppercase tracking-wide text-[11px]">
             Параметри вмісту
           </div>
+          <label className="flex items-start gap-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={includeWidgetStoryboards}
+              onChange={(e) => setIncludeWidgetStoryboards(e.target.checked)}
+              className="mt-0.5 shrink-0"
+            />
+            <span className="flex-prose-safe leading-snug font-semibold">
+              Додати розкадровку станів моделей (типи кутів, дроби, електричне коло, терези, шкали)
+            </span>
+          </label>
           <label className="flex items-start gap-2 cursor-pointer select-none">
             <input
               type="checkbox"
@@ -270,7 +339,17 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
               onClick={() => void handleExport('pdf')}
               className="flex-prose-safe"
             >
-              {isExporting ? '⏳ Формується PDF…' : '📥 Завантажити PDF (.pdf)'}
+              {exportingFormat === 'pdf' ? '⏳ Формується PDF…' : '📥 Завантажити PDF (.pdf)'}
+            </Button>
+            <Button
+              type="button"
+              variant="accent"
+              size="md"
+              disabled={isExporting}
+              onClick={() => void handleExport('epub')}
+              className="flex-prose-safe"
+            >
+              {exportingFormat === 'epub' ? '⏳ Пакується EPUB…' : '📱 Читалка EPUB (.epub)'}
             </Button>
             <Button
               type="button"

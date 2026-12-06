@@ -16,9 +16,16 @@ import {
 import { resolveMetricLabel } from '../story-player/blocks/BranchConsequenceMap';
 import {
   escapeHtml,
+  formatLatexMathToExportHtml,
   renderExportRichHtml,
   renderExportRichMarkdown,
 } from './exportRichTextUnroller';
+import {
+  ExportColorTheme,
+  ExportThemePalette,
+  buildExportDocumentCss,
+  resolveExportThemePalette,
+} from './exportThemeStyles';
 import { StepVisualSnapshot } from './exportSvgSnapshotters';
 
 export interface ExportLessonEntry {
@@ -26,6 +33,8 @@ export interface ExportLessonEntry {
   title: string;
   description?: string;
   storyText?: string;
+  subjectLabel?: string;
+  gradeLabel?: string;
   steps: StoryBlock[];
   readerMarks?: StoredBookReaderMark[];
   studentNotes?: StoredStudentNote[];
@@ -36,6 +45,10 @@ export interface ExportBookInput {
   bookTitle: string;
   gradeLabel?: string;
   authorLabel?: string;
+  subjectCategory?: string;
+  courseSubtitle?: string;
+  courseTraits?: string[];
+  suggestedFilenameBase?: string;
   description?: string;
   lessons: ExportLessonEntry[];
 }
@@ -43,13 +56,65 @@ export interface ExportBookInput {
 export interface LessonBookExportOptions {
   includeStudentNotes: boolean;
   includeAnswerKeys: boolean;
+  includeWidgetStoryboards?: boolean;
+  colorTheme?: ExportColorTheme;
+  paletteOverride?: Partial<ExportThemePalette>;
 }
 
-interface ExportAnswerKeyEntry {
+export interface ExportAnswerKeyEntry {
   stepNumber: number;
   questionLabel: string;
   answerText: string;
   explanation?: string;
+}
+
+function renderSingleFormulaSegment(
+  rawFormula: string,
+  palette: ExportThemePalette,
+  includeWidgetStoryboards = false
+): string {
+  const trimmed = String(rawFormula || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.includes('{{') || trimmed.includes('[[')) {
+    return renderExportRichHtml(trimmed, undefined, undefined, palette, includeWidgetStoryboards);
+  }
+  const stripped = trimmed.replace(/^\$\$?|\$\$?$/g, '').trim();
+  return formatLatexMathToExportHtml(stripped);
+}
+
+function renderFormulaBlockHtml(
+  rawFormula: string,
+  palette: ExportThemePalette,
+  includeWidgetStoryboards = false
+): string {
+  const trimmed = String(rawFormula || '').trim();
+  if (!trimmed) return '';
+
+  // Split multi-rule formula summaries separated by ` | ` (with spaces around pipe so LaTeX `|x|` is untouched)
+  if (!trimmed.includes('{{') && /\s+\|\s+/.test(trimmed)) {
+    const parts = trimmed
+      .split(/\s+\|\s+/)
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (parts.length > 1) {
+      return `<div class="export-formula-grid">${parts
+        .map(
+          (part) =>
+            `<span class="export-formula-chip">${renderSingleFormulaSegment(
+              part,
+              palette,
+              includeWidgetStoryboards
+            )}</span>`
+        )
+        .join('')}</div>`;
+    }
+  }
+
+  return `<div class="export-formula-box">${renderSingleFormulaSegment(
+    trimmed,
+    palette,
+    includeWidgetStoryboards
+  )}</div>`;
 }
 
 const NOTE_TYPE_NAMES: Record<string, string> = {
@@ -167,7 +232,9 @@ function renderStepHtml(
   stepIdx: number,
   lessonId: string,
   snapshots: StepVisualSnapshot[] | undefined,
-  collectedAnswers: ExportAnswerKeyEntry[]
+  collectedAnswers: ExportAnswerKeyEntry[],
+  palette: ExportThemePalette,
+  includeWidgetStoryboards = false
 ): string {
   const step = resolveExportStep(rawStep, lessonId, stepIdx);
   const s = step as any;
@@ -179,7 +246,13 @@ function renderStepHtml(
     return `
       <section class="export-step export-step--dialogue">
         <div class="export-step-tag">💬 ${escapeHtml(s.speaker || 'Наставник')}</div>
-        <div class="export-step-body">${renderExportRichHtml(s.text || s.content || s.title || '')}</div>
+        <div class="export-step-body">${renderExportRichHtml(
+          s.text || s.content || s.title || '',
+          undefined,
+          undefined,
+          palette,
+          includeWidgetStoryboards
+        )}</div>
         ${visualHtml}
       </section>`;
   }
@@ -187,14 +260,25 @@ function renderStepHtml(
   if (t === 'block_anchor_fact') {
     const body = extractAnchorFactSummary(s);
     const stepsList = Array.isArray(s.stepByStepBreakdown) && s.stepByStepBreakdown.length > 0
-      ? `<ol>${s.stepByStepBreakdown.map((item: string) => `<li>${renderExportRichHtml(item)}</li>`).join('')}</ol>`
+      ? `<ol>${s.stepByStepBreakdown
+          .map(
+            (item: string) =>
+              `<li>${renderExportRichHtml(item, undefined, undefined, palette, includeWidgetStoryboards)}</li>`
+          )
+          .join('')}</ol>`
       : '';
     return `
       <section class="export-step export-step--theory">
         <div class="export-step-tag">📜 ${escapeHtml(s.locationLabel || 'Контекст уроку')}</div>
         ${s.headline ? `<h3>${escapeHtml(s.headline)}</h3>` : ''}
-        <div class="export-step-body">${renderExportRichHtml(body, s.codeSnippet, s.codeLanguage)}</div>
-        ${s.formulaText ? `<div class="export-formula-box">${renderExportRichHtml(String(s.formulaText))}</div>` : ''}
+        <div class="export-step-body">${renderExportRichHtml(
+          body,
+          s.codeSnippet,
+          s.codeLanguage,
+          palette,
+          includeWidgetStoryboards
+        )}</div>
+        ${s.formulaText ? renderFormulaBlockHtml(String(s.formulaText), palette, includeWidgetStoryboards) : ''}
         ${buildBlueprintHtml(s.blueprint || s.geometry)}
         ${stepsList}
         ${visualHtml}
@@ -205,15 +289,24 @@ function renderStepHtml(
     const body = extractTheoryRuleSummary(s);
     const stepsList = Array.isArray(s.stepByStepBreakdown) && s.stepByStepBreakdown.length > 0
       ? `<div class="export-sublabel">Покроковий алгоритм:</div><ol>${s.stepByStepBreakdown
-          .map((item: string) => `<li>${renderExportRichHtml(item)}</li>`)
+          .map(
+            (item: string) =>
+              `<li>${renderExportRichHtml(item, undefined, undefined, palette, includeWidgetStoryboards)}</li>`
+          )
           .join('')}</ol>`
       : '';
     return `
       <section class="export-step export-step--theory">
         <div class="export-step-tag">📖 Опорний конспект</div>
         ${s.title ? `<h3>${escapeHtml(s.title)}</h3>` : ''}
-        <div class="export-step-body">${renderExportRichHtml(body, s.codeSnippet, s.codeLanguage)}</div>
-        ${s.formulaText ? `<div class="export-formula-box">${renderExportRichHtml(String(s.formulaText))}</div>` : ''}
+        <div class="export-step-body">${renderExportRichHtml(
+          body,
+          s.codeSnippet,
+          s.codeLanguage,
+          palette,
+          includeWidgetStoryboards
+        )}</div>
+        ${s.formulaText ? renderFormulaBlockHtml(String(s.formulaText), palette, includeWidgetStoryboards) : ''}
         ${buildBlueprintHtml(s.blueprint || s.geometry)}
         ${stepsList}
         ${visualHtml}
@@ -223,8 +316,14 @@ function renderStepHtml(
   if (t === 'block_interactive_sandbox' || t === 'sandbox') {
     return `
       <section class="export-step export-step--task">
-        <div class="export-step-tag">🧪 Інтерактивна модель${s.title ? ` · ${escapeHtml(s.title)}` : ''}</div>
-        <div class="export-step-body">${renderExportRichHtml(s.instruction || s.prompt || '')}</div>
+        <div class="export-step-tag">🧪 Інтерактивна модель${s.title ? `: ${escapeHtml(s.title)}` : ''}</div>
+        <div class="export-step-body">${renderExportRichHtml(
+          s.instruction || s.prompt || '',
+          undefined,
+          undefined,
+          palette,
+          includeWidgetStoryboards
+        )}</div>
         ${
           visualHtml ||
           `<div class="export-layer-window">
@@ -259,16 +358,22 @@ function renderStepHtml(
       });
     }
 
+    const optionTexts = opts.map((opt) => (typeof opt === 'string' ? opt : String(opt?.text || '')));
+    const maxOptionLen = optionTexts.reduce((max, tStr) => Math.max(max, tStr.trim().length), 0);
+    const gridClass =
+      opts.length >= 2 && maxOptionLen <= 68
+        ? 'export-options-grid--2col'
+        : 'export-options-grid--1col';
+
     // Never reveal quiz answers inline next to options — students inspect options cleanly on paper
     return `
       <section class="export-step export-step--task">
         <div class="export-step-tag">🎯 Перевірка розуміння (Крок ${stepIdx + 1})</div>
-        <div class="export-step-body">${renderExportRichHtml(s.question || s.prompt || '', s.codeSnippet, s.codeLanguage)}</div>
-        <ul class="export-options-list">
-          ${opts
-            .map((opt, idx) => {
-              const txt = typeof opt === 'string' ? opt : opt?.text || '';
-              return `<li><strong>${String.fromCharCode(65 + idx)}.</strong> ${renderExportRichHtml(txt)}</li>`;
+        <div class="export-step-body">${renderExportRichHtml(s.question || s.prompt || '', s.codeSnippet, s.codeLanguage, palette)}</div>
+        <ul class="export-options-list ${gridClass}">
+          ${optionTexts
+            .map((txt, idx) => {
+              return `<li class="export-option-card"><span class="export-option-letter">${String.fromCharCode(65 + idx)}.</span><div class="export-option-body">${renderExportRichHtml(txt, undefined, undefined, palette)}</div></li>`;
             })
             .join('')}
         </ul>
@@ -287,7 +392,7 @@ function renderStepHtml(
             if (cs.correctAnswer !== undefined) {
               stepAnswers.push(`${cs.label}: ${cs.correctAnswer}${cs.unit ? ` ${cs.unit}` : ''}`);
             }
-            return `<li><strong>${escapeHtml(cs.label)}:</strong> ${renderExportRichHtml(cs.prompt)}</li>`;
+            return `<li><strong>${escapeHtml(cs.label)}:</strong> ${renderExportRichHtml(cs.prompt, undefined, undefined, palette)}</li>`;
           })
           .join('')}</ol>`
       : '';
@@ -295,7 +400,7 @@ function renderStepHtml(
     const combinedTarget =
       target !== undefined && String(target).trim() !== ''
         ? `${target}${unit}`
-        : stepAnswers.join(' · ');
+        : stepAnswers.join('; ');
     if (combinedTarget) {
       collectedAnswers.push({
         stepNumber: stepIdx + 1,
@@ -309,11 +414,11 @@ function renderStepHtml(
       <section class="export-step export-step--task">
         <div class="export-step-tag">${t === 'block_boss_challenge' ? '🏆 Самостійна робота' : '📝 Практичне завдання'} (Крок ${stepIdx + 1})</div>
         ${s.title ? `<h3>${escapeHtml(s.title)}</h3>` : ''}
-        ${s.contextStory && s.contextStory !== prompt ? `<div class="export-meta-line">${renderExportRichHtml(s.contextStory)}</div>` : ''}
-        <div class="export-step-body">${renderExportRichHtml(prompt, s.codeSnippet, s.codeLanguage)}</div>
+        ${s.contextStory && s.contextStory !== prompt ? `<div class="export-meta-line">${renderExportRichHtml(s.contextStory, undefined, undefined, palette)}</div>` : ''}
+        <div class="export-step-body">${renderExportRichHtml(prompt, s.codeSnippet, s.codeLanguage, palette)}</div>
         ${buildBlueprintHtml(s.blueprint || s.geometry)}
         ${calcHtml}
-        ${s.scaffoldTemplate ? `<div class="export-layer-window"><strong>Шаблон запису:</strong> ${renderExportRichHtml(s.scaffoldTemplate)}</div>` : ''}
+        ${s.scaffoldTemplate ? `<div class="export-layer-window"><strong>Шаблон запису:</strong> ${renderExportRichHtml(s.scaffoldTemplate, undefined, undefined, palette)}</div>` : ''}
         ${visualHtml}
       </section>`;
   }
@@ -321,9 +426,15 @@ function renderStepHtml(
   if (t === 'block_branching_decision') {
     const choices: any[] = Array.isArray(s.choices) ? s.choices : [];
     const metricsHtml = s.initialMetrics
-      ? `<div class="export-meta-line">Початкові показники: ${Object.entries(s.initialMetrics)
-          .map(([k, v]) => `${resolveMetricLabel(k, s.metricLabels).label}: ${v}`)
-          .join(' · ')}</div>`
+      ? `<div class="export-layer-window">
+          <div class="export-layer-badge">Початкові показники</div>
+          <div class="export-chip-list">${Object.entries(s.initialMetrics)
+            .map(
+              ([k, v]) =>
+                `<span class="export-chip-item"><strong>${escapeHtml(resolveMetricLabel(k, s.metricLabels).label)}:</strong> ${escapeHtml(v)}</span>`
+            )
+            .join('')}</div>
+        </div>`
       : '';
     const branchesHtml = choices.length > 0
       ? `<div class="export-layer-group">
@@ -336,7 +447,7 @@ function renderStepHtml(
                 <div class="export-layer-badge">Варіант ${cIdx + 1}: ${escapeHtml(ch.label)}</div>
                 ${
                   ch.outcomeText
-                    ? `<div class="export-layer-body">${renderExportRichHtml(ch.outcomeText)}</div>`
+                    ? `<div class="export-layer-body">${renderExportRichHtml(ch.outcomeText, undefined, undefined, palette)}</div>`
                     : ''
                 }
               </div>`
@@ -348,9 +459,9 @@ function renderStepHtml(
 
     return `
       <section class="export-step export-step--task">
-        <div class="export-step-tag">🔀 Ситуація вибору${s.title ? ` · ${escapeHtml(s.title)}` : ''}</div>
+        <div class="export-step-tag">🔀 Ситуація вибору${s.title ? `: ${escapeHtml(s.title)}` : ''}</div>
         ${metricsHtml}
-        <div class="export-step-body">${renderExportRichHtml(s.scenarioPrompt || '')}</div>
+        <div class="export-step-body">${renderExportRichHtml(s.scenarioPrompt || '', undefined, undefined, palette)}</div>
         ${branchesHtml}
         ${visualHtml}
       </section>`;
@@ -370,15 +481,15 @@ function renderStepHtml(
       <section class="export-step export-step--task">
         <div class="export-step-tag">🔗 Встановлення відповідностей (Крок ${stepIdx + 1})</div>
         ${s.title ? `<h3>${escapeHtml(s.title)}</h3>` : ''}
-        ${s.prompt ? `<div class="export-step-body">${renderExportRichHtml(s.prompt)}</div>` : ''}
+        ${s.prompt ? `<div class="export-step-body">${renderExportRichHtml(s.prompt, undefined, undefined, palette)}</div>` : ''}
         <div class="export-layer-windows">
           <div class="export-layer-window">
             <div class="export-layer-badge">Ліва колонка</div>
-            <ol>${pairs.map((p) => `<li>${renderExportRichHtml(p.left)}</li>`).join('')}</ol>
+            <ol>${pairs.map((p) => `<li>${renderExportRichHtml(p.left, undefined, undefined, palette)}</li>`).join('')}</ol>
           </div>
           <div class="export-layer-window">
             <div class="export-layer-badge">Варіанти для добору</div>
-            <ul>${rightOptions.map((r, idx) => `<li>${String.fromCharCode(65 + idx)}. ${renderExportRichHtml(r)}</li>`).join('')}</ul>
+            <ul>${rightOptions.map((r, idx) => `<li>${String.fromCharCode(65 + idx)}. ${renderExportRichHtml(r, undefined, undefined, palette)}</li>`).join('')}</ul>
           </div>
         </div>
       </section>`;
@@ -390,8 +501,8 @@ function renderStepHtml(
       <section class="export-step export-step--task">
         <div class="export-step-tag">🔢 Послідовність дій (Крок ${stepIdx + 1})</div>
         ${s.title ? `<h3>${escapeHtml(s.title)}</h3>` : ''}
-        ${s.prompt ? `<div class="export-step-body">${renderExportRichHtml(s.prompt)}</div>` : ''}
-        <ol>${items.map((it) => `<li>${renderExportRichHtml(it)}</li>`).join('')}</ol>
+        ${s.prompt ? `<div class="export-step-body">${renderExportRichHtml(s.prompt, undefined, undefined, palette)}</div>` : ''}
+        <ol>${items.map((it) => `<li>${renderExportRichHtml(it, undefined, undefined, palette)}</li>`).join('')}</ol>
       </section>`;
   }
 
@@ -407,8 +518,8 @@ function renderStepHtml(
       <section class="export-step export-step--task">
         <div class="export-step-tag">✍️ Аналітичний розбір тексту (Крок ${stepIdx + 1})</div>
         ${s.title ? `<h3>${escapeHtml(s.title)}</h3>` : ''}
-        <div class="export-step-body">${renderExportRichHtml(s.prompt)}</div>
-        <div class="export-layer-window">${renderExportRichHtml(s.sentence)}</div>
+        <div class="export-step-body">${renderExportRichHtml(s.prompt, undefined, undefined, palette)}</div>
+        <div class="export-layer-window">${renderExportRichHtml(s.sentence, undefined, undefined, palette)}</div>
       </section>`;
   }
 
@@ -429,8 +540,8 @@ function renderStepHtml(
       <section class="export-step export-step--task">
         <div class="export-step-tag">🧩 Завдання з пропусками (Крок ${stepIdx + 1})</div>
         ${s.title ? `<h3>${escapeHtml(s.title)}</h3>` : ''}
-        ${s.prompt ? `<div class="export-step-body">${renderExportRichHtml(s.prompt)}</div>` : ''}
-        <div class="export-layer-window">${templateClean}</div>
+        ${s.prompt ? `<div class="export-step-body">${renderExportRichHtml(s.prompt, undefined, undefined, palette)}</div>` : ''}
+        <div class="export-layer-window">${escapeHtml(templateClean)}</div>
       </section>`;
   }
 
@@ -447,7 +558,7 @@ function renderStepHtml(
         <div class="export-step-tag">🧠 Критична перевірка даних (Крок ${stepIdx + 1})</div>
         ${s.title ? `<h3>${escapeHtml(s.title)}</h3>` : ''}
         ${buildBlueprintHtml(s.blueprint || s.geometry)}
-        <div class="export-step-body">${renderExportRichHtml(s.scenarioPrompt || s.claimText || '')}</div>
+        <div class="export-step-body">${renderExportRichHtml(s.scenarioPrompt || s.claimText || '', undefined, undefined, palette)}</div>
       </section>`;
   }
 
@@ -463,13 +574,14 @@ function renderStepHtml(
   return `
     <section class="export-step">
       ${label ? `<h3>${escapeHtml(label)}</h3>` : ''}
-      <div class="export-step-body">${renderExportRichHtml(fallback, s.codeSnippet, s.codeLanguage)}</div>
+      <div class="export-step-body">${renderExportRichHtml(fallback, s.codeSnippet, s.codeLanguage, palette)}</div>
       ${visualHtml}
     </section>`;
 }
 
 function renderAnswerKeysAppendixHtml(
-  chapters: Array<{ title: string; answers: ExportAnswerKeyEntry[] }>
+  chapters: Array<{ title: string; answers: ExportAnswerKeyEntry[] }>,
+  palette: ExportThemePalette
 ): string {
   const nonEmpty = chapters.filter((c) => c.answers.length > 0);
   if (nonEmpty.length === 0) return '';
@@ -490,7 +602,7 @@ function renderAnswerKeysAppendixHtml(
               <li>
                 <strong>Крок ${a.stepNumber} (${escapeHtml(a.questionLabel)}):</strong>
                 ${escapeHtml(a.answerText)}
-                ${a.explanation ? `<div class="export-meta-line">${renderExportRichHtml(a.explanation)}</div>` : ''}
+                ${a.explanation ? `<div class="export-meta-line">${renderExportRichHtml(a.explanation, undefined, undefined, palette)}</div>` : ''}
               </li>`
               )
               .join('')}
@@ -505,7 +617,8 @@ function renderStepMarkdown(
   rawStep: StoryBlock,
   stepIdx: number,
   lessonId: string,
-  collectedAnswers: ExportAnswerKeyEntry[]
+  collectedAnswers: ExportAnswerKeyEntry[],
+  includeWidgetStoryboards = false
 ): string {
   const step = resolveExportStep(rawStep, lessonId, stepIdx);
   const s = step as any;
@@ -513,28 +626,28 @@ function renderStepMarkdown(
   const parts: string[] = [];
 
   if (t === 'block_dialogue' || t === 'dialogue') {
-    parts.push(`**💬 ${s.speaker || 'Наставник'}:** ${renderExportRichMarkdown(s.text || s.content || s.title || '')}`);
+    parts.push(`**💬 ${s.speaker || 'Наставник'}:** ${renderExportRichMarkdown(s.text || s.content || s.title || '', undefined, undefined, includeWidgetStoryboards)}`);
   } else if (t === 'block_anchor_fact') {
     parts.push(`### 📜 ${s.headline || s.locationLabel || `Етап ${stepIdx + 1}`}`);
-    parts.push(renderExportRichMarkdown(extractAnchorFactSummary(s), s.codeSnippet, s.codeLanguage));
+    parts.push(renderExportRichMarkdown(extractAnchorFactSummary(s), s.codeSnippet, s.codeLanguage, includeWidgetStoryboards));
     if (s.formulaText) parts.push(`\n**Формула:** \`${s.formulaText}\``);
     const bpMd = buildBlueprintMarkdown(s.blueprint || s.geometry);
     if (bpMd) parts.push(bpMd);
     if (Array.isArray(s.stepByStepBreakdown) && s.stepByStepBreakdown.length > 0) {
-      parts.push(s.stepByStepBreakdown.map((item: string, i: number) => `${i + 1}. ${renderExportRichMarkdown(item)}`).join('\n'));
+      parts.push(s.stepByStepBreakdown.map((item: string, i: number) => `${i + 1}. ${renderExportRichMarkdown(item, undefined, undefined, includeWidgetStoryboards)}`).join('\n'));
     }
   } else if (t === 'block_theory_rule') {
     parts.push(`### 📖 ${s.title || `Опорний конспект ${stepIdx + 1}`}`);
-    parts.push(renderExportRichMarkdown(extractTheoryRuleSummary(s), s.codeSnippet, s.codeLanguage));
+    parts.push(renderExportRichMarkdown(extractTheoryRuleSummary(s), s.codeSnippet, s.codeLanguage, includeWidgetStoryboards));
     if (s.formulaText) parts.push(`\n**Формула:** \`${s.formulaText}\``);
     const bpMd = buildBlueprintMarkdown(s.blueprint || s.geometry);
     if (bpMd) parts.push(bpMd);
     if (Array.isArray(s.stepByStepBreakdown) && s.stepByStepBreakdown.length > 0) {
-      parts.push('**Покроковий алгоритм:**\n' + s.stepByStepBreakdown.map((item: string, i: number) => `${i + 1}. ${renderExportRichMarkdown(item)}`).join('\n'));
+      parts.push('**Покроковий алгоритм:**\n' + s.stepByStepBreakdown.map((item: string, i: number) => `${i + 1}. ${renderExportRichMarkdown(item, undefined, undefined, includeWidgetStoryboards)}`).join('\n'));
     }
   } else if (t === 'block_interactive_sandbox' || t === 'sandbox') {
     parts.push(`### 🧪 Інтерактивна модель${s.title ? `: ${s.title}` : ''}`);
-    parts.push(renderExportRichMarkdown(s.instruction || s.prompt || ''));
+    parts.push(renderExportRichMarkdown(s.instruction || s.prompt || '', undefined, undefined, includeWidgetStoryboards));
     parts.push(`> *${INTERACTIVE_APP_NOTE}*`);
   } else if (t === 'block_recognition_quiz') {
     parts.push(`### 🎯 Тест (Крок ${stepIdx + 1}): ${renderExportRichMarkdown(s.question || s.prompt || '', s.codeSnippet, s.codeLanguage)}`);
@@ -650,97 +763,20 @@ function renderStudentAppendixMarkdown(lesson: ExportLessonEntry): string {
   return lines.join('\n');
 }
 
-function wrapStandaloneHtmlDocument(title: string, bodyHtml: string): string {
+function wrapStandaloneHtmlDocument(
+  title: string,
+  bodyHtml: string,
+  options?: Pick<LessonBookExportOptions, 'colorTheme' | 'paletteOverride'>
+): string {
+  const palette = resolveExportThemePalette(options?.colorTheme ?? 'bw', options?.paletteOverride);
+  const css = buildExportDocumentCss(palette, false);
   return `<!DOCTYPE html>
-<html lang="uk">
+<html lang="uk" data-export-theme="${escapeHtml(palette.mode)}" data-export-theme-id="${escapeHtml(palette.themeId)}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(title)}</title>
-  <style>
-    @page { size: A4; margin: 14mm; }
-    * { box-sizing: border-box; }
-    body {
-      font-family: 'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-      color: #1e293b;
-      background: #ffffff;
-      line-height: 1.56;
-      max-width: 820px;
-      margin: 24px auto;
-      padding: 0 18px 40px;
-      font-size: 14px;
-    }
-    h1 { font-size: 23px; line-height: 1.25; margin: 0 0 6px; color: #0f172a; }
-    h2 { font-size: 18px; margin: 24px 0 10px; padding-bottom: 5px; border-bottom: 2px solid #cbd5e1; color: #0f172a; }
-    h3 { font-size: 15px; margin: 8px 0 6px; color: #0f172a; }
-    h4 { font-size: 13.5px; margin: 8px 0 4px; color: #1e293b; }
-    p { margin: 6px 0; }
-    ul, ol { margin: 6px 0; padding-left: 22px; }
-    li { margin: 4px 0; }
-    .export-meta-line { font-size: 12px; color: #475569; margin-bottom: 8px; }
-    .export-toc { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 16px; background: #f8fafc; margin: 14px 0 22px; }
-    .export-toc h3 { margin-top: 0; }
-    .export-toc a { color: #0f172a; text-decoration: none; }
-    .export-toc a:hover { text-decoration: underline; }
-    .export-chapter { margin-bottom: 28px; }
-    .export-chapter--break { break-before: page; page-break-before: always; }
-    .export-step {
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 11px 14px;
-      margin: 10px 0;
-      break-inside: avoid;
-      page-break-inside: avoid;
-    }
-    .export-step--theory { background: #f8fafc; border-left: 4px solid #334155; }
-    .export-step--dialogue { background: #ffffff; border-left: 4px solid #64748b; }
-    .export-step--task { background: #ffffff; border-left: 4px solid #0f172a; }
-    .export-step-tag { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: #334155; margin-bottom: 4px; }
-    .export-layer-group { margin: 10px 0; border: 1px dashed #94a3b8; border-radius: 8px; padding: 9px 11px; background: #f8fafc; }
-    .export-layer-title { font-size: 12px; font-weight: 800; margin-bottom: 7px; color: #0f172a; }
-    .export-layer-windows { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
-    .export-layer-window { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; background: #ffffff; margin: 5px 0; break-inside: avoid; }
-    .export-layer-window--before { border-left: 3px solid #64748b; }
-    .export-layer-window--after { border-left: 3px solid #0f172a; }
-    .export-layer-window--callout { background: #f8fafc; border-left: 3px solid #475569; }
-    .export-layer-badge { font-size: 11px; font-weight: 800; text-transform: uppercase; color: #1e293b; margin-bottom: 4px; }
-    .export-morpheme-row { display: flex; flex-wrap: wrap; gap: 6px; }
-    .export-morpheme-cell { border: 1px solid #94a3b8; background: #ffffff; border-radius: 6px; padding: 5px 9px; display: inline-flex; flex-direction: column; align-items: center; min-width: 58px; }
-    .export-morpheme-role { font-size: 10px; text-transform: uppercase; color: #475569; font-weight: 700; }
-    .export-morpheme-val { font-size: 13.5px; color: #0f172a; }
-    .export-morpheme-inline { display: inline-flex; flex-wrap: wrap; gap: 3px; vertical-align: baseline; }
-    .export-morpheme-chip { border: 1px solid #94a3b8; border-radius: 4px; padding: 0 5px; background: #f8fafc; font-weight: 700; }
-    .export-morpheme-chip sub { font-size: 9px; font-weight: 600; color: #475569; margin-left: 2px; }
-    .export-sem-tag { font-size: 9.5px; font-weight: 700; color: #475569; margin-left: 2px; }
-    .export-canvas-frame { margin: 10px 0; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px; background: #f8fafc; text-align: center; }
-    .export-canvas-frame img { max-width: 100%; max-height: 360px; object-fit: contain; border-radius: 4px; border: 1px solid #e2e8f0; background: #ffffff; }
-    .export-canvas-frame figcaption, .export-interactive-note { margin-top: 6px; font-size: 11px; font-weight: 700; color: #334155; }
-    .export-svg-box { text-align: center; margin: 6px 0; }
-    .export-table { width: 100%; border-collapse: collapse; font-size: 12.5px; background: #ffffff; }
-    .export-table th, .export-table td { border: 1px solid #cbd5e1; padding: 4px 8px; text-align: left; }
-    .export-table th { background: #f1f5f9; font-weight: 800; }
-    .export-formula-box { border: 1px solid #94a3b8; background: #f8fafc; border-radius: 6px; padding: 8px 12px; margin: 8px 0; text-align: center; font-family: ui-monospace, monospace; }
-    .export-math-inline { font-family: ui-monospace, monospace; font-weight: 700; padding: 0 3px; background: #f1f5f9; border-radius: 4px; }
-    .export-math-block { font-family: ui-monospace, monospace; font-weight: 700; padding: 8px; margin: 8px 0; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; text-align: center; }
-    .export-code-inline { font-family: ui-monospace, monospace; font-size: 0.9em; background: #f1f5f9; padding: 1px 5px; border-radius: 4px; border: 1px solid #cbd5e1; }
-    .export-code-block { border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; margin: 8px 0; overflow: hidden; }
-    .export-code-lang { font-size: 10.5px; font-weight: 700; padding: 4px 10px; border-bottom: 1px solid #cbd5e1; color: #475569; }
-    .export-code-block pre { margin: 0; padding: 10px; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 12px; }
-    .export-callout { padding: 8px 10px; margin: 6px 0; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; }
-    .export-sem--subj { border-bottom: 2px solid #0f172a; font-weight: 700; }
-    .export-sem--pred { border-bottom: 3px double #0f172a; font-weight: 700; }
-    .export-sem--obj { border-bottom: 2px dashed #475569; }
-    .export-sem--attr { text-decoration: underline wavy #334155; }
-    .export-sem--adv { border-bottom: 2px dotted #334155; }
-    .export-ortho { padding: 0 3px; border: 1px dashed #64748b; border-radius: 4px; font-weight: 700; }
-    .export-inline-pill { padding: 1px 6px; border: 1px solid #94a3b8; border-radius: 4px; background: #f8fafc; }
-    .export-student-appendix { margin-top: 14px; padding: 12px 14px; border: 1.5px solid #64748b; border-radius: 8px; background: #f8fafc; }
-    .export-answer-appendix { margin-top: 24px; padding: 14px 16px; border: 2px solid #334155; border-radius: 8px; background: #f8fafc; break-before: page; page-break-before: always; }
-    @media print {
-      body { margin: 0; max-width: 100%; padding: 0; font-size: 11pt; }
-      .export-step, .export-layer-window, .export-student-appendix, .export-answer-appendix { background: #ffffff !important; }
-    }
-  </style>
+  <style>${css}</style>
 </head>
 <body>
 ${bodyHtml}
@@ -748,41 +784,164 @@ ${bodyHtml}
 </html>`;
 }
 
-export function buildLessonExportHtml(
+export interface ExportRenderedChapterFragment {
+  id: string;
+  title: string;
+  bodyHtml: string;
+  answers: ExportAnswerKeyEntry[];
+}
+
+export function buildLessonBodyFragment(
   lesson: ExportLessonEntry,
   options: LessonBookExportOptions
-): string {
+): {
+  headerHtml: string;
+  stepsHtml: string;
+  studentAppendixHtml: string;
+  answersHtml: string;
+  collectedAnswers: ExportAnswerKeyEntry[];
+} {
+  const palette = resolveExportThemePalette(options.colorTheme ?? 'bw', options.paletteOverride);
+  const includeStoryboards = Boolean(options.includeWidgetStoryboards);
   const dateText = escapeHtml(new Date().toLocaleString('uk-UA'));
   const collectedAnswers: ExportAnswerKeyEntry[] = [];
   const stepsHtml = lesson.steps
     .map((st, idx) =>
-      renderStepHtml(st, idx, lesson.lessonId, lesson.stepSnapshots?.[idx], collectedAnswers)
+      renderStepHtml(
+        st,
+        idx,
+        lesson.lessonId,
+        lesson.stepSnapshots?.[idx],
+        collectedAnswers,
+        palette,
+        includeStoryboards
+      )
     )
     .join('\n');
 
-  const body = `
-    <header>
+  const headerChips = [
+    lesson.gradeLabel,
+    lesson.subjectLabel,
+    'Навчальний конспект уроку',
+    `Сформовано: ${dateText}`,
+  ].filter(Boolean);
+
+  const headerHtml = `
+    <header class="export-doc-header">
       <h1>${escapeHtml(lesson.title)}</h1>
-      <div class="export-meta-line">Навчальний конспект уроку · Сформовано: ${dateText}</div>
-      ${lesson.description ? `<p>${renderExportRichHtml(lesson.description)}</p>` : ''}
-      ${lesson.storyText ? `<div class="export-callout">${renderExportRichHtml(lesson.storyText)}</div>` : ''}
-    </header>
+      <div class="export-chip-list">
+        ${headerChips.map((chip) => `<span class="export-chip-item">${escapeHtml(chip)}</span>`).join('')}
+      </div>
+      ${lesson.description ? `<p>${renderExportRichHtml(lesson.description, undefined, undefined, palette, includeStoryboards)}</p>` : ''}
+      ${lesson.storyText ? `<div class="export-callout">${renderExportRichHtml(lesson.storyText, undefined, undefined, palette, includeStoryboards)}</div>` : ''}
+    </header>`;
+
+  const studentAppendixHtml = options.includeStudentNotes ? renderStudentAppendixHtml(lesson) : '';
+  const answersHtml = options.includeAnswerKeys
+    ? renderAnswerKeysAppendixHtml([{ title: lesson.title, answers: collectedAnswers }], palette)
+    : '';
+
+  return {
+    headerHtml,
+    stepsHtml,
+    studentAppendixHtml,
+    answersHtml,
+    collectedAnswers,
+  };
+}
+
+export function buildLessonExportHtml(
+  lesson: ExportLessonEntry,
+  options: LessonBookExportOptions
+): string {
+  const { headerHtml, stepsHtml, studentAppendixHtml, answersHtml } = buildLessonBodyFragment(
+    lesson,
+    options
+  );
+  const body = `
+    ${headerHtml}
     ${stepsHtml}
-    ${options.includeStudentNotes ? renderStudentAppendixHtml(lesson) : ''}
-    ${
-      options.includeAnswerKeys
-        ? renderAnswerKeysAppendixHtml([{ title: lesson.title, answers: collectedAnswers }])
-        : ''
-    }
+    ${studentAppendixHtml}
+    ${answersHtml}
   `;
-  return wrapStandaloneHtmlDocument(lesson.title, body);
+  const docTitle = [lesson.title, lesson.subjectLabel, lesson.gradeLabel].filter(Boolean).join(' · ');
+  return wrapStandaloneHtmlDocument(docTitle, body, options);
+}
+
+export function buildBookChapterFragments(
+  book: ExportBookInput,
+  options: LessonBookExportOptions
+): {
+  coverHeaderHtml: string;
+  chapters: ExportRenderedChapterFragment[];
+  answersHtml: string;
+} {
+  const palette = resolveExportThemePalette(options.colorTheme ?? 'bw', options.paletteOverride);
+  const includeStoryboards = Boolean(options.includeWidgetStoryboards);
+  const dateText = escapeHtml(new Date().toLocaleString('uk-UA'));
+  const rawMetaParts = [
+    book.gradeLabel,
+    book.subjectCategory && !book.bookTitle.toLowerCase().includes(book.subjectCategory.toLowerCase())
+      ? book.subjectCategory
+      : undefined,
+    ...(book.courseTraits || []),
+    book.authorLabel && !(book.courseTraits || []).includes(book.authorLabel) ? book.authorLabel : undefined,
+    `Сформовано: ${dateText}`,
+  ].filter((x): x is string => Boolean(x && x.trim()));
+  const metaParts = Array.from(new Set(rawMetaParts));
+
+  const coverHeaderHtml = `
+    <header class="export-doc-header">
+      <h1>${escapeHtml(book.bookTitle)}</h1>
+      <div class="export-chip-list">${metaParts
+        .map((part) => `<span class="export-chip-item">${escapeHtml(part)}</span>`)
+        .join('')}</div>
+      ${book.description ? `<p>${renderExportRichHtml(book.description, undefined, undefined, palette, includeStoryboards)}</p>` : ''}
+    </header>`;
+
+  const bookAnswers: Array<{ title: string; answers: ExportAnswerKeyEntry[] }> = [];
+  const chapters: ExportRenderedChapterFragment[] = book.lessons.map((lesson, idx) => {
+    const chAnswers: ExportAnswerKeyEntry[] = [];
+    const stepsHtml = lesson.steps
+      .map((st, sIdx) =>
+        renderStepHtml(
+          st,
+          sIdx,
+          lesson.lessonId,
+          lesson.stepSnapshots?.[sIdx],
+          chAnswers,
+          palette,
+          includeStoryboards
+        )
+      )
+      .join('\n');
+    const chapterTitle = `Розділ ${idx + 1}. ${lesson.title}`;
+    bookAnswers.push({ title: chapterTitle, answers: chAnswers });
+    const bodyHtml = `
+      <article id="chapter-${idx + 1}" class="export-chapter ${idx > 0 ? 'export-chapter--break' : ''}">
+        <h2>${escapeHtml(chapterTitle)}</h2>
+        ${lesson.description ? `<p class="export-meta-line">${renderExportRichHtml(lesson.description, undefined, undefined, palette, includeStoryboards)}</p>` : ''}
+        ${lesson.storyText ? `<div class="export-callout">${renderExportRichHtml(lesson.storyText, undefined, undefined, palette, includeStoryboards)}</div>` : ''}
+        ${stepsHtml || '<p class="export-meta-line">Матеріали цього розділу ще готуються.</p>'}
+        ${options.includeStudentNotes ? renderStudentAppendixHtml(lesson) : ''}
+      </article>`;
+    return {
+      id: `chapter-${idx + 1}`,
+      title: chapterTitle,
+      bodyHtml,
+      answers: chAnswers,
+    };
+  });
+
+  const answersHtml = options.includeAnswerKeys ? renderAnswerKeysAppendixHtml(bookAnswers, palette) : '';
+  return { coverHeaderHtml, chapters, answersHtml };
 }
 
 export function buildBookExportHtml(
   book: ExportBookInput,
   options: LessonBookExportOptions
 ): string {
-  const dateText = escapeHtml(new Date().toLocaleString('uk-UA'));
+  const { coverHeaderHtml, chapters, answersHtml } = buildBookChapterFragments(book, options);
   const tocHtml = `
     <nav class="export-toc">
       <h3>📑 Зміст книги (${book.lessons.length} тем)</h3>
@@ -796,57 +955,38 @@ export function buildBookExportHtml(
       </ol>
     </nav>`;
 
-  const bookAnswers: Array<{ title: string; answers: ExportAnswerKeyEntry[] }> = [];
-
-  const chaptersHtml = book.lessons
-    .map((lesson, idx) => {
-      const chAnswers: ExportAnswerKeyEntry[] = [];
-      const stepsHtml = lesson.steps
-        .map((st, sIdx) =>
-          renderStepHtml(st, sIdx, lesson.lessonId, lesson.stepSnapshots?.[sIdx], chAnswers)
-        )
-        .join('\n');
-      bookAnswers.push({ title: `Розділ ${idx + 1}. ${lesson.title}`, answers: chAnswers });
-      return `
-        <article id="chapter-${idx + 1}" class="export-chapter ${idx > 0 ? 'export-chapter--break' : ''}">
-          <h2>Розділ ${idx + 1}. ${escapeHtml(lesson.title)}</h2>
-          ${lesson.description ? `<p class="export-meta-line">${renderExportRichHtml(lesson.description)}</p>` : ''}
-          ${lesson.storyText ? `<div class="export-callout">${renderExportRichHtml(lesson.storyText)}</div>` : ''}
-          ${stepsHtml || '<p class="export-meta-line">Матеріали цього розділу ще готуються.</p>'}
-          ${options.includeStudentNotes ? renderStudentAppendixHtml(lesson) : ''}
-        </article>`;
-    })
-    .join('\n');
-
-  const metaParts = [book.gradeLabel, book.authorLabel, `Сформовано: ${dateText}`].filter(Boolean);
   const body = `
-    <header>
-      <h1>${escapeHtml(book.bookTitle)}</h1>
-      <div class="export-meta-line">${escapeHtml(metaParts.join(' · '))}</div>
-      ${book.description ? `<p>${renderExportRichHtml(book.description)}</p>` : ''}
-    </header>
+    ${coverHeaderHtml}
     ${tocHtml}
-    ${chaptersHtml}
-    ${options.includeAnswerKeys ? renderAnswerKeysAppendixHtml(bookAnswers) : ''}
+    ${chapters.map((c) => c.bodyHtml).join('\n')}
+    ${answersHtml}
   `;
-  return wrapStandaloneHtmlDocument(book.bookTitle, body);
+  return wrapStandaloneHtmlDocument(book.bookTitle, body, options);
 }
 
 export function buildLessonExportMarkdown(
   lesson: ExportLessonEntry,
   options: LessonBookExportOptions
 ): string {
+  const includeStoryboards = Boolean(options.includeWidgetStoryboards);
+  const metaLine = [
+    lesson.gradeLabel,
+    lesson.subjectLabel,
+    `Експортовано: ${new Date().toLocaleString('uk-UA')}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const lines: string[] = [
     `# ${lesson.title}`,
-    `_Експортовано: ${new Date().toLocaleString('uk-UA')}_`,
+    `_${metaLine}_`,
     '',
   ];
-  if (lesson.description) lines.push(renderExportRichMarkdown(lesson.description), '');
-  if (lesson.storyText) lines.push(`> ${renderExportRichMarkdown(lesson.storyText)}`, '');
+  if (lesson.description) lines.push(renderExportRichMarkdown(lesson.description, undefined, undefined, includeStoryboards), '');
+  if (lesson.storyText) lines.push(`> ${renderExportRichMarkdown(lesson.storyText, undefined, undefined, includeStoryboards)}`, '');
 
   const collectedAnswers: ExportAnswerKeyEntry[] = [];
   lesson.steps.forEach((st, idx) => {
-    const stepMd = renderStepMarkdown(st, idx, lesson.lessonId, collectedAnswers);
+    const stepMd = renderStepMarkdown(st, idx, lesson.lessonId, collectedAnswers, includeStoryboards);
     if (stepMd) lines.push(stepMd, '');
   });
 
@@ -870,14 +1010,20 @@ export function buildBookExportMarkdown(
   book: ExportBookInput,
   options: LessonBookExportOptions
 ): string {
+  const includeStoryboards = Boolean(options.includeWidgetStoryboards);
   const lines: string[] = [
     `# 📚 ${book.bookTitle}`,
-    `_${[book.gradeLabel, book.authorLabel, `Експортовано: ${new Date().toLocaleString('uk-UA')}`]
-      .filter(Boolean)
-      .join(' · ')}_`,
+    `_${Array.from(
+      new Set([
+        book.gradeLabel,
+        ...(book.courseTraits || []),
+        book.authorLabel,
+        `Експортовано: ${new Date().toLocaleString('uk-UA')}`,
+      ].filter(Boolean))
+    ).join(' · ')}_`,
     '',
   ];
-  if (book.description) lines.push(renderExportRichMarkdown(book.description), '');
+  if (book.description) lines.push(renderExportRichMarkdown(book.description, undefined, undefined, includeStoryboards), '');
 
   lines.push('## Зміст книги');
   book.lessons.forEach((l, idx) => lines.push(`${idx + 1}. ${l.title}`));
@@ -887,11 +1033,11 @@ export function buildBookExportMarkdown(
 
   book.lessons.forEach((lesson, idx) => {
     lines.push('---', '', `## Розділ ${idx + 1}. ${lesson.title}`, '');
-    if (lesson.description) lines.push(renderExportRichMarkdown(lesson.description), '');
-    if (lesson.storyText) lines.push(`> ${renderExportRichMarkdown(lesson.storyText)}`, '');
+    if (lesson.description) lines.push(renderExportRichMarkdown(lesson.description, undefined, undefined, includeStoryboards), '');
+    if (lesson.storyText) lines.push(`> ${renderExportRichMarkdown(lesson.storyText, undefined, undefined, includeStoryboards)}`, '');
     const chAnswers: ExportAnswerKeyEntry[] = [];
     lesson.steps.forEach((st, sIdx) => {
-      const stepMd = renderStepMarkdown(st, sIdx, lesson.lessonId, chAnswers);
+      const stepMd = renderStepMarkdown(st, sIdx, lesson.lessonId, chAnswers, includeStoryboards);
       if (stepMd) lines.push(stepMd, '');
     });
     bookAnswers.push({ title: `Розділ ${idx + 1}. ${lesson.title}`, answers: chAnswers });

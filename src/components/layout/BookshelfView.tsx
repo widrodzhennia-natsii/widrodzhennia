@@ -11,6 +11,7 @@ const LessonBookExportModal = React.lazy(() =>
     default: m.LessonBookExportModal,
   }))
 );
+import { composeDescriptiveBookTitle } from '../../features/export/exportDataLoader';
 
 interface BookshelfViewProps {
   selectedGradeId: string;
@@ -209,9 +210,12 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
                         onClick={() =>
                           setExportSubjectTarget({
                             id: subject.id,
-                            title: isSeparateCourseTitle
-                              ? `${subjectCategoryTitle} — ${subject.name}`
-                              : subjectCategoryTitle,
+                            title: composeDescriptiveBookTitle({
+                              subjectCategoryName: subjectCategoryTitle,
+                              subjectName: subject.name,
+                              gradeLabel: `${grade.gradeNumber} клас`,
+                              isCustom: subject.isCustom,
+                            }).bookTitle,
                           })
                         }
                         className="text-xs font-bold"
