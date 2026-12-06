@@ -70,11 +70,8 @@
   "overrides": {
     "ws": "^8.23.1",
     "cross-spawn": "^7.1.2",
-    "workbox-build": {
-      "glob": "^14.0.7"
-    },
-    "filelist": {
-      "minimatch": "^11.0.10"
-    }
+    "@electron/asar": "^4.3.4",
+    "glob": "^14.0.7",
+    "minimatch": "^11.0.10"
   }
 }
