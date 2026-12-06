@@ -13,10 +13,10 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: "Checkout code repository"
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: "Set up Node.js 24"
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: 'npm'
@@ -54,10 +54,10 @@ jobs:
     runs-on: ${{ matrix.platform }}
     steps:
       - name: "Checkout code repository"
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: "Set up Node.js 24"
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: 'npm'
@@ -150,10 +150,10 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: "Checkout code repository"
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: "Set up Node.js 24"
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: 'npm'
@@ -163,6 +163,9 @@ jobs:
         with:
           distribution: "zulu"
           java-version: "24"
+
+      - name: "Setup Gradle & Cache"
+        uses: gradle/actions/setup-gradle@v5
 
       - name: "Install Rust stable toolchain"
         uses: dtolnay/rust-toolchain@stable
@@ -240,6 +243,33 @@ jobs:
           with open(gradle_path, "w") as f:
               f.write(gradle)
           print(f"Verified Android IDs: applicationId={expected_id}, namespace={expected_ns}")
+
+      - name: "Configure Gradle Cache & Performance"
+        shell: python
+        run: |
+          import os, re
+          props_path = "src-tauri/gen/android/gradle.properties"
+          if not os.path.exists(props_path):
+              raise SystemExit("Error: gradle.properties not found!")
+          with open(props_path, "r") as f:
+              props = f.read()
+          updates = {
+              "org.gradle.caching": "true",
+              "org.gradle.parallel": "true",
+              "org.gradle.configuration-cache": "true",
+              "org.gradle.jvmargs": "-Xmx3072m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8",
+          }
+          for key, val in updates.items():
+              pattern = rf'^\s*#?\s*{re.escape(key)}=.*$'
+              if re.search(pattern, props, flags=re.MULTILINE):
+                  props = re.sub(pattern, f"{key}={val}", props, count=1, flags=re.MULTILINE)
+              else:
+                  if not props.endswith("\n"):
+                      props += "\n"
+                  props += f"{key}={val}\n"
+          with open(props_path, "w") as f:
+              f.write(props)
+          print("Configured gradle.properties: caching=true, parallel=true, configuration-cache=true, jvmargs=-Xmx3072m")
 
       - name: "Regenerate Icons"
         run: |

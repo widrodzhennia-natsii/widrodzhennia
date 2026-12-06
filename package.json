@@ -16,6 +16,11 @@
     "bump-version": "node scripts/bump-version.js",
     "version:bump": "node scripts/bump-version.js",
     "check:tauri": "node scripts/check-tauri-versions.mjs",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "tauri:android:init": "tauri android init",
+    "tauri:android:build": "tauri android build --apk --split-per-abi",
     "icon": "npx tauri icon app-icon.png",
     "build:neu": "node scripts/build-neu.js"
   },

@@ -3,7 +3,7 @@
   "productName": "Відродження Нації — Навчальний простір",
   "mainBinaryName": "widrodzhennia",
   "version": "0.1.8",
-  "identifier": "com.widrodzhennia.app",
+  "identifier": "com.widrodzhennia.desktop",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:3000",
