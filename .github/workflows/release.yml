@@ -159,7 +159,7 @@ jobs:
           cache: 'npm'
 
       - name: "Setup Java (JDK 24)"
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: "zulu"
           java-version: "24"
@@ -182,6 +182,27 @@ jobs:
       - name: "Install Frontend Dependencies"
         run: npm install --legacy-peer-deps
 
+      - name: "Prepare Android SDK & NDK Paths"
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_DIR" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> $GITHUB_ENV
+          if [ -z "${NDK_HOME:-}" ] && [ -d "$SDK_DIR/ndk" ]; then
+            LATEST_NDK=$(ls -1d "$SDK_DIR"/ndk/* 2>/dev/null | sort -V | tail -n 1 || true)
+            if [ -n "$LATEST_NDK" ]; then
+              echo "NDK_HOME=$LATEST_NDK" >> $GITHUB_ENV
+            fi
+          fi
+          if [ -d "$SDK_DIR/platforms/android-37.0" ] && [ ! -e "$SDK_DIR/platforms/android-37" ]; then
+            sudo ln -s "$SDK_DIR/platforms/android-37.0" "$SDK_DIR/platforms/android-37" || ln -s "$SDK_DIR/platforms/android-37.0" "$SDK_DIR/platforms/android-37" || true
+          fi
+          SDKMANAGER=$(command -v sdkmanager || ls "$SDK_DIR"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1 || true)
+          if [ -n "$SDKMANAGER" ] && [ ! -d "$SDK_DIR/platforms/android-37" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0" || true
+          fi
+          ls -la "$SDK_DIR/platforms" || true
+
       - name: "Initialize Tauri Android Project"
         run: npx tauri android init
 
@@ -191,16 +212,34 @@ jobs:
           import json, os, re
           with open("src-tauri/tauri.conf.json", "r") as f:
               expected_id = json.load(f)["identifier"]
+          expected_ns = expected_id.replace("-", "_")
           gradle_path = "src-tauri/gen/android/app/build.gradle.kts"
           if not os.path.exists(gradle_path):
               raise SystemExit("Error: build.gradle.kts not found!")
           with open(gradle_path, "r") as f:
               gradle = f.read()
-          gradle = re.sub(r'namespace\s*=\s*"[^"]+"', f'namespace = "{expected_id}"', gradle)
+          gradle = re.sub(r'namespace\s*=\s*"[^"]+"', f'namespace = "{expected_ns}"', gradle)
           gradle = re.sub(r'applicationId\s*=\s*"[^"]+"', f'applicationId = "{expected_id}"', gradle)
+          sdk_dir = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or "/usr/local/lib/android/sdk"
+          platforms_dir = os.path.join(sdk_dir, "platforms")
+          m_sdk = re.search(r'compileSdk\s*=\s*(\d+)', gradle)
+          if m_sdk and os.path.isdir(platforms_dir):
+              wanted_sdk = int(m_sdk.group(1))
+              if not os.path.exists(os.path.join(platforms_dir, f"android-{wanted_sdk}")):
+                  avail = sorted(
+                      int(m.group(1))
+                      for name in os.listdir(platforms_dir)
+                      for m in [re.match(r'^android-(\d+)$', name)]
+                      if m
+                  )
+                  if avail:
+                      fallback_sdk = avail[-1]
+                      gradle = re.sub(r'compileSdk\s*=\s*\d+', f'compileSdk = {fallback_sdk}', gradle)
+                      gradle = re.sub(r'targetSdk\s*=\s*\d+', f'targetSdk = {fallback_sdk}', gradle)
+                      print(f"Adjusted compileSdk/targetSdk from {wanted_sdk} to installed android-{fallback_sdk}")
           with open(gradle_path, "w") as f:
               f.write(gradle)
-          print(f"Verified fixed Android package ID: {expected_id}")
+          print(f"Verified Android IDs: applicationId={expected_id}, namespace={expected_ns}")
 
       - name: "Regenerate Icons"
         run: |
@@ -281,7 +320,7 @@ jobs:
         run: npm run build
 
       - name: "Build Android APK & AAB"
-        run: npx tauri android build --apk --split-per-abi
+        run: npx tauri android build --verbose --apk --split-per-abi
 
       - name: "Get package metadata"
         id: package-version

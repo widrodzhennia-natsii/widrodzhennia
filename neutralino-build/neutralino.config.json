@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/neutralinojs/neutralinojs/main/schemas/neutralino.config.schema.json",
-  "applicationId": "org.react_example.neutralino",
+  "applicationId": "org.widrodzhennia.neutralino",
   "version": "0.1.8",
   "defaultMode": "window",
   "port": 0,
@@ -50,7 +50,7 @@
     }
   },
   "cli": {
-    "binaryName": "react-example",
+    "binaryName": "widrodzhennia",
     "resourcesPath": "/resources/",
     "extensionsPath": "/extensions/",
     "clientLibrary": "/resources/js/neutralino.js",

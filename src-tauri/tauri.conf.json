@@ -1,9 +1,9 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Відродження Нації — Навчальний простір",
-  "mainBinaryName": "react-example",
+  "mainBinaryName": "widrodzhennia",
   "version": "0.1.8",
-  "identifier": "com.react_example.desktop",
+  "identifier": "com.widrodzhennia.app",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:3000",
