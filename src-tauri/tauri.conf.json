@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Відродження Нації — Навчальний простір",
+  "productName": "Widrodzhennia Natsii",
   "mainBinaryName": "widrodzhennia",
   "version": "0.1.8",
   "identifier": "com.widrodzhennia.desktop",

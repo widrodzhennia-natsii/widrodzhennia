@@ -139,6 +139,11 @@
 
 ---
 
-## Ідеї на майбутнє (`[ ]`)
+## Коротка вертикальна стрічка мікронавчання (формат TikTok / Shorts, 5–60 сек, `[ ]`)
+*Головний об’єднавчий план і чекліст:* [`micro_feed/MICRO_FEED_MASTER_PLAN.md`](./micro_feed/MICRO_FEED_MASTER_PLAN.md)
 
-- [ ] **Коротка вертикальна стрічка мікронавчання (формат TikTok / Shorts, 5–60 сек)** — повноекранні інтерактивні фрейми для швидкого створення асоціативних якорів, ознайомлення з темою та точкового повторення/посилення через FSRS
+- [ ] **Етап 1 (`P0` · 5 підкроків): Типізовані контракти, налаштування старту, вибір класів і БД** — моделі `MicroFrame`/`MicroAnchorChain`, опції автозапуску чи запиту після старту з вибором кількості карток (`3–10`) та ручним вибором класів на «холодному старті» без статистики (`useMicroFeedStore` + Dexie v5 `microFeedProgress`) — [`MF_STAGE_1_CONTRACTS_SETTINGS_AND_COLD_START.md`](./micro_feed/MF_STAGE_1_CONTRACTS_SETTINGS_AND_COLD_START.md)
+- [ ] **Етап 2 (`P0` · 6 підкроків): Системний авто-екстрактор зі сценаріїв і движок черги** — автоматичне формування нових системних мікроуроків (ланцюжки «Якір → Суть → Міні-дія → Зв'язок») із YAML-уроків (`content/grades/**`) + підтримка авторських `microAnchors`, генератори `var-engine` та 4 стратегії добору (Cold-Start, FSRS, Системне знайомство, Мікс) — [`MF_STAGE_2_SYSTEMIC_EXTRACTOR_AND_DECK_BUILDER.md`](./micro_feed/MF_STAGE_2_SYSTEMIC_EXTRACTOR_AND_DECK_BUILDER.md)
+- [ ] **Етап 3 (`P0–P1` · 6 підкроків): Повноекранний вертикальний плеєр та 5 типів фреймів** — лінивий `MicroFeedModal` (`scroll-snap`, свайп, клавіатура), 5 типів 5–60 сек взаємодій (`AnchorVisual`, `ExpressConcept`, `QuickCheck`, `MicroClozeInput`, `MicroSandbox`), м'який ритм-таймер, 1-тап оцінка `FSRS` і прямий перехід у повний урок — [`MF_STAGE_3_VERTICAL_PLAYER_AND_INTERACTION_TYPES.md`](./micro_feed/MF_STAGE_3_VERTICAL_PLAYER_AND_INTERACTION_TYPES.md)
+- [ ] **Етап 4 (`P1` · 6 підкроків): Стартовий тригер, інтеграція хабів і Студія автора** — `MicroFeedStartGate` (запит або авто-показ після старту), вікно налаштувань, точки входу з Дверей/Полиці/Щоденника, конструктор мікроуроків `MicroFeedAuthorTab` і анти-фармінговий облік — [`MF_STAGE_4_STARTUP_FLOW_AUTHORING_AND_HUB_INTEGRATION.md`](./micro_feed/MF_STAGE_4_STARTUP_FLOW_AUTHORING_AND_HUB_INTEGRATION.md)
+- [ ] **Етап 5 (`P1–P2` · 5 підкроків): Інклюзія WCAG AAA, аналітика якорів, офлайн і автотести** — адаптація `calmMotion`, `ReadAloud` з автостопом при свайпі, віртуалізація 3 сусідніх слайдів для Android, метрика переходів у повні уроки та набір тестів `Vitest` — [`MF_STAGE_5_ANALYTICS_ACCESSIBILITY_PWA_AND_TESTING.md`](./micro_feed/MF_STAGE_5_ANALYTICS_ACCESSIBILITY_PWA_AND_TESTING.md)
