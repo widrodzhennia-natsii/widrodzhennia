@@ -6,6 +6,7 @@ interface BeatNotationSvgProps {
   durationId?: NoteDurationId;
   active?: boolean;
   size?: number;
+  label?: string;
 }
 
 /**
@@ -17,6 +18,7 @@ export const BeatNotationSvg: React.FC<BeatNotationSvgProps> = ({
   durationId,
   active = false,
   size = 28,
+  label,
 }) => {
   const uid = useId().replace(/:/g, '');
   const hatchId = `music_hatch_${uid}`;
@@ -31,7 +33,9 @@ export const BeatNotationSvg: React.FC<BeatNotationSvgProps> = ({
       height={size}
       viewBox="0 0 32 32"
       fill="none"
-      aria-hidden="true"
+      role={label ? 'img' : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
       className="shrink-0"
     >
       <defs>
@@ -152,6 +156,7 @@ interface MiniStaffNoteSvgProps {
   staffStep: number;
   isFlat?: boolean;
   active?: boolean;
+  label?: string;
 }
 
 /**
@@ -162,6 +167,7 @@ export const MiniStaffNoteSvg: React.FC<MiniStaffNoteSvgProps> = ({
   staffStep,
   isFlat = false,
   active = false,
+  label,
 }) => {
   const uid = useId().replace(/:/g, '');
   const hatchId = `staff_hatch_${uid}`;
@@ -172,7 +178,13 @@ export const MiniStaffNoteSvg: React.FC<MiniStaffNoteSvgProps> = ({
   const staffLines = [2, 4, 6, 8, 10].map((s) => 29 - (s - 2) * stepSpacing);
 
   return (
-    <svg viewBox="0 0 64 42" className="w-full h-11" aria-hidden="true">
+    <svg
+      viewBox="0 0 64 42"
+      className="w-full h-11"
+      role={label ? 'img' : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+    >
       <defs>
         <pattern id={hatchId} width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="3" height="3" fill="var(--accent)" fillOpacity="0.35" />

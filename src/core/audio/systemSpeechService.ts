@@ -1,4 +1,4 @@
-import { stripInlineMarkup } from '../utils/stripInlineMarkup';
+import { normalizeTextForSpeech } from './speechTextBuilder';
 
 export type SpeechStatus = 'idle' | 'speaking' | 'paused' | 'unavailable';
 
@@ -81,7 +81,7 @@ class SystemSpeechService {
     rawText: string,
     options: { sourceId: string; clipKey?: string; rate?: number; pitch?: number; lang?: string }
   ): Promise<void> {
-    const cleanText = stripInlineMarkup(rawText).replace(/\s+/g, ' ').trim();
+    const cleanText = normalizeTextForSpeech(rawText);
     if (!cleanText) return;
 
     this.stop();

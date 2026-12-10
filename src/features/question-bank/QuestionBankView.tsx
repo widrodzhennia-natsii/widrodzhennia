@@ -5,6 +5,9 @@ import { ContentLoaderService } from '../../services/contentLoaderService';
 import { useProfileStore } from '../../core/state/useProfileStore';
 import { useMasteryStore } from '../../core/state/useMasteryStore';
 import { diagnoseTaskMisconception } from '../../core/pedagogy/conceptMasteryEngine';
+import { autoEnrollFsrsFromTaskErrors } from '../../core/pedagogy/autoFsrsService';
+import { BlockRoleTag } from '../../core/contracts/campaign.contract';
+import { BLOCK_ROLE_LABELS } from '../story-player/blocks/blockCapabilities';
 import { areMathAnswersEquivalent } from '../../core/math/mathEquivalence';
 import { BankExercise, DifficultyFilter } from './parametricTemplates';
 import { extractQuestionBankData } from './bankExtraction';
@@ -59,6 +62,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
   const [bankMode, setBankMode] = useState<BankMode>('bank');
   const [chapterFilter, setChapterFilter] = useState<string>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('all');
+  const [roleFilter, setRoleFilter] = useState<'all' | BlockRoleTag>('all');
   const [reverseMode, setReverseMode] = useState<boolean>(false);
   const [variantNonce, setVariantNonce] = useState<number>(0);
   const [showPrintSheet, setShowPrintSheet] = useState<boolean>(false);
@@ -66,6 +70,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
 
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [checkedStatus, setCheckedStatus] = useState<Record<string, 'correct' | 'wrong'>>({});
+  const [wrongCounts, setWrongCounts] = useState<Record<string, number>>({});
   const [diagnosticNotes, setDiagnosticNotes] = useState<Record<string, string>>({});
   const [revealedHints, setRevealedHints] = useState<Record<string, boolean>>({});
 
@@ -108,9 +113,10 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
     return exercises.filter((ex) => {
       if (chapterFilter !== 'all' && ex.chapterId !== chapterFilter) return false;
       if (difficultyFilter !== 'all' && ex.difficulty !== difficultyFilter) return false;
+      if (roleFilter !== 'all' && (ex.blockRoleTag || 'practice_task') !== roleFilter) return false;
       return true;
     });
-  }, [exercises, chapterFilter, difficultyFilter]);
+  }, [exercises, chapterFilter, difficultyFilter, roleFilter]);
 
   const handleCheckNumeric = (ex: BankExercise) => {
     const expected = reverseMode && ex.inverseAnswer ? ex.inverseAnswer : ex.answer || '';
@@ -130,6 +136,18 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
     });
 
     if (!isRight) {
+      const nextWrong = (wrongCounts[ex.id] || 0) + 1;
+      setWrongCounts((prev) => ({ ...prev, [ex.id]: nextWrong }));
+      if (nextWrong >= 2) {
+        void autoEnrollFsrsFromTaskErrors({
+          questId: ex.chapterId,
+          subjectId: activeSubject?.id || activeCategory,
+          gradeId: selectedGradeId,
+          step: ex,
+          errorCount: nextWrong,
+          questTitle: ex.chapterTitle,
+        });
+      }
       const diag = diagnoseTaskMisconception({
         step: ex,
         submittedRaw: actual,
@@ -256,7 +274,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
       </div>
 
       {/* Filters Bar (Hidden in Print) */}
-      <div className="no-print p-3.5 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-md)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div className="no-print p-3.5 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-md)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
         <label className="block space-y-1 text-xs font-bold">
           <span className="text-[11px] text-[var(--text-muted)] uppercase">Предмет</span>
           <select
@@ -302,6 +320,21 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
             <option value="warmup">Розминка</option>
             <option value="core">Базова</option>
             <option value="advanced">Поглиблена / Логіка</option>
+          </select>
+        </label>
+
+        <label className="block space-y-1 text-xs font-bold">
+          <span className="text-[11px] text-[var(--text-muted)] uppercase">Роль блока</span>
+          <select
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value as 'all' | BlockRoleTag)}
+            className="input-field py-2 px-2.5 text-xs"
+          >
+            <option value="all">Усі ролі</option>
+            <option value="practice_task">{BLOCK_ROLE_LABELS.practice_task}</option>
+            <option value="theory">{BLOCK_ROLE_LABELS.theory} ({theoryRules.length})</option>
+            <option value="engine_module">{BLOCK_ROLE_LABELS.engine_module}</option>
+            <option value="sandbox_game">{BLOCK_ROLE_LABELS.sandbox_game}</option>
           </select>
         </label>
 
@@ -354,7 +387,41 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
         <MisconceptionBankPanel />
       ) : (
         <div className="space-y-3">
-          {filteredExercises.length === 0 ? (
+          {roleFilter === 'theory' ? (
+            theoryRules.length === 0 ? (
+              <div className="p-6 text-center rounded-[var(--radius-md)] bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text-muted)] font-semibold">
+                Для вибраного предмета ще немає окремих блоків теорії.
+              </div>
+            ) : (
+              theoryRules.map((rule, idx) => (
+                <div
+                  key={rule.id}
+                  className="p-4 sm:p-5 rounded-[var(--radius-md)] bg-[var(--surface)] border border-[var(--border)] shadow-card space-y-2"
+                >
+                  <div className="text-[11px] font-extrabold text-[var(--text-muted)]">
+                    <span className="font-mono text-[var(--primary-dark)]">#{idx + 1}</span>
+                    {' · '}
+                    <span>{rule.chapterTitle}</span>
+                    {' · '}
+                    <span>{BLOCK_ROLE_LABELS.theory}</span>
+                  </div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-[var(--text)]">
+                    {rule.title}
+                  </h3>
+                  {rule.formula && (
+                    <div className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] font-mono text-xs font-bold text-[var(--primary-dark)] inline-block">
+                      {rule.formula}
+                    </div>
+                  )}
+                  {rule.summary && (
+                    <p className="text-xs sm:text-sm text-[var(--text)] leading-relaxed">
+                      {rule.summary}
+                    </p>
+                  )}
+                </div>
+              ))
+            )
+          ) : filteredExercises.length === 0 ? (
             <div className="p-6 text-center rounded-[var(--radius-md)] bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text-muted)] font-semibold">
               Для вибраного фільтра задачі відсутні. Спробуйте обрати «Усі теми» або інший предмет.
             </div>
@@ -480,6 +547,18 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                                   hintUsed: Boolean(revealedHints[ex.id]),
                                 });
                                 if (!opt.isCorrect) {
+                                  const nextWrong = (wrongCounts[ex.id] || 0) + 1;
+                                  setWrongCounts((prev) => ({ ...prev, [ex.id]: nextWrong }));
+                                  if (nextWrong >= 2) {
+                                    void autoEnrollFsrsFromTaskErrors({
+                                      questId: ex.chapterId,
+                                      subjectId: activeSubject?.id || activeCategory,
+                                      gradeId: selectedGradeId,
+                                      step: ex,
+                                      errorCount: nextWrong,
+                                      questTitle: ex.chapterTitle,
+                                    });
+                                  }
                                   const diag = diagnoseTaskMisconception({
                                     step: ex,
                                     selectedOptionIndex: oIdx,

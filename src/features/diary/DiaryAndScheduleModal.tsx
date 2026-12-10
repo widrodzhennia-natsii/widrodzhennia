@@ -9,6 +9,7 @@ import { OfflineGlossaryService } from '../../services/offlineGlossaryService';
 import { useProfileStore } from '../../core/state/useProfileStore';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { useMasteryStore } from '../../core/state/useMasteryStore';
+import { useMicroFeedStore } from '../../core/state/useMicroFeedStore';
 import { useNotebookStore } from '../notebook/useNotebookStore';
 import { useFeedbackStore } from '../../core/state/useFeedbackStore';
 import { SomaticPauseModal, SomaticActivityId } from '../story-player/SomaticPauseModal';
@@ -28,6 +29,8 @@ import {
   getTodayWeekdayId,
   useDiaryStore,
 } from './useDiaryStore';
+import { ScheduleSlotCard } from './ScheduleSlotCard';
+import { GuidedBreakMode, useGuidedScheduleStore } from './useGuidedScheduleStore';
 import { DiaryMood, StoredStudyScheduleBlock } from '../../core/storage/db';
 
 interface DiaryAndScheduleModalProps {
@@ -83,6 +86,13 @@ export const DiaryAndScheduleModal: React.FC<DiaryAndScheduleModalProps> = ({
     hydrateMastery,
   } = useMasteryStore();
   const { notify } = useFeedbackStore();
+  const {
+    phase: guidedPhase,
+    options: guidedOptions,
+    updateDefaultOptions: updateGuidedOptions,
+    startGuidedDay,
+    setPaused: setGuidedPaused,
+  } = useGuidedScheduleStore();
 
   const [activeTab, setActiveTab] = useState<'schedule' | 'diary'>(initialTab);
   const [selectedDay, setSelectedDay] = useState<number>(() => getTodayWeekdayId());
@@ -358,10 +368,23 @@ export const DiaryAndScheduleModal: React.FC<DiaryAndScheduleModalProps> = ({
     notify('📅 Заняття додано у спокійний розклад дня.', 'success');
   };
 
-  const handleLaunchScheduledBlock = (block: StoredStudyScheduleBlock) => {
+  const handleLaunchScheduledBlock = (
+    block: StoredStudyScheduleBlock,
+    fsrsTarget: 'micro_feed' | 'glossary' = 'glossary'
+  ) => {
     if (block.blockKind === 'fsrs_review') {
+      const subjectFilter = block.subjectId && block.subjectId !== 'fsrs_review' ? block.subjectId : '';
       onClose();
-      openGlossary('', block.subjectId === 'fsrs_review' ? '' : block.subjectId, 'srs');
+      if (fsrsTarget === 'micro_feed') {
+        useMicroFeedStore.getState().requestOpenFeed({
+          focusMode: 'fsrs_review',
+          gradeIds: block.gradeId ? [block.gradeId] : undefined,
+          subjectIdFilter: subjectFilter || undefined,
+          previewLabel: block.lessonTitle || 'Вікно повторення (FSRS)',
+        });
+      } else {
+        openGlossary('', subjectFilter, 'srs');
+      }
       return;
     }
 
@@ -711,93 +734,118 @@ export const DiaryAndScheduleModal: React.FC<DiaryAndScheduleModalProps> = ({
               </div>
             </div>
 
-            {/* Planned schedule list */}
-            <div className="space-y-2">
-              {dayBlocks.length > 0 ? (
-                dayBlocks.map((blk) => (
-                  <div
-                    key={blk.id}
-                    className="p-3 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] flex flex-wrap items-center justify-between gap-2 text-xs"
-                  >
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="font-extrabold text-[var(--primary-dark)] truncate">
-                        {blk.status === 'completed' ? '✓ ' : ''}
-                        {blk.subjectTitle}
-                        {blk.lessonTitle ? ` — ${blk.lessonTitle}` : ''}
-                      </div>
-                      <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                        Заняття {blk.durationMin} хв + перерва {blk.breakAfterMin} хв ={' '}
-                        <strong>{blk.durationMin + blk.breakAfterMin} хв</strong> ·{' '}
-                        {blk.status === 'completed'
-                          ? 'Опрацьовано'
-                          : blk.status === 'moved'
-                          ? 'Перенесено без тиску'
-                          : 'Заплановано'}
-                      </div>
+            {/* Opt-In Guided Day Runner (Manual Trigger Only) */}
+            {(dayBlocks.length > 0 || guidedPhase !== 'idle') && (
+              <div className="p-3 rounded-[var(--radius-sm)] border-2 border-[var(--accent)]/60 bg-[var(--surface)] space-y-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="font-extrabold text-[var(--primary-dark)]">
+                      🧭 Керований Провідник дня за розкладом
                     </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Button
-                        type="button"
-                        variant={blk.blockKind === 'fsrs_review' ? 'accent' : 'primary'}
-                        size="sm"
-                        onClick={() => handleLaunchScheduledBlock(blk)}
-                      >
-                        {blk.blockKind === 'fsrs_review' ? '🧠 Відкрити FSRS' : '▶ Почати урок'}
-                      </Button>
-
-                      {(blk.somaticActivity || blk.somaticScenarioId) && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          title={blk.somaticLabel || 'Запустити паузу відновлення'}
-                          onClick={() =>
-                            setActiveBreak({
-                              activityId: blk.somaticActivity || 'eye_eight',
-                              scenarioId: blk.somaticScenarioId,
-                            })
-                          }
-                        >
-                          🧘 {blk.somaticLabel ? blk.somaticLabel.slice(0, 22) : 'Пауза'}
-                        </Button>
-                      )}
-
-                      {blk.status !== 'completed' && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => updateScheduleStatus(blk.id, 'completed')}
-                        >
-                          ✓ Готово
-                        </Button>
-                      )}
-
-                      <select
-                        value={blk.dayOfWeek}
-                        onChange={(e) => moveScheduleToDay(blk.id, Number(e.target.value))}
-                        className="input-field py-1 text-[11px] w-auto"
-                        aria-label="Перенести на інший день"
-                        title="Гнучко перенести на інший день без штрафів"
-                      >
-                        {WEEKDAY_OPTIONS.map((opt) => (
-                          <option key={opt.id} value={opt.id}>
-                            ↳ {opt.short}
-                          </option>
-                        ))}
-                      </select>
-
-                      <button
-                        type="button"
-                        onClick={() => deleteScheduleBlock(blk.id)}
-                        className="px-2 py-1 text-[var(--text-muted)] hover:text-[var(--text)] font-bold cursor-pointer"
-                        aria-label="Видалити слот розкладу"
-                      >
-                        ✕
-                      </button>
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      Ручний запуск: послідовні уроки з м’яким таймером, паузами й переходом по мапі.
                     </div>
                   </div>
+                  {guidedPhase !== 'idle' ? (
+                    <Button
+                      type="button"
+                      variant="accent"
+                      size="sm"
+                      onClick={() => {
+                        setGuidedPaused(false);
+                        onClose();
+                      }}
+                    >
+                      ▶ Продовжити маршрут дня
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      disabled={dayBlocks.length === 0}
+                      onClick={() => {
+                        const started = startGuidedDay({
+                          dayOfWeek: selectedDay,
+                          blocks: dayBlocks,
+                          options: guidedOptions,
+                        });
+                        if (started) {
+                          onClose();
+                          notify('🧭 Маршрут дня активовано.', 'success');
+                        }
+                      }}
+                    >
+                      ▶ Запустити день за розкладом
+                    </Button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-[var(--border)] text-[11px]">
+                  <label className="flex items-center gap-1.5 font-bold text-[var(--text)] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={guidedOptions.enableWarmup}
+                      onChange={(e) => updateGuidedOptions({ enableWarmup: e.target.checked })}
+                      className="w-3.5 h-3.5 accent-[var(--accent)]"
+                    />
+                    <span>Перед-урокний розігрів (2–3 тези)</span>
+                  </label>
+
+                  <label className="flex items-center gap-1.5 font-bold text-[var(--text)]">
+                    <span className="shrink-0 text-[var(--text-muted)]">Перерва:</span>
+                    <select
+                      value={guidedOptions.breakMode}
+                      onChange={(e) =>
+                        updateGuidedOptions({ breakMode: e.target.value as GuidedBreakMode })
+                      }
+                      className="input-field py-0.5 px-1.5 text-[11px] flex-1"
+                      aria-label="Тип паузи між уроками"
+                    >
+                      <option value="auto">Авто (соматика + гра)</option>
+                      <option value="somatic">Тілесна розминка</option>
+                      <option value="minigame">Спокійна міні-гра</option>
+                      <option value="none">Без перерв</option>
+                    </select>
+                  </label>
+
+                  <label className="flex items-center gap-1.5 font-bold text-[var(--text)] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={guidedOptions.enableMapHop}
+                      onChange={(e) => updateGuidedOptions({ enableMapHop: e.target.checked })}
+                      className="w-3.5 h-3.5 accent-[var(--accent)]"
+                    />
+                    <span>Перехід через мапу дня</span>
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {/* Clean Planned Schedule Cards */}
+            <div className="space-y-2">
+              {dayBlocks.length > 0 ? (
+                dayBlocks.map((blk, idx) => (
+                  <ScheduleSlotCard
+                    key={blk.id}
+                    index={idx}
+                    block={blk}
+                    onStartPrimary={handleLaunchScheduledBlock}
+                    onTriggerBreak={(block) =>
+                      setActiveBreak({
+                        activityId: block.somaticActivity || 'eye_eight',
+                        scenarioId: block.somaticScenarioId,
+                      })
+                    }
+                    onToggleStatus={(block) =>
+                      updateScheduleStatus(
+                        block.id,
+                        block.status === 'completed' ? 'planned' : 'completed'
+                      )
+                    }
+                    onMoveToDay={moveScheduleToDay}
+                    onDelete={deleteScheduleBlock}
+                  />
                 ))
               ) : (
                 <div className="p-4 text-center text-xs text-[var(--text-muted)] rounded-[var(--radius-sm)] border border-dashed border-[var(--border)]">
@@ -994,7 +1042,7 @@ export const DiaryAndScheduleModal: React.FC<DiaryAndScheduleModalProps> = ({
               </div>
             </form>
 
-            {/* Daily feed with per-day duration summary */}
+            {/* Daily feed with per-day summary & collapsible details */}
             <div className="space-y-3">
               {groupedDiaryByDate.length > 0 ? (
                 groupedDiaryByDate.map(([dateKey, dayEntries]) => {
@@ -1002,49 +1050,87 @@ export const DiaryAndScheduleModal: React.FC<DiaryAndScheduleModalProps> = ({
                     (sum, item) => sum + (item.durationMin || 0),
                     0
                   );
+                  const lessonsDoneCount = dayEntries.filter((e) => e.kind === 'auto_lesson').length;
+                  const lastMood = dayEntries.find((e) => e.mood)?.mood;
                   return (
-                    <div key={dateKey} className="space-y-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-extrabold text-[var(--primary-dark)] border-b border-[var(--border)] pb-0.5 tabular-nums">
-                        <span>📆 {dateKey}</span>
+                    <div
+                      key={dateKey}
+                      className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] p-2.5 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-extrabold text-[var(--primary-dark)] tabular-nums">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span>📆 {dateKey}</span>
+                          {lessonsDoneCount > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-[var(--ok-bg)] border border-[var(--ok-border)] text-[var(--ok-text)]">
+                              ✓ Уроків: {lessonsDoneCount}
+                            </span>
+                          )}
+                          {lastMood && (
+                            <span className="px-1.5 py-0.5 rounded bg-[var(--surface)] border border-[var(--border)] text-[var(--text)]">
+                              {DIARY_MOOD_LABELS[lastMood]}
+                            </span>
+                          )}
+                        </div>
                         {dayLoggedMin > 0 && (
-                          <span>⏱️ Занять: {formatMinutesUk(dayLoggedMin)}</span>
+                          <span>⏱️ {formatMinutesUk(dayLoggedMin)}</span>
                         )}
                       </div>
-                      {dayEntries.map((item) => {
-                        const relatedNotesCount = item.lessonId
-                          ? notes.filter((n) => n.contextRef.lessonId === item.lessonId).length
-                          : 0;
-                        return (
-                          <div
-                            key={item.id}
-                            className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-xs space-y-1"
-                          >
-                            <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
-                              <span>
-                                {item.kind === 'auto_lesson' ? 'Автозвіт уроку' : 'Живий запис'}
-                                {item.mood ? ` · ${DIARY_MOOD_LABELS[item.mood]}` : ''}
-                                {relatedNotesCount > 0 ? ` · 📓 Нотаток: ${relatedNotesCount}` : ''}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => deleteDiaryEntry(item.id)}
-                                className="cursor-pointer font-bold"
-                                aria-label="Видалити запис зі щоденника"
-                              >
-                                ✕
-                              </button>
-                            </div>
-                            <p className="text-[var(--text)] font-semibold break-words">
-                              {item.summaryText}
-                            </p>
-                            {item.parentNote && (
-                              <p className="text-[11px] text-[var(--text-muted)] break-words">
-                                👪 Нотатка батьків: {item.parentNote}
+
+                      <div className="space-y-1.5">
+                        {dayEntries.map((item) => {
+                          const relatedNotesCount = item.lessonId
+                            ? notes.filter((n) => n.contextRef.lessonId === item.lessonId).length
+                            : 0;
+                          const hasExtraDetails = Boolean(
+                            item.parentNote ||
+                              (item.reflectionText && item.reflectionText !== item.summaryText) ||
+                              relatedNotesCount > 0
+                          );
+                          return (
+                            <div
+                              key={item.id}
+                              className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-xs space-y-1"
+                            >
+                              <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+                                <span className="truncate font-semibold">
+                                  {item.kind === 'auto_lesson' ? '✓ Автозвіт уроку' : '✍️ Нотатка'}
+                                  {item.subjectTitle ? ` · ${item.subjectTitle}` : ''}
+                                  {item.durationMin ? ` · ${item.durationMin} хв` : ''}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteDiaryEntry(item.id)}
+                                  className="cursor-pointer font-bold hover:text-[var(--err-text)] shrink-0"
+                                  aria-label="Видалити запис зі щоденника"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                              <p className="text-[var(--text)] font-semibold break-words leading-snug">
+                                {item.summaryText}
                               </p>
-                            )}
-                          </div>
-                        );
-                      })}
+                              {hasExtraDetails && (
+                                <details className="text-[11px] text-[var(--text-muted)] pt-0.5">
+                                  <summary className="cursor-pointer font-bold text-[var(--primary-dark)] select-none">
+                                    Деталі нотатки{relatedNotesCount > 0 ? ` (${relatedNotesCount})` : ''}
+                                  </summary>
+                                  <div className="pt-1 space-y-1">
+                                    {item.reflectionText && item.reflectionText !== item.summaryText && (
+                                      <p className="break-words">{item.reflectionText}</p>
+                                    )}
+                                    {item.parentNote && (
+                                      <p className="break-words">👪 Нотатка батьків: {item.parentNote}</p>
+                                    )}
+                                    {relatedNotesCount > 0 && (
+                                      <p>📓 Прикріплених нотаток конспекту: {relatedNotesCount}</p>
+                                    )}
+                                  </div>
+                                </details>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   );
                 })

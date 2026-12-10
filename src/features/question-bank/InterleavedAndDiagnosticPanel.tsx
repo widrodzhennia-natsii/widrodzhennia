@@ -4,6 +4,10 @@ import { RichBlockText } from '../../components/ui/RichBlockText';
 import { areMathAnswersEquivalent } from '../../core/math/mathEquivalence';
 import { diagnoseTaskMisconception } from '../../core/pedagogy/conceptMasteryEngine';
 import { useMasteryStore } from '../../core/state/useMasteryStore';
+import {
+  resolveDisplayHeadline,
+  resolveDisplaySubjectTitle,
+} from '../../core/pedagogy/microFeedDisplayLabels';
 import { BankExercise, BankTheoryRule } from './parametricTemplates';
 
 interface InterleavingPracticePanelProps {
@@ -733,11 +737,11 @@ export const MisconceptionBankPanel: React.FC = () => {
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="space-y-0.5 flex-prose-safe">
                 <div className="text-[11px] font-bold text-[var(--text-muted)] tabular-nums">
-                  {item.subjectId} · Повторюваність: {item.occurrences}×
+                  {resolveDisplaySubjectTitle(item.subjectId)} · Повторюваність: {item.occurrences}×
                   {item.sampleWrongAnswer ? ` · Приклад: «${item.sampleWrongAnswer}»` : ''}
                 </div>
                 <h4 className="text-xs sm:text-sm font-extrabold text-[var(--text)]">
-                  {item.title}
+                  {resolveDisplayHeadline(item.title, 'Типова помилка в завданні')}
                 </h4>
               </div>
               <Button

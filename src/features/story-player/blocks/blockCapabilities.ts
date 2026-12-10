@@ -1,4 +1,11 @@
-import { StoryBlock } from '../../../core/contracts/campaign.contract';
+import { BlockRoleTag, StoryBlock } from '../../../core/contracts/campaign.contract';
+
+export const BLOCK_ROLE_LABELS: Record<BlockRoleTag, string> = {
+  theory: 'Чиста теорія',
+  practice_task: 'Робоча вправа',
+  engine_module: 'Рушій комбайна',
+  sandbox_game: 'Ігровий модуль',
+};
 
 export const CANONICAL_BLOCK_TYPES = new Set<string>([
   'block_dialogue',
@@ -39,6 +46,50 @@ export const PRACTICE_TASK_BLOCK_TYPES = new Set<string>([
   'block_bias_detector',
   'block_branching_decision',
 ]);
+
+export function resolveBlockRoleTag(
+  block: Partial<StoryBlock> | Record<string, any> | null | undefined
+): BlockRoleTag {
+  if (!block) return 'theory';
+  const explicit = (block as any).blockRoleTag;
+  if (
+    explicit === 'theory' ||
+    explicit === 'practice_task' ||
+    explicit === 'engine_module' ||
+    explicit === 'sandbox_game'
+  ) {
+    return explicit;
+  }
+
+  const bType = String((block as any).type || '');
+  if (
+    bType === 'block_theory_rule' ||
+    bType === 'theory' ||
+    bType === 'block_anchor_fact' ||
+    bType === 'block_dialogue' ||
+    bType === 'dialogue' ||
+    bType === 'block_somatic_pause' ||
+    bType === 'somatic_break'
+  ) {
+    return 'theory';
+  }
+
+  const engineId = String((block as any).engineId || '').toLowerCase();
+  const cfg = (block as any).config || (block as any).engineConfig || {};
+  if (
+    bType === 'block_interactive_sandbox' ||
+    bType === 'sandbox' ||
+    (bType === 'block_boss_challenge' && engineId)
+  ) {
+    const looksExternalGame =
+      Boolean(cfg?.isExternalGame || cfg?.externalGameUrl || (block as any).sandboxPalette) ||
+      engineId.includes('game') ||
+      engineId.includes('arcade');
+    return looksExternalGame ? 'sandbox_game' : 'engine_module';
+  }
+
+  return 'practice_task';
+}
 
 export function isInteractiveTaskBlockType(blockType?: string): boolean {
   return Boolean(blockType && PRACTICE_TASK_BLOCK_TYPES.has(blockType));

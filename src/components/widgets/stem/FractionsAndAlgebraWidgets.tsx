@@ -2,19 +2,35 @@ import React from 'react';
 import { SvgHatchDefs, useWidgetHatchIds } from '../SvgHatchDefs';
 import { WidgetDefinition, numArg, strArg } from '../widget.types';
 
-export const FractionSvg: React.FC<{ num: number; den: number; mode: 'pie' | 'bar' }> = ({
-  num,
-  den,
-  mode,
-}) => {
+export const FractionSvg: React.FC<{
+  num: number;
+  den: number;
+  mode: 'pie' | 'bar';
+  interactive?: boolean;
+  onChangeNum?: (nextNum: number) => void;
+}> = ({ num, den, mode, interactive = false, onChangeNum }) => {
   const ids = useWidgetHatchIds();
   const safeDen = Math.max(1, Math.min(12, Math.round(den)));
   const safeNum = Math.max(0, Math.min(safeDen, Math.round(num)));
 
+  const handleSegmentTap = (idx: number) => {
+    if (!interactive || !onChangeNum) return;
+    const nextNum = idx + 1 === safeNum ? idx : idx + 1;
+    onChangeNum(nextNum);
+  };
+
   if (mode === 'bar') {
     const segW = 240 / safeDen;
     return (
-      <svg viewBox="0 0 320 72" className="w-full max-w-[330px] h-auto" role="img" aria-label={`Дріб ${safeNum}/${safeDen}`}>
+      <svg
+        viewBox="0 0 320 72"
+        className="w-full max-w-[400px] h-auto select-none"
+        role="img"
+        aria-label={`Дріб ${safeNum}/${safeDen}`}
+        onPointerDown={(e) => {
+          if (interactive) e.stopPropagation();
+        }}
+      >
         <SvgHatchDefs ids={ids} />
         {Array.from({ length: safeDen }).map((_, idx) => (
           <rect
@@ -26,6 +42,8 @@ export const FractionSvg: React.FC<{ num: number; den: number; mode: 'pie' | 'ba
             fill={idx < safeNum ? `url(#${ids.diagA})` : 'var(--surface-alt)'}
             stroke="var(--accent)"
             strokeWidth="1.5"
+            className={interactive ? 'cursor-pointer' : undefined}
+            onClick={() => handleSegmentTap(idx)}
           />
         ))}
         <text x="272" y="40" fontSize="15" fontWeight="800" fill="var(--primary-dark)" style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -40,7 +58,15 @@ export const FractionSvg: React.FC<{ num: number; den: number; mode: 'pie' | 'ba
   const r = 42;
 
   return (
-    <svg viewBox="0 0 260 108" className="block mx-auto w-full max-w-[280px] h-auto" role="img" aria-label={`Сектор дробу ${safeNum}/${safeDen}`}>
+    <svg
+      viewBox="0 0 260 108"
+      className="block mx-auto w-full max-w-[340px] h-auto select-none"
+      role="img"
+      aria-label={`Сектор дробу ${safeNum}/${safeDen}`}
+      onPointerDown={(e) => {
+        if (interactive) e.stopPropagation();
+      }}
+    >
       <SvgHatchDefs ids={ids} />
       {safeDen === 1 ? (
         <circle
@@ -50,6 +76,8 @@ export const FractionSvg: React.FC<{ num: number; den: number; mode: 'pie' | 'ba
           fill={safeNum >= 1 ? `url(#${ids.diagA})` : 'var(--surface-alt)'}
           stroke="var(--accent)"
           strokeWidth="2"
+          className={interactive ? 'cursor-pointer' : undefined}
+          onClick={() => handleSegmentTap(0)}
         />
       ) : (
         Array.from({ length: safeDen }).map((_, idx) => {
@@ -68,6 +96,8 @@ export const FractionSvg: React.FC<{ num: number; den: number; mode: 'pie' | 'ba
               fill={idx < safeNum ? `url(#${ids.diagA})` : 'var(--surface-alt)'}
               stroke="var(--accent)"
               strokeWidth="1.5"
+              className={interactive ? 'cursor-pointer' : undefined}
+              onClick={() => handleSegmentTap(idx)}
             />
           );
         })
@@ -185,12 +215,20 @@ export const FRACTIONS_AND_ALGEBRA_WIDGETS: Record<string, WidgetDefinition> = {
     type: 'fraction',
     label: 'Модель дробу',
     category: 'stem',
-    render: (args, ov) => {
+    render: (args, ov, opts) => {
       const slash = args.positional[0]?.includes('/') ? args.positional[0].split('/') : null;
       const den = Math.max(1, numArg(args, ov, ['den', 'd'], slash ? Number(slash[1]) || 4 : 4, 1));
       const num = Math.min(den, numArg(args, ov, ['num', 'n'], slash ? Number(slash[0]) || 1 : 3, 0));
       const mode = strArg(args, ['mode'], 'pie') === 'bar' ? 'bar' : 'pie';
-      return <FractionSvg num={num} den={den} mode={mode} />;
+      return (
+        <FractionSvg
+          num={num}
+          den={den}
+          mode={mode}
+          interactive={Boolean(opts?.interactive && opts?.onToggleOverride)}
+          onChangeNum={(nextNum) => opts?.onToggleOverride?.('num', nextNum)}
+        />
+      );
     },
     getSliders: (args) => {
       const slash = args.positional[0]?.includes('/') ? args.positional[0].split('/') : null;

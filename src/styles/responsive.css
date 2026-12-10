@@ -2,7 +2,19 @@
 
 @media (min-width: 768px) {
   .main-container {
-    padding-bottom: clamp(20px, 3vw, 32px);
+    padding-bottom: clamp(16px, 2.4vw, 28px);
+  }
+}
+
+@media (max-width: 1024px) {
+  .main-container {
+    padding: clamp(6px, 1.4vw, 14px);
+    gap: clamp(8px, 1.4vw, 14px);
+  }
+
+  .card,
+  .story-card {
+    padding: clamp(10px, 2vw, 16px);
   }
 }
 
@@ -13,8 +25,13 @@
 }
 
 @media (max-width: 640px) {
+  .modal-overlay,
+  .safe-canvas-stage--expanded {
+    backdrop-filter: none;
+  }
+
   .modal-content {
-    padding: clamp(12px, 4vw, 18px);
+    padding: clamp(10px, 3.2vw, 16px);
   }
 
   .header-actions {
@@ -24,7 +41,7 @@
 
   /* Ultra-compact mobile top bar (~36-40px) so learning card dominates screen */
   .app-header-bar {
-    min-height: 38px;
+    min-height: 36px;
     padding: 4px 8px;
     gap: 6px;
   }
@@ -39,8 +56,9 @@
     font-size: 0.7rem;
   }
 
-  .card {
-    padding: clamp(8px, 2.5vw, 16px);
+  .card,
+  .story-card {
+    padding: clamp(8px, 2vw, 12px);
   }
 }
 

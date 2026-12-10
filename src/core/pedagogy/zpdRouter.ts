@@ -2,6 +2,7 @@ import { StoryBlock } from '../contracts/campaign.contract';
 import { StoredConceptMastery } from '../storage/db';
 import { BlockAttemptStats } from '../../hooks/useAttemptTracker';
 import { deriveConceptId, normalizeSubjectKey } from './conceptMasteryEngine';
+import { blockSupportsSyntheticVariability } from '../vars/variabilityStrategy';
 
 export interface ZpdFastTrackOffer {
   targetIndex: number;
@@ -16,6 +17,7 @@ export interface ZpdScaffoldSupport {
   steps: string[];
   scaffoldStepIndex: number | null;
   theoryIndex: number | null;
+  canSynthesizeScaffold?: boolean;
 }
 
 export interface ZpdEvaluation {
@@ -108,12 +110,16 @@ export function evaluateZpdState(params: {
       s.copilotAdvice ||
       'Розбий завдання на менші кроки: спершу випиши відомі величини у чернетку, потім застосуй одне правило за раз.';
 
+    const canSynthesizeScaffold =
+      scaffoldStepIndex === null && blockSupportsSyntheticVariability(currentStep);
+
     scaffoldSupport = {
       headline: 'Підвідна опора (крок за кроком)',
       simplifiedTip: String(simplifiedTip),
       steps: derivedSteps,
       scaffoldStepIndex,
       theoryIndex: nearestTheoryIndex,
+      canSynthesizeScaffold,
     };
   }
 

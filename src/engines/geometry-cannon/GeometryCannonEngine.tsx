@@ -218,8 +218,8 @@ export const GeometryCannonEngine: React.FC<EngineProps<GeometryCannonConfig>> =
   };
 
   return (
-    <div className="p-4 sm:p-6 bg-[var(--surface)] border-2 border-[var(--border)] rounded-[var(--radius-md)] space-y-4 shadow-card">
-      <div className="text-center space-y-1">
+    <div className="p-2.5 sm:p-4 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-md)] space-y-2.5 sm:space-y-3">
+      <div className="text-center space-y-0.5">
         <h4 className="text-sm font-extrabold text-[var(--primary-dark)] uppercase tracking-wide">
           📐 {config.title || 'Геометричний розрахунок кута траєкторії'}
         </h4>
@@ -228,17 +228,15 @@ export const GeometryCannonEngine: React.FC<EngineProps<GeometryCannonConfig>> =
         </p>
       </div>
 
-      <div className="space-y-3">
-        <div className="bg-[var(--bg)] rounded-[var(--radius-md)] border border-[var(--border)] overflow-hidden shadow-xs flex justify-center p-2">
-          <canvas
-            ref={canvasRef}
-            width={520}
-            height={180}
-            className="w-full max-w-full h-auto aspect-[26/9] bg-[var(--surface)] rounded border border-[var(--border)]"
-          />
-        </div>
+      <div className="space-y-2.5">
+        <canvas
+          ref={canvasRef}
+          width={520}
+          height={180}
+          className="w-full max-w-full h-auto block aspect-[26/9] bg-[var(--bg)] rounded-[var(--radius-sm)] border border-[var(--border)]"
+        />
 
-        <div className="flex items-center justify-between px-3 py-2 bg-[var(--bg)] rounded-[var(--radius-sm)] border border-[var(--border)] text-xs font-mono font-bold">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 bg-[var(--surface-alt)] rounded-[var(--radius-sm)] border border-[var(--border)] text-xs font-mono font-bold">
           <span>Встановлений кут: <strong className="text-[var(--primary-dark)] text-sm">{angle}°</strong></span>
           <span>Дальність: <strong>{distanceMeters} м</strong></span>
         </div>

@@ -9,9 +9,10 @@ import {
   readThemeColors,
 } from '../../utils/themeColors';
 
-export type StoryArcMode = 'plot_arc' | 'character_map';
+export type StoryArcMode = 'plot_arc' | 'character_map' | 'literary_devices';
 export type PlotStageId = 'exposition' | 'inciting' | 'rising' | 'climax' | 'resolution';
 export type RelationTypeId = 'ally' | 'conflict' | 'mentor' | 'family';
+export type LiteraryDeviceId = 'epithet' | 'simile' | 'metaphor' | 'personification';
 
 export interface StoryEpisodeItem {
   id: string;
@@ -35,14 +36,56 @@ export interface StoryCharacterRelation {
   editable?: boolean;
 }
 
+export interface StoryExcerptItem {
+  id: string;
+  quote: string;
+  authorNote?: string;
+  expectedDevice: LiteraryDeviceId;
+}
+
 export interface StoryArcConfig {
   mode?: StoryArcMode | 'all';
   storyTitle?: string;
   episodes?: StoryEpisodeItem[];
   characters?: StoryCharacterNode[];
   relations?: StoryCharacterRelation[];
+  excerpts?: StoryExcerptItem[];
   instruction?: string;
 }
+
+const LITERARY_DEVICES: Array<{ id: LiteraryDeviceId; label: string; hint: string }> = [
+  { id: 'epithet', label: 'Епітет', hint: 'Художнє означення (який? яка?): «золота осінь», «тихий шепіт».' },
+  { id: 'simile', label: 'Порівняння', hint: 'Зіставлення через «як», «мов», «наче», «ніби».' },
+  { id: 'metaphor', label: 'Метафора', hint: 'Приховане перенесення властивостей без слів «як / мов».' },
+  { id: 'personification', label: 'Уособлення', hint: 'Надання неживим предметам дій чи почуттів живої істоти.' },
+];
+
+const DEFAULT_EXCERPTS: StoryExcerptItem[] = [
+  {
+    id: 'ex_epithet',
+    quote: '«Стоїть явір над водою, в воду похилився — тиха, срібная вода…»',
+    authorNote: 'Фольклорна образність',
+    expectedDevice: 'epithet',
+  },
+  {
+    id: 'ex_simile',
+    quote: '«Реве та стогне Дніпр широкий… сердитий вітер завива, додолу верби гне високі, мов гори хвилю підійма.»',
+    authorNote: 'Т. Шевченко',
+    expectedDevice: 'simile',
+  },
+  {
+    id: 'ex_person',
+    quote: '«Усміхнулося сонце крізь весняну хмару і побігли струмки попід тини.»',
+    authorNote: 'Уособлення явищ природи',
+    expectedDevice: 'personification',
+  },
+  {
+    id: 'ex_metaphor',
+    quote: '«Море слів розлилося сторінками книжки, запалюючи вогник допитливості.»',
+    authorNote: 'Образне перенесення значення',
+    expectedDevice: 'metaphor',
+  },
+];
 
 interface StageMeta {
   id: PlotStageId;
@@ -255,6 +298,8 @@ export const StoryArcComposerEngine: React.FC<EngineProps<StoryArcConfig>> = ({
   config,
   onStateChange,
   onSubmitAnswer,
+  onWrongAttempt,
+  onHintRequest,
   isReadOnly = false,
 }) => {
   const visualThemeKey = useVisualThemeKey();
@@ -290,6 +335,11 @@ export const StoryArcComposerEngine: React.FC<EngineProps<StoryArcConfig>> = ({
     [hasCustomChars, config.relations, activePreset]
   );
 
+  const excerpts = useMemo(
+    () => (Array.isArray(config.excerpts) && config.excerpts.length > 0 ? config.excerpts : DEFAULT_EXCERPTS),
+    [config.excerpts]
+  );
+
   // Stage -> episodeId mapping
   const [stageAssignments, setStageAssignments] = useState<Partial<Record<PlotStageId, string>>>({});
   const [selectedStage, setSelectedStage] = useState<PlotStageId>('exposition');
@@ -297,6 +347,9 @@ export const StoryArcComposerEngine: React.FC<EngineProps<StoryArcConfig>> = ({
   // Relation id -> user selected RelationTypeId
   const [relationChoices, setRelationChoices] = useState<Record<string, RelationTypeId>>({});
   const [selectedRelationId, setSelectedRelationId] = useState<string>('');
+
+  // Literary devices: excerpt id -> selected device
+  const [deviceChoices, setDeviceChoices] = useState<Record<string, LiteraryDeviceId>>({});
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -316,6 +369,7 @@ export const StoryArcComposerEngine: React.FC<EngineProps<StoryArcConfig>> = ({
     });
     setRelationChoices(initRel);
     setSelectedRelationId(relations[0]?.id || '');
+    setDeviceChoices({});
     setFeedback(null);
     setIsSuccess(false);
   }, [config, workIdx, relations]);
@@ -328,8 +382,9 @@ export const StoryArcComposerEngine: React.FC<EngineProps<StoryArcConfig>> = ({
       storyTitle: config.storyTitle || activePreset.title,
       stageAssignments,
       relationChoices,
+      deviceChoices,
     });
-  }, [activeMode, config.storyTitle, activePreset.title, stageAssignments, relationChoices, onStateChange]);
+  }, [activeMode, config.storyTitle, activePreset.title, stageAssignments, relationChoices, deviceChoices, onStateChange]);
 
   // Node coordinates cache for canvas click hit-testing
   const stageCoords = useMemo(() => {
@@ -648,7 +703,14 @@ export const StoryArcComposerEngine: React.FC<EngineProps<StoryArcConfig>> = ({
       const missing = PLOT_STAGES.filter((s) => !stageAssignments[s.id]);
       if (missing.length > 0) {
         setIsSuccess(false);
-        setFeedback(`📖 Заповніть усі 5 етапів сюжету (залишилося: ${missing.map((m) => m.label).join(', ')}).`);
+        const hint = `Заповніть усі 5 етапів сюжету (залишилося: ${missing.map((m) => m.label).join(', ')}).`;
+        setFeedback(`📖 ${hint}`);
+        onWrongAttempt?.({
+          signature: 'story_plot_incomplete',
+          expected: 5,
+          actual: 5 - missing.length,
+          misconceptionHint: hint,
+        });
         return;
       }
 
@@ -667,9 +729,52 @@ export const StoryArcComposerEngine: React.FC<EngineProps<StoryArcConfig>> = ({
         });
       } else {
         setIsSuccess(false);
-        setFeedback(
-          `🔍 Перевірте позиції: ${wrong.map((w) => w.label).join(', ')}. Подумайте, де напруга досягає найвищої точки.`
-        );
+        const hint = `Перевірте позиції: ${wrong.map((w) => w.label).join(', ')}. Подумайте, де напруга досягає найвищої точки.`;
+        setFeedback(`🔍 ${hint}`);
+        onWrongAttempt?.({
+          signature: 'story_plot_order_error',
+          expected: PLOT_STAGES.map((s) => s.id),
+          actual: wrong.map((w) => w.id),
+          misconceptionHint: hint,
+        });
+      }
+      return;
+    }
+
+    if (activeMode === 'literary_devices') {
+      const unanswered = excerpts.filter((ex) => !deviceChoices[ex.id]);
+      if (unanswered.length > 0) {
+        setIsSuccess(false);
+        const hint = `Визначте художній засіб для всіх уривків (залишилося: ${unanswered.length}).`;
+        setFeedback(`✨ ${hint}`);
+        onWrongAttempt?.({
+          signature: 'literary_devices_incomplete',
+          expected: excerpts.length,
+          actual: excerpts.length - unanswered.length,
+          misconceptionHint: hint,
+        });
+        return;
+      }
+
+      const wrongDevs = excerpts.filter((ex) => deviceChoices[ex.id] !== ex.expectedDevice);
+      if (wrongDevs.length === 0) {
+        setIsSuccess(true);
+        setFeedback('✅ Усі художні засоби (епітети, порівняння, метафори, уособлення) визначено точно!');
+        onSubmitAnswer?.({
+          mode: 'literary_devices',
+          deviceChoices,
+        });
+      } else {
+        setIsSuccess(false);
+        const first = wrongDevs[0];
+        const expectedMeta = LITERARY_DEVICES.find((d) => d.id === first.expectedDevice);
+        setFeedback(`🔎 Перевірте уривок ${first.quote.slice(0, 36)}… ${expectedMeta?.hint || ''}`);
+        onWrongAttempt?.({
+          signature: `literary_device_${first.id}`,
+          expected: first.expectedDevice,
+          actual: deviceChoices[first.id],
+          misconceptionHint: expectedMeta?.hint || 'Зверніть увагу на спосіб створення образу в тексті.',
+        });
       }
       return;
     }
@@ -678,7 +783,14 @@ export const StoryArcComposerEngine: React.FC<EngineProps<StoryArcConfig>> = ({
     const unanswered = editableRels.filter((r) => !relationChoices[r.id]);
     if (unanswered.length > 0) {
       setIsSuccess(false);
-      setFeedback(`🕸️ Оберіть тип зв’язку для всіх виділених пар персонажів (залишилося: ${unanswered.length}).`);
+      const hint = `Оберіть тип зв’язку для всіх виділених пар персонажів (залишилося: ${unanswered.length}).`;
+      setFeedback(`🕸️ ${hint}`);
+      onWrongAttempt?.({
+        signature: 'story_relations_incomplete',
+        expected: editableRels.length,
+        actual: editableRels.length - unanswered.length,
+        misconceptionHint: hint,
+      });
       return;
     }
 
@@ -693,7 +805,14 @@ export const StoryArcComposerEngine: React.FC<EngineProps<StoryArcConfig>> = ({
       });
     } else {
       setIsSuccess(false);
-      setFeedback(`🔎 Уточніть ${wrongRels.length} зв’язок(и) між героями за змістом твору.`);
+      const hint = `Уточніть ${wrongRels.length} зв’язок(и) між героями за змістом твору.`;
+      setFeedback(`🔎 ${hint}`);
+      onWrongAttempt?.({
+        signature: 'story_relations_mismatch',
+        expected: wrongRels.map((r) => ({ id: r.id, expected: r.expectedType })),
+        actual: wrongRels.map((r) => ({ id: r.id, chosen: relationChoices[r.id] })),
+        misconceptionHint: hint,
+      });
     }
   };
 
@@ -702,11 +821,20 @@ export const StoryArcComposerEngine: React.FC<EngineProps<StoryArcConfig>> = ({
 
   return (
     <div className="space-y-4">
-      <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold text-[var(--text)]">
-        {config.instruction ||
-          (activeMode === 'character_map'
-            ? '🕸️ Дослідіть карту зв’язків між персонажами твору та визначте характер кожного стосунку (союз, конфлікт, наставництво, родина).'
-            : '📈 Розташуйте ключові епізоди твору на композиційній дузі (Експозиція → Зав’язка → Розвиток дії → Кульмінація → Розв’язка).')}
+      <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold text-[var(--text)]">
+        <span>
+          {config.instruction ||
+            (activeMode === 'character_map'
+              ? '🕸️ Дослідіть карту зв’язків між персонажами твору та визначте характер кожного стосунку (союз, конфлікт, наставництво, родина).'
+              : activeMode === 'literary_devices'
+              ? '✨ Прочитайте художні уривки й визначте, який образний засіб у них використано (епітет, порівняння, метафора, уособлення).'
+              : '📈 Розташуйте ключові епізоди твору на композиційній дузі (Експозиція → Зав’язка → Розвиток дії → Кульмінація → Розв’язка).')}
+        </span>
+        {onHintRequest && (
+          <Button type="button" size="sm" variant="outline" onClick={onHintRequest}>
+            💡 Підказка
+          </Button>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 max-w-full">
@@ -734,10 +862,21 @@ export const StoryArcComposerEngine: React.FC<EngineProps<StoryArcConfig>> = ({
             >
               🕸️ Карта персонажів
             </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={activeMode === 'literary_devices' ? 'accent' : 'outline'}
+              onClick={() => {
+                setActiveMode('literary_devices');
+                setFeedback(null);
+              }}
+            >
+              ✨ Художні засоби
+            </Button>
           </div>
         )}
 
-        {!hasCustomEpisodes && !hasCustomChars && !isReadOnly && (
+        {activeMode !== 'literary_devices' && !hasCustomEpisodes && !hasCustomChars && !isReadOnly && (
           <div className="flex flex-wrap gap-1 min-w-0 max-w-full">
             {DEFAULT_WORKS.map((w, idx) => (
               <Button
@@ -754,28 +893,30 @@ export const StoryArcComposerEngine: React.FC<EngineProps<StoryArcConfig>> = ({
         )}
       </div>
 
-      <SafeCanvasStage
-        mobileHint={
-          activeMode === 'plot_arc'
-            ? `${Object.keys(stageAssignments).length}/5 етапів заповнено`
-            : `${characters.length} героїв · ${relations.length} зв’язків`
-        }
-        liveDescription={
-          activeMode === 'plot_arc'
-            ? `Композиційна дуга сюжету: призначено ${Object.keys(stageAssignments).length} із 5 сюжетних етапів.`
-            : `Карта персонажів: ${characters.length} героїв і ${relations.length} зв’язків між ними.`
-        }
-        mobileFullHelp="Натисніть на вершину сюжетної дуги на графіку (або на кнопку етапу нижче), потім оберіть відповідний епізод із переліку. У карті персонажів натисніть на вузол зв’язку між героями, щоб задати його тип."
-      >
-        <canvas
-          ref={canvasRef}
-          width={520}
-          height={250}
-          onClick={handleCanvasClick}
-          className="w-full max-w-full h-auto block bg-[var(--surface)] cursor-pointer"
-          aria-label="Інтерактивна композиційна дуга твору та карта зв’язків персонажів"
-        />
-      </SafeCanvasStage>
+      {activeMode !== 'literary_devices' && (
+        <SafeCanvasStage
+          mobileHint={
+            activeMode === 'plot_arc'
+              ? `${Object.keys(stageAssignments).length}/5 етапів заповнено`
+              : `${characters.length} героїв · ${relations.length} зв’язків`
+          }
+          liveDescription={
+            activeMode === 'plot_arc'
+              ? `Композиційна дуга сюжету: призначено ${Object.keys(stageAssignments).length} із 5 сюжетних етапів.`
+              : `Карта персонажів: ${characters.length} героїв і ${relations.length} зв’язків між ними.`
+          }
+          mobileFullHelp="Натисніть на вершину сюжетної дуги на графіку (або на кнопку етапу нижче), потім оберіть відповідний епізод із переліку. У карті персонажів натисніть на вузол зв’язку між героями, щоб задати його тип."
+        >
+          <canvas
+            ref={canvasRef}
+            width={520}
+            height={250}
+            onClick={handleCanvasClick}
+            className="w-full max-w-full h-auto block bg-[var(--surface)] cursor-pointer"
+            aria-label="Інтерактивна композиційна дуга твору та карта зв’язків персонажів"
+          />
+        </SafeCanvasStage>
+      )}
 
       {activeMode === 'plot_arc' ? (
         <div className="space-y-3">
@@ -845,6 +986,39 @@ export const StoryArcComposerEngine: React.FC<EngineProps<StoryArcConfig>> = ({
               </div>
             </div>
           )}
+        </div>
+      ) : activeMode === 'literary_devices' ? (
+        <div className="space-y-2.5">
+          {excerpts.map((ex) => {
+            const picked = deviceChoices[ex.id];
+            return (
+              <div
+                key={ex.id}
+                className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-2"
+              >
+                <div className="text-sm font-semibold text-[var(--primary-dark)]">{ex.quote}</div>
+                {ex.authorNote && <div className="text-[11px] text-[var(--text-muted)]">{ex.authorNote}</div>}
+                <div className="flex flex-wrap gap-1.5">
+                  {LITERARY_DEVICES.map((dev) => (
+                    <Button
+                      key={dev.id}
+                      type="button"
+                      size="sm"
+                      disabled={isReadOnly}
+                      variant={picked === dev.id ? 'accent' : 'outline'}
+                      onClick={() => {
+                        setDeviceChoices((prev) => ({ ...prev, [ex.id]: dev.id }));
+                        setFeedback(null);
+                        setIsSuccess(false);
+                      }}
+                    >
+                      {dev.label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="space-y-3">

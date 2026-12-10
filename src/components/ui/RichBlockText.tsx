@@ -1,5 +1,5 @@
 import React from 'react';
-import { InlineWidgetRenderer } from '../widgets/WidgetRegistry';
+import { InlineWidgetRenderer, WidgetParamChangeEvent } from '../widgets/WidgetRegistry';
 import { InlineTangleNumber, InlineScopeExprReadout } from '../widgets/ReactiveStage2Widgets';
 import { VarMap, interpolateVarTemplate } from '../../core/vars/var-engine';
 import { TextLensMode } from '../../features/story-player/TextLensSwitch';
@@ -20,8 +20,10 @@ interface RichBlockTextProps {
   className?: string;
   vars?: VarMap;
   interactiveWidgets?: boolean;
+  hideWidgetSliders?: boolean;
   resetSignal?: string;
   activeLens?: TextLensMode;
+  onWidgetParamChange?: (event: WidgetParamChangeEvent) => void;
 }
 
 export const RichBlockText: React.FC<RichBlockTextProps> = ({
@@ -31,8 +33,10 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
   className = '',
   vars,
   interactiveWidgets = false,
+  hideWidgetSliders = false,
   resetSignal = '',
   activeLens = 'all',
+  onWidgetParamChange,
 }) => {
   const openGlossary = useSessionStore((s) => s.openGlossary);
   const safeRawText = normalizeReadableText(text);
@@ -181,8 +185,10 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
               widgetType={tok.widgetType}
               rawArgs={tok.rawArgs}
               interactive={interactiveWidgets}
+              hideSliders={hideWidgetSliders}
               resetSignal={resetSignal}
               instanceKey={key}
+              onWidgetParamChange={onWidgetParamChange}
               renderRichText={(nestedText) => (
                 <RichBlockText
                   text={nestedText}

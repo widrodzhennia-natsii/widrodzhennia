@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { EngineProps } from '../adapter';
 import { useVisualThemeKey } from '../../hooks/useVisualThemeKey';
+import { useSurfacePointerDrag } from '../../hooks/useSurfacePointerDrag';
 import { createCanvasHatchPattern, drawDualCodedMarker, readThemeColors } from '../../utils/themeColors';
 import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 
@@ -29,7 +30,19 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
     setFeedback(null);
   }, [config]);
 
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const { surfaceRef: canvasRef, bindPointerDrag } = useSurfacePointerDrag<HTMLCanvasElement>({
+    viewWidth: 480,
+    viewHeight: 200,
+    disabled: isReadOnly,
+    onPoint: ({ x, y }) => {
+      const originX = 240;
+      const originY = 170;
+      const raw = 180 - (Math.atan2(originY - y, x - originX) * 180) / Math.PI;
+      const nextAngle = Math.round(Math.max(0, Math.min(180, y > originY ? (x >= originX ? 180 : 0) : raw)));
+      setAngle(nextAngle);
+      setFeedback(null);
+    },
+  });
 
   const drawScene = () => {
     const canvas = canvasRef.current;
@@ -172,26 +185,32 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
   };
 
   return (
-    <div className="p-5 bg-[var(--surface)] border-2 border-[var(--border)] rounded-[var(--radius-md)] space-y-4 shadow-card">
-      <div className="text-center space-y-1">
+    <div className="p-2.5 sm:p-4 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-md)] space-y-2.5 sm:space-y-3">
+      <div className="text-center space-y-0.5">
         <h4 className="text-sm font-extrabold text-[var(--primary-dark)] uppercase tracking-wide">
           📐 Інтерактивний транспортир та кутомір
         </h4>
         <p className="text-xs text-[var(--text-muted)] font-medium">
-          {config.instruction || `Побудуйте або виміряйте кут ∠AOB (${targetAngle}°):`}
+          {config.instruction || `Побудуйте або виміряйте кут ∠AOB (${targetAngle}°)`}
+          {!isReadOnly && (
+            <span className="font-semibold text-[var(--primary-dark)]">
+              {' · ✋ тягніть промінь OB прямо по транспортирі'}
+            </span>
+          )}
         </p>
       </div>
 
-      <div className="bg-[var(--bg)] rounded-[var(--radius-md)] border border-[var(--border)] p-2 flex justify-center">
-        <canvas
-          ref={canvasRef}
-          width={480}
-          height={200}
-          className="w-full max-w-full h-auto bg-[var(--surface)] rounded border border-[var(--border)]"
-        />
-      </div>
+      <canvas
+        ref={canvasRef}
+        width={480}
+        height={200}
+        className={`w-full max-w-full h-auto block bg-[var(--bg)] rounded-[var(--radius-sm)] border border-[var(--border)] select-none ${
+          isReadOnly ? '' : 'cursor-crosshair touch-none'
+        }`}
+        {...bindPointerDrag}
+      />
 
-      <div className="flex items-center justify-between px-3 py-2 bg-[var(--bg)] rounded border border-[var(--border)] text-xs font-bold font-mono">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 bg-[var(--surface-alt)] rounded-[var(--radius-sm)] border border-[var(--border)] text-xs font-bold font-mono">
         <span>Поточний кут ∠AOB: <strong className="text-[var(--primary-dark)] text-sm">{angle}°</strong></span>
         <span>Тип кута: <strong className="text-[var(--ok-text)]">{getAngleTypeLabel(angle)}</strong></span>
       </div>

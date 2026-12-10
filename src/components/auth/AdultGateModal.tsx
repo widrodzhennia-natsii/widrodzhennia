@@ -79,7 +79,7 @@ export const AdultGateModal: React.FC = () => {
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="p-3.5 bg-[var(--hl-bg)] border border-[var(--hl-border)] rounded-[var(--radius-sm)] text-xs text-[var(--hl-text)] leading-relaxed">
-          🔐 <strong>Студія автора та керування курсами</strong> захищені від випадкових змін чи видалення уроків дитиною.
+          🔐 <strong>Майстерня уроків та керування курсами</strong> захищені від випадкових змін чи видалення уроків дитиною.
         </div>
 
         {gateMode === 'math' ? (
@@ -138,7 +138,7 @@ export const AdultGateModal: React.FC = () => {
             Скасувати
           </Button>
           <Button type="submit" variant="primary" size="sm" className="flex-1">
-            Увійти в Студію автора
+            Увійти в Майстерню уроків
           </Button>
         </div>
       </form>

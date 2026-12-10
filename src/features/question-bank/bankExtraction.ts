@@ -2,10 +2,11 @@ import { ContentLoaderService } from '../../services/contentLoaderService';
 import { StoryBlock } from '../../core/contracts/campaign.contract';
 import { SubjectConfig } from '../../curriculum/types';
 import { applyVarsToValue, generateVarScope } from '../../core/vars/var-engine';
-import { resolveDomainGenerator } from '../../core/vars/domainGenerators';
+import { resolveBlockVariability } from '../../core/vars/variabilityStrategy';
 import { buildInverseQuestion } from '../../core/vars/inverseTaskBuilder';
-import { buildQuizOptionsWithAntiGuessing } from '../../core/vars/distractorGenerator';
+import { buildQuizOptionsWithAntiGuessing, seededShuffle } from '../../core/vars/distractorGenerator';
 import { stripInlineMarkup } from '../../core/utils/stripInlineMarkup';
+import { resolveBlockRoleTag } from '../story-player/blocks/blockCapabilities';
 import {
   BankExercise,
   BankTheoryRule,
@@ -13,10 +14,233 @@ import {
   getParametricBankTemplates,
 } from './parametricTemplates';
 
-export function inferDifficulty(step: StoryBlock, idx: number): Exclude<DifficultyFilter, 'all'> {
-  if (step.type === 'block_boss_challenge' || step.type === 'block_logic_review') return 'advanced';
-  if (idx <= 2) return 'warmup';
+export function inferDifficulty(step: StoryBlock, _idx: number): Exclude<DifficultyFilter, 'all'> {
+  const tier = (step as any).difficultyTier;
+  if (tier === 'scaffold') return 'warmup';
+  if (tier === 'extension') return 'advanced';
+  if (tier === 'core') return 'core';
+
+  const explicitDifficulty = (step as any).difficulty;
+  if (explicitDifficulty === 'warmup' || explicitDifficulty === 'advanced' || explicitDifficulty === 'core') {
+    return explicitDifficulty;
+  }
+
+  if (step.type === 'block_boss_challenge' || step.type === 'block_logic_review') {
+    return 'advanced';
+  }
   return 'core';
+}
+
+function buildClozeBankExercise(params: {
+  chId: string;
+  chTitle: string;
+  idx: number;
+  step: any;
+  rawStep: StoryBlock;
+  activeCategory: string;
+  seed: string;
+  maxWrongOptions: number;
+}): BankExercise | null {
+  const { chId, chTitle, idx, step, rawStep, activeCategory, seed, maxWrongOptions } = params;
+  const templateText = String(step.templateText || '');
+  const gapMatches = Array.from(templateText.matchAll(/\[\[(?:gap:)?([^\]]+)\]\]/g));
+  if (gapMatches.length === 0) return null;
+
+  const expectedValues = gapMatches.map((m) => m[1].trim()).filter(Boolean);
+  const firstPrimary = expectedValues[0].split('|')[0].trim();
+  const maskedPrompt = templateText.replace(/\[\[(?:gap:)?([^\]]+)\]\]/g, '____');
+  const fullPrompt = step.prompt ? `${step.prompt}\n${maskedPrompt}` : maskedPrompt;
+
+  const baseMeta = {
+    id: `${chId}_${step.id || idx}`,
+    chapterId: chId,
+    chapterTitle: chTitle,
+    subjectCategory: activeCategory,
+    title: step.title || 'Заповнення пропусків',
+    difficulty: inferDifficulty(rawStep, idx),
+    hint: step.hint || step.hints?.[0]?.explanation || step.explanation,
+    conceptId: step.conceptId || `${activeCategory || 'subj'}.${chId}.${step.id || idx}`,
+    conceptLabel: step.conceptLabel || step.title || chTitle,
+    blockRoleTag: resolveBlockRoleTag(rawStep),
+    difficultyTier: step.difficultyTier,
+    diagnosticTraps: Array.isArray(step.diagnosticTraps) ? step.diagnosticTraps : undefined,
+  };
+
+  const bankWords: string[] = Array.isArray(step.wordBank) ? step.wordBank : [];
+  const distractors: string[] = Array.isArray(step.distractors) ? step.distractors : [];
+  const candidateDistractors = [...bankWords, ...distractors]
+    .map((w) => String(w).trim())
+    .filter((w) => w && w.toLowerCase() !== firstPrimary.toLowerCase());
+
+  if (expectedValues.length === 1 && step.inputMode !== 'typing' && candidateDistractors.length >= 1) {
+    const built = buildQuizOptionsWithAntiGuessing({
+      rawOptions: [
+        { text: firstPrimary, isCorrect: true },
+        ...candidateDistractors.map((d) => ({ text: d, isCorrect: false })),
+      ],
+      seed,
+      defaultTheoryRefId: rawStep.theoryRefId,
+      maxWrongOptions,
+    });
+    return {
+      ...baseMeta,
+      kind: 'quiz',
+      prompt: fullPrompt,
+      options: built.options,
+    };
+  }
+
+  return {
+    ...baseMeta,
+    kind: 'numeric',
+    prompt: fullPrompt,
+    answer: expectedValues.length === 1 ? expectedValues[0] : expectedValues.map((e) => e.split('|')[0].trim()).join(', '),
+  };
+}
+
+function buildOrderingExercise(params: {
+  chId: string;
+  chTitle: string;
+  idx: number;
+  step: any;
+  rawStep: StoryBlock;
+  activeCategory: string;
+  seed: string;
+}): BankExercise | null {
+  const { chId, chTitle, idx, step, rawStep, activeCategory, seed } = params;
+  const items: string[] = Array.isArray(step.items)
+    ? step.items.map((x: any) => String(x).trim()).filter(Boolean)
+    : [];
+  if (items.length < 2) return null;
+
+  const correctSeq = items.join(' → ');
+  const altVariants = new Set<string>();
+  for (let i = 0; i < items.length - 1; i++) {
+    const copy = [...items];
+    [copy[i], copy[i + 1]] = [copy[i + 1], copy[i]];
+    const seq = copy.join(' → ');
+    if (seq !== correctSeq) altVariants.add(seq);
+  }
+  const reversed = [...items].reverse().join(' → ');
+  if (reversed !== correctSeq) altVariants.add(reversed);
+
+  const built = buildQuizOptionsWithAntiGuessing({
+    rawOptions: [
+      { text: correctSeq, isCorrect: true },
+      ...Array.from(altVariants)
+        .slice(0, 3)
+        .map((seq) => ({ text: seq, isCorrect: false })),
+    ],
+    seed,
+    defaultTheoryRefId: rawStep.theoryRefId,
+  });
+
+  return {
+    id: `${chId}_${step.id || idx}`,
+    chapterId: chId,
+    chapterTitle: chTitle,
+    subjectCategory: activeCategory,
+    title: step.title || 'Встановлення послідовності',
+    difficulty: inferDifficulty(rawStep, idx),
+    kind: 'quiz',
+    prompt: step.prompt || 'Оберіть правильну послідовність:',
+    options: built.options,
+    hint: step.hint || step.explanation,
+    conceptId: step.conceptId || `${activeCategory || 'subj'}.${chId}.${step.id || idx}`,
+    conceptLabel: step.conceptLabel || step.title || chTitle,
+    blockRoleTag: resolveBlockRoleTag(rawStep),
+    difficultyTier: step.difficultyTier,
+  };
+}
+
+function buildTextMarkingExercise(params: {
+  chId: string;
+  chTitle: string;
+  idx: number;
+  step: any;
+  rawStep: StoryBlock;
+  activeCategory: string;
+  seed: string;
+}): BankExercise | null {
+  const { chId, chTitle, idx, step, rawStep, activeCategory, seed } = params;
+  const sentenceRaw = String(step.sentence || '').trim();
+  if (!sentenceRaw) return null;
+
+  const markedMatches = Array.from(sentenceRaw.matchAll(/\[\[([a-zA-Z_]+):((?:(?!\]\]).)+)\]\]/g));
+  const cleanSentence = sentenceRaw
+    .replace(/\[\[[a-zA-Z_]+:((?:(?!\]\]).)+)\]\]/g, '$1')
+    .replace(/morpheme_(?:parts|word):/g, '')
+    .replace(/\|/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const targetWords: string[] = [];
+  if (Array.isArray(step.targetTokens) && step.targetTokens.length > 0) {
+    step.targetTokens.forEach((tt: any) => {
+      if (tt?.word) targetWords.push(String(tt.word).trim());
+    });
+  } else {
+    markedMatches.forEach((m) => {
+      const body = m[2].replace(/[a-zA-Z_]+:/g, '').replace(/\|/g, '');
+      if (body.trim()) targetWords.push(body.trim());
+    });
+  }
+
+  if (targetWords.length === 0) return null;
+
+  const allWords = cleanSentence
+    .split(/\s+/)
+    .map((w) => w.replace(/[.,!?;:«»"()]/g, '').trim())
+    .filter((w) => w.length >= 2);
+  const targetNorm = new Set(targetWords.map((w) => w.toLowerCase()));
+  const distractorWords = seededShuffle(
+    allWords.filter((w) => !targetNorm.has(w.toLowerCase())),
+    seed
+  ).slice(0, 3);
+
+  if (targetWords.length === 1 && distractorWords.length >= 2) {
+    const built = buildQuizOptionsWithAntiGuessing({
+      rawOptions: [
+        { text: targetWords[0], isCorrect: true },
+        ...distractorWords.map((w) => ({ text: w, isCorrect: false })),
+      ],
+      seed,
+      defaultTheoryRefId: rawStep.theoryRefId,
+    });
+    return {
+      id: `${chId}_${step.id || idx}`,
+      chapterId: chId,
+      chapterTitle: chTitle,
+      subjectCategory: activeCategory,
+      title: step.title || 'Мовний та змістовий розбір',
+      difficulty: inferDifficulty(rawStep, idx),
+      kind: 'quiz',
+      prompt: `${step.prompt || 'Визначте шуканий елемент'}: «${cleanSentence}»`,
+      options: built.options,
+      hint: step.hint || step.explanation,
+      conceptId: step.conceptId || `${activeCategory || 'subj'}.${chId}.${step.id || idx}`,
+      conceptLabel: step.conceptLabel || step.title || chTitle,
+      blockRoleTag: resolveBlockRoleTag(rawStep),
+      difficultyTier: step.difficultyTier,
+    };
+  }
+
+  return {
+    id: `${chId}_${step.id || idx}`,
+    chapterId: chId,
+    chapterTitle: chTitle,
+    subjectCategory: activeCategory,
+    title: step.title || 'Мовний та змістовий розбір',
+    difficulty: inferDifficulty(rawStep, idx),
+    kind: 'numeric',
+    prompt: `${step.prompt || 'Знайдіть у реченні'}: «${cleanSentence}»`,
+    answer: targetWords.join(', '),
+    hint: step.hint || step.explanation,
+    conceptId: step.conceptId || `${activeCategory || 'subj'}.${chId}.${step.id || idx}`,
+    conceptLabel: step.conceptLabel || step.title || chTitle,
+    blockRoleTag: resolveBlockRoleTag(rawStep),
+    difficultyTier: step.difficultyTier,
+  };
 }
 
 export function extractQuestionBankData(params: {
@@ -38,25 +262,18 @@ export function extractQuestionBankData(params: {
     const pipeline = ContentLoaderService.getPipelineForChapter(ch.id, activeSubject.id) || [];
     pipeline.forEach((rawStep, idx) => {
       const lessonKey = rawStep.id || `qb_${ch.id}_${idx}`;
-      const seedStr = `${profileSeed}::${lessonKey}::${ch.id}::${variantNonce}`;
-      const domainScope = resolveDomainGenerator(rawStep.domainGenerator, seedStr);
-      const effectiveBaseVars = {
-        ...(rawStep.generatorSpecs?.vars || {}),
-        ...(rawStep.vars || {}),
-      };
-      const vars = generateVarScope(effectiveBaseVars, {
-        domainVars: domainScope.vars,
-        where: rawStep.generatorSpecs?.where,
-        seedContext: {
-          profileSeed,
-          lessonId: lessonKey,
-          chapterId: ch.id,
-          variantNonce,
-        },
+      const variability = resolveBlockVariability(rawStep, {
+        recommendedTier: rawStep.difficultyTier || 'core',
+        profileSeed,
+        questId: ch.id,
+        blockId: lessonKey,
+        variantNonce,
+        allowInverseOnExtension: false,
       });
-      const hasAnyVars =
-        Object.keys(vars).length > 0 || Boolean(rawStep.vars) || Boolean(rawStep.domainGenerator);
-      const step: any = hasAnyVars ? applyVarsToValue(rawStep, vars) : rawStep;
+      const vars = variability.resolvedVars;
+      const step: any = variability.step;
+      const roleTag = resolveBlockRoleTag(rawStep);
+      const seedStr = `${ch.id}::${lessonKey}::${variantNonce}`;
 
       if (step.type === 'block_theory_rule' || step.type === 'theory') {
         rules.push({
@@ -82,7 +299,7 @@ export function extractQuestionBankData(params: {
           chapterTitle: ch.title,
           subjectCategory: activeCategory,
           title: step.title || 'Практична вправа',
-          difficulty: inferDifficulty(step, idx),
+          difficulty: inferDifficulty(rawStep, idx),
           kind: 'numeric',
           prompt: step.notebookPrompt || step.instruction || step.prompt || step.title,
           inversePrompt: builtInverse?.inversePrompt,
@@ -93,7 +310,8 @@ export function extractQuestionBankData(params: {
           hint: step.hint || step.hints?.[0]?.explanation,
           inverseHint: builtInverse?.inverseHint,
           conceptId: step.conceptId || `${activeCategory || 'subj'}.${ch.id}.${step.id || idx}`,
-          conceptLabel: step.conceptLabel || step.title || ch.title,
+          conceptLabel: step.conceptLabel || step.title || chTitleFallback(ch.title),
+          blockRoleTag: roleTag,
           difficultyTier: step.difficultyTier,
           diagnosticTraps: Array.isArray(step.diagnosticTraps) ? step.diagnosticTraps : undefined,
           varsSpec: rawStep.vars,
@@ -106,8 +324,9 @@ export function extractQuestionBankData(params: {
           multiSelect: step.multiSelect,
           distractorSpecs: rawStep.distractorSpecs,
           vars,
-          seed: `${ch.id}::${lessonKey}::${variantNonce}`,
+          seed: seedStr,
           defaultTheoryRefId: rawStep.theoryRefId,
+          maxWrongOptions: variability.maxWrongOptions,
         });
         list.push({
           id: `${ch.id}_${step.id || idx}`,
@@ -115,15 +334,112 @@ export function extractQuestionBankData(params: {
           chapterTitle: ch.title,
           subjectCategory: activeCategory,
           title: step.title || 'Тестове завдання',
-          difficulty: inferDifficulty(step, idx),
+          difficulty: inferDifficulty(rawStep, idx),
           kind: 'quiz',
           prompt: step.question || step.prompt || 'Оберіть правильну відповідь:',
           options: builtQuiz.options,
           hint: step.explanation || step.feedbackSuccess,
           conceptId: step.conceptId || `${activeCategory || 'subj'}.${ch.id}.${step.id || idx}`,
           conceptLabel: step.conceptLabel || step.title || ch.title,
+          blockRoleTag: roleTag,
           difficultyTier: step.difficultyTier,
           diagnosticTraps: Array.isArray(step.diagnosticTraps) ? step.diagnosticTraps : undefined,
+        });
+      } else if (step.type === 'block_cloze_fill') {
+        const ex = buildClozeBankExercise({
+          chId: ch.id,
+          chTitle: ch.title,
+          idx,
+          step,
+          rawStep,
+          activeCategory,
+          seed: seedStr,
+          maxWrongOptions: variability.maxWrongOptions,
+        });
+        if (ex) list.push(ex);
+      } else if (step.type === 'block_ordering_sequence') {
+        const ex = buildOrderingExercise({
+          chId: ch.id,
+          chTitle: ch.title,
+          idx,
+          step,
+          rawStep,
+          activeCategory,
+          seed: seedStr,
+        });
+        if (ex) list.push(ex);
+      } else if (step.type === 'block_text_marking') {
+        const ex = buildTextMarkingExercise({
+          chId: ch.id,
+          chTitle: ch.title,
+          idx,
+          step,
+          rawStep,
+          activeCategory,
+          seed: seedStr,
+        });
+        if (ex) list.push(ex);
+      } else if (
+        step.type === 'block_matching_pairs' &&
+        Array.isArray(step.pairs) &&
+        step.pairs.length >= 2
+      ) {
+        const targetIdx = Math.abs(variantNonce + idx) % step.pairs.length;
+        const targetPair = step.pairs[targetIdx];
+        const wrongRights = [
+          ...step.pairs
+            .filter((_: any, pIdx: number) => pIdx !== targetIdx)
+            .map((p: any) => p.right),
+          ...(Array.isArray(step.distractorRight) ? step.distractorRight : []),
+        ].filter(Boolean);
+        const built = buildQuizOptionsWithAntiGuessing({
+          rawOptions: [
+            { text: String(targetPair.right), isCorrect: true },
+            ...wrongRights.slice(0, 3).map((r) => ({ text: String(r), isCorrect: false })),
+          ],
+          seed: seedStr,
+          defaultTheoryRefId: rawStep.theoryRefId,
+        });
+        list.push({
+          id: `${ch.id}_${step.id || idx}`,
+          chapterId: ch.id,
+          chapterTitle: ch.title,
+          subjectCategory: activeCategory,
+          title: step.title || 'Встановлення відповідності',
+          difficulty: inferDifficulty(rawStep, idx),
+          kind: 'quiz',
+          prompt: `Доберіть пару до елемента «${targetPair.left}»:`,
+          options: built.options,
+          hint: step.hint || step.explanation,
+          conceptId: step.conceptId || `${activeCategory || 'subj'}.${ch.id}.${step.id || idx}`,
+          conceptLabel: step.conceptLabel || step.title || ch.title,
+          blockRoleTag: roleTag,
+          difficultyTier: step.difficultyTier,
+        });
+      } else if (step.type === 'block_logic_review' && Array.isArray(step.verdictOptions)) {
+        const built = buildQuizOptionsWithAntiGuessing({
+          rawOptions: step.verdictOptions.map((vo: any) => ({
+            text: String(vo.label || vo.id),
+            isCorrect: vo.id === step.expectedVerdict,
+          })),
+          seed: seedStr,
+          defaultTheoryRefId: rawStep.theoryRefId,
+        });
+        list.push({
+          id: `${ch.id}_${step.id || idx}`,
+          chapterId: ch.id,
+          chapterTitle: ch.title,
+          subjectCategory: activeCategory,
+          title: step.title || 'Логічний аудит твердження',
+          difficulty: inferDifficulty(rawStep, idx),
+          kind: 'quiz',
+          prompt: step.scenarioPrompt || 'Оцініть коректність твердження:',
+          options: built.options,
+          hint: step.hint || step.explanation,
+          conceptId: step.conceptId || `${activeCategory || 'subj'}.${ch.id}.${step.id || idx}`,
+          conceptLabel: step.conceptLabel || step.title || ch.title,
+          blockRoleTag: roleTag,
+          difficultyTier: step.difficultyTier,
         });
       }
     });
@@ -171,10 +487,15 @@ export function extractQuestionBankData(params: {
         formulaText: resolvedTpl.formulaText,
         conceptId: `${tpl.subjectCategory}.${tpl.id}`,
         conceptLabel: resolvedTpl.title,
+        blockRoleTag: 'practice_task',
         difficultyTier: 'core',
         varsSpec: tpl.varsSpec,
       });
     });
 
   return { exercises: list, theoryRules: rules };
+}
+
+function chTitleFallback(t: string): string {
+  return t || 'Тема';
 }

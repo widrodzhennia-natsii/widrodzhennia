@@ -1,6 +1,7 @@
 import React from 'react';
 import { SvgHatchDefs, useWidgetHatchIds } from '../SvgHatchDefs';
 import { WidgetDefinition, numArg, strArg } from '../widget.types';
+import { useSurfacePointerDrag } from '../../../hooks/useSurfacePointerDrag';
 
 export const VectorsSvg: React.FC<{ f1: number; f2: number; opposite: boolean }> = ({ f1, f2, opposite }) => {
   const res = opposite ? f1 - f2 : f1 + f2;
@@ -9,7 +10,7 @@ export const VectorsSvg: React.FC<{ f1: number; f2: number; opposite: boolean }>
   const s2 = Math.min(95, Math.max(18, Math.abs(f2) * 4.5));
 
   return (
-    <svg viewBox="0 0 300 96" className="w-full max-w-[320px] h-auto" role="img" aria-label="Вектори сил">
+    <svg viewBox="0 0 300 96" className="w-full max-w-[390px] h-auto" role="img" aria-label="Вектори сил">
       <circle cx={cx} cy="40" r="7" fill="var(--primary-dark)" />
       {/* Vector F1 -> right */}
       <line x1={cx} y1="36" x2={cx + s1} y2="36" stroke="var(--accent)" strokeWidth="3" />
@@ -51,7 +52,9 @@ export const ScaleGaugeSvg: React.FC<{
   value: number;
   step: number;
   unit: string;
-}> = ({ type, min, max, value, step, unit }) => {
+  interactive?: boolean;
+  onChangeValue?: (nextVal: number) => void;
+}> = ({ type, min, max, value, step, unit, interactive = false, onChangeValue }) => {
   const ids = useWidgetHatchIds();
   const safeMax = max <= min ? min + 10 : max;
   const clamped = Math.max(min, Math.min(safeMax, value));
@@ -60,13 +63,37 @@ export const ScaleGaugeSvg: React.FC<{
   const totalTicks = Math.max(2, Math.min(24, Math.round((safeMax - min) / safeStep)));
   const majorStride = totalTicks <= 10 ? 2 : 5;
 
+  const canDrag = interactive && Boolean(onChangeValue);
+  const topY = type === 'beaker' ? 16 : 14;
+  const botY = type === 'beaker' ? 104 : 96;
+  const scaleH = botY - topY;
+
+  const { surfaceRef, bindPointerDrag } = useSurfacePointerDrag<SVGSVGElement>({
+    viewWidth: 240,
+    viewHeight: 124,
+    disabled: !canDrag,
+    onPoint: ({ y }) => {
+      const ratio = Math.max(0, Math.min(1, (botY - y) / scaleH));
+      const raw = min + ratio * (safeMax - min);
+      const snapped = Math.round(raw / safeStep) * safeStep;
+      const rounded = Math.round(Math.max(min, Math.min(safeMax, snapped)) * 10) / 10;
+      onChangeValue?.(rounded);
+    },
+  });
+
   if (type === 'beaker') {
-    const topY = 16;
-    const botY = 104;
-    const scaleH = botY - topY;
     const liqY = botY - fillRatio * scaleH;
     return (
-      <svg viewBox="0 0 240 124" className="block mx-auto w-full max-w-[260px] h-auto" role="img" aria-label={`Мензурка: ${clamped} ${unit}`}>
+      <svg
+        ref={surfaceRef}
+        viewBox="0 0 240 124"
+        className={`block mx-auto w-full max-w-[320px] h-auto select-none ${
+          canDrag ? 'cursor-ns-resize touch-none' : ''
+        }`}
+        role="img"
+        aria-label={`Мензурка: ${clamped} ${unit}`}
+        {...bindPointerDrag}
+      >
         <SvgHatchDefs ids={ids} />
         <path
           d="M 54 14 L 62 20 L 62 106 Q 62 112 68 112 L 136 112 Q 142 112 142 106 L 142 16 L 150 14"
@@ -115,13 +142,19 @@ export const ScaleGaugeSvg: React.FC<{
   }
 
   // Thermometer inline mini-gauge
-  const topY = 14;
-  const botY = 96;
-  const scaleH = botY - topY;
   const colY = botY - fillRatio * scaleH;
 
   return (
-    <svg viewBox="0 0 240 124" className="block mx-auto w-full max-w-[260px] h-auto" role="img" aria-label={`Термометр: ${clamped} ${unit}`}>
+    <svg
+      ref={surfaceRef}
+      viewBox="0 0 240 124"
+      className={`block mx-auto w-full max-w-[320px] h-auto select-none ${
+        canDrag ? 'cursor-ns-resize touch-none' : ''
+      }`}
+      role="img"
+      aria-label={`Термометр: ${clamped} ${unit}`}
+      {...bindPointerDrag}
+    >
       <SvgHatchDefs ids={ids} />
       <rect x="64" y="10" width="12" height="90" rx="6" fill="var(--surface)" stroke="var(--text)" strokeWidth="1.8" />
       <rect x="66" y={colY} width="8" height={Math.max(6, 100 - colY)} rx="4" fill={`url(#${ids.diagA})`} stroke="var(--accent)" strokeWidth="1.2" />
@@ -183,14 +216,25 @@ export const PHYSICS_SCALE_AND_VECTOR_WIDGETS: Record<string, WidgetDefinition> 
     type: 'scale_gauge',
     label: 'Шкала приладу (термометр / мензурка)',
     category: 'stem',
-    render: (args, ov) => {
+    render: (args, ov, opts) => {
       const kind = strArg(args, ['type', 'kind'], 'thermometer') === 'beaker' ? 'beaker' : 'thermometer';
       const min = numArg(args, {}, ['min'], kind === 'thermometer' ? -10 : 0);
       const max = numArg(args, {}, ['max'], kind === 'thermometer' ? 40 : 100);
       const step = Math.max(0.5, numArg(args, {}, ['step'], kind === 'beaker' ? 10 : 2));
       const unit = strArg(args, ['unit'], kind === 'beaker' ? 'мл' : '°C');
       const value = numArg(args, ov, ['value', 'val', 'v'], kind === 'beaker' ? 60 : 22, 0);
-      return <ScaleGaugeSvg type={kind} min={min} max={max} value={value} step={step} unit={unit} />;
+      return (
+        <ScaleGaugeSvg
+          type={kind}
+          min={min}
+          max={max}
+          value={value}
+          step={step}
+          unit={unit}
+          interactive={Boolean(opts?.interactive && opts?.onToggleOverride)}
+          onChangeValue={(val) => opts?.onToggleOverride?.('value', val)}
+        />
+      );
     },
     getSliders: (args) => {
       const kind = strArg(args, ['type', 'kind'], 'thermometer') === 'beaker' ? 'beaker' : 'thermometer';

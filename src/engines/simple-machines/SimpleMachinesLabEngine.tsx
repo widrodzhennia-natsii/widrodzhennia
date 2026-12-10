@@ -19,6 +19,7 @@ export const SimpleMachinesLabEngine: React.FC<EngineProps<SimpleMachinesConfig>
   config,
   onStateChange,
   onSubmitAnswer,
+  onWrongAttempt,
   isReadOnly = false,
 }) => {
   const hatchIds = useWidgetHatchIds();
@@ -87,7 +88,14 @@ export const SimpleMachinesLabEngine: React.FC<EngineProps<SimpleMachinesConfig>
         onSubmitAnswer?.({ tab: 'lever', f1, d1, f2, d2, moment: momentLeft });
       } else {
         setIsSuccess(false);
-        setFeedback(`⚖️ Важіль ще не врівноважений: зліва ${momentLeft} Н·м, справа ${momentRight} Н·м. Підберіть силу або плече.`);
+        const hint = `Важіль ще не врівноважений: зліва ${momentLeft} Н·м, справа ${momentRight} Н·м. Підберіть силу або плече.`;
+        setFeedback(`⚖️ ${hint}`);
+        onWrongAttempt?.({
+          signature: 'simple_machine_lever_unbalanced',
+          expected: momentLeft,
+          actual: momentRight,
+          misconceptionHint: hint,
+        });
       }
       return;
     }
@@ -104,7 +112,14 @@ export const SimpleMachinesLabEngine: React.FC<EngineProps<SimpleMachinesConfig>
         onSubmitAnswer?.({ tab: 'pulley', pulleyType, pulleyEffortN, pulleyWorkJ });
       } else {
         setIsSuccess(false);
-        setFeedback('⚙️ Оберіть рухомий блок, щоб зменшити силу тяжіння удвічі.');
+        const hint = 'Оберіть рухомий блок, щоб зменшити силу тяжіння удвічі.';
+        setFeedback(`⚙️ ${hint}`);
+        onWrongAttempt?.({
+          signature: 'simple_machine_pulley_mismatch',
+          expected: config.targetPulleyType,
+          actual: pulleyType,
+          misconceptionHint: hint,
+        });
       }
       return;
     }
@@ -116,19 +131,26 @@ export const SimpleMachinesLabEngine: React.FC<EngineProps<SimpleMachinesConfig>
       onSubmitAnswer?.({ tab: 'inclined_plane', rampEffortN, rampAdvantage, rampWorkJ });
     } else {
       setIsSuccess(false);
-      setFeedback(`📐 Зараз сила тяги F = ${rampEffortN} Н. Збільште довжину схилу L або зменште висоту h, щоб F ≤ ${maxEffort} Н.`);
+      const hint = `Зараз сила тяги F = ${rampEffortN} Н. Збільште довжину схилу L або зменште висоту h, щоб F ≤ ${maxEffort} Н.`;
+      setFeedback(`📐 ${hint}`);
+      onWrongAttempt?.({
+        signature: 'simple_machine_ramp_effort_high',
+        expected: maxEffort,
+        actual: rampEffortN,
+        misconceptionHint: hint,
+      });
     }
   };
 
   return (
-    <div className="space-y-4">
-      <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold text-[var(--text)]">
+    <div className="space-y-2.5 sm:space-y-3">
+      <div className="border-l-2 border-[var(--accent)] pl-2.5 py-0.5 text-xs font-bold text-[var(--text)]">
         {config.instruction ||
           '⚙️ Дослідіть «золоте правило» механіки: скільки виграємо в силі — стільки ж програємо у відстані, а робота залишається однаковою.'}
       </div>
 
       {mode === 'all' && (
-        <div className="flex flex-wrap gap-2 min-w-0 max-w-full">
+        <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
           <Button type="button" size="sm" variant={activeTab === 'lever' ? 'primary' : 'outline'} onClick={() => { setActiveTab('lever'); setFeedback(null); }}>
             ⚖️ Важіль
           </Button>
@@ -142,8 +164,8 @@ export const SimpleMachinesLabEngine: React.FC<EngineProps<SimpleMachinesConfig>
       )}
 
       {activeTab === 'lever' && (
-        <div className="p-4 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-3">
-          <svg viewBox="0 0 360 155" className="w-full max-w-[460px] mx-auto h-auto bg-[var(--bg)] rounded border border-[var(--border)]" role="img" aria-label="Симулятор важеля">
+        <div className="p-2.5 sm:p-3.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-2.5">
+          <svg viewBox="0 0 360 155" className="w-full max-w-[460px] mx-auto block h-auto bg-[var(--bg)] rounded-[var(--radius-sm)] border border-[var(--border)]" role="img" aria-label="Симулятор важеля">
             <SvgHatchDefs ids={hatchIds} />
             <polygon points="164,132 196,132 180,96" fill={`url(#${hatchIds.diagA})`} stroke="var(--text)" strokeWidth="2" />
             <g transform={`rotate(${tiltDeg} 180 94)`}>

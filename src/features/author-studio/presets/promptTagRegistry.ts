@@ -1015,10 +1015,10 @@ const ENGINE_METADATA_MAP: Record<
     configSchemaSummary: '{ targetDistanceMeters: number, toleranceMeters: number }',
   },
   'polyhedron-net-3d': {
-    title: '3D-розгортки многогранників',
-    gradeBands: ['7-9', '10-12'],
+    title: '3D-розгортки многогранників та об’єм',
+    gradeBands: ['5-6', '7-9', '10-12'],
     subjects: ['math', 'technology'],
-    configSchemaSummary: '{ shape: "cube"|"tetrahedron"|"prism" }',
+    configSchemaSummary: '{ shape: "cube"|"cuboid"|"tetrahedron"|"prism", mode?: "explore"|"volume", targetVolume?: number, dimensions?: { a: number; b: number; c: number } }',
   },
   'matrix-determinant-lab': {
     title: 'Лабораторія матриць 2×2 / 3×3',
@@ -1093,10 +1093,10 @@ const ENGINE_METADATA_MAP: Record<
     configSchemaSummary: '{ topic: string, cards: Array<{ id, role: "thesis"|"argument"|"fact"|"conclusion", text }> }',
   },
   'story-arc-composer': {
-    title: 'Композиційна дуга твору',
+    title: 'Композиційна дуга твору та художні засоби',
     gradeBands: ['5-6', '7-9', '10-12'],
     subjects: ['literature', 'ukrainian'],
-    configSchemaSummary: '{ mode: "all" }',
+    configSchemaSummary: '{ mode: "all"|"plot_arc"|"character_map"|"literary_devices", excerpts?: Array<{ id, quote, targetDevice }> }',
   },
   'dialogue-phrase-builder': {
     title: 'Конструктор англійських реплік',
@@ -1169,6 +1169,48 @@ const ENGINE_METADATA_MAP: Record<
     gradeBands: ['1-4', '5-6', '7-9'],
     subjects: ['music'],
     configSchemaSummary: '{ mode: "ear_melody"|"rhythm", difficulty: "beginner"|"intermediate", scale: string, tempoBpm: number, targetNotes: string[] }',
+  },
+  'sandbox-game-bridge': {
+    title: 'Міст зовнішніх і тематичних міні-ігор',
+    gradeBands: ['1-4', '5-6', '7-9', '10-12'],
+    subjects: ['all'],
+    configSchemaSummary: '{ gameTitle?: string, targetScore?: number, rounds?: Array<{ prompt, options[], correctIndex }> }',
+  },
+  'motion-kinematics-lab': {
+    title: 'Тренажер задач на рух і швидкості',
+    gradeBands: ['5-6', '7-9'],
+    subjects: ['math', 'physics'],
+    configSchemaSummary: '{ mode: "meeting"|"opposite"|"catch_up"|"all", initialV1, initialV2, initialDistanceKm, targetTimeH?, targetGapKm? }',
+  },
+  'percent-ratio-balance': {
+    title: 'Відсотки, дроби та середнє арифметичне',
+    gradeBands: ['5-6', '7-9'],
+    subjects: ['math'],
+    configSchemaSummary: '{ mode: "percent_grid"|"average_bars"|"all", targetPercent?, targetAverage? }',
+  },
+  'ortho-punctuation-lab': {
+    title: 'Орфографія, наголоси й пунктуація',
+    gradeBands: ['1-4', '5-6', '7-9'],
+    subjects: ['ukrainian'],
+    configSchemaSummary: '{ mode: "orthogram"|"stress"|"punctuation"|"all", orthograms?, stressWords?, punctuationItems? }',
+  },
+  'historical-sources-lab': {
+    title: 'Історичні джерела, факти і століття',
+    gradeBands: ['5-6', '7-9'],
+    subjects: ['history'],
+    configSchemaSummary: '{ mode: "sources_classify"|"fact_vs_judgment"|"century_timeline"|"all", sources?, statements?, yearChallenge? }',
+  },
+  'nature-phenomena-lab': {
+    title: 'Природні явища, агрегатні стани й суміші',
+    gradeBands: ['5-6', '7-9'],
+    subjects: ['science', 'physics'],
+    configSchemaSummary: '{ mode: "aggregate_states"|"water_cycle"|"mixture_separation"|"all", targetState?, mixtures? }',
+  },
+  'algo-grid-runner': {
+    title: 'Візуальний виконавець алгоритмів на сітці',
+    gradeBands: ['1-4', '5-6', '7-9'],
+    subjects: ['informatics'],
+    configSchemaSummary: '{ cols?: number, rows?: number, start?: {x,y,dir}, target?: {x,y}, walls?: Array<{x,y}> }',
   },
 };
 

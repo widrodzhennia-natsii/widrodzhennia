@@ -4,13 +4,16 @@ import React, { useId } from 'react';
  * Shared SVG Hatch Patterns for 100% WCAG clarity in mono-light / mono-dark themes
  * All fills and strokes strictly read from global CSS custom properties.
  */
-export const useWidgetHatchIds = () => {
+export const useWidgetHatchIds = (customPrefix?: string) => {
   const raw = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const prefix = customPrefix
+    ? `${customPrefix.replace(/[^a-zA-Z0-9_-]/g, '').slice(-24)}_`
+    : '';
   return {
-    diagA: `hatch_diag_a_${raw}`,
-    diagB: `hatch_diag_b_${raw}`,
-    dots: `hatch_dots_${raw}`,
-    cross: `hatch_cross_${raw}`,
+    diagA: `hatch_diag_a_${prefix}${raw}`,
+    diagB: `hatch_diag_b_${prefix}${raw}`,
+    dots: `hatch_dots_${prefix}${raw}`,
+    cross: `hatch_cross_${prefix}${raw}`,
   };
 };
 

@@ -1,9 +1,18 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import { StoryBlock } from '../../../core/contracts/campaign.contract';
+import {
+  EnginePaletteMode,
+  EngineRole,
+  EngineTopicPayload,
+  EngineWrongAttemptDetails,
+} from '../../../core/contracts/engine.contract';
+import { canonicalizeSubjectKey } from '../../../core/pedagogy/subjectIdentity';
 import { resolveTypedVarsValue } from '../../../core/vars/var-engine';
 import { EngineRegistry } from '../../../engines/registry';
 import { Button } from '../../../components/ui/Button';
 import { RichBlockText } from '../../../components/ui/RichBlockText';
+import { ReadAloudBar } from '../../../components/comfort/ReadAloudBar';
+import { resolveBlockRoleTag } from './blockCapabilities';
 import { ResolvedBlockContext } from './blockProps';
 
 interface InteractiveSandboxBlockProps {
@@ -13,7 +22,18 @@ interface InteractiveSandboxBlockProps {
 
 export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = ({ step, ctx }) => {
   const s = step as any;
-  const EngineComp = EngineRegistry.getComponent(s.engineId);
+  const EngineAdapter = EngineRegistry.getEngine(s.engineId);
+  const EngineComp = EngineAdapter ? EngineAdapter.component : null;
+  const roleTag = resolveBlockRoleTag(step);
+  const engineRole: EngineRole =
+    roleTag === 'sandbox_game' || EngineAdapter?.meta?.role === 'sandbox_game'
+      ? 'sandbox_game'
+      : EngineAdapter?.meta?.role || 'practice_verify';
+
+  const [paletteMode, setPaletteMode] = useState<EnginePaletteMode>(
+    s.sandboxPalette === 'game_native' ? 'native_game' : 'combine_theme'
+  );
+
   const rawMergedConfig = {
     ...(s.engineConfig || {}),
     ...(s.config || {}),
@@ -21,25 +41,74 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
   };
   const mergedConfig = resolveTypedVarsValue(rawMergedConfig, ctx.resolvedVars);
 
+  const topicPayload: EngineTopicPayload = useMemo(
+    () => ({
+      gradeId: ctx.gradeId || 'grade_5',
+      subjectKey: canonicalizeSubjectKey(ctx.subjectId || s.subjectId || 'general'),
+      chapterId: ctx.questId,
+      chapterTitle: ctx.questTitle || s.title || s.instruction || 'Інтерактивна тема',
+      conceptId: s.conceptId,
+      terms: Array.isArray(s.terms) ? s.terms : undefined,
+    }),
+    [ctx.gradeId, ctx.subjectId, ctx.questId, ctx.questTitle, s.subjectId, s.title, s.instruction, s.conceptId, s.terms]
+  );
+
+  const handleEngineWrongAttempt = (details: EngineWrongAttemptDetails) => {
+    if (ctx.previewMode) return;
+    ctx.onPlayError();
+    if (details.misconceptionHint) {
+      ctx.onSetStepFeedback({
+        stepIndex: ctx.stepIndex,
+        isError: true,
+        text: details.misconceptionHint,
+      });
+    }
+    ctx.onStepWrong(details.signature || 'engine_wrong');
+  };
+
+  const isSandboxGame = engineRole === 'sandbox_game';
+
   return (
-    <div className="space-y-3">
-      <div className="p-3 bg-[var(--hl-bg)] border border-[var(--hl-border)] rounded-[var(--radius-sm)] text-xs font-bold text-[var(--hl-text)] flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-2 sm:space-y-2.5">
+      <div className="px-2.5 py-2 bg-[var(--hl-bg)] border border-[var(--hl-border)] rounded-[var(--radius-sm)] text-xs font-bold text-[var(--hl-text)] flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-start gap-1.5 flex-prose-safe">
-          <span aria-hidden="true">💡</span>
+          <span aria-hidden="true">{isSandboxGame ? '🕹️' : '💡'}</span>
           <RichBlockText text={s.instruction} vars={ctx.resolvedVars} />
         </div>
-        {!ctx.previewMode && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {ctx.nearestTheoryStepIndex !== null && (
-              <Button type="button" variant="outline" size="sm" onClick={() => ctx.onStepJumpTheory()}>
-                📖 Теорія (0 ₴)
-              </Button>
-            )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {!ctx.previewMode && s.instruction && (
+            <ReadAloudBar
+              sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
+              text={[s.title, s.instruction].filter(Boolean).join('. ')}
+            />
+          )}
+          {isSandboxGame && (
+            <button
+              type="button"
+              onClick={() =>
+                setPaletteMode((prev) =>
+                  prev === 'combine_theme' ? 'native_game' : 'combine_theme'
+                )
+              }
+              className="px-2 py-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] text-[11px] font-bold cursor-pointer"
+              title="Перемкнути кольорову гаму гри між палітрою комбайна та власною палітрою гри"
+            >
+              {paletteMode === 'combine_theme'
+                ? '🎨 Палітра комбайна'
+                : '🎮 Палітра гри'}
+            </button>
+          )}
+          {!ctx.previewMode && ctx.nearestTheoryStepIndex !== null && (
+            <Button type="button" variant="outline" size="sm" onClick={() => ctx.onStepJumpTheory()}>
+              📖 Теорія (0 ₴)
+            </Button>
+          )}
+          {!ctx.previewMode && (
             <Button type="button" variant="outline" size="sm" onClick={() => ctx.onStepHint()}>
               💡 Підказка
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {!EngineComp ? (
@@ -56,6 +125,12 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
         >
           <EngineComp
             config={mergedConfig}
+            engineRole={engineRole}
+            paletteMode={paletteMode}
+            resolvedVars={ctx.resolvedVars}
+            topicPayload={topicPayload}
+            onHintRequest={() => ctx.onStepHint()}
+            onWrongAttempt={handleEngineWrongAttempt}
             onSubmitAnswer={() => {
               if (ctx.previewMode) return;
               ctx.onPlaySuccess();

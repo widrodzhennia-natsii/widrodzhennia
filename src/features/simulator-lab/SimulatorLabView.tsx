@@ -1,5 +1,4 @@
 import React, { Suspense, useMemo, useState } from 'react';
-import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { EngineRegistry } from '../../engines/registry';
 import { useProfileStore } from '../../core/state/useProfileStore';
@@ -165,32 +164,12 @@ export const SimulatorLabView: React.FC<SimulatorLabViewProps> = ({ onBack }) =>
       </div>
 
       {activeItem && activePreset ? (
-        <Card title={`${activeItem.icon} ${activeItem.title}`}>
-          <div className="space-y-4">
-            <p className="text-xs text-[var(--text-muted)]">{activeItem.description}</p>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-1.5">
-                {activeItem.presets.map((preset, idx) => {
-                  const pKey = `${activeItem.engineId}::${preset.id}`;
-                  const locked =
-                    Boolean(preset.unlockCostInvestment) && !unlockedKeys.includes(pKey);
-                  return (
-                    <Button
-                      key={preset.id}
-                      size="sm"
-                      variant={idx === selectedPresetIdx ? 'accent' : 'outline'}
-                      onClick={() => {
-                        setSelectedPresetIdx(idx);
-                        setLabNonce((n) => n + 1);
-                      }}
-                    >
-                      {locked ? '🔒 ' : ''}
-                      {preset.label} ({preset.difficulty})
-                    </Button>
-                  );
-                })}
-              </div>
-
+        <section className="space-y-3">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-md)] p-2.5 sm:p-4 space-y-2.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 min-w-0">
+              <h2 className="text-base sm:text-lg font-extrabold text-[var(--primary-dark)]">
+                {activeItem.icon} {activeItem.title}
+              </h2>
               <Button
                 size="sm"
                 variant="outline"
@@ -199,48 +178,67 @@ export const SimulatorLabView: React.FC<SimulatorLabViewProps> = ({ onBack }) =>
                 🔄 Нова спроба (#{labNonce})
               </Button>
             </div>
-
-            <div className="p-3 rounded-[var(--radius-sm)] border border-[var(--hl-border)] bg-[var(--hl-bg)] text-[var(--hl-text)] text-xs sm:text-sm font-bold">
-              🎯 Завдання: {activePreset.instruction}
+            <p className="text-xs text-[var(--text-muted)]">{activeItem.description}</p>
+            <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
+              {activeItem.presets.map((preset, idx) => {
+                const pKey = `${activeItem.engineId}::${preset.id}`;
+                const locked =
+                  Boolean(preset.unlockCostInvestment) && !unlockedKeys.includes(pKey);
+                return (
+                  <Button
+                    key={preset.id}
+                    size="sm"
+                    variant={idx === selectedPresetIdx ? 'accent' : 'outline'}
+                    onClick={() => {
+                      setSelectedPresetIdx(idx);
+                      setLabNonce((n) => n + 1);
+                    }}
+                  >
+                    {locked ? '🔒 ' : ''}
+                    {preset.label} ({preset.difficulty})
+                  </Button>
+                );
+              })}
             </div>
 
-            {isPresetLocked ? (
-              <div className="p-5 rounded-[var(--radius-md)] border-2 border-dashed border-[var(--border)] bg-[var(--surface-alt)] text-center space-y-3">
-                <p className="text-sm font-extrabold text-[var(--primary-dark)]">
-                  🔒 Дослідницький рівень «{activePreset.label}»
-                </p>
-                <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
-                  Базовий і поглиблений режими вже безкоштовні. Цей додатковий челендж можна відкрити за зароблений інвестиційний капітал (без впливу на обов’язкову програму).
-                </p>
-                <Button variant="accent" size="sm" onClick={handleUnlockPreset}>
-                  🔓 Відкрити за {activePreset.unlockCostInvestment} інвестицій (у вас {accounts.investment})
-                </Button>
-              </div>
-            ) : ActiveEngineComponent ? (
-              <div
-                key={`${activeItem.engineId}_${activePreset.id}_${labNonce}`}
-                className="p-3 sm:p-4 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)]"
-              >
-                <Suspense
-                  fallback={
-                    <div className="p-6 text-center text-xs font-bold text-[var(--text-muted)]">
-                      Завантаження інтерактивної моделі…
-                    </div>
-                  }
-                >
-                  <ActiveEngineComponent
-                    config={activePreset.config}
-                    onSubmitAnswer={handleLabSubmit}
-                  />
-                </Suspense>
-              </div>
-            ) : (
-              <p className="text-xs text-red-600 font-bold">
-                Не вдалося завантажити рушій {activeItem.engineId}.
-              </p>
-            )}
+            <div className="px-2.5 py-2 rounded-[var(--radius-sm)] border border-[var(--hl-border)] bg-[var(--hl-bg)] text-[var(--hl-text)] text-xs sm:text-sm font-bold">
+              🎯 Завдання: {activePreset.instruction}
+            </div>
           </div>
-        </Card>
+
+          {isPresetLocked ? (
+            <div className="p-4 sm:p-5 rounded-[var(--radius-md)] border border-dashed border-[var(--border)] bg-[var(--surface)] text-center space-y-3">
+              <p className="text-sm font-extrabold text-[var(--primary-dark)]">
+                🔒 Дослідницький рівень «{activePreset.label}»
+              </p>
+              <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
+                Базовий і поглиблений режими вже безкоштовні. Цей додатковий челендж можна відкрити за зароблений інвестиційний капітал (без впливу на обов’язкову програму).
+              </p>
+              <Button variant="accent" size="sm" onClick={handleUnlockPreset}>
+                🔓 Відкрити за {activePreset.unlockCostInvestment} інвестицій (у вас {accounts.investment})
+              </Button>
+            </div>
+          ) : ActiveEngineComponent ? (
+            <div key={`${activeItem.engineId}_${activePreset.id}_${labNonce}`} className="min-w-0 max-w-full">
+              <Suspense
+                fallback={
+                  <div className="p-6 text-center text-xs font-bold text-[var(--text-muted)]">
+                    Завантаження інтерактивної моделі…
+                  </div>
+                }
+              >
+                <ActiveEngineComponent
+                  config={activePreset.config}
+                  onSubmitAnswer={handleLabSubmit}
+                />
+              </Suspense>
+            </div>
+          ) : (
+            <p className="text-xs text-red-600 font-bold">
+              Не вдалося завантажити рушій {activeItem.engineId}.
+            </p>
+          )}
+        </section>
       ) : (
         <div className="space-y-3">
           <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-2.5">

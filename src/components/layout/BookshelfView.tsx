@@ -5,6 +5,7 @@ import { ContentLoaderService } from '../../services/contentLoaderService';
 import { SubjectConfig } from '../../curriculum/types';
 import { useMusicStudioStore } from '../../features/music-studio/useMusicStudioStore';
 import { useSessionStore } from '../../core/state/useSessionStore';
+import { useMicroFeedStore } from '../../core/state/useMicroFeedStore';
 
 const LessonBookExportModal = React.lazy(() =>
   import('../../features/export/LessonBookExportModal').then((m) => ({
@@ -30,6 +31,7 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
   const [exportSubjectTarget, setExportSubjectTarget] = useState<{ id: string; title: string } | null>(null);
   const { setStudioModalOpen } = useMusicStudioStore();
   const { openCartridges, openCoop, openSimulatorLab } = useSessionStore();
+  const requestOpenFeed = useMicroFeedStore((s) => s.requestOpenFeed);
 
   useEffect(() => {
     const handleStorageChange = () => setRefreshKey((prev) => prev + 1);
@@ -96,6 +98,19 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
           <Button
             variant="outline"
             size="sm"
+            onClick={() =>
+              requestOpenFeed({
+                gradeIds: [selectedGradeId],
+                previewLabel: `${grade.name} · Мікрострічка`,
+              })
+            }
+            className="text-xs font-bold"
+          >
+            ⚡ Мікрострічка
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => openSimulatorLab('bookshelf')}
             className="text-xs font-bold"
           >
@@ -127,7 +142,7 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
           </Button>
           {onOpenYamlImporter && (
             <Button variant="accent" size="sm" onClick={onOpenYamlImporter} className="text-xs font-bold">
-              🔐 Студія автора та курси
+              🔐 Майстерня уроків та курси
             </Button>
           )}
         </div>
@@ -236,11 +251,11 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
               Для {grade.gradeNumber} класу навчальні матеріали ще відсутні
             </h4>
             <p className="text-xs text-[var(--color-muted)] max-w-md mx-auto">
-              Учителі та батьки можуть створити або імпортувати уроки у захищеній Студії автора.
+              Учителі та батьки можуть створити або імпортувати уроки у захищеній Майстерні уроків.
             </p>
             {onOpenYamlImporter && (
               <Button variant="accent" size="sm" onClick={onOpenYamlImporter} className="text-xs font-bold mt-1">
-                🔐 Відкрити Студію автора
+                🔐 Відкрити Майстерню уроків
               </Button>
             )}
           </div>

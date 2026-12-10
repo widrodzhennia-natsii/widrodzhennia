@@ -3,13 +3,14 @@ import type { DragEndEvent } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
 import { ContentLoaderService } from '../../../services/contentLoaderService';
 import { YamlCurriculumParser } from '../../../services/yamlCurriculumParser';
-import { ContentValidator } from '../../../core/ingestion/content-validator';
+import { ScenarioContractValidator } from '../../../core/ingestion/scenario-contract-validator';
 import { applyVarsToValue, resolveVarsSpec } from '../../../core/vars/var-engine';
 import { ThemeMode } from '../../../core/state/useThemeStore';
 import { useAuthorGateStore } from '../../../core/state/useAuthorGateStore';
 import { useProfileStore } from '../../../core/state/useProfileStore';
 import { useFeedbackStore } from '../../../core/state/useFeedbackStore';
 import { serializeLessonToYaml } from '../../../core/export/course-exporter';
+import { MicroAnchorSpec } from '../../../core/contracts/microFeed.contract';
 import { BLOCK_TYPE_TEMPLATES, getUniqueBlockSortIds } from '../presets/blockTemplates';
 import {
   confirmDeleteCourse,
@@ -60,7 +61,7 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
     [chapters, selectedChapterId]
   );
 
-  const [studioTab, setStudioTab] = useState<'editor' | 'guide'>('editor');
+  const [studioTab, setStudioTab] = useState<'editor' | 'guide' | 'micro_feed'>('editor');
   const [editorMode, setEditorMode] = useState<'form' | 'diagram' | 'graph' | 'yaml'>('form');
   const [showGateSettings, setShowGateSettings] = useState(false);
   const [showNewCourseForm, setShowNewCourseForm] = useState(false);
@@ -75,6 +76,7 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
   const [lessonEstimatedMinutes, setLessonEstimatedMinutes] = useState<number | undefined>(undefined);
   const [lessonTeacherHook, setLessonTeacherHook] = useState('');
   const [lessonFamilyMission, setLessonFamilyMission] = useState('');
+  const [lessonMicroAnchors, setLessonMicroAnchors] = useState<MicroAnchorSpec[]>([]);
   const [draftBlocks, setDraftBlocks] = useState<any[]>([]);
   const [selectedBlockIdx, setSelectedBlockIdx] = useState(0);
   const [yamlCodeText, setYamlCodeText] = useState('');
@@ -100,6 +102,7 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
       setLessonEstimatedMinutes(20);
       setLessonTeacherHook('');
       setLessonFamilyMission('');
+      setLessonMicroAnchors([]);
       setDraftBlocks([BLOCK_TYPE_TEMPLATES[0].create(1)]);
       setSelectedBlockIdx(0);
       setPreviewStepIdx(0);
@@ -108,6 +111,9 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
 
     const rawBlocks = ContentLoaderService.getPipelineForChapter(activeChapter.id) || [];
     const cloned = JSON.parse(JSON.stringify(rawBlocks));
+    const clonedAnchors: MicroAnchorSpec[] = Array.isArray(activeChapter.microAnchors)
+      ? JSON.parse(JSON.stringify(activeChapter.microAnchors))
+      : [];
     setLessonId(activeChapter.id);
     setLessonTitle(activeChapter.title);
     setLessonDesc(activeChapter.description || '');
@@ -115,6 +121,7 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
     setLessonEstimatedMinutes(activeChapter.estimatedMinutes);
     setLessonTeacherHook(activeChapter.teacherHook || '');
     setLessonFamilyMission(activeChapter.familyMission || '');
+    setLessonMicroAnchors(clonedAnchors);
     setDraftBlocks(cloned);
     setSelectedBlockIdx(0);
     setPreviewStepIdx(0);
@@ -131,6 +138,7 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
         estimatedMinutes: activeChapter.estimatedMinutes,
         teacherHook: activeChapter.teacherHook,
         familyMission: activeChapter.familyMission,
+        microAnchors: clonedAnchors.length > 0 ? clonedAnchors : undefined,
         blocks: cloned,
       })
     );
@@ -142,7 +150,16 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
     return () => window.removeEventListener('nush_storage_change', onStorage);
   }, []);
 
-  const validation = useMemo(() => ContentValidator.validateBlocks(draftBlocks), [draftBlocks]);
+  const validation = useMemo(
+    () =>
+      ScenarioContractValidator.validateLessonContract({
+        blocks: draftBlocks,
+        title: lessonTitle,
+        subjectId: activeSubject?.subjectCategory || activeSubject?.id,
+        gradeId: activeGrade?.id,
+      }),
+    [draftBlocks, lessonTitle, activeSubject?.subjectCategory, activeSubject?.id, activeGrade?.id]
+  );
   const currentEditBlock = draftBlocks[selectedBlockIdx] || draftBlocks[0];
   const currentPreviewRawBlock = draftBlocks[previewStepIdx] || draftBlocks[0];
 
@@ -202,6 +219,7 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
           estimatedMinutes: lessonEstimatedMinutes,
           teacherHook: lessonTeacherHook,
           familyMission: lessonFamilyMission,
+          microAnchors: lessonMicroAnchors.length > 0 ? lessonMicroAnchors : undefined,
           blocks: draftBlocks,
         })
       );
@@ -219,6 +237,7 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
       if (parsed.estimatedMinutes !== undefined) setLessonEstimatedMinutes(parsed.estimatedMinutes);
       if (parsed.teacherHook !== undefined) setLessonTeacherHook(parsed.teacherHook);
       if (parsed.familyMission !== undefined) setLessonFamilyMission(parsed.familyMission);
+      if (Array.isArray(parsed.microAnchors)) setLessonMicroAnchors(parsed.microAnchors);
       if (Array.isArray(parsed.pipeline) && parsed.pipeline.length > 0) {
         setDraftBlocks(parsed.pipeline);
       }
@@ -280,6 +299,7 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
       lessonEstimatedMinutes,
       lessonTeacherHook,
       lessonFamilyMission,
+      lessonMicroAnchors,
       draftBlocks,
       onRefresh: () => setRefreshTick((t) => t + 1),
       onSelectVolumeAndChapter: (vId, qId) => {
@@ -399,6 +419,8 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
     setLessonTeacherHook,
     lessonFamilyMission,
     setLessonFamilyMission,
+    lessonMicroAnchors,
+    setLessonMicroAnchors,
     draftBlocks,
     setDraftBlocks,
     selectedBlockIdx,

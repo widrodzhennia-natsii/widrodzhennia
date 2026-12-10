@@ -689,6 +689,59 @@ const ENGINE_META: Record<string, EngineMetaOverride> = {
       },
     ],
   },
+  'sandbox-game-bridge': {
+    subject: 'informatics',
+    icon: '🎮',
+    gradeBands: ['1-4', '5-6', '7-9', '10-12'],
+  },
+  'motion-kinematics-lab': {
+    subject: 'math',
+    icon: '🚆',
+    gradeBands: ['5-6', '7-9'],
+    extraPresets: [
+      {
+        id: 'kinematics-catchup',
+        label: 'Рух навздогін',
+        difficulty: 'Поглиблений',
+        instruction: 'Налаштуйте швидкість переслідувача v₁ > v₂, щоб скоротити розрив.',
+        config: { mode: 'catch_up', initialV1: 80, initialV2: 50, initialDistanceKm: 90, initialTimeH: 3, targetGapKm: 0 },
+      },
+    ],
+  },
+  'percent-ratio-balance': {
+    subject: 'math',
+    icon: '💯',
+    gradeBands: ['5-6', '7-9'],
+    extraPresets: [
+      {
+        id: 'percent-avg',
+        label: 'Середнє арифметичне = 10',
+        difficulty: 'Поглиблений',
+        instruction: 'Вирівняйте значення стовпчиків так, щоб середнє арифметичне дорівнювало 10.',
+        config: { mode: 'average_bars', targetAverage: 10 },
+      },
+    ],
+  },
+  'ortho-punctuation-lab': {
+    subject: 'ukrainian',
+    icon: '✍️',
+    gradeBands: ['1-4', '5-6', '7-9'],
+  },
+  'historical-sources-lab': {
+    subject: 'history',
+    icon: '🏺',
+    gradeBands: ['5-6', '7-9'],
+  },
+  'nature-phenomena-lab': {
+    subject: 'science',
+    icon: '💧',
+    gradeBands: ['5-6', '7-9'],
+  },
+  'algo-grid-runner': {
+    subject: 'informatics',
+    icon: '🤖',
+    gradeBands: ['1-4', '5-6', '7-9'],
+  },
 };
 
 export function getSimulatorCatalog(): SimulatorCatalogItem[] {

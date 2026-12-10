@@ -31,6 +31,7 @@ export const PixelEmbroideryGridEngine: React.FC<EngineProps<PixelEmbroideryEngi
   config,
   onStateChange,
   onSubmitAnswer,
+  onWrongAttempt,
   isReadOnly = false,
 }) => {
   const rows = Math.max(4, Math.min(12, config.rows ?? 8));
@@ -89,7 +90,9 @@ export const PixelEmbroideryGridEngine: React.FC<EngineProps<PixelEmbroideryEngi
   const handleConfirm = () => {
     if (activeCount < minCells) {
       setIsDone(false);
-      setFeedback(`🧵 Додайте ще хрестиків (зараз ${activeCount}, мінімум ${minCells}), щоб сформувати виразний орнамент.`);
+      const hint = `Додайте ще хрестиків (зараз ${activeCount}, мінімум ${minCells}), щоб сформувати виразний орнамент.`;
+      setFeedback(`🧵 ${hint}`);
+      onWrongAttempt?.({ signature: 'embroidery_too_few_stitches', expected: minCells, actual: activeCount, misconceptionHint: hint });
       return;
     }
     setIsDone(true);

@@ -76,7 +76,14 @@ export const BiasDetectorBlock: React.FC<BiasDetectorBlockProps> = ({ step, ctx 
           <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
             <ReadAloudBar
               sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
-              text={[s.title, s.headline, s.claimText].filter(Boolean).join('. ')}
+              text={[
+                s.title,
+                s.headline,
+                s.claimText,
+                options.length > 0 ? `Ознаки для вибору: ${options.join(', ')}` : '',
+              ]
+                .filter(Boolean)
+                .join('. ')}
             />
             {ctx.nearestTheoryStepIndex !== null && (
               <Button type="button" variant="outline" size="sm" onClick={ctx.onStepJumpTheory}>

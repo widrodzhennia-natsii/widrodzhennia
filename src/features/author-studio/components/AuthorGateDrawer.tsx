@@ -32,7 +32,7 @@ export const AuthorGateDrawer: React.FC<AuthorGateDrawerProps> = ({
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
         <div className="p-3 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)] space-y-2">
-          <span className="font-bold block">Спосіб перевірки входу до Студії:</span>
+          <span className="font-bold block">Спосіб перевірки входу до Майстерні уроків:</span>
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"

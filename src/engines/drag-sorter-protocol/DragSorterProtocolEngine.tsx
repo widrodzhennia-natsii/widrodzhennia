@@ -63,6 +63,7 @@ function deterministicShuffle<T extends { id: string }>(arr: T[], seedStr: strin
 export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolConfig>> = ({
   config,
   onSubmitAnswer,
+  onWrongAttempt,
   isReadOnly = false,
 }) => {
   const hasBaskets = Array.isArray(config.baskets) && config.baskets.length > 0;
@@ -219,7 +220,14 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
       const unassigned = basketItems.filter((it) => !assignments[it.id]);
       if (unassigned.length > 0) {
         setIsSuccessState(false);
-        setFeedback(`💡 Спочатку розподіліть усі картки по категоріях (залишилось: ${unassigned.length}).`);
+        const hint = `Спочатку розподіліть усі картки по категоріях (залишилось: ${unassigned.length}).`;
+        setFeedback(`💡 ${hint}`);
+        onWrongAttempt?.({
+          signature: 'sorter_baskets_incomplete',
+          expected: basketItems.length,
+          actual: basketItems.length - unassigned.length,
+          misconceptionHint: hint,
+        });
         return;
       }
 
@@ -233,9 +241,14 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
         setMismatchedIds(wrong.map((w) => w.id));
         setIsSuccessState(false);
         const correctCount = basketItems.length - wrong.length;
-        setFeedback(
-          `⚠️ Правильно визначено ${correctCount} з ${basketItems.length} карток. Перегляньте картки, позначені знаком ⚠.`
-        );
+        const hint = `Правильно визначено ${correctCount} з ${basketItems.length} карток. Перегляньте картки, позначені знаком ⚠.`;
+        setFeedback(`⚠️ ${hint}`);
+        onWrongAttempt?.({
+          signature: 'sorter_baskets_mismatch',
+          expected: wrong.map((w) => ({ id: w.id, basket: w.targetBasketId })),
+          actual: wrong.map((w) => ({ id: w.id, basket: assignments[w.id] })),
+          misconceptionHint: hint,
+        });
       }
       return;
     }
@@ -257,16 +270,21 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
       setMismatchedIds(wrongStepIds);
       setIsSuccessState(false);
       const rightCount = orderedSteps.length - wrongStepIds.length;
-      setFeedback(
-        `⚠️ На правильному місці зараз ${rightCount} з ${orderedSteps.length} кроків. Використовуйте ↑ / ↓ або перетягування, щоб виправити порядок.`
-      );
+      const hint = `На правильному місці зараз ${rightCount} з ${orderedSteps.length} кроків. Використовуйте ↑ / ↓ або перетягування, щоб виправити порядок.`;
+      setFeedback(`⚠️ ${hint}`);
+      onWrongAttempt?.({
+        signature: 'sorter_protocol_order_error',
+        expected: targetProtocolSteps.map((s) => s.id),
+        actual: orderedSteps.map((s) => s.id),
+        misconceptionHint: hint,
+      });
     }
   };
 
   const unassignedItems = basketItems.filter((it) => !assignments[it.id]);
 
   return (
-    <div className="p-4 sm:p-5 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-md)] space-y-4 shadow-card min-w-0 overflow-hidden">
+    <div className="p-2.5 sm:p-4 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-md)] space-y-2.5 sm:space-y-3 min-w-0 overflow-hidden">
       <div className="text-center space-y-1">
         <h4 className="text-sm font-extrabold text-[var(--primary-dark)] uppercase tracking-wide">
           {config.title || (resolvedMode === 'baskets' ? '🗂️ Сортувальник категорій' : '📋 Конструктор алгоритму безпеки')}

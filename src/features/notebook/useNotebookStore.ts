@@ -5,6 +5,7 @@ import {
   StudentNoteContextRef,
   StudentNoteType,
 } from '../../core/storage/db';
+import { resolveDisplaySubjectTitle } from '../../core/pedagogy/microFeedDisplayLabels';
 
 export const NOTE_TYPE_LABELS: Record<StudentNoteType, string> = {
   thought: 'Думка',
@@ -132,7 +133,9 @@ export function exportStudentNotesMarkdown(notes: StoredStudentNote[]): string {
   }
   notes.forEach((n) => {
     const ctxParts = [
-      n.contextRef.subjectTitle || n.contextRef.subjectId,
+      n.contextRef.subjectTitle || n.contextRef.subjectId
+        ? resolveDisplaySubjectTitle(n.contextRef.subjectId, n.contextRef.subjectTitle)
+        : undefined,
       n.contextRef.lessonTitle,
       typeof n.contextRef.stepIndex === 'number' ? `Крок ${n.contextRef.stepIndex + 1}` : undefined,
     ].filter(Boolean);

@@ -13,11 +13,11 @@
   max-width: min(1400px, 100%);
   min-width: 0;
   margin: 0 auto;
-  padding: clamp(6px, 2vw, 24px);
-  padding-bottom: clamp(68px, 8vw, 32px);
+  padding: clamp(6px, 1.8vw, 24px);
+  padding-bottom: clamp(24px, 4vw, 32px);
   display: flex;
   flex-direction: column;
-  gap: clamp(10px, 1.8vw, 20px);
+  gap: clamp(8px, 1.6vw, 20px);
   transition: max-width var(--transition-normal);
 }
 

@@ -10,6 +10,10 @@ import { ContentLoaderService } from '../../services/contentLoaderService';
 import { useSettingsStore } from '../../core/state/useSettingsStore';
 import { useFeedbackStore } from '../../core/state/useFeedbackStore';
 import { Button } from '../../components/ui/Button';
+import {
+  resolveDisplayChapterTitle,
+  resolveDisplaySubjectTitle,
+} from '../../core/pedagogy/microFeedDisplayLabels';
 
 const NOTE_TYPES: StudentNoteType[] = ['thought', 'rule', 'question', 'conclusion'];
 
@@ -72,16 +76,22 @@ export const GlobalNotebookDrawer: React.FC = () => {
     ? {
         gradeId: selectedGradeId,
         subjectId: selectedSubjectId,
-        subjectTitle: currentSubject?.name || selectedSubjectId || 'Предмет',
+        subjectTitle: resolveDisplaySubjectTitle(selectedSubjectId, currentSubject?.name),
         chapterId: currentChapter?.id || currentQuestId || '',
         lessonId: currentQuestId || '',
-        lessonTitle: currentChapter?.title || 'Урок',
+        lessonTitle: resolveDisplayChapterTitle(
+          currentChapter?.id || currentQuestId || undefined,
+          currentChapter?.title,
+          'Урок'
+        ),
         stepIndex: currentStepIndex,
       }
     : {
         gradeId: selectedGradeId || undefined,
         subjectId: selectedSubjectId || undefined,
-        subjectTitle: currentSubject?.name || undefined,
+        subjectTitle: selectedSubjectId
+          ? resolveDisplaySubjectTitle(selectedSubjectId, currentSubject?.name)
+          : currentSubject?.name || undefined,
       };
 
   const currentLessonNotes = useMemo(() => {
@@ -117,7 +127,10 @@ export const GlobalNotebookDrawer: React.FC = () => {
   const groupedBySubject = useMemo(() => {
     const map = new Map<string, { subjectLabel: string; items: typeof filteredArchive }>();
     filteredArchive.forEach((n) => {
-      const key = n.contextRef.subjectTitle || n.contextRef.subjectId || 'Загальні нотатки';
+      const key =
+        n.contextRef.subjectTitle || n.contextRef.subjectId
+          ? resolveDisplaySubjectTitle(n.contextRef.subjectId, n.contextRef.subjectTitle)
+          : 'Загальні нотатки';
       const existing = map.get(key) || { subjectLabel: key, items: [] };
       existing.items.push(n);
       map.set(key, existing);
@@ -490,7 +503,10 @@ export const GlobalNotebookDrawer: React.FC = () => {
                     <div className="flex justify-between gap-2 text-[10px] text-[var(--text-muted)]">
                       <span>
                         {new Date(n.createdAt).toLocaleDateString('uk-UA')} ·{' '}
-                        {n.contextRef.subjectTitle || 'Загальне'} · {NOTE_TYPE_LABELS[n.noteType]}
+                        {n.contextRef.subjectTitle || n.contextRef.subjectId
+                          ? resolveDisplaySubjectTitle(n.contextRef.subjectId, n.contextRef.subjectTitle)
+                          : 'Загальне'}{' '}
+                        · {NOTE_TYPE_LABELS[n.noteType]}
                       </span>
                       <button
                         type="button"

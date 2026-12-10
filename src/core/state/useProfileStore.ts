@@ -21,6 +21,7 @@ interface ResourceCost {
 interface ProfileState {
   profile: StudentProfile;
   setStudentName: (name: string) => void;
+  setCurrentGrade: (gradeNumber: number) => void;
   setSelectedSubject: (gradeNumber: number, subjectId: string) => void;
   addResources: (reward: { wood?: number; stone?: number; energy?: number }) => void;
   spendResources: (cost: ResourceCost) => boolean;
@@ -155,6 +156,15 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
   setStudentName: (name: string) =>
     set((state) => {
       const updatedProfile = { ...state.profile, studentName: name };
+      persistProfileToLocalStorage(updatedProfile);
+      return { profile: updatedProfile };
+    }),
+
+  setCurrentGrade: (gradeNumber: number) =>
+    set((state) => {
+      const safeGrade = Math.max(1, Math.min(12, Math.round(Number(gradeNumber) || 5)));
+      if (state.profile.currentGrade === safeGrade) return state;
+      const updatedProfile = { ...state.profile, currentGrade: safeGrade };
       persistProfileToLocalStorage(updatedProfile);
       return { profile: updatedProfile };
     }),

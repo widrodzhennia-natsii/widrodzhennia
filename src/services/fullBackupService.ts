@@ -18,6 +18,7 @@ export interface BackupManifest {
     diaryEntriesCount?: number;
     conceptMasteryCount?: number;
     misconceptionLogsCount?: number;
+    microFeedProgressCount?: number;
     localStorageKeysCount: number;
   };
 }
@@ -139,6 +140,7 @@ export async function exportFullBackupArchive(password?: string): Promise<{
     studyScheduleBlocks,
     conceptMastery,
     misconceptionLogs,
+    microFeedProgress,
   ] = await Promise.all([
     db.campaigns.toArray(),
     db.lessons.toArray(),
@@ -150,6 +152,7 @@ export async function exportFullBackupArchive(password?: string): Promise<{
     db.studyScheduleBlocks.toArray(),
     db.conceptMastery.toArray(),
     db.misconceptionLogs.toArray(),
+    db.getAllMicroFeedProgress(),
   ]);
 
   let studentName = 'Учень';
@@ -197,6 +200,7 @@ export async function exportFullBackupArchive(password?: string): Promise<{
       diaryEntriesCount: diaryEntries.length,
       conceptMasteryCount: conceptMastery.length,
       misconceptionLogsCount: misconceptionLogs.length,
+      microFeedProgressCount: microFeedProgress.length,
       localStorageKeysCount: Object.keys(lsSnapshot).length,
     },
   };
@@ -214,6 +218,7 @@ export async function exportFullBackupArchive(password?: string): Promise<{
       studyScheduleBlocks,
       conceptMastery,
       misconceptionLogs,
+      microFeedProgress,
     },
   };
   const payloadBytes = strToU8(JSON.stringify(payloadObj));
@@ -340,6 +345,7 @@ export async function restoreFullBackupArchive(
       db.studyScheduleBlocks,
       db.conceptMastery,
       db.misconceptionLogs,
+      db.microFeedProgress,
     ],
     async () => {
       if (options.mode === 'overwrite') {
@@ -354,6 +360,7 @@ export async function restoreFullBackupArchive(
           db.studyScheduleBlocks.clear(),
           db.conceptMastery.clear(),
           db.misconceptionLogs.clear(),
+          db.microFeedProgress.clear(),
         ]);
       }
       if (Array.isArray(dexieData.campaigns) && dexieData.campaigns.length > 0) {
@@ -385,6 +392,9 @@ export async function restoreFullBackupArchive(
       }
       if (Array.isArray(dexieData.misconceptionLogs) && dexieData.misconceptionLogs.length > 0) {
         await db.misconceptionLogs.bulkPut(dexieData.misconceptionLogs);
+      }
+      if (Array.isArray(dexieData.microFeedProgress) && dexieData.microFeedProgress.length > 0) {
+        await db.microFeedProgress.bulkPut(dexieData.microFeedProgress);
       }
     }
   );

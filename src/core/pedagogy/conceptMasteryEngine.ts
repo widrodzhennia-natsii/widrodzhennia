@@ -1,6 +1,8 @@
 import { DiagnosticTrap, StoryBlock } from '../contracts/campaign.contract';
 import { areMathAnswersEquivalent } from '../math/mathEquivalence';
 import { VarMap } from '../vars/var-engine';
+import { looksLikeTechnicalId } from './microFeedDisplayLabels';
+import { canonicalizeSubjectKey } from './subjectIdentity';
 
 export interface MasteryAttemptInput {
   prevScore?: number;
@@ -18,10 +20,7 @@ export interface DiagnosedMisconception {
 }
 
 export function normalizeSubjectKey(subjectId: string): string {
-  return String(subjectId || 'general')
-    .replace(/^grade_\d+_/, '')
-    .trim()
-    .toLowerCase();
+  return canonicalizeSubjectKey(subjectId);
 }
 
 export function deriveConceptId(
@@ -135,9 +134,15 @@ export function diagnoseTaskMisconception(params: {
   ) {
     const opt = s.options[params.selectedOptionIndex];
     if (opt.misconceptionTag || opt.diagnosticFeedback) {
+      const optTitle =
+        opt.misconceptionTitle && !looksLikeTechnicalId(opt.misconceptionTitle)
+          ? String(opt.misconceptionTitle)
+          : opt.misconceptionTag && !looksLikeTechnicalId(String(opt.misconceptionTag))
+          ? String(opt.misconceptionTag)
+          : 'Типова плутанина у виборі';
       return {
         misconceptionTag: String(opt.misconceptionTag || `quiz_opt_${params.selectedOptionIndex}`),
-        title: opt.misconceptionTag ? String(opt.misconceptionTag) : 'Типова плутанина у виборі',
+        title: optTitle,
         explanation: String(
           opt.diagnosticFeedback ||
             opt.feedbackFail ||
@@ -151,6 +156,12 @@ export function diagnoseTaskMisconception(params: {
   // 2. Explicit diagnosticTraps array on StoryBlock
   const traps: DiagnosticTrap[] = Array.isArray(s.diagnosticTraps) ? s.diagnosticTraps : [];
   for (const trap of traps) {
+    const cleanTrapTitle =
+      trap.misconceptionTitle && !looksLikeTechnicalId(trap.misconceptionTitle)
+        ? trap.misconceptionTitle
+        : trap.misconceptionTag && !looksLikeTechnicalId(trap.misconceptionTag)
+        ? trap.misconceptionTag
+        : 'Типова помилка в завданні';
     if (
       params.selectedOptionIndex !== undefined &&
       trap.optionIndex !== undefined &&
@@ -158,7 +169,7 @@ export function diagnoseTaskMisconception(params: {
     ) {
       return {
         misconceptionTag: trap.misconceptionTag,
-        title: trap.misconceptionTitle || trap.misconceptionTag,
+        title: cleanTrapTitle,
         explanation: trap.diagnosticFeedback,
         sampleWrongAnswer: submittedStr || undefined,
       };
@@ -167,7 +178,7 @@ export function diagnoseTaskMisconception(params: {
       if (areMathAnswersEquivalent(submittedStr, trap.matchAnswer)) {
         return {
           misconceptionTag: trap.misconceptionTag,
-          title: trap.misconceptionTitle || trap.misconceptionTag,
+          title: cleanTrapTitle,
           explanation: trap.diagnosticFeedback,
           sampleWrongAnswer: submittedStr,
         };

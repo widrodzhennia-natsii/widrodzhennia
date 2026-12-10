@@ -129,6 +129,7 @@ export function formatQuestToChapter(quest: ParsedYamlQuest): Chapter {
     subjectId: quest.subjectId,
     gradeId: quest.gradeId,
     mapTopology: quest.mapTopology,
+    microAnchors: quest.microAnchors,
     lesson: {
       id: quest.id,
       title: cleanTitle,

@@ -132,32 +132,53 @@ export const NumberLineScalesEngine: React.FC<EngineProps<NumberLineScalesConfig
   const fillRatio = Math.max(0, Math.min(1, (value - min) / (safeMax - min)));
 
   return (
-    <div className="p-4 sm:p-5 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-md)] space-y-4 shadow-card min-w-0 overflow-hidden">
-      <div className="text-center space-y-1">
+    <div className="p-2.5 sm:p-4 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-md)] space-y-2.5 sm:space-y-3 min-w-0 overflow-hidden">
+      <div className="text-center space-y-0.5">
         <h4 className="text-sm font-extrabold text-[var(--primary-dark)] uppercase tracking-wide">
           {SCALE_TITLE_BY_TYPE[scaleType] || 'Шкала приладу'}
         </h4>
         <p className="text-xs text-[var(--text-muted)] font-medium">
           {config.instruction ||
             (isClock
-              ? `Установіть на годиннику час ${targetH}:${pad2(targetM)}.`
-              : `Виставте показання ${targetNumeric} ${unit} на шкалі приладу.`)}
+              ? `Установіть на годиннику час ${targetH}:${pad2(targetM)}`
+              : `Виставте показання ${targetNumeric} ${unit} на шкалі приладу`)}
+          {!isReadOnly && (
+            <span className="font-semibold text-[var(--primary-dark)]">
+              {isClock
+                ? ' · ✋ обертайте стрілку по циферблату'
+                : ' · ✋ проведіть пальцем по шкалі'}
+            </span>
+          )}
         </p>
       </div>
 
-      <div className="p-3 bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-sm)]">
-        <ScaleInstrumentSvg
-          scaleType={scaleType}
-          value={value}
-          unit={unit}
-          fillRatio={fillRatio}
-          ticks={ticks}
-          hour={hour}
-          minute={minute}
-        />
-      </div>
+      <ScaleInstrumentSvg
+        scaleType={scaleType}
+        value={value}
+        unit={unit}
+        fillRatio={fillRatio}
+        ticks={ticks}
+        hour={hour}
+        minute={minute}
+        isReadOnly={isReadOnly}
+        onDragRatio={(ratio) => {
+          const raw = min + ratio * (safeMax - min);
+          handleSetValue(raw);
+        }}
+        onDragClockMinute={(nextMin) => {
+          if (isReadOnly) return;
+          if (minute > 45 && nextMin < 15) {
+            setHour((h) => normalizeHour(h + 1));
+          } else if (minute < 15 && nextMin > 45) {
+            setHour((h) => normalizeHour(h - 1));
+          }
+          setMinute(normalizeMinute(nextMin));
+          setFeedback(null);
+          setIsSuccessState(false);
+        }}
+      />
 
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)] text-xs font-bold tabular-nums min-h-[2.5rem]">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)] text-xs font-bold tabular-nums min-h-[2.25rem]">
         {isClock ? (
           <>
             <span className="text-[var(--text-muted)]">

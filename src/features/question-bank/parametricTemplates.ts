@@ -1,5 +1,6 @@
 import type { VarDefinition } from '../../core/vars/var-engine';
 import type {
+  BlockRoleTag,
   DiagnosticTrap,
   DifficultyTier,
   InverseVariantSpec,
@@ -28,6 +29,7 @@ export interface BankExercise {
   formulaText?: string;
   conceptId?: string;
   conceptLabel?: string;
+  blockRoleTag?: BlockRoleTag;
   difficultyTier?: DifficultyTier;
   diagnosticTraps?: DiagnosticTrap[];
   options?: Array<{

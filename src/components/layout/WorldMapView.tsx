@@ -196,10 +196,10 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
             У предметі «{subject?.name || activeSubjectId}» ще немає уроків
           </h3>
           <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto leading-relaxed">
-            Учителі та батьки можуть додати уроки в захищеній Студії автора:
+            Учителі та батьки можуть додати уроки в захищеній Майстерні уроків:
           </p>
           <Button variant="accent" onClick={onOpenYamlImporter} className="font-bold text-xs">
-            🔐 Відкрити у Студії автора
+            🔐 Відкрити у Майстерні уроків
           </Button>
         </div>
       </Card>

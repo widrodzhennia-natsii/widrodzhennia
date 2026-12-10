@@ -1,7 +1,8 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import { Button } from '../../components/ui/Button';
 import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 import { SvgHatchDefs, useWidgetHatchIds } from '../../components/widgets/SvgHatchDefs';
+import { useSurfacePointerDrag } from '../../hooks/useSurfacePointerDrag';
 
 interface PerspectiveSceneViewProps {
   horizonPct: number;
@@ -28,40 +29,31 @@ export const PerspectiveSceneView: React.FC<PerspectiveSceneViewProps> = ({
   onVerify,
 }) => {
   const hatchIds = useWidgetHatchIds();
-  const svgRef = useRef<SVGSVGElement | null>(null);
-  const draggingRef = useRef<boolean>(false);
+  const { surfaceRef, bindPointerDrag } = useSurfacePointerDrag<SVGSVGElement>({
+    viewWidth: SVG_W,
+    viewHeight: SVG_H,
+    disabled: isDisabled,
+    onPoint: ({ pctX, pctY }) => {
+      onChangeVanishing(Math.round(Math.max(15, Math.min(85, pctX * 100))));
+      onChangeHorizon(Math.round(Math.max(20, Math.min(80, pctY * 100))));
+    },
+  });
 
   const horizonY = (horizonPct / 100) * SVG_H;
   const vpX = (vanishingPct / 100) * SVG_W;
 
-  const updateFromPointer = (clientX: number, clientY: number) => {
-    if (isDisabled || !svgRef.current) return;
-    const rect = svgRef.current.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const relX = ((clientX - rect.left) / rect.width) * 100;
-    const relY = ((clientY - rect.top) / rect.height) * 100;
-    onChangeVanishing(Math.round(Math.max(15, Math.min(85, relX))));
-    onChangeHorizon(Math.round(Math.max(20, Math.min(80, relY))));
-  };
-
   return (
-    <div className="space-y-3">
-      <div className="rounded-[var(--radius-sm)] border-2 border-[var(--border)] bg-[var(--bg)] overflow-hidden">
+    <div className="space-y-2.5">
+      <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] overflow-hidden">
         <svg
-          ref={svgRef}
+          ref={surfaceRef}
           viewBox={`0 0 ${SVG_W} ${SVG_H}`}
-          className="w-full h-auto block cursor-crosshair select-none touch-none"
+          className={`w-full h-auto block select-none ${
+            isDisabled ? '' : 'cursor-crosshair touch-none'
+          }`}
           role="img"
           aria-label="Сцена лінійної перспективи"
-          onPointerDown={(e) => {
-            draggingRef.current = true;
-            updateFromPointer(e.clientX, e.clientY);
-          }}
-          onPointerMove={(e) => {
-            if (draggingRef.current) updateFromPointer(e.clientX, e.clientY);
-          }}
-          onPointerUp={() => { draggingRef.current = false; }}
-          onPointerLeave={() => { draggingRef.current = false; }}
+          {...bindPointerDrag}
         >
           <SvgHatchDefs ids={hatchIds} />
           <rect x="0" y="0" width={SVG_W} height={horizonY} fill="var(--surface)" />
@@ -102,12 +94,13 @@ export const PerspectiveSceneView: React.FC<PerspectiveSceneViewProps> = ({
           <line x1="0" y1={horizonY} x2={SVG_W} y2={horizonY} stroke="var(--accent)" strokeWidth="2" strokeDasharray="7 4" />
           <rect x="8" y={Math.max(6, horizonY - 22)} width="106" height="18" rx="4" fill="var(--surface)" stroke="var(--border)" />
           <text x="14" y={Math.max(18, horizonY - 9)} fontSize="10" fontWeight="800" fill="var(--primary-dark)">Лінія горизонту</text>
+          <circle cx={vpX} cy={horizonY} r="18" fill="transparent" />
           <circle cx={vpX} cy={horizonY} r="8" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2.5" />
           <text x={vpX} y={horizonY - 13} textAnchor="middle" fontSize="11" fontWeight="900" fill="var(--primary-dark)" className="svg-hatch-label">Точка сходу F</text>
         </svg>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)]">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
         <PrecisionRangeControl
           label="Висота лінії горизонту"
           value={horizonPct}
@@ -166,6 +159,18 @@ export const ShadingSceneView: React.FC<ShadingSceneViewProps> = ({
   onVerify,
 }) => {
   const hatchIds = useWidgetHatchIds();
+  const { surfaceRef, bindPointerDrag } = useSurfacePointerDrag<SVGSVGElement>({
+    viewWidth: 440,
+    viewHeight: 220,
+    disabled: isDisabled,
+    onPoint: ({ x, y }) => {
+      const normY = (148 - y) / 110;
+      const normX = (220 - x) / 145;
+      const deg = Math.round((Math.atan2(normY, normX) * 180) / Math.PI);
+      onChangeLightAngle(Math.max(20, Math.min(160, deg)));
+    },
+  });
+
   const radLight = (lightAngle * Math.PI) / 180;
   const sunX = 220 - Math.cos(radLight) * 145;
   const sunY = 148 - Math.sin(radLight) * 110;
@@ -174,9 +179,18 @@ export const ShadingSceneView: React.FC<ShadingSceneViewProps> = ({
   const sphereHighlightY = 128 - Math.sin(radLight) * 18;
 
   return (
-    <div className="space-y-3">
-      <div className="rounded-[var(--radius-sm)] border-2 border-[var(--border)] bg-[var(--bg)] overflow-hidden">
-        <svg viewBox="0 0 440 220" className="w-full h-auto block" role="img" aria-label="Схема світлотіні на кулі">
+    <div className="space-y-2.5">
+      <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] overflow-hidden">
+        <svg
+          ref={surfaceRef}
+          viewBox="0 0 440 220"
+          className={`w-full h-auto block select-none ${
+            isDisabled ? '' : 'cursor-crosshair touch-none'
+          }`}
+          role="img"
+          aria-label="Схема світлотіні на кулі"
+          {...bindPointerDrag}
+        >
           <SvgHatchDefs ids={hatchIds} />
           <rect x="0" y="0" width="440" height="175" fill="var(--surface)" />
           <rect x="0" y="175" width="440" height="45" fill="var(--surface-alt)" />
@@ -184,6 +198,7 @@ export const ShadingSceneView: React.FC<ShadingSceneViewProps> = ({
           <path d="M 75 148 A 145 110 0 0 1 365 148" fill="none" stroke="var(--border)" strokeWidth="1.5" strokeDasharray="4 4" />
           <line x1={sunX} y1={sunY} x2="220" y2="130" stroke="var(--hl-border)" strokeWidth="1.8" strokeDasharray="5 4" />
 
+          <circle cx={sunX} cy={sunY} r="22" fill="transparent" />
           <circle cx={sunX} cy={sunY} r="13" fill="var(--hl-bg)" stroke="var(--hl-border)" strokeWidth="2" />
           <text x={sunX} y={sunY + 4} textAnchor="middle" fontSize="12" fontWeight="900" fill="var(--hl-text)">☀</text>
 
@@ -198,7 +213,7 @@ export const ShadingSceneView: React.FC<ShadingSceneViewProps> = ({
         </svg>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)]">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
         <PrecisionRangeControl
           label="Кут джерела світла"
           value={lightAngle}

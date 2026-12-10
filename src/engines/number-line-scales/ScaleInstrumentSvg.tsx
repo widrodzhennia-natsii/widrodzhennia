@@ -1,5 +1,6 @@
 import React from 'react';
 import { SvgHatchDefs, useWidgetHatchIds } from '../../components/widgets/SvgHatchDefs';
+import { useSurfacePointerDrag } from '../../hooks/useSurfacePointerDrag';
 import { ScaleTick } from './scaleMath';
 
 interface ScaleInstrumentSvgProps {
@@ -10,6 +11,9 @@ interface ScaleInstrumentSvgProps {
   ticks: ScaleTick[];
   hour: number;
   minute: number;
+  isReadOnly?: boolean;
+  onDragRatio?: (ratio: number) => void;
+  onDragClockMinute?: (minute: number) => void;
 }
 
 export const ScaleInstrumentSvg: React.FC<ScaleInstrumentSvgProps> = ({
@@ -20,8 +24,38 @@ export const ScaleInstrumentSvg: React.FC<ScaleInstrumentSvgProps> = ({
   ticks,
   hour,
   minute,
+  isReadOnly = false,
+  onDragRatio,
+  onDragClockMinute,
 }) => {
   const hatchIds = useWidgetHatchIds();
+
+  const viewW =
+    scaleType === 'clock' ? 260 : scaleType === 'beaker' ? 300 : scaleType === 'ruler' ? 320 : 280;
+  const viewH =
+    scaleType === 'clock' ? 230 : scaleType === 'beaker' ? 232 : scaleType === 'ruler' ? 120 : 238;
+
+  const dragEnabled =
+    !isReadOnly && (scaleType === 'clock' ? Boolean(onDragClockMinute) : Boolean(onDragRatio));
+
+  const { surfaceRef, bindPointerDrag } = useSurfacePointerDrag<SVGSVGElement>({
+    viewWidth: viewW,
+    viewHeight: viewH,
+    disabled: !dragEnabled,
+    onPoint: ({ x, y }) => {
+      if (scaleType === 'clock') {
+        const deg = ((Math.atan2(y - 115, x - 130) * 180) / Math.PI + 90 + 360) % 360;
+        const nextMin = Math.round(deg / 6) % 60;
+        onDragClockMinute?.(nextMin);
+      } else if (scaleType === 'ruler') {
+        onDragRatio?.(Math.max(0, Math.min(1, (x - 28) / (292 - 28))));
+      } else if (scaleType === 'beaker') {
+        onDragRatio?.(Math.max(0, Math.min(1, (200 - y) / (200 - 30))));
+      } else {
+        onDragRatio?.(Math.max(0, Math.min(1, (186 - y) / (186 - 24))));
+      }
+    },
+  });
 
   if (scaleType === 'clock') {
     const cx = 130;
@@ -33,7 +67,16 @@ export const ScaleInstrumentSvg: React.FC<ScaleInstrumentSvgProps> = ({
     const minRad = (minuteAngle * Math.PI) / 180;
 
     return (
-      <svg viewBox="0 0 260 230" className="block mx-auto w-full max-w-[270px] h-auto" role="img" aria-label="Аналоговий годинник">
+      <svg
+        ref={surfaceRef}
+        viewBox="0 0 260 230"
+        className={`block mx-auto w-full max-w-[320px] h-auto select-none ${
+          dragEnabled ? 'cursor-pointer touch-none' : ''
+        }`}
+        role="img"
+        aria-label="Аналоговий годинник"
+        {...bindPointerDrag}
+      >
         <SvgHatchDefs ids={hatchIds} />
         <circle cx={cx} cy={cy} r={r + 8} fill="var(--surface-alt)" stroke="var(--border-hover)" strokeWidth="2.2" />
         <circle cx={cx} cy={cy} r={r} fill="var(--surface)" stroke="var(--accent)" strokeWidth="2.4" />
@@ -91,7 +134,16 @@ export const ScaleInstrumentSvg: React.FC<ScaleInstrumentSvgProps> = ({
     const liquidH = Math.max(0, bottomY - liquidY);
 
     return (
-      <svg viewBox="0 0 300 232" className="block mx-auto w-full max-w-[310px] h-auto" role="img" aria-label="Вимірювальна мензурка">
+      <svg
+        ref={surfaceRef}
+        viewBox="0 0 300 232"
+        className={`block mx-auto w-full max-w-[360px] h-auto select-none ${
+          dragEnabled ? 'cursor-ns-resize touch-none' : ''
+        }`}
+        role="img"
+        aria-label="Вимірювальна мензурка"
+        {...bindPointerDrag}
+      >
         <SvgHatchDefs ids={hatchIds} />
         <path
           d="M 78 24 L 88 34 L 88 206 Q 88 214 96 214 L 184 214 Q 192 214 192 206 L 192 28 L 204 24"
@@ -141,7 +193,16 @@ export const ScaleInstrumentSvg: React.FC<ScaleInstrumentSvgProps> = ({
     const pointerX = startX + fillRatio * spanW;
 
     return (
-      <svg viewBox="0 0 320 120" className="block mx-auto w-full max-w-[360px] h-auto" role="img" aria-label="Вимірювальна лінійка">
+      <svg
+        ref={surfaceRef}
+        viewBox="0 0 320 120"
+        className={`block mx-auto w-full max-w-[440px] h-auto select-none ${
+          dragEnabled ? 'cursor-ew-resize touch-none' : ''
+        }`}
+        role="img"
+        aria-label="Вимірювальна лінійка"
+        {...bindPointerDrag}
+      >
         <SvgHatchDefs ids={hatchIds} />
         <rect x={startX} y="22" width={Math.max(4, pointerX - startX)} height="18" rx="4" fill={`url(#${hatchIds.diagA})`} stroke="var(--accent)" strokeWidth="1.6" />
         <rect x="16" y="48" width="288" height="54" rx="6" fill="var(--surface-alt)" stroke="var(--border-hover)" strokeWidth="2" />
@@ -175,7 +236,16 @@ export const ScaleInstrumentSvg: React.FC<ScaleInstrumentSvgProps> = ({
   const colTopY = bottomY - fillRatio * scaleH;
 
   return (
-    <svg viewBox="0 0 280 238" className="block mx-auto w-full max-w-[300px] h-auto" role="img" aria-label="Шкала термометра">
+    <svg
+      ref={surfaceRef}
+      viewBox="0 0 280 238"
+      className={`block mx-auto w-full max-w-[350px] h-auto select-none ${
+        dragEnabled ? 'cursor-ns-resize touch-none' : ''
+      }`}
+      role="img"
+      aria-label="Шкала термометра"
+      {...bindPointerDrag}
+    >
       <SvgHatchDefs ids={hatchIds} />
       <rect x="92" y="12" width="114" height="216" rx="16" fill="var(--surface-alt)" stroke="var(--border-hover)" strokeWidth="1.8" />
       <rect x="114" y="20" width="18" height="174" rx="9" fill="var(--surface)" stroke="var(--text)" strokeWidth="2" />

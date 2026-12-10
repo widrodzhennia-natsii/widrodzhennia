@@ -1,5 +1,9 @@
 import React from 'react';
 import { Button } from '../../../components/ui/Button';
+import { EngineRegistry } from '../../../engines/registry';
+import { BLOCK_ROLE_LABELS, resolveBlockRoleTag } from '../../story-player/blocks/blockCapabilities';
+import { isBlockOverloadedForAutoMicro } from '../../../core/pedagogy/microFeedExtractor';
+import { BlockRoleTag } from '../../../core/contracts/campaign.contract';
 import {
   DialogueEditorForm,
   NotebookAndBossEditorForm,
@@ -22,6 +26,9 @@ interface BlockPropertyEditorSwitchProps {
   selectedBlockIdx: number;
   totalBlocks: number;
   resolvedPreviewVars: Record<string, any>;
+  draftBlocks?: Array<Record<string, any>>;
+  gradeId?: string;
+  subjectCategory?: string;
   onUpdateBlock: (patch: Record<string, any>) => void;
   onMoveBlockUp: () => void;
   onDeleteBlock: () => void;
@@ -35,6 +42,9 @@ export const BlockPropertyEditorSwitch: React.FC<BlockPropertyEditorSwitchProps>
   selectedBlockIdx,
   totalBlocks,
   resolvedPreviewVars,
+  draftBlocks = [],
+  gradeId,
+  subjectCategory,
   onUpdateBlock,
   onMoveBlockUp,
   onDeleteBlock,
@@ -42,6 +52,28 @@ export const BlockPropertyEditorSwitch: React.FC<BlockPropertyEditorSwitchProps>
   registerFocus,
   onNotify,
 }) => {
+  const effectiveRole = resolveBlockRoleTag(block);
+  const theoryTargets = draftBlocks.filter(
+    (b) =>
+      b &&
+      b !== block &&
+      (b.type === 'block_theory_rule' || b.type === 'block_anchor_fact') &&
+      b.id
+  );
+  const allBlockIds = new Set(draftBlocks.map((b) => b?.id).filter(Boolean));
+  const hasBrokenTheoryRef = Boolean(block.theoryRefId && !allBlockIds.has(block.theoryRefId));
+  const gradeNumMatch = String(gradeId || '').match(/\d+/);
+  const gradeNum = gradeNumMatch ? Number(gradeNumMatch[0]) : 5;
+  const recommendedEngines = subjectCategory
+    ? EngineRegistry.getEnginesBySubjectAndGrade(subjectCategory, gradeNum).slice(0, 6)
+    : [];
+  const isSandboxGame =
+    effectiveRole === 'sandbox_game' ||
+    block.blockRoleTag === 'sandbox_game' ||
+    block.engineId === 'sandbox-game-bridge';
+  const isOverloaded = isBlockOverloadedForAutoMicro(block);
+  const microSummaryLen = String(block.microSummary || '').trim().length;
+
   return (
     <div className="p-3.5 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)] space-y-2.5 text-xs">
       <div className="flex items-center justify-between gap-2">
@@ -357,6 +389,211 @@ export const BlockPropertyEditorSwitch: React.FC<BlockPropertyEditorSwitchProps>
               </div>
             )}
           </div>
+        </div>
+      </details>
+
+      <details className="pt-2 border-t border-[var(--border)]">
+        <summary className="cursor-pointer font-bold text-[var(--primary-dark)] select-none">
+          🏷️ Роль блока, мікрострічка й адаптивність · {BLOCK_ROLE_LABELS[effectiveRole]}
+          {block.microEligible === false
+            ? ' · Лише повний урок'
+            : block.microEligible === true
+            ? ' · У мікрострічці'
+            : ''}
+        </summary>
+        <div className="mt-2.5 space-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label className="block font-bold text-[var(--text-muted)] mb-1">
+                Роль блока (blockRoleTag)
+              </label>
+              <select
+                value={block.blockRoleTag || ''}
+                onChange={(e) => {
+                  const val = e.target.value as BlockRoleTag | '';
+                  onUpdateBlock({ blockRoleTag: val || undefined });
+                }}
+                className="input-field py-1.5 text-xs w-full"
+              >
+                <option value="">Автоматично ({BLOCK_ROLE_LABELS[effectiveRole]})</option>
+                <option value="theory">theory · Чиста теорія</option>
+                <option value="practice_task">practice_task · Робоча вправа</option>
+                <option value="engine_module">engine_module · Вбудований канвас-рушій</option>
+                <option value="sandbox_game">sandbox_game · Зовнішня/спеціальна гра</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-bold text-[var(--text-muted)] mb-1">
+                Участь у мікрострічці (microEligible)
+              </label>
+              <select
+                value={
+                  block.microEligible === true
+                    ? 'true'
+                    : block.microEligible === false
+                    ? 'false'
+                    : 'auto'
+                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  onUpdateBlock({
+                    microEligible: val === 'true' ? true : val === 'false' ? false : undefined,
+                  });
+                }}
+                className="input-field py-1.5 text-xs w-full"
+              >
+                <option value="auto">Авто (за бюджетом 1–2 тези)</option>
+                <option value="true">Завжди включати (true)</option>
+                <option value="false">Лише для повного уроку (false)</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <div className="flex items-center justify-between gap-1 mb-1">
+                <label className="font-bold text-[var(--text-muted)]">
+                  Короткий текст картки (microSummary)
+                </label>
+                <span
+                  className={`font-mono text-[10px] ${
+                    microSummaryLen > 150 ? 'text-[var(--err-text)] font-bold' : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  {microSummaryLen}/150 · 1–2 тези
+                </span>
+              </div>
+              <input
+                type="text"
+                value={block.microSummary || ''}
+                onChange={(e) =>
+                  onUpdateBlock({ microSummary: e.target.value || undefined })
+                }
+                {...registerFocus((v) => onUpdateBlock({ microSummary: v || undefined }))}
+                placeholder="1–2 чіткі тези без перевантаження..."
+                className="input-field py-1.5 text-xs w-full"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-[var(--text-muted)] mb-1">
+                Асоціативний гачок (associativeHook)
+              </label>
+              <input
+                type="text"
+                value={block.associativeHook || ''}
+                onChange={(e) =>
+                  onUpdateBlock({ associativeHook: e.target.value || undefined })
+                }
+                {...registerFocus((v) => onUpdateBlock({ associativeHook: v || undefined }))}
+                placeholder="Яскрава аналогія або гачок пам’яті..."
+                className="input-field py-1.5 text-xs w-full"
+              />
+            </div>
+          </div>
+
+          {isOverloaded && (
+            <div className="status-panel status-panel--warning text-[11px]">
+              ⚠️ Блок містить багато тексту/схем для однієї авто-картки. Заповніть стислий{' '}
+              <code className="code-inline">microSummary</code> (до 150 симв.) або оберіть «Лише для повного уроку».
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label className="block font-bold text-[var(--text-muted)] mb-1">
+                Посилання на теорію (theoryRefId)
+              </label>
+              <div className="flex gap-1.5">
+                {theoryTargets.length > 0 && (
+                  <select
+                    value={theoryTargets.some((t) => t.id === block.theoryRefId) ? block.theoryRefId : ''}
+                    onChange={(e) =>
+                      onUpdateBlock({ theoryRefId: e.target.value || undefined })
+                    }
+                    className="input-field py-1.5 text-xs flex-1 min-w-0"
+                  >
+                    <option value="">— Обрати блок теорії —</option>
+                    {theoryTargets.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.id} ({t.title || t.headline || t.type})
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <input
+                  type="text"
+                  value={block.theoryRefId || ''}
+                  onChange={(e) =>
+                    onUpdateBlock({ theoryRefId: e.target.value.trim() || undefined })
+                  }
+                  placeholder="id блока теорії..."
+                  className="input-field py-1.5 text-xs font-mono flex-1 min-w-0"
+                />
+              </div>
+              {hasBrokenTheoryRef && (
+                <div className="mt-1 text-[11px] font-bold text-[var(--err-text)]">
+                  ✕ Посилання «{block.theoryRefId}» не знайдено серед блоків цього уроку.
+                </div>
+              )}
+            </div>
+
+            {isSandboxGame && (
+              <div>
+                <label className="block font-bold text-[var(--text-muted)] mb-1">
+                  Палітра та тема гри (sandboxPalette)
+                </label>
+                <select
+                  value={block.sandboxPalette || 'combine_theme'}
+                  onChange={(e) =>
+                    onUpdateBlock({
+                      sandboxPalette: e.target.value as 'combine_theme' | 'game_native',
+                    })
+                  }
+                  className="input-field py-1.5 text-xs w-full"
+                >
+                  <option value="combine_theme">Палітра комбайна (щадна для очей)</option>
+                  <option value="game_native">Власна палітра гри</option>
+                </select>
+              </div>
+            )}
+          </div>
+
+          {recommendedEngines.length > 0 && (
+            <div className="p-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] space-y-1">
+              <div className="text-[11px] font-bold text-[var(--text-muted)]">
+                🧩 Рекомендовані рушії для {gradeNum} кл. ({subjectCategory}):
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {recommendedEngines.map((eng) => (
+                  <button
+                    key={eng.engineId}
+                    type="button"
+                    onClick={() => {
+                      if (
+                        block.type === 'block_interactive_sandbox' ||
+                        block.type === 'sandbox'
+                      ) {
+                        onUpdateBlock({ engineId: eng.engineId });
+                        onNotify(`Обрано рушій «${eng.title}».`, 'info');
+                      } else {
+                        navigator.clipboard?.writeText(eng.engineId);
+                        onNotify(`ID рушія «${eng.engineId}» скопійовано.`, 'info');
+                      }
+                    }}
+                    className={`px-2 py-0.5 rounded border text-[11px] font-semibold cursor-pointer ${
+                      block.engineId === eng.engineId
+                        ? 'bg-[var(--hl-bg)] border-[var(--hl-border)] text-[var(--hl-text)]'
+                        : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)]'
+                    }`}
+                  >
+                    {eng.engineId}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </details>
     </div>

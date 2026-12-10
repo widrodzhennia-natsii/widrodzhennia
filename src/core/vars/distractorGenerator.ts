@@ -92,6 +92,7 @@ export function buildQuizOptionsWithAntiGuessing(params: {
   vars?: VarMap;
   seed: string;
   defaultTheoryRefId?: string;
+  maxWrongOptions?: number;
 }): BuiltQuizOptionsResult {
   const {
     rawOptions = [],
@@ -102,6 +103,7 @@ export function buildQuizOptionsWithAntiGuessing(params: {
     vars = {},
     seed,
     defaultTheoryRefId,
+    maxWrongOptions,
   } = params;
 
   const baseNormalized: NormalizedQuizOption[] = rawOptions.map((opt, idx) => {
@@ -191,7 +193,25 @@ export function buildQuizOptionsWithAntiGuessing(params: {
     }
   }
 
-  const combined = Array.from(uniqueMap.values());
+  let combined = Array.from(uniqueMap.values());
+  if (typeof maxWrongOptions === 'number' && maxWrongOptions >= 1) {
+    const correctItems = combined.filter((o) => o.isCorrect);
+    const wrongItems = combined.filter((o) => !o.isCorrect);
+    if (wrongItems.length > maxWrongOptions) {
+      // Prioritize misconception-tagged distractors first, then fill deterministically
+      const tagged = wrongItems.filter((w) => Boolean(w.misconceptionTag));
+      const plain = seededShuffle(
+        wrongItems.filter((w) => !w.misconceptionTag),
+        `${seed}::trim`
+      );
+      const selectedWrongs = [...seededShuffle(tagged, `${seed}::tagged`), ...plain].slice(
+        0,
+        maxWrongOptions
+      );
+      combined = [...correctItems, ...selectedWrongs];
+    }
+  }
+
   const shuffled = seededShuffle(combined, seed);
 
   // If 2+ options and shuffling happened to leave identical order when seed has variants, keep seeded result as-is

@@ -15,6 +15,7 @@ class AdvancedFormantSynthesizer implements SpeechAudioInterface {
   private voiceProfiles: Map<string, CharacterVoiceProfile> = new Map();
   private activeSources: Set<AudioBufferSourceNode> = new Set();
   private activeAudioEl: HTMLAudioElement | null = null;
+  private captureDestinations: Set<MediaStreamAudioDestinationNode> = new Set();
 
   constructor() {
     // Voice profiles are dynamically registered from loaded character/lesson content.
@@ -41,6 +42,32 @@ class AdvancedFormantSynthesizer implements SpeechAudioInterface {
       this.ctx.resume();
     }
     return this.ctx;
+  }
+
+  public createCaptureStream(): {
+    stream: MediaStream;
+    destination: MediaStreamAudioDestinationNode;
+    dispose: () => void;
+  } | null {
+    const ctx = this.getContext();
+    if (!ctx || typeof ctx.createMediaStreamDestination !== 'function') return null;
+    if (this.prebakedBuffers.size === 0) {
+      this.bakeBuffers();
+    }
+    const destination = ctx.createMediaStreamDestination();
+    this.captureDestinations.add(destination);
+    return {
+      stream: destination.stream,
+      destination,
+      dispose: () => {
+        this.captureDestinations.delete(destination);
+        try {
+          destination.disconnect();
+        } catch {
+          // ignore cleanup
+        }
+      },
+    };
   }
 
   public setMuted(muted: boolean): void {
@@ -150,6 +177,13 @@ class AdvancedFormantSynthesizer implements SpeechAudioInterface {
 
       source.connect(gain);
       gain.connect(ctx.destination);
+      this.captureDestinations.forEach((dest) => {
+        try {
+          gain.connect(dest);
+        } catch {
+          // ignore disconnected destination
+        }
+      });
 
       this.activeSources.add(source);
       source.onended = () => {
@@ -159,6 +193,77 @@ class AdvancedFormantSynthesizer implements SpeechAudioInterface {
       source.start();
     } catch {
       // Audio play safety
+    }
+  }
+
+  /**
+   * Plays a formant syllable directly into active export MediaStream capture destinations
+   * (used during video recording without requiring global speaker output to be loud).
+   */
+  public playExportSyllable(
+    char: string,
+    speakerName?: string,
+    emote?: DialogueEmote,
+    monitorLocally: boolean = false
+  ): void {
+    if (this.captureDestinations.size === 0 && !monitorLocally) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    if (this.prebakedBuffers.size === 0) {
+      this.bakeBuffers();
+    }
+
+    const lower = char.toLowerCase();
+    const vowelKey = ['а', 'о', 'у', 'і', 'е', 'и'].includes(lower) ? lower : 'default';
+    const buffer = this.prebakedBuffers.get(vowelKey) || this.prebakedBuffers.get('default');
+    if (!buffer) return;
+
+    try {
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+
+      let pitchMult = 1.0;
+      if (speakerName) {
+        const key = speakerName.toLowerCase().trim();
+        const prof =
+          this.voiceProfiles.get(key) ||
+          Array.from(this.voiceProfiles.entries()).find(([k]) => key.includes(k))?.[1];
+        if (prof) {
+          pitchMult = prof.pitchMultiplier;
+        }
+      }
+      if (emote === 'joy') pitchMult *= 1.06;
+      else if (emote === 'question') pitchMult *= 1.04;
+      else if (emote === 'sweat') pitchMult *= 0.94;
+
+      source.playbackRate.value = (0.88 + Math.random() * 0.24) * pitchMult;
+
+      const exportGain = ctx.createGain();
+      exportGain.gain.setValueAtTime(0.65, ctx.currentTime);
+      source.connect(exportGain);
+      this.captureDestinations.forEach((dest) => {
+        try {
+          exportGain.connect(dest);
+        } catch {
+          // ignore
+        }
+      });
+
+      if (monitorLocally && !this.isMuted && this.volume > 0.01) {
+        const monitorGain = ctx.createGain();
+        monitorGain.gain.setValueAtTime(0.35 * this.volume, ctx.currentTime);
+        source.connect(monitorGain);
+        monitorGain.connect(ctx.destination);
+      }
+
+      this.activeSources.add(source);
+      source.onended = () => {
+        this.activeSources.delete(source);
+      };
+      source.start();
+    } catch {
+      // Export audio safety
     }
   }
 
@@ -227,7 +332,7 @@ class AdvancedFormantSynthesizer implements SpeechAudioInterface {
    * Тиха тестова симуляція кількох складів діалогу для попереднього прослуховування
    * без глобального увімкнення звуку.
    */
-  public playQuietPreviewSequence(): void {
+  public playQuietPreviewSequence(options?: { cadenceMs?: number; speakerName?: string }): void {
     const ctx = this.getContext();
     if (!ctx) return;
 
@@ -235,8 +340,20 @@ class AdvancedFormantSynthesizer implements SpeechAudioInterface {
       this.bakeBuffers();
     }
 
-    const previewChars = ['а', 'е', 'і', 'о'];
-    const baseGain = Math.max(0.08, Math.min(0.22, this.volume * 0.22));
+    const previewChars = ['а', 'е', 'і', 'о', 'у'];
+    const baseGain = Math.max(0.08, Math.min(0.24, this.volume * 0.24));
+    const cadenceSec = Math.max(0.065, Math.min(0.22, (options?.cadenceMs ?? 110) / 1000));
+
+    let pitchMult = 1.0;
+    if (options?.speakerName) {
+      const key = options.speakerName.toLowerCase().trim();
+      const prof =
+        this.voiceProfiles.get(key) ||
+        Array.from(this.voiceProfiles.entries()).find(([k]) => key.includes(k))?.[1];
+      if (prof) {
+        pitchMult = prof.pitchMultiplier;
+      }
+    }
 
     previewChars.forEach((ch, idx) => {
       const buffer = this.prebakedBuffers.get(ch) || this.prebakedBuffers.get('default');
@@ -244,10 +361,10 @@ class AdvancedFormantSynthesizer implements SpeechAudioInterface {
       try {
         const source = ctx.createBufferSource();
         source.buffer = buffer;
-        source.playbackRate.value = 0.96 + idx * 0.04;
+        source.playbackRate.value = (0.94 + (idx % 3) * 0.05) * pitchMult;
 
         const gain = ctx.createGain();
-        const startAt = ctx.currentTime + idx * 0.11;
+        const startAt = ctx.currentTime + idx * cadenceSec;
         gain.gain.setValueAtTime(baseGain, startAt);
 
         source.connect(gain);

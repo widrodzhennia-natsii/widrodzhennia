@@ -3,6 +3,7 @@ import { SvgHatchDefs, useWidgetHatchIds } from '../SvgHatchDefs';
 import { WidgetDefinition, numArg, strArg } from '../widget.types';
 import { soundEngine } from '../../../services/soundEngineService';
 import { musicalSynth } from '../../../core/audio/musical-synth';
+import { useSurfacePointerDrag } from '../../../hooks/useSurfacePointerDrag';
 
 const MORPHEME_KIND_LABELS: Record<string, string> = {
   prefix: 'Префікс',
@@ -167,6 +168,54 @@ export const MusicRhythmInlineWidget: React.FC<{ patternRaw: string; bpm: number
   );
 };
 
+export const PerspectiveGuideSvg: React.FC<{
+  hPct: number;
+  vPct: number;
+  interactive?: boolean;
+  onChangeHorizon?: (val: number) => void;
+  onChangeVanishing?: (val: number) => void;
+}> = ({ hPct, vPct, interactive = false, onChangeHorizon, onChangeVanishing }) => {
+  const { surfaceRef, bindPointerDrag } = useSurfacePointerDrag<SVGSVGElement>({
+    viewWidth: 300,
+    viewHeight: 118,
+    disabled: !interactive || (!onChangeHorizon && !onChangeVanishing),
+    onPoint: ({ x, y }) => {
+      const nextH = Math.round(Math.max(20, Math.min(80, (y / 105) * 100)));
+      const nextV = Math.round(Math.max(15, Math.min(85, (x / 300) * 100)));
+      onChangeHorizon?.(nextH);
+      onChangeVanishing?.(nextV);
+    },
+  });
+
+  const hY = (hPct / 100) * 105;
+  const vX = (vPct / 100) * 300;
+  const canDrag = interactive && Boolean(onChangeHorizon || onChangeVanishing);
+
+  return (
+    <svg
+      ref={surfaceRef}
+      viewBox="0 0 300 118"
+      className={`w-full max-w-[400px] h-auto block select-none ${
+        canDrag ? 'cursor-crosshair touch-none' : ''
+      }`}
+      role="img"
+      aria-label="Схема лінійної перспективи"
+      {...bindPointerDrag}
+    >
+      <rect x="8" y="8" width="284" height="96" rx="8" fill="var(--surface-alt)" stroke="var(--border)" strokeWidth="1.5" />
+      <polygon points={`${vX},${hY} 54,104 246,104`} fill="var(--surface)" stroke="var(--border-hover)" strokeWidth="1.5" />
+      <line x1="8" y1={hY} x2="292" y2={hY} stroke="var(--accent)" strokeWidth="1.8" strokeDasharray="5 3" />
+      <line x1="16" y1="14" x2={vX} y2={hY} stroke="var(--hl-border)" strokeWidth="1.1" strokeDasharray="3 3" />
+      <line x1="284" y1="14" x2={vX} y2={hY} stroke="var(--hl-border)" strokeWidth="1.1" strokeDasharray="3 3" />
+      {canDrag && <circle cx={vX} cy={hY} r="18" fill="transparent" />}
+      <circle cx={vX} cy={hY} r={canDrag ? 6 : 5} fill="var(--accent)" stroke="var(--surface)" strokeWidth="1.5" />
+      <text x={vX} y={Math.max(18, hY - 8)} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="var(--primary-dark)" style={{ fontVariantNumeric: 'tabular-nums' }}>
+        Горизонт {hPct}% · Точка сходу F ({vPct}%)
+      </text>
+    </svg>
+  );
+};
+
 export const LANGUAGE_AND_ARTS_INLINE_WIDGETS: Record<string, WidgetDefinition> = {
   morpheme_builder: {
     type: 'morpheme_builder',
@@ -200,23 +249,17 @@ export const LANGUAGE_AND_ARTS_INLINE_WIDGETS: Record<string, WidgetDefinition> 
     type: 'perspective_guide',
     label: 'Схема лінійної перспективи',
     category: 'subject',
-    render: (args, ov) => {
+    render: (args, ov, opts) => {
       const hPct = Math.max(20, Math.min(80, numArg(args, ov, ['horizon', 'h'], 40, 0)));
       const vPct = Math.max(15, Math.min(85, numArg(args, ov, ['vanishing', 'f', 'v'], 50, 1)));
-      const hY = (hPct / 100) * 105;
-      const vX = (vPct / 100) * 300;
       return (
-        <svg viewBox="0 0 300 118" className="w-full max-w-[350px] h-auto" role="img" aria-label="Схема лінійної перспективи">
-          <rect x="8" y="8" width="284" height="96" rx="8" fill="var(--surface-alt)" stroke="var(--border)" strokeWidth="1.5" />
-          <polygon points={`${vX},${hY} 54,104 246,104`} fill="var(--surface)" stroke="var(--border-hover)" strokeWidth="1.5" />
-          <line x1="8" y1={hY} x2="292" y2={hY} stroke="var(--accent)" strokeWidth="1.8" strokeDasharray="5 3" />
-          <line x1="16" y1="14" x2={vX} y2={hY} stroke="var(--hl-border)" strokeWidth="1.1" strokeDasharray="3 3" />
-          <line x1="284" y1="14" x2={vX} y2={hY} stroke="var(--hl-border)" strokeWidth="1.1" strokeDasharray="3 3" />
-          <circle cx={vX} cy={hY} r="5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="1.5" />
-          <text x={vX} y={Math.max(18, hY - 8)} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="var(--primary-dark)" style={{ fontVariantNumeric: 'tabular-nums' }}>
-            Горизонт {hPct}% · Точка сходу F ({vPct}%)
-          </text>
-        </svg>
+        <PerspectiveGuideSvg
+          hPct={hPct}
+          vPct={vPct}
+          interactive={Boolean(opts?.interactive && opts?.onToggleOverride)}
+          onChangeHorizon={(val) => opts?.onToggleOverride?.('horizon', val)}
+          onChangeVanishing={(val) => opts?.onToggleOverride?.('vanishing', val)}
+        />
       );
     },
     getSliders: (args) => [

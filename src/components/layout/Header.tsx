@@ -6,6 +6,7 @@ import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { useMusicStudioStore } from '../../features/music-studio/useMusicStudioStore';
 import { useNotebookStore } from '../../features/notebook/useNotebookStore';
+import { useMicroFeedStore } from '../../core/state/useMicroFeedStore';
 import { ActiveView } from '../../app/appTypes';
 
 interface HeaderProps {
@@ -35,6 +36,8 @@ export const Header: React.FC<HeaderProps> = ({
   const { openGlossary, selectedSubjectId } = useSessionStore();
   const { setStudioModalOpen } = useMusicStudioStore();
   const { isOpen: isNotebookOpen, toggleOpen: toggleNotebook } = useNotebookStore();
+  const isMicroFeedOpen = useMicroFeedStore((s) => s.isFeedOpen);
+  const requestOpenMicroFeed = useMicroFeedStore((s) => s.requestOpenFeed);
 
   const getBackTitle = () => {
     switch (activeView) {
@@ -89,6 +92,20 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 min-w-0 max-w-full">
           <PWAInstallButton />
           <RadialThemeMenu />
+
+          <Button
+            id="header_micro_feed_btn"
+            type="button"
+            variant={isMicroFeedOpen ? 'primary' : 'outline'}
+            size="sm"
+            onClick={() => requestOpenMicroFeed()}
+            aria-pressed={isMicroFeedOpen}
+            aria-label="Мікрострічка (5–60 сек)"
+            title="Запустити мікрострічку (5–60 сек)"
+          >
+            <span>⚡</span>
+            <span className="hidden xl:inline">Мікрострічка</span>
+          </Button>
 
           <Button
             type="button"

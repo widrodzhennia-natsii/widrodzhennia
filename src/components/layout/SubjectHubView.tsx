@@ -7,6 +7,7 @@ import { SubjectViewMode } from '../../app/appTypes';
 import { ContentLoaderService } from '../../services/contentLoaderService';
 import { useProfileStore } from '../../core/state/useProfileStore';
 import { useMasteryStore } from '../../core/state/useMasteryStore';
+import { useMicroFeedStore } from '../../core/state/useMicroFeedStore';
 import { normalizeSubjectKey } from '../../core/pedagogy/conceptMasteryEngine';
 import {
   ChapterMasteryRecommendation,
@@ -51,6 +52,7 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
 }) => {
   const { profile } = useProfileStore();
   const { conceptMastery, hydrated, hydrateMastery } = useMasteryStore();
+  const requestOpenFeed = useMicroFeedStore((s) => s.requestOpenFeed);
   const [isDiagnosticOpen, setIsDiagnosticOpen] = useState(false);
   const [dismissDiagBanner, setDismissDiagBanner] = useState(false);
   const [isBookExportOpen, setIsBookExportOpen] = useState(false);
@@ -183,13 +185,31 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
             </Button>
           )}
 
+          {chapters.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                requestOpenFeed({
+                  gradeIds: [selectedGradeId],
+                  subjectIdFilter: selectedSubjectId,
+                  focusMode: 'anchors_only',
+                  previewLabel: subjectTitle,
+                })
+              }
+              className="font-bold text-xs py-1 sm:py-1.5"
+            >
+              ⚡ Зернята теми
+            </Button>
+          )}
+
           <Button
             variant="accent"
             size="sm"
             onClick={onOpenYamlImporter}
             className="font-bold text-xs py-1 sm:py-1.5"
           >
-            🔐 Студія автора
+            🔐 Майстерня уроків
           </Button>
         </div>
       </div>

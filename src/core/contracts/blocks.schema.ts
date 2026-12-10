@@ -26,6 +26,8 @@ export const DiagnosticTrapSchema = z.object({
 });
 
 export const DifficultyTierSchema = z.enum(['scaffold', 'core', 'extension']);
+export const BlockRoleTagSchema = z.enum(['theory', 'practice_task', 'engine_module', 'sandbox_game']);
+export const SandboxPaletteModeSchema = z.enum(['game_native', 'combine_theme']);
 
 export const DifficultyProfileSchema = z.object({
   scaffold: z.record(z.string(), z.any()).optional(),
@@ -91,13 +93,20 @@ export const GraphPositionSchema = z.object({
 const GraphMetaSchemaFields = {
   nextBlockId: z.string().optional(),
   graphPosition: GraphPositionSchema.optional(),
+  blockRoleTag: BlockRoleTagSchema.optional(),
+  sandboxPalette: SandboxPaletteModeSchema.optional(),
   difficultyProfiles: DifficultyProfileSchema.optional(),
   generatorSpecs: GeneratorSpecSchema.optional(),
   inverseVariants: z.array(InverseVariantSpecSchema).optional(),
   distractorSpecs: z.array(DistractorSpecSchema).optional(),
   domainGenerator: DomainGeneratorSpecSchema.optional(),
+  taskPool: z.array(z.record(z.string(), z.any())).optional(),
   theoryRefId: z.string().optional(),
   regenerateOnRetry: z.boolean().optional(),
+  microEligible: z.boolean().optional(),
+  associativeHook: z.string().optional(),
+  anchorVisualHint: z.string().optional(),
+  microSummary: z.string().optional(),
 };
 
 export const QuizOptionItemSchema = z.union([

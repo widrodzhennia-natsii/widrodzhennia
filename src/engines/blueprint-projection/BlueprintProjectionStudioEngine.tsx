@@ -132,6 +132,7 @@ export const BlueprintProjectionStudioEngine: React.FC<EngineProps<BlueprintProj
   config,
   onStateChange,
   onSubmitAnswer,
+  onWrongAttempt,
   isReadOnly = false,
 }) => {
   const visualThemeKey = useVisualThemeKey();
@@ -730,7 +731,14 @@ export const BlueprintProjectionStudioEngine: React.FC<EngineProps<BlueprintProj
         if (!okWaste) {
           hints.push(`відходи мають бути ≤ ${config.maxWastePct}%`);
         }
-        setFeedback(`📏 Перевірте розкрій (${cuttingResult.count} шт., відходи ${cuttingResult.wastePct}%): ${hints.join('; ')}.`);
+        const hint = `Перевірте розкрій (${cuttingResult.count} шт., відходи ${cuttingResult.wastePct}%): ${hints.join('; ')}.`;
+        setFeedback(`📏 ${hint}`);
+        onWrongAttempt?.({
+          signature: 'blueprint_cutting_mismatch',
+          expected: { allowance: config.targetAllowanceMm, count: config.targetCount ?? config.minCount, maxWastePct: config.maxWastePct },
+          actual: { allowanceMm, count: cuttingResult.count, wastePct: cuttingResult.wastePct },
+          misconceptionHint: hint,
+        });
       }
       return;
     }
@@ -762,13 +770,20 @@ export const BlueprintProjectionStudioEngine: React.FC<EngineProps<BlueprintProj
       if (!okW) hints.push(`W = ${config.targetW} мм`);
       if (!okH) hints.push(`H = ${config.targetH} мм`);
       if (!okArea) hints.push(`площа спереду = ${config.targetFrontArea} мм²`);
-      setFeedback(`📐 Зараз ${lengthMm}×${depthMm}×${heightMm} мм (площа ${frontAreaMm2} мм²). Уточніть: ${hints.join(', ')}.`);
+      const hint = `Зараз ${lengthMm}×${depthMm}×${heightMm} мм (площа ${frontAreaMm2} мм²). Уточніть: ${hints.join(', ')}.`;
+      setFeedback(`📐 ${hint}`);
+      onWrongAttempt?.({
+        signature: 'blueprint_projections_mismatch',
+        expected: { targetProfile: config.targetProfile, targetL: config.targetL, targetW: config.targetW, targetH: config.targetH, targetFrontArea: config.targetFrontArea },
+        actual: { profile, lengthMm, depthMm, heightMm, frontAreaMm2 },
+        misconceptionHint: hint,
+      });
     }
   };
 
   return (
-    <div className="space-y-4">
-      <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold text-[var(--text)]">
+    <div className="space-y-2.5 sm:space-y-3">
+      <div className="border-l-2 border-[var(--accent)] pl-2.5 py-0.5 text-xs font-bold text-[var(--text)]">
         {config.instruction ||
           (activeMode === 'cutting_layout'
             ? '✂️ Розрахуйте економний розкрій листа з урахуванням припуску на обробку та орієнтації деталей.'

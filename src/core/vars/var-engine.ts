@@ -183,7 +183,7 @@ export function resolveVarsSpec(
   }::${seedContext.variantNonce ?? 0}`;
 
   const whereExpr = seedContext.where?.trim();
-  const maxAttempts = whereExpr ? 24 : 1;
+  const maxAttempts = whereExpr ? 40 : 1;
   let lastResolved: VarMap = {};
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -196,6 +196,95 @@ export function resolveVarsSpec(
   }
 
   return lastResolved;
+}
+
+function roundToStep(value: number, step: number, decimals: number): number {
+  const safeStep = step > 0 ? step : 1;
+  const snapped = Math.round(value / safeStep) * safeStep;
+  return Number(snapped.toFixed(decimals));
+}
+
+function scaleRangeTupleForTier(
+  rangeTuple: [number, number] | [number, number, number],
+  tier: 'scaffold' | 'core' | 'extension'
+): [number, number, number] {
+  const min = Number(rangeTuple[0] ?? 0);
+  const max = Number(rangeTuple[1] ?? min);
+  const step = Number((rangeTuple as number[])[2] ?? 1);
+  if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min || tier === 'core') {
+    return [min, max, step];
+  }
+  const decimals = Math.max(getDecimalPlaces(min), getDecimalPlaces(step));
+  const span = max - min;
+
+  if (tier === 'scaffold') {
+    const minFactor = min >= 2 ? 0.65 : 1;
+    let nextMin = min > 0 ? Math.max(step, roundToStep(min * minFactor, step, decimals)) : min;
+    let nextMax = roundToStep(nextMin + Math.max(step * 2, span * 0.45), step, decimals);
+    if (nextMax > max) nextMax = max;
+    if (nextMin >= nextMax) {
+      nextMin = min;
+      nextMax = Math.max(min + step, roundToStep(min + span * 0.5, step, decimals));
+    }
+    return [nextMin, Math.min(max, nextMax), step];
+  }
+
+  // extension
+  const nextMin = roundToStep(min + span * 0.4, step, decimals);
+  const nextMax = Math.max(
+    nextMin + step * 2,
+    roundToStep(max * 1.65 + (max <= 4 ? 2 * step : 0), step, decimals)
+  );
+  return [nextMin, nextMax, step];
+}
+
+/**
+ * Scales independent numeric range definitions to synthesize easier (`scaffold`)
+ * or harder (`extension`) parameter sets when a block lacks explicit `difficultyProfiles`.
+ */
+export function scaleVarDefinitionForTier(
+  def: VarDefinition,
+  tier: 'scaffold' | 'core' | 'extension'
+): VarDefinition {
+  if (tier === 'core') return def;
+
+  if (Array.isArray(def)) {
+    const [nMin, nMax, nStep] = scaleRangeTupleForTier(def, tier);
+    return def.length >= 3 ? [nMin, nMax, nStep] : [nMin, nMax];
+  }
+
+  if (def !== null && typeof def === 'object' && Array.isArray(def.range)) {
+    const [nMin, nMax, nStep] = scaleRangeTupleForTier(def.range, tier);
+    return {
+      ...def,
+      range: def.range.length >= 3 ? [nMin, nMax, nStep] : [nMin, nMax],
+    };
+  }
+
+  if (typeof def === 'string') {
+    const m = /^(=?\s*randInt\s*\(\s*)(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)(\s*\)\s*)$/i.exec(
+      def.trim()
+    );
+    if (m) {
+      const [nMin, nMax] = scaleRangeTupleForTier([Number(m[2]), Number(m[3]), 1], tier);
+      return `${m[1]}${Math.round(nMin)}, ${Math.round(nMax)}${m[4]}`;
+    }
+  }
+
+  return def;
+}
+
+export function scaleVarsSpecForTier(
+  varsSpec: Record<string, VarDefinition> | undefined,
+  tier: 'scaffold' | 'core' | 'extension'
+): Record<string, VarDefinition> {
+  if (!varsSpec || typeof varsSpec !== 'object') return {};
+  if (tier === 'core') return varsSpec;
+  const out: Record<string, VarDefinition> = {};
+  for (const [key, def] of Object.entries(varsSpec)) {
+    out[key] = scaleVarDefinitionForTier(def, tier);
+  }
+  return out;
 }
 
 /**
@@ -220,9 +309,14 @@ export function generateVarScope(
   const tier = options.tier || 'core';
   const tierOverrides =
     (options.difficultyProfiles && options.difficultyProfiles[tier]) || {};
+  const hasExplicitProfile = Boolean(options.difficultyProfiles && options.difficultyProfiles[tier]);
+  const scaledBase =
+    !hasExplicitProfile && tier !== 'core' && baseVars
+      ? scaleVarsSpecForTier(baseVars, tier)
+      : baseVars || {};
   const mergedSpec: Record<string, VarDefinition> = {
     ...(options.domainVars || {}),
-    ...(baseVars || {}),
+    ...scaledBase,
     ...tierOverrides,
   };
   return resolveVarsSpec(mergedSpec, {

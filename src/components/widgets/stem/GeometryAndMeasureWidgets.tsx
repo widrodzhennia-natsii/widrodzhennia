@@ -1,6 +1,7 @@
 import React from 'react';
 import { SvgHatchDefs, useWidgetHatchIds } from '../SvgHatchDefs';
 import { WidgetDefinition, numArg, strArg } from '../widget.types';
+import { useSurfacePointerDrag } from '../../../hooks/useSurfacePointerDrag';
 
 export const RectGeoSvg: React.FC<{ w: number; h: number; unit: string }> = ({ w, h, unit }) => {
   const ids = useWidgetHatchIds();
@@ -17,7 +18,7 @@ export const RectGeoSvg: React.FC<{ w: number; h: number; unit: string }> = ({ w
   const perim = 2 * (safeW + safeH);
 
   return (
-    <svg viewBox="0 0 320 154" className="w-full max-w-[340px] h-auto" role="img" aria-label={`Прямокутник ${safeW} на ${safeH}`}>
+    <svg viewBox="0 0 320 154" className="w-full max-w-[400px] h-auto" role="img" aria-label={`Прямокутник ${safeW} на ${safeH}`}>
       <SvgHatchDefs ids={ids} />
       <rect x={x0} y={y0} width={drawW} height={drawH} fill={`url(#${ids.diagA})`} stroke="var(--accent)" strokeWidth="2.2" />
 
@@ -66,7 +67,11 @@ export const RectGeoSvg: React.FC<{ w: number; h: number; unit: string }> = ({ w
   );
 };
 
-export const AngleSvg: React.FC<{ deg: number }> = ({ deg }) => {
+export const AngleSvg: React.FC<{
+  deg: number;
+  interactive?: boolean;
+  onChangeDeg?: (nextDeg: number) => void;
+}> = ({ deg, interactive = false, onChangeDeg }) => {
   const ids = useWidgetHatchIds();
   const clamped = Math.max(5, Math.min(180, Math.round(deg)));
   const rad = (clamped * Math.PI) / 180;
@@ -87,8 +92,28 @@ export const AngleSvg: React.FC<{ deg: number }> = ({ deg }) => {
       ? 'Тупий'
       : 'Розгорнутий';
 
+  const { surfaceRef, bindPointerDrag } = useSurfacePointerDrag<SVGSVGElement>({
+    viewWidth: 280,
+    viewHeight: 116,
+    disabled: !interactive || !onChangeDeg,
+    onPoint: ({ x, y }) => {
+      const rawDeg = Math.round((Math.atan2(cy - y, x - cx) * 180) / Math.PI);
+      const bounded = Math.max(5, Math.min(180, rawDeg < 0 ? (x < cx ? 180 : 5) : rawDeg));
+      onChangeDeg?.(bounded);
+    },
+  });
+
   return (
-    <svg viewBox="0 0 280 116" className="w-full max-w-[300px] h-auto" role="img" aria-label={`Кут ${clamped} градусів`}>
+    <svg
+      ref={surfaceRef}
+      viewBox="0 0 280 116"
+      className={`w-full max-w-[360px] h-auto select-none ${
+        interactive && onChangeDeg ? 'cursor-crosshair touch-none' : ''
+      }`}
+      role="img"
+      aria-label={`Кут ${clamped} градусів`}
+      {...bindPointerDrag}
+    >
       <SvgHatchDefs ids={ids} />
       <path
         d={`M ${cx} ${cy} L ${cx + rArc} ${cy} A ${rArc} ${rArc} 0 0 0 ${ax} ${ay} Z`}
@@ -98,6 +123,12 @@ export const AngleSvg: React.FC<{ deg: number }> = ({ deg }) => {
       />
       <line x1={cx} y1={cy} x2={cx + rLine} y2={cy} stroke="var(--text)" strokeWidth="2.4" strokeLinecap="round" />
       <line x1={cx} y1={cy} x2={x2} y2={y2} stroke="var(--accent)" strokeWidth="2.4" strokeLinecap="round" />
+      {interactive && onChangeDeg && (
+        <circle cx={x2} cy={y2} r="14" fill="transparent" />
+      )}
+      {interactive && onChangeDeg && (
+        <circle cx={x2} cy={y2} r="4.5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="1.5" />
+      )}
       <circle cx={cx} cy={cy} r="4" fill="var(--primary-dark)" />
       <text x="200" y="54" fontSize="16" fontWeight="800" fill="var(--primary-dark)" style={{ fontVariantNumeric: 'tabular-nums' }}>
         {clamped}°
@@ -122,7 +153,7 @@ export const GridSvg: React.FC<{ rows: number; cols: number; pointsRaw?: string 
     .filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
 
   return (
-    <svg viewBox="0 0 260 176" className="w-full max-w-[260px] h-auto" role="img" aria-label={`Сітка ${r} на ${c}`}>
+    <svg viewBox="0 0 260 176" className="w-full max-w-[330px] h-auto" role="img" aria-label={`Сітка ${r} на ${c}`}>
       <SvgHatchDefs ids={ids} />
       {Array.from({ length: r }).map((_, ri) =>
         Array.from({ length: c }).map((__, ci) => (
@@ -167,7 +198,7 @@ export const ClockFaceSvg: React.FC<{ hour: number; minute: number }> = ({ hour,
   const padded = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 
   return (
-    <svg viewBox="0 0 240 120" className="block mx-auto w-full max-w-[260px] h-auto" role="img" aria-label={`Циферблат ${padded}`}>
+    <svg viewBox="0 0 240 120" className="block mx-auto w-full max-w-[340px] h-auto" role="img" aria-label={`Циферблат ${padded}`}>
       <circle cx={cx} cy={cy} r={r} fill="var(--surface)" stroke="var(--accent)" strokeWidth="2.2" />
       {Array.from({ length: 12 }).map((_, idx) => {
         const ang = ((idx + 1) / 12) * Math.PI * 2 - Math.PI / 2;
@@ -236,7 +267,13 @@ export const GEOMETRY_AND_MEASURE_WIDGETS: Record<string, WidgetDefinition> = {
     type: 'angle',
     label: 'Кутомірна дуга',
     category: 'stem',
-    render: (args, ov) => <AngleSvg deg={numArg(args, ov, ['deg', 'angle', 'a'], 60, 0)} />,
+    render: (args, ov, opts) => (
+      <AngleSvg
+        deg={numArg(args, ov, ['deg', 'angle', 'a'], 60, 0)}
+        interactive={Boolean(opts?.interactive && opts?.onToggleOverride)}
+        onChangeDeg={(val) => opts?.onToggleOverride?.('deg', val)}
+      />
+    ),
     getSliders: (args) => [
       { key: 'deg', label: 'Кут', unit: '°', min: 10, max: 180, step: 5, defaultValue: numArg(args, {}, ['deg', 'angle', 'a'], 60, 0) },
     ],

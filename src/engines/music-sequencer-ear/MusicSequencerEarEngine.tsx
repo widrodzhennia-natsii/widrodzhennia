@@ -28,6 +28,7 @@ export type { MusicSequencerConfig, MusicStepSpec, MusicDifficulty, RhythmBeatTy
 export const MusicSequencerEarEngine: React.FC<EngineProps<MusicSequencerConfig>> = ({
   config,
   onSubmitAnswer,
+  onWrongAttempt,
   isReadOnly = false,
 }) => {
   const selectedGradeId = useSessionStore((s) => s.selectedGradeId);
@@ -178,7 +179,9 @@ export const MusicSequencerEarEngine: React.FC<EngineProps<MusicSequencerConfig>
     if (emptyPositions.length > 0) {
       soundEngine.playError();
       setActiveSlotIdx(emptyPositions[0] - 1);
-      setStatus(`Заповніть порожні позиції (${emptyPositions.map((n) => `#${n}`).join(', ')}), щоб завершити всі ${targetNotes.length} нот.`);
+      const hint = `Заповніть порожні позиції (${emptyPositions.map((n) => `#${n}`).join(', ')}), щоб завершити всі ${targetNotes.length} нот.`;
+      setStatus(hint);
+      onWrongAttempt?.({ signature: 'music_melody_incomplete', expected: targetNotes.length, actual: targetNotes.length - emptyPositions.length, misconceptionHint: hint });
       return;
     }
     const matchedCount = targetNotes.reduce((sum, target, idx) => sum + (slotNotes[idx] === target ? 1 : 0), 0);
@@ -191,7 +194,9 @@ export const MusicSequencerEarEngine: React.FC<EngineProps<MusicSequencerConfig>
       soundEngine.playError();
       const firstDiffIdx = targetNotes.findIndex((t, idx) => slotNotes[idx] !== t);
       if (!preset.strictSequential && firstDiffIdx >= 0) setActiveSlotIdx(firstDiffIdx);
-      setStatus(`Збіглося ${matchedCount} з ${targetNotes.length} нот. Переслухайте зразок і перевірте позицію №${firstDiffIdx + 1} (вона вже вибрана для заміни).`);
+      const hint = `Збіглося ${matchedCount} з ${targetNotes.length} нот. Переслухайте зразок і перевірте позицію №${firstDiffIdx + 1} (вона вже вибрана для заміни).`;
+      setStatus(hint);
+      onWrongAttempt?.({ signature: 'music_melody_mismatch', expected: targetNotes, actual: slotNotes, misconceptionHint: hint });
     }
   };
 
@@ -213,12 +218,14 @@ export const MusicSequencerEarEngine: React.FC<EngineProps<MusicSequencerConfig>
       onSubmitAnswer?.(beatPattern);
     } else {
       soundEngine.playError();
-      setStatus(`Правильно виставлено ${matched} з ${targetPattern.length} долей. Порівняйте свій такт зі звучанням зразка.`);
+      const hint = `Правильно виставлено ${matched} з ${targetPattern.length} долей. Порівняйте свій такт зі звучанням зразка.`;
+      setStatus(hint);
+      onWrongAttempt?.({ signature: 'music_rhythm_mismatch', expected: targetPattern, actual: beatPattern, misconceptionHint: hint });
     }
   };
 
   return (
-    <div className="p-4 sm:p-5 bg-[var(--surface)] border-2 border-[var(--border)] rounded-[var(--radius-md)] shadow-card space-y-4 text-[var(--text)]">
+    <div className="p-2.5 sm:p-4 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-md)] space-y-2.5 sm:space-y-3 text-[var(--text)]">
       <SequencerControlHeader
         mode={preset.mode}
         title={config.title}

@@ -1,5 +1,7 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, useMemo } from 'react';
 import { StoryBlock } from '../../../core/contracts/campaign.contract';
+import { EngineTopicPayload, EngineWrongAttemptDetails } from '../../../core/contracts/engine.contract';
+import { canonicalizeSubjectKey } from '../../../core/pedagogy/subjectIdentity';
 import { resolveTypedVarsValue } from '../../../core/vars/var-engine';
 import { EngineRegistry } from '../../../engines/registry';
 import { Button } from '../../../components/ui/Button';
@@ -25,7 +27,8 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
     ? ({ ...step, hint: bossBpState.activeCalcStep.hint } as StoryBlock)
     : step;
 
-  const EngineComp = s.engineId ? EngineRegistry.getComponent(s.engineId) : null;
+  const engineAdapter = s.engineId ? EngineRegistry.getEngine(s.engineId) : undefined;
+  const EngineComp = engineAdapter ? engineAdapter.component : null;
   const numericTarget = Number(bossTargetAns);
   const rawEngineConfig = {
     ...(s.engineConfig || {}),
@@ -35,6 +38,17 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
       : {}),
   };
   const engineConfig = resolveTypedVarsValue(rawEngineConfig, ctx.resolvedVars);
+
+  const topicPayload: EngineTopicPayload = useMemo(
+    () => ({
+      gradeId: ctx.gradeId || 'grade_5',
+      subjectKey: canonicalizeSubjectKey(ctx.subjectId || s.subjectId || 'general'),
+      chapterId: ctx.questId,
+      chapterTitle: ctx.questTitle || s.title || 'Самостійна робота',
+      conceptId: s.conceptId,
+    }),
+    [ctx.gradeId, ctx.subjectId, ctx.questId, ctx.questTitle, s.subjectId, s.title, s.conceptId]
+  );
 
   return (
     <div className="p-5 sm:p-6 bg-[var(--color-boss-bg)] border-2 border-[var(--color-boss-border)] rounded-[var(--radius-md)] shadow-card space-y-4">
@@ -46,7 +60,14 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
           <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
             <ReadAloudBar
               sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
-              text={[s.title, s.contextStory, s.notebookPrompt || s.instruction]
+              text={[
+                s.title,
+                s.contextStory,
+                s.notebookPrompt || s.instruction,
+                bossBpState.activeCalcStep
+                  ? `Крок (${bossBpState.activeCalcStep.label}): ${bossBpState.activeCalcStep.prompt}`
+                  : '',
+              ]
                 .filter(Boolean)
                 .join('. ')}
             />
@@ -106,6 +127,28 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
         >
           <EngineComp
             config={engineConfig}
+            engineRole={engineAdapter?.meta?.role || 'practice_verify'}
+            resolvedVars={ctx.resolvedVars}
+            topicPayload={topicPayload}
+            paletteMode={s.sandboxPalette === 'game_native' ? 'native_game' : 'combine_theme'}
+            onHintRequest={() => ctx.onOpenHint(ctx.blockId, activeBossHintStep, ctx.nearestTheoryStepIndex)}
+            onWrongAttempt={(details: EngineWrongAttemptDetails) => {
+              if (ctx.previewMode) return;
+              ctx.onPlayError();
+              if (details.misconceptionHint) {
+                ctx.onSetStepFeedback({
+                  stepIndex: ctx.stepIndex,
+                  isError: true,
+                  text: details.misconceptionHint,
+                });
+              }
+              ctx.onWrongAttempt(
+                ctx.blockId,
+                activeBossHintStep,
+                ctx.nearestTheoryStepIndex,
+                details.signature || 'boss_engine_wrong'
+              );
+            }}
             onSubmitAnswer={() => {
               if (ctx.previewMode) return;
               ctx.onPlaySuccess();

@@ -4,6 +4,10 @@ import { DevelopmentalContentService } from './developmentalContentService';
 import { stripInlineMarkup } from '../core/utils/stripInlineMarkup';
 import { scheduleFsrsReview } from '../core/pedagogy/fsrsScheduler';
 import { extractBracketOrthoVariants } from './pedagogy/curriculumContextBridge';
+import {
+  canonicalizeSubjectKey,
+  canonicalizeSubjectRef,
+} from '../core/pedagogy/subjectIdentity';
 
 export type GlossaryCategory = StoredGlossaryTerm['category'];
 
@@ -51,7 +55,7 @@ export function extractDynamicCurriculumTerms(): Array<Omit<StoredGlossaryTerm, 
   for (const grade of grades) {
     if (!grade.subjects.length) continue;
     for (const subj of grade.subjects) {
-      const catId = subj.subjectCategory || subj.id;
+      const catId = canonicalizeSubjectKey(subj.subjectCategory || subj.id);
       for (const ch of subj.chapters) {
         const blocks = ContentLoaderService.getPipelineForChapter(ch.id, subj.id) || [];
         for (let bIdx = 0; bIdx < blocks.length; bIdx++) {
@@ -224,6 +228,7 @@ export class OfflineGlossaryService {
 
     const seeds = [...getBaseGlossarySeeds(), ...cachedDynamicTerms].map((item) => ({
       ...item,
+      subjectId: canonicalizeSubjectKey(item.subjectId),
       updatedAt: now,
     }));
 
@@ -266,10 +271,11 @@ export class OfflineGlossaryService {
           ].filter(Boolean))
         )
       : [];
-    const normalizedSubj = subjectFilter.replace(/^grade_\d+_/, '').toLowerCase();
+    const normalizedSubj =
+      subjectFilter && subjectFilter !== 'all' ? canonicalizeSubjectKey(subjectFilter) : 'all';
 
     return all.filter((entry) => {
-      if (normalizedSubj && normalizedSubj !== 'all' && entry.subjectId.toLowerCase() !== normalizedSubj) {
+      if (normalizedSubj !== 'all' && canonicalizeSubjectKey(entry.subjectId) !== normalizedSubj) {
         return false;
       }
       if (categoryFilter !== 'all' && entry.category !== categoryFilter) {
@@ -300,11 +306,13 @@ export class OfflineGlossaryService {
     const prev = existingList.find((c) => c.termId === params.term.id);
     const fsrs = scheduleFsrsReview(prev, params.rating, now);
 
+    const ref = canonicalizeSubjectRef(params.term.subjectId);
     const nextCard: StoredSrsCard = {
       id: prev?.id || `srs_${params.term.id}`,
       termId: params.term.id,
       termTitle: params.term.term,
-      subjectId: params.term.subjectId,
+      subjectId: ref.subjectKey,
+      gradeId: ref.gradeId ?? prev?.gradeId,
       intervalDays: fsrs.intervalDays,
       repetitions: (prev?.repetitions || 0) + 1,
       feynmanNote: params.feynmanNote.trim() || prev?.feynmanNote || '',

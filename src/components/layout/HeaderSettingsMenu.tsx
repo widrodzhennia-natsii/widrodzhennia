@@ -11,6 +11,7 @@ import { useAuthorGateStore } from '../../core/state/useAuthorGateStore';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { useMusicStudioStore } from '../../features/music-studio/useMusicStudioStore';
 import { useNotebookStore } from '../../features/notebook/useNotebookStore';
+import { useMicroFeedStore } from '../../core/state/useMicroFeedStore';
 
 interface HeaderSettingsMenuProps {
   isOpen: boolean;
@@ -62,6 +63,8 @@ export const HeaderSettingsMenu: React.FC<HeaderSettingsMenuProps> = ({
   const { setActiveView, openDiary, openAudiobook } = useSessionStore();
   const { setStudioModalOpen } = useMusicStudioStore();
   const openNotebookTab = useNotebookStore((s) => s.openWithTab);
+  const setMicroFeedSettingsOpen = useMicroFeedStore((s) => s.setSettingsOpen);
+  const requestOpenMicroFeed = useMicroFeedStore((s) => s.requestOpenFeed);
 
   return (
     <ViewportPopover
@@ -441,6 +444,49 @@ export const HeaderSettingsMenu: React.FC<HeaderSettingsMenuProps> = ({
         </div>
       </div>
 
+      {/* 4.8 Micro-Feed Settings & Custom Slides (accessible before opening feed) */}
+      <div className="settings-section space-y-2">
+        <div className="settings-section-title">⚡ Мікрострічка (5–60 сек)</div>
+        <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            onClick={() => {
+              onClose();
+              setMicroFeedSettingsOpen(true, 'settings');
+            }}
+          >
+            ⚙️ Налаштувати показ
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            onClick={() => {
+              onClose();
+              setMicroFeedSettingsOpen(true, 'custom_slides');
+            }}
+          >
+            🎨 Власні слайди
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            className="w-full"
+            onClick={() => {
+              onClose();
+              requestOpenMicroFeed();
+            }}
+          >
+            ▶ Запустити мікрострічку
+          </Button>
+        </div>
+      </div>
+
       {/* 5. Protected Author Studio Access */}
       <div className="settings-section pt-2 border-t border-[var(--border)]">
         <Button
@@ -455,7 +501,7 @@ export const HeaderSettingsMenu: React.FC<HeaderSettingsMenuProps> = ({
             });
           }}
         >
-          🔐 Студія автора (для вчителів)
+          🔐 Майстерня уроків (для вчителів)
         </Button>
       </div>
     </ViewportPopover>

@@ -5,55 +5,67 @@ import { useAuthorGateStore } from '../../core/state/useAuthorGateStore';
 import { useComfortStore } from '../../core/state/useComfortStore';
 import { useNotebookStore } from '../notebook/useNotebookStore';
 
-const HintGate = React.lazy(() =>
+import { LazyModalErrorBoundary, lazyWithRetry } from '../../components/ui/LazyBoundary';
+
+const HintGate = lazyWithRetry(() =>
   import('../../components/learning/HintGate').then((m) => ({ default: m.HintGate }))
 );
-const ProfileModal = React.lazy(() =>
+const ProfileModal = lazyWithRetry(() =>
   import('../../components/layout/ProfileModal').then((m) => ({ default: m.ProfileModal }))
 );
-const AdultGateModal = React.lazy(() =>
+const AdultGateModal = lazyWithRetry(() =>
   import('../../components/auth/AdultGateModal').then((m) => ({ default: m.AdultGateModal }))
 );
-const ComfortSettingsPanel = React.lazy(() =>
+const ComfortSettingsPanel = lazyWithRetry(() =>
   import('../../components/comfort/ComfortSettingsPanel').then((m) => ({
     default: m.ComfortSettingsPanel,
   }))
 );
-const GlobalNotebookDrawer = React.lazy(() =>
+const GlobalNotebookDrawer = lazyWithRetry(() =>
   import('../notebook/GlobalNotebookDrawer').then((m) => ({ default: m.GlobalNotebookDrawer }))
 );
 
-const DropZoneModal = React.lazy(() =>
+const DropZoneModal = lazyWithRetry(() =>
   import('../importer/DropZoneModal').then((m) => ({ default: m.DropZoneModal }))
 );
-const OfflineGlossaryModal = React.lazy(() =>
+const OfflineGlossaryModal = lazyWithRetry(() =>
   import('../glossary/OfflineGlossaryModal').then((m) => ({ default: m.OfflineGlossaryModal }))
 );
-const RewardMiniGameModal = React.lazy(() =>
+const RewardMiniGameModal = lazyWithRetry(() =>
   import('../rewards/RewardMiniGameModal').then((m) => ({ default: m.RewardMiniGameModal }))
 );
-const MusicStudioWorkspace = React.lazy(() =>
+const MusicStudioWorkspace = lazyWithRetry(() =>
   import('../music-studio/MusicStudioWorkspace').then((m) => ({ default: m.MusicStudioWorkspace }))
 );
-const LifeCartridgesModal = React.lazy(() =>
+const LifeCartridgesModal = lazyWithRetry(() =>
   import('../life-cartridges/LifeCartridgesModal').then((m) => ({
     default: m.LifeCartridgesModal,
   }))
 );
-const CoopTableView = React.lazy(() =>
+const CoopTableView = lazyWithRetry(() =>
   import('../coop/CoopTableView').then((m) => ({ default: m.CoopTableView }))
 );
-const PblAndPortfolioModal = React.lazy(() =>
+const PblAndPortfolioModal = lazyWithRetry(() =>
   import('../pbl/PblAndPortfolioModal').then((m) => ({ default: m.PblAndPortfolioModal }))
 );
-const DiaryAndScheduleModal = React.lazy(() =>
+const DiaryAndScheduleModal = lazyWithRetry(() =>
   import('../diary/DiaryAndScheduleModal').then((m) => ({ default: m.DiaryAndScheduleModal }))
 );
-const AudiobookLibraryModal = React.lazy(() =>
+const AudiobookLibraryModal = lazyWithRetry(() =>
   import('../audiobook/AudiobookLibraryModal').then((m) => ({
     default: m.AudiobookLibraryModal,
   }))
 );
+import { preloadMicroFeedChunk } from '../micro-feed/microFeedPreloader';
+
+const MicroFeedModal = lazyWithRetry(() => preloadMicroFeedChunk());
+const MicroFeedSettingsModal = lazyWithRetry(() =>
+  import('../micro-feed/MicroFeedSettingsModal').then((m) => ({
+    default: m.MicroFeedSettingsModal,
+  }))
+);
+import { MicroFeedLaunchGate } from '../micro-feed/MicroFeedLaunchGate';
+import { useMicroFeedStore } from '../../core/state/useMicroFeedStore';
 import { useAppNavigation } from '../../hooks/useAppNavigation';
 import { useAudioEngine } from '../../hooks/useAudioEngine';
 import { useHintGate, defaultNeutralHint } from '../../hooks/useHintGate';
@@ -61,6 +73,7 @@ import { useProfileStore } from '../../core/state/useProfileStore';
 import { useSettingsStore } from '../../core/state/useSettingsStore';
 import { useAttemptTracker } from '../../hooks/useAttemptTracker';
 import { useSessionStore } from '../../core/state/useSessionStore';
+import { GuidedScheduleHost } from '../diary/GuidedScheduleHost';
 
 export const ModalsContainer: React.FC = () => {
   const nav = useAppNavigation();
@@ -72,6 +85,10 @@ export const ModalsContainer: React.FC = () => {
   const isAuthorGateOpen = useAuthorGateStore((s) => s.isGateModalOpen);
   const isComfortPanelOpen = useComfortStore((s) => s.isPanelOpen);
   const isNotebookOpen = useNotebookStore((s) => s.isOpen);
+  const isMicroFeedOpen = useMicroFeedStore((s) => s.isFeedOpen);
+  const isMicroFeedSettingsOpen = useMicroFeedStore((s) => s.isSettingsOpen);
+  const closeMicroFeed = useMicroFeedStore((s) => s.closeFeed);
+  const setMicroFeedSettingsOpen = useMicroFeedStore((s) => s.setSettingsOpen);
   const {
     currentStepIndex,
     jumpToTheoryAndRemember,
@@ -122,7 +139,7 @@ export const ModalsContainer: React.FC = () => {
   const attemptStats = hintGate.activeBlockId ? byBlock[hintGate.activeBlockId] : undefined;
 
   return (
-    <>
+    <LazyModalErrorBoundary fallbackTitle="Помилка відкриття вікна">
       {hintGate.isOpen && (
         <Suspense fallback={null}>
           <HintGate
@@ -304,6 +321,38 @@ export const ModalsContainer: React.FC = () => {
           <AudiobookLibraryModal isOpen={isAudiobookOpen} onClose={closeAudiobook} />
         </Suspense>
       )}
-    </>
+
+      <MicroFeedLaunchGate />
+
+      {isMicroFeedOpen && (
+        <LazyModalErrorBoundary
+          fallbackTitle="Не вдалося завантажити мікрострічку"
+          onDismiss={closeMicroFeed}
+        >
+          <Suspense
+            fallback={
+              <div className="modal-overlay modal-overlay--fullscreen flex items-center justify-center bg-[var(--bg)] text-[var(--text)] text-sm font-bold">
+                Завантаження мікрострічки…
+              </div>
+            }
+          >
+            <MicroFeedModal />
+          </Suspense>
+        </LazyModalErrorBoundary>
+      )}
+
+      {isMicroFeedSettingsOpen && (
+        <LazyModalErrorBoundary
+          fallbackTitle="Не вдалося відкрити налаштування мікрострічки"
+          onDismiss={() => setMicroFeedSettingsOpen(false)}
+        >
+          <Suspense fallback={null}>
+            <MicroFeedSettingsModal />
+          </Suspense>
+        </LazyModalErrorBoundary>
+      )}
+
+      <GuidedScheduleHost />
+    </LazyModalErrorBoundary>
   );
 };

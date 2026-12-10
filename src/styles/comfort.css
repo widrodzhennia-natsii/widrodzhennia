@@ -114,6 +114,8 @@ body[data-calm-mode='true'] * {
 
 body[data-calm-mode='true'] .sprite-speaking,
 body[data-calm-mode='true'] .emote-bubble-pop,
+body[data-calm-mode='true'] .micro-pace-fill--running,
+body[data-calm-mode='true'] .micro-illust-settle,
 body[data-calm-mode='true'] .animate-pulse,
 body[data-calm-mode='true'] .animate-bounce {
   animation: none !important;

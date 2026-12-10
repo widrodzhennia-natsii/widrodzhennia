@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { latexToReadableUk } from '../../../core/audio/speechTextBuilder';
 
 let katexLoaderPromise: Promise<typeof import('katex')> | null = null;
 function loadKatex() {
@@ -21,6 +22,7 @@ interface MathFormulaRendererProps {
  * Offline KaTeX + MathML renderer.
  * Uses DOM ref rendering (`katex.render`) with `trust: false` and `currentColor` inheritance
  * so every fraction, integral, root, and chemical equation adapts cleanly across all 12 WCAG themes.
+ * Exposes natural Ukrainian spoken description on `role="math"` so screen readers never read raw `\frac` syntax.
  */
 export const MathFormulaRenderer: React.FC<MathFormulaRendererProps> = ({
   latex,
@@ -29,6 +31,7 @@ export const MathFormulaRenderer: React.FC<MathFormulaRendererProps> = ({
 }) => {
   const containerRef = useRef<HTMLSpanElement | null>(null);
   const cleanLatex = latex.trim();
+  const spokenLabel = latexToReadableUk(cleanLatex) || cleanLatex;
 
   useEffect(() => {
     let cancelled = false;
@@ -65,15 +68,17 @@ export const MathFormulaRenderer: React.FC<MathFormulaRendererProps> = ({
 
   return (
     <span
-      ref={containerRef}
+      role="math"
+      aria-label={spokenLabel}
       className={`${
         displayMode
           ? 'katex-block-wrap text-center'
           : 'katex-inline-wrap inline-block align-middle mx-0.5'
       } ${className}`}
-      aria-label={cleanLatex}
     >
-      {cleanLatex}
+      <span ref={containerRef} aria-hidden="true">
+        {cleanLatex}
+      </span>
     </span>
   );
 };

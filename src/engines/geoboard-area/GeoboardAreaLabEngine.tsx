@@ -81,6 +81,7 @@ export const GeoboardAreaLabEngine: React.FC<EngineProps<GeoboardAreaLabConfig>>
   config,
   onStateChange,
   onSubmitAnswer,
+  onWrongAttempt,
   isReadOnly = false,
 }) => {
   const visualThemeKey = useVisualThemeKey();
@@ -244,7 +245,9 @@ export const GeoboardAreaLabEngine: React.FC<EngineProps<GeoboardAreaLabConfig>>
   const handleVerify = () => {
     if (vertices.length < 3) {
       setIsSuccess(false);
-      setFeedback('📐 Позначте принаймні 3 вершини на дошці, щоб утворився замкнений багатокутник.');
+      const hint = 'Позначте принаймні 3 вершини на дошці, щоб утворився замкнений багатокутник.';
+      setFeedback(`📐 ${hint}`);
+      onWrongAttempt?.({ signature: 'geoboard_too_few_vertices', expected: '>=3', actual: vertices.length, misconceptionHint: hint });
       return;
     }
     const areaOk = Math.abs(area - targetArea) < 0.05;
@@ -259,19 +262,24 @@ export const GeoboardAreaLabEngine: React.FC<EngineProps<GeoboardAreaLabConfig>>
       onSubmitAnswer?.({ vertices, area, perimeter: Number(perimeter.toFixed(2)) });
     } else {
       setIsSuccess(false);
-      setFeedback(
-        `📏 Поточна площа S = ${area} ${unitLabel}² (потрібно ${targetArea} ${unitLabel}²)${
-          targetPerimeter !== undefined
-            ? `, периметр P ≈ ${Number(perimeter.toFixed(2))} ${unitLabel} (потрібно ${targetPerimeter})`
-            : ''
-        }. Спробуйте пересунути або додати вершини.`
-      );
+      const hint = `Поточна площа S = ${area} ${unitLabel}² (потрібно ${targetArea} ${unitLabel}²)${
+        targetPerimeter !== undefined
+          ? `, периметр P ≈ ${Number(perimeter.toFixed(2))} ${unitLabel} (потрібно ${targetPerimeter})`
+          : ''
+      }. Спробуйте пересунути або додати вершини.`;
+      setFeedback(`📏 ${hint}`);
+      onWrongAttempt?.({
+        signature: 'geoboard_area_perimeter_mismatch',
+        expected: { targetArea, targetPerimeter },
+        actual: { area, perimeter: Number(perimeter.toFixed(2)) },
+        misconceptionHint: hint,
+      });
     }
   };
 
   return (
-    <div className="space-y-4">
-      <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold text-[var(--text)]">
+    <div className="space-y-2.5 sm:space-y-3">
+      <div className="border-l-2 border-[var(--accent)] pl-2.5 py-0.5 text-xs font-bold text-[var(--text)]">
         {config.instruction ||
           `📐 Клацайте на кілочки геоборда, щоб натягнути «гумку» і побудувати фігуру площею S = ${targetArea} ${unitLabel}²${
             targetPerimeter !== undefined ? ` та периметром P = ${targetPerimeter} ${unitLabel}` : ''

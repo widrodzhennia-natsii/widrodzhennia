@@ -236,8 +236,8 @@ export const CoordinatePlaneEngine: React.FC<EngineProps<CoordinatePlaneConfig>>
   };
 
   return (
-    <div className="p-5 bg-[var(--surface)] border-2 border-[var(--border)] rounded-[var(--radius-md)] space-y-4 shadow-card">
-      <div className="text-center space-y-1">
+    <div className="p-2.5 sm:p-4 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-md)] space-y-2.5 sm:space-y-3">
+      <div className="text-center space-y-0.5">
         <h4 className="text-sm font-extrabold text-[var(--primary-dark)] uppercase tracking-wide">
           🗺️ {config.title || 'Координатна сітка та прокладання маршруту'}
         </h4>
@@ -246,19 +246,17 @@ export const CoordinatePlaneEngine: React.FC<EngineProps<CoordinatePlaneConfig>>
         </p>
       </div>
 
-      <div className="bg-[var(--bg)] rounded-[var(--radius-md)] border border-[var(--border)] p-2 flex justify-center">
-        <canvas
-          ref={canvasRef}
-          width={460}
-          height={260}
-          onClick={handleCanvasClick}
-          className={`w-full max-w-full h-auto aspect-[23/13] bg-[var(--surface)] rounded border border-[var(--border)] ${isReadOnly ? '' : 'cursor-crosshair'}`}
-        />
-      </div>
+      <canvas
+        ref={canvasRef}
+        width={460}
+        height={260}
+        onClick={handleCanvasClick}
+        className={`w-full max-w-full h-auto block aspect-[23/13] bg-[var(--bg)] rounded-[var(--radius-sm)] border border-[var(--border)] ${isReadOnly ? '' : 'cursor-crosshair'}`}
+      />
 
       {!isReadOnly && (
-        <div className="space-y-3 pt-1">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-[var(--bg)] rounded border border-[var(--border)]">
+        <div className="space-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
             <PrecisionRangeControl
               label="Координата X"
               value={coordX}

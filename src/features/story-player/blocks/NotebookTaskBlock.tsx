@@ -33,7 +33,16 @@ export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx 
           <div className="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
             <ReadAloudBar
               sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
-              text={[s.title, promptText].filter(Boolean).join('. ')}
+              text={[
+                s.title,
+                promptText,
+                bpState.activeCalcStep
+                  ? `Поточний крок (${bpState.activeCalcStep.label}): ${bpState.activeCalcStep.prompt}`
+                  : '',
+                s.scaffoldTemplate ? `Шаблон запису: ${s.scaffoldTemplate}` : '',
+              ]
+                .filter(Boolean)
+                .join('. ')}
             />
             {ctx.hasBlockVars && (
               <Button
@@ -124,6 +133,11 @@ export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx 
           <div className="p-2.5 bg-[var(--surface)] rounded border border-[var(--border)] font-mono text-xs text-[var(--primary-dark)] flex flex-wrap items-start gap-1.5">
             <span className="shrink-0">Шаблон запису:</span>
             <RichBlockText text={s.scaffoldTemplate} vars={ctx.resolvedVars} className="flex-prose-safe" />
+          </div>
+        )}
+        {ctx.syntheticScaffoldTip && (
+          <div className="p-2.5 bg-[var(--hl-bg)] rounded border border-[var(--hl-border)] text-xs font-semibold text-[var(--hl-text)]">
+            🪜 <RichBlockText text={ctx.syntheticScaffoldTip} vars={ctx.resolvedVars} />
           </div>
         )}
         <p className="text-[11px] font-medium text-[var(--text-muted)] italic pt-1 border-t border-[var(--border)]">

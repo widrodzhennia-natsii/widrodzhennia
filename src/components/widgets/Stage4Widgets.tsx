@@ -57,6 +57,7 @@ const HotspotDiagramCard: React.FC<{
               role="button"
               aria-pressed={isSelected}
               aria-label={`Точка ${idx + 1}: ${pt.title}`}
+              onPointerDown={(e) => e.stopPropagation()}
               onClick={() => setActiveIndex(idx)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -66,6 +67,7 @@ const HotspotDiagramCard: React.FC<{
               }}
               className="cursor-pointer"
             >
+              <circle cx={pt.x} cy={pt.y} r="18" fill="transparent" />
               {isSelected && (
                 <circle
                   cx={pt.x}

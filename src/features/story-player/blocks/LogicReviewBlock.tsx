@@ -46,7 +46,19 @@ export const LogicReviewBlock: React.FC<LogicReviewBlockProps> = ({ step, ctx })
           <div className="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
             <ReadAloudBar
               sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
-              text={[s.title, s.scenarioPrompt].filter(Boolean).join('. ')}
+              text={[
+                s.title,
+                s.claimedValue !== undefined
+                  ? `${s.claimedLabel || 'Заявлене значення'}: ${s.claimedValue}`
+                  : '',
+                s.scenarioPrompt,
+                verdictChoices.length > 0
+                  ? `Варіанти оцінки: ${verdictChoices.map((o, i) => `${i + 1}. ${o.label}`).join('. ')}`
+                  : '',
+                verdictPassed && requiresFollowUp ? s.followUpQuestion : '',
+              ]
+                .filter(Boolean)
+                .join('. ')}
             />
             {ctx.nearestTheoryStepIndex !== null && (
               <Button type="button" variant="outline" size="sm" onClick={ctx.onStepJumpTheory}>

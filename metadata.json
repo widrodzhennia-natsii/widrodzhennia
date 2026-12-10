@@ -1,6 +1,8 @@
 {
   "name": "Відродження Нації — Навчальний простір",
-  "description": "Інтерактивна освітня платформа v0.1.8",
+  "description": "Інтерактивна освітня платформа v0.1.9",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

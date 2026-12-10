@@ -1,0 +1,291 @@
+import React, { useState } from 'react';
+import { Button } from '../../../components/ui/Button';
+import { RichBlockText } from '../../../components/ui/RichBlockText';
+import {
+  MicroFeedCheckAttemptDetails,
+  MicroFrame,
+  MicroRecordedAction,
+} from '../../../core/contracts/microFeed.contract';
+import { useSessionStore } from '../../../core/state/useSessionStore';
+import { TouchMicroFrameBody } from './TouchMicroFrameBody';
+
+interface InteractiveTaskFrameBodyProps {
+  frame: MicroFrame;
+  onInteract: () => void;
+  onCheckResult: (
+    frame: MicroFrame,
+    passed: boolean,
+    firstTry: boolean,
+    details?: MicroFeedCheckAttemptDetails
+  ) => void;
+  onRecordAction?: (
+    frame: MicroFrame,
+    action: Omit<MicroRecordedAction, 'offsetMs'>
+  ) => void;
+  onRegenerateFrame?: (frame: MicroFrame) => void;
+  onJumpToLesson: (frame: MicroFrame) => void;
+}
+
+function normalizeTextAnswer(val: string): string {
+  return String(val || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(',', '.');
+}
+
+export const InteractiveTaskFrameBody: React.FC<InteractiveTaskFrameBodyProps> = ({
+  frame,
+  onInteract,
+  onCheckResult,
+  onRecordAction,
+  onRegenerateFrame,
+  onJumpToLesson,
+}) => {
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [clozeInput, setClozeInput] = useState('');
+  const [clozeSubmitted, setClozeSubmitted] = useState(false);
+  const [attemptsCount, setAttemptsCount] = useState(0);
+  const openSimulatorLab = useSessionStore((s) => s.openSimulatorLab);
+
+  if (frame.interaction.kind === 'quick_check') {
+    const qc = frame.interaction;
+    const isAnswered = selectedIdx !== null;
+    const isCorrect = selectedIdx === qc.correctIndex;
+    const trap =
+      isAnswered && !isCorrect
+        ? qc.diagnosticTraps?.find((t) => t.optionIndex === selectedIdx)
+        : undefined;
+
+    return (
+      <div className="space-y-2 sm:space-y-2.5 min-w-0 max-w-full">
+        <div className="text-[15px] sm:text-base font-bold leading-snug sm:leading-relaxed text-[var(--text)]">
+          <RichBlockText text={qc.question} />
+        </div>
+
+        <div className="flex flex-col gap-1.5 sm:gap-2 min-w-0 max-w-full">
+          {qc.options.map((opt, idx) => {
+            const isPicked = selectedIdx === idx;
+            const variant = isPicked
+              ? idx === qc.correctIndex
+                ? 'primary'
+                : 'accent'
+              : 'outline';
+            return (
+              <Button
+                key={idx}
+                type="button"
+                variant={variant}
+                onClick={() => {
+                  onInteract();
+                  const nextAttempts = attemptsCount + 1;
+                  setAttemptsCount(nextAttempts);
+                  setSelectedIdx(idx);
+                  const passed = idx === qc.correctIndex;
+                  onCheckResult(frame, passed, nextAttempts === 1, {
+                    selectedOptionIndex: idx,
+                    submittedRaw: opt,
+                    expectedAnswer: qc.options[qc.correctIndex],
+                  });
+                  onRecordAction?.(frame, {
+                    actionType: 'quiz_pick',
+                    label: `Обрано варіант ${idx + 1}: ${opt.slice(0, 36)}`,
+                    value: idx,
+                    passed,
+                  });
+                }}
+                className="min-h-[40px] sm:min-h-[44px] justify-start text-left text-[15px] leading-snug px-3 py-2"
+              >
+                <span className="font-extrabold mr-2">{idx + 1}.</span>
+                <span>{opt}</span>
+              </Button>
+            );
+          })}
+        </div>
+
+        {isAnswered && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`status-panel text-[15px] leading-snug ${
+              isCorrect ? 'status-panel--success' : 'status-panel--warning'
+            }`}
+          >
+            <div className="font-extrabold mb-1">
+              {isCorrect ? '✓ Правильно!' : '◐ Перевірмо логіку:'}
+            </div>
+            <div>{trap?.feedback || qc.explanation}</div>
+          </div>
+        )}
+
+        {qc.hasVarRegen && onRegenerateFrame && (
+          <div className="flex flex-wrap gap-2 min-w-0 max-w-full">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSelectedIdx(null);
+                setAttemptsCount(0);
+                onRegenerateFrame(frame);
+              }}
+            >
+              🔄 Свіжі числа
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (frame.interaction.kind === 'micro_cloze_input') {
+    const cloze = frame.interaction;
+    const isCorrect =
+      clozeSubmitted &&
+      normalizeTextAnswer(clozeInput) === normalizeTextAnswer(cloze.expectedAnswer);
+
+    return (
+      <div className="space-y-2 sm:space-y-2.5 min-w-0 max-w-full">
+        <div className="text-[15px] sm:text-base font-bold leading-snug sm:leading-relaxed text-[var(--text)]">
+          <RichBlockText text={cloze.templateText} />
+        </div>
+
+        {cloze.chips.length > 0 && (
+          <div className="flex flex-wrap gap-2 min-w-0 max-w-full">
+            {cloze.chips.map((chip) => (
+              <Button
+                key={chip}
+                type="button"
+                variant={
+                  normalizeTextAnswer(clozeInput) === normalizeTextAnswer(chip)
+                    ? 'primary'
+                    : 'outline'
+                }
+                onClick={() => {
+                  onInteract();
+                  const nextAttempts = attemptsCount + 1;
+                  setAttemptsCount(nextAttempts);
+                  setClozeInput(chip);
+                  setClozeSubmitted(true);
+                  const ok = normalizeTextAnswer(chip) === normalizeTextAnswer(cloze.expectedAnswer);
+                  onCheckResult(frame, ok, nextAttempts === 1, {
+                    submittedRaw: chip,
+                    expectedAnswer: cloze.expectedAnswer,
+                  });
+                  onRecordAction?.(frame, {
+                    actionType: 'cloze_submit',
+                    label: `Вставлено: ${chip}`,
+                    value: chip,
+                    passed: ok,
+                  });
+                }}
+                className="min-h-[44px] text-[15px] font-bold"
+              >
+                {chip}
+              </Button>
+            ))}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+          <input
+            type="text"
+            value={clozeInput}
+            onChange={(e) => {
+              onInteract();
+              setClozeInput(e.target.value);
+              setClozeSubmitted(false);
+            }}
+            placeholder="Впиши відповідь…"
+            aria-label={cloze.prompt}
+            className="flex-prose-safe min-h-[44px] px-3 py-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] text-[15px]"
+          />
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => {
+              onInteract();
+              const nextAttempts = attemptsCount + 1;
+              setAttemptsCount(nextAttempts);
+              setClozeSubmitted(true);
+              const ok =
+                normalizeTextAnswer(clozeInput) === normalizeTextAnswer(cloze.expectedAnswer);
+              onCheckResult(frame, ok, nextAttempts === 1, {
+                submittedRaw: clozeInput,
+                expectedAnswer: cloze.expectedAnswer,
+              });
+              onRecordAction?.(frame, {
+                actionType: 'cloze_submit',
+                label: `Введено: ${clozeInput}`,
+                value: clozeInput,
+                passed: ok,
+              });
+            }}
+            className="min-h-[44px]"
+          >
+            Перевірити
+          </Button>
+        </div>
+
+        {clozeSubmitted && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`status-panel text-[15px] leading-relaxed ${
+              isCorrect ? 'status-panel--success' : 'status-panel--warning'
+            }`}
+          >
+            <span className="font-extrabold mr-1.5">{isCorrect ? '✓' : '◐'}</span>
+            {isCorrect ? cloze.explanation : `Підказка: ${cloze.explanation}`}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (frame.interaction.kind === 'touch_micro') {
+    return (
+      <TouchMicroFrameBody
+        frame={frame}
+        touch={frame.interaction}
+        onInteract={onInteract}
+        onCheckResult={onCheckResult}
+        onRecordAction={onRecordAction}
+      />
+    );
+  }
+
+  // micro_sandbox frame
+  const sandbox = frame.interaction.kind === 'micro_sandbox' ? frame.interaction : null;
+  return (
+    <div className="space-y-3 min-w-0 max-w-full">
+      <div className="text-[15px] sm:text-base leading-relaxed text-[var(--text)]">
+        <RichBlockText text={sandbox?.instruction || frame.bodyText} />
+      </div>
+      <div className="flex flex-wrap gap-2 min-w-0 max-w-full">
+        <Button
+          type="button"
+          variant="primary"
+          onClick={() => {
+            onInteract();
+            onJumpToLesson(frame);
+          }}
+          className="min-h-[44px]"
+        >
+          🔬 Відкрити у повному уроці
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            onInteract();
+            openSimulatorLab('doors');
+          }}
+          className="min-h-[44px]"
+        >
+          🧪 Лабораторія симуляторів
+        </Button>
+      </div>
+    </div>
+  );
+};

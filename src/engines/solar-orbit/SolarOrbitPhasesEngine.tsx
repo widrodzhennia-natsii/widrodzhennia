@@ -280,8 +280,8 @@ export const SolarOrbitPhasesEngine: React.FC<EngineProps<SolarOrbitPhasesConfig
   };
 
   return (
-    <div className="space-y-4">
-      <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold text-[var(--text)]">
+    <div className="space-y-2.5 sm:space-y-3">
+      <div className="border-l-2 border-[var(--accent)] pl-2.5 py-0.5 text-xs font-bold text-[var(--text)]">
         {config.instruction ||
           '🪐 Досліджуйте зміну дня і ночі, пори року через нахил осі Землі (23,5°), а також фази Місяця і затемнення.'}
       </div>

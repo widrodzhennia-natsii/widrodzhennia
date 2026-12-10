@@ -110,7 +110,7 @@ export const PlaceValueAbacusEngine: React.FC<EngineProps<PlaceValueAbacusConfig
   };
 
   return (
-    <div className="p-4 sm:p-5 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-md)] space-y-4 shadow-card min-w-0 overflow-hidden">
+    <div className="p-2.5 sm:p-4 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-md)] space-y-2.5 sm:space-y-3 min-w-0 overflow-hidden">
       <div className="text-center space-y-1">
         <h4 className="text-sm font-extrabold text-[var(--primary-dark)] uppercase tracking-wide">
           🧮 Соробан-рахівниця розрядного складу

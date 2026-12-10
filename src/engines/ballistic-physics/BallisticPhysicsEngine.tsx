@@ -28,6 +28,7 @@ export type { BallisticTarget, BallisticStageModal, BallisticPhysicsConfig };
 export const BallisticPhysicsEngine: React.FC<EngineProps<BallisticPhysicsConfig>> = ({
   config,
   onSubmitAnswer,
+  onWrongAttempt,
   isReadOnly = false,
 }) => {
   const visualThemeKey = useVisualThemeKey();
@@ -174,10 +175,17 @@ export const BallisticPhysicsEngine: React.FC<EngineProps<BallisticPhysicsConfig
       const nearest = searchTargets[0]?.distanceMeters ?? baseDistanceMeters;
       const diff = Math.abs(simState.xMeters - nearest);
       const isNearMiss = (outcome === 'undershoot' || simState.yMeters <= 0) && diff <= toleranceMeters * 2.5;
-      setFeedback(outcome === 'undershoot'
+      const msg = outcome === 'undershoot'
         ? config.customUndershootText || config.failureMessage || `Недоліт (${Math.round(simState.xMeters)} м із потрібних ${nearest} м). Збільште початкову швидкість або скоригуйте кут.`
-        : config.customOvershootText || config.failureMessage || `Переліт (${Math.round(simState.xMeters)} м замість ${nearest} м). Зменште початкову швидкість або змініть кут.`);
+        : config.customOvershootText || config.failureMessage || `Переліт (${Math.round(simState.xMeters)} м замість ${nearest} м). Зменште початкову швидкість або змініть кут.`;
+      setFeedback(msg);
       setFeedbackType('error');
+      onWrongAttempt?.({
+        signature: `ballistic_${outcome}`,
+        expected: nearest,
+        actual: Math.round(simState.xMeters),
+        misconceptionHint: msg,
+      });
       setActiveReaction(evaluateReactionZones(config.reactionZones, {
         outcome: isNearMiss ? 'near_miss' : outcome, value: Math.round(simState.xMeters), target: nearest, diff: Math.round(diff), angle, power, attemptsUsed: attemptsUsed + 1,
       }));
@@ -234,7 +242,7 @@ export const BallisticPhysicsEngine: React.FC<EngineProps<BallisticPhysicsConfig
   };
 
   return (
-    <div className="p-4 sm:p-6 bg-[var(--surface)] border-2 border-[var(--border)] rounded-[var(--radius-md)] space-y-4 shadow-card text-[var(--text)] relative">
+    <div className="p-2.5 sm:p-4 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-md)] space-y-2.5 sm:space-y-3 text-[var(--text)] relative">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-extrabold text-[var(--primary-dark)] uppercase tracking-wide flex items-center gap-1.5">
           <span>🎯</span> <span>{config?.title || 'Універсальний балістичний рушій'}</span>
@@ -269,7 +277,7 @@ export const BallisticPhysicsEngine: React.FC<EngineProps<BallisticPhysicsConfig
         </div>
       </SafeCanvasStage>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 surface-subtle p-4 rounded-[var(--radius-sm)] items-end">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-3 pt-1 items-end">
         <PrecisionRangeControl
           label="Кут запуску"
           value={angle}

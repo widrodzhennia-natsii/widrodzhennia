@@ -138,7 +138,15 @@ export const BranchingDecisionBlock: React.FC<BranchingDecisionBlockProps> = ({ 
           <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
             <ReadAloudBar
               sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
-              text={[s.title, s.scenarioPrompt].filter(Boolean).join('. ')}
+              text={[
+                s.title,
+                s.scenarioPrompt,
+                choices.length > 0
+                  ? `Варіанти рішення: ${choices.map((c, idx) => `${idx + 1}. ${c.label}`).join('. ')}`
+                  : '',
+              ]
+                .filter(Boolean)
+                .join('. ')}
             />
             {ctx.nearestTheoryStepIndex !== null && (
               <Button type="button" variant="outline" size="sm" onClick={ctx.onStepJumpTheory}>

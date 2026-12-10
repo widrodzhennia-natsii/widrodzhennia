@@ -1,4 +1,5 @@
 import { StoryBlock } from '../../core/contracts/campaign.contract';
+import { MicroAnchorSpec } from '../../core/contracts/microFeed.contract';
 import { Chapter, SubjectConfig } from '../../curriculum/types';
 import { YamlCurriculumParser } from '../yamlCurriculumParser';
 import { formatQuestToChapter } from './chapterAndPipelineFormatter';
@@ -342,6 +343,7 @@ export function upsertChapterInVolumeRecord(
     estimatedMinutes?: number;
     teacherHook?: string;
     familyMission?: string;
+    microAnchors?: MicroAnchorSpec[];
   },
   pipeline: StoryBlock[]
 ): boolean {
@@ -360,6 +362,7 @@ export function upsertChapterInVolumeRecord(
       estimatedMinutes: chapterMeta.estimatedMinutes,
       teacherHook: chapterMeta.teacherHook,
       familyMission: chapterMeta.familyMission,
+      microAnchors: chapterMeta.microAnchors,
       pipeline,
     });
 

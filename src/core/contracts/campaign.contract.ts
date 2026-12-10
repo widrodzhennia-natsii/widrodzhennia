@@ -12,6 +12,9 @@ export interface BlockHintItem {
 
 export type DifficultyTier = 'scaffold' | 'core' | 'extension';
 
+export type BlockRoleTag = 'theory' | 'practice_task' | 'engine_module' | 'sandbox_game';
+export type SandboxPaletteMode = 'game_native' | 'combine_theme';
+
 export interface DiagnosticTrap {
   matchAnswer?: string | number;
   optionIndex?: number;
@@ -426,17 +429,24 @@ export interface StoryBlockMeta {
   audioTrack?: StoryBlockAudioTrackMeta;
   conceptId?: string;
   conceptLabel?: string;
+  blockRoleTag?: BlockRoleTag;
+  sandboxPalette?: SandboxPaletteMode;
   difficultyTier?: DifficultyTier;
   difficultyProfiles?: Partial<Record<DifficultyTier, Record<string, any>>>;
   generatorSpecs?: GeneratorSpec;
   inverseVariants?: InverseVariantSpec[];
   distractorSpecs?: DistractorSpec[];
   domainGenerator?: DomainGeneratorSpec;
+  taskPool?: Array<Record<string, any>>;
   theoryRefId?: string;
   regenerateOnRetry?: boolean;
   diagnosticTraps?: DiagnosticTrap[];
   nextBlockId?: string;
   graphPosition?: { x: number; y: number };
+  microEligible?: boolean;
+  associativeHook?: string;
+  anchorVisualHint?: string;
+  microSummary?: string;
 }
 
 export type StoryBlock = StoryBlockRaw & StoryBlockMeta;

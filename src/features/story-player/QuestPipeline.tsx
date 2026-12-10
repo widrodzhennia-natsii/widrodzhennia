@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { StoryBlock } from '../../core/contracts/campaign.contract';
+import { DifficultyTier, StoryBlock } from '../../core/contracts/campaign.contract';
 import { CopilotBar } from './CopilotBar';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { useProfileStore } from '../../core/state/useProfileStore';
@@ -17,12 +17,17 @@ import { useLearningRhythmStore } from '../analytics/useLearningRhythmStore';
 import { useBookReaderStore } from '../notebook/useBookReaderStore';
 import { useNotebookStore } from '../notebook/useNotebookStore';
 import { useDiaryStore } from '../diary/useDiaryStore';
+import { useGuidedScheduleStore } from '../diary/useGuidedScheduleStore';
 import { useMasteryStore } from '../../core/state/useMasteryStore';
 import {
   deriveConceptId,
   deriveConceptLabel,
   diagnoseTaskMisconception,
 } from '../../core/pedagogy/conceptMasteryEngine';
+import {
+  autoEnrollFsrsAfterLesson,
+  autoEnrollFsrsFromTaskErrors,
+} from '../../core/pedagogy/autoFsrsService';
 import { evaluateZpdState } from '../../core/pedagogy/zpdRouter';
 import { Button } from '../../components/ui/Button';
 import { StepFeedbackState } from './blocks/blockProps';
@@ -135,6 +140,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
   const [freshRetestBlocks, setFreshRetestBlocks] = useState<Record<string, boolean>>({});
   const [freshCleanEligible, setFreshCleanEligible] = useState<Record<string, boolean>>({});
+  const [forcedTierOverrides, setForcedTierOverrides] = useState<Record<string, DifficultyTier>>({});
   const stepEnteredAtRef = useRef<number>(Date.now());
   const graphTransitionCountsRef = useRef<Record<string, number>>({});
   const [viewportWidth, setViewportWidth] = useState<number>(() =>
@@ -164,6 +170,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
     setDismissedFastTrack(false);
     setFreshRetestBlocks({});
     setFreshCleanEligible({});
+    setForcedTierOverrides({});
     graphTransitionCountsRef.current = {};
     initLessonScope(questId, {});
     useBookReaderStore.getState().loadForLesson(questId);
@@ -236,6 +243,10 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
       setQuestCompletedSummaryVisible(true);
       const lessonStepIds = new Set(steps.map((st, idx) => st.id || `step_${idx}`));
       const hintsUsed = profile.unlockedHintTaskIds.filter((id) => lessonStepIds.has(id)).length;
+      const lessonErrorsCount = Array.from(lessonStepIds).reduce(
+        (sum, stepKey) => sum + (byBlock[stepKey]?.totalErrors || 0),
+        0
+      );
       const linkedNoteIds = useNotebookStore
         .getState()
         .notes.filter((n) => n.contextRef.lessonId === questId)
@@ -247,6 +258,24 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
         hintsUsed,
         linkedNoteIds,
       });
+      void autoEnrollFsrsAfterLesson({
+        questId,
+        questTitle,
+        subjectId,
+        gradeId,
+        steps,
+        errorsCount: lessonErrorsCount,
+        hintsCount: hintsUsed,
+      });
+      const guidedState = useGuidedScheduleStore.getState();
+      const activeGuidedSlot = guidedState.slots[guidedState.currentSlotIndex];
+      if (
+        guidedState.phase === 'lesson' &&
+        activeGuidedSlot &&
+        (activeGuidedSlot.lessonId === questId || activeGuidedSlot.subjectId === subjectId)
+      ) {
+        guidedState.completeCurrentLesson(true);
+      }
     } else if (stepIndex !== safeIndex) {
       goToStep(stepIndex + 1);
     } else {
@@ -362,6 +391,18 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
         subjectId,
         conceptId,
         sampleWrongAnswer: diagnosed.sampleWrongAnswer,
+      });
+    }
+
+    if (outcome.stats.totalErrors >= 2) {
+      void autoEnrollFsrsFromTaskErrors({
+        questId,
+        subjectId,
+        gradeId,
+        step,
+        stepsInLesson: steps,
+        errorCount: outcome.stats.totalErrors,
+        questTitle,
       });
     }
 
@@ -580,6 +621,23 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
                   🧩 Розминка-опора
                 </Button>
               )}
+              {zpd.scaffoldSupport.canSynthesizeScaffold &&
+                forcedTierOverrides[activeRawStep.id || `step_${safeIndex}`] !== 'scaffold' && (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      const bId = activeRawStep.id || `step_${safeIndex}`;
+                      setForcedTierOverrides((prev) => ({ ...prev, [bId]: 'scaffold' }));
+                      setInputDraft(bId, '');
+                      setStepFeedback(null);
+                      bumpVariantNonce();
+                    }}
+                  >
+                    🪜 Спробувати спрощений варіант
+                  </Button>
+                )}
               <Button
                 type="button"
                 variant="outline"
@@ -635,6 +693,9 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
             <StoryBlockRenderer
               key={`${questId}_${bId}_${idx}`}
               questId={questId}
+              subjectId={subjectId}
+              gradeId={gradeId || String(profile.currentGrade || 'grade_5')}
+              questTitle={questTitle}
               rawStep={stepItem}
               stepIndex={idx}
               totalSteps={totalSteps}
@@ -652,7 +713,10 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
               stepFeedback={stepFeedback}
               profileSeed={profileSeed}
               variantNonce={variantNonce}
-              recommendedTier={idx === safeIndex ? zpd.recommendedDifficultyTier : 'core'}
+              recommendedTier={
+                forcedTierOverrides[bId] ??
+                (idx === safeIndex ? zpd.recommendedDifficultyTier : 'core')
+              }
               needsFreshRetest={needsFresh}
               isFreshRetestActive={Boolean(freshRetestBlocks[bId])}
               onSetInputDraft={setInputDraft}

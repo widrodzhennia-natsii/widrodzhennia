@@ -11,6 +11,12 @@ import {
   normalizeLegacySrsCard,
   previewFsrsIntervals,
 } from '../../core/pedagogy/fsrsScheduler';
+import { useMicroFeedStore } from '../../core/state/useMicroFeedStore';
+import { useSessionStore } from '../../core/state/useSessionStore';
+import {
+  canonicalizeSubjectKey,
+  extractGradeIdFromSubjectRef,
+} from '../../core/pedagogy/subjectIdentity';
 
 export interface OfflineGlossaryEntry {
   id: string;
@@ -85,13 +91,15 @@ export const OfflineGlossaryModal: React.FC<OfflineGlossaryModalProps> = ({
   const [checks, setChecks] = useState<boolean[]>([false, false, false]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
+  const selectedGradeId = useSessionStore((s) => s.selectedGradeId);
+  const activeGradeId =
+    extractGradeIdFromSubjectRef(initialSubjectId, selectedGradeId || 'grade_5') || 'grade_5';
+
   useEffect(() => {
     if (!isOpen) return;
     setActiveTab(initialTab || 'dictionary');
     setQuery(initialQuery || '');
-    const normalizedSubj = initialSubjectId
-      ? initialSubjectId.replace(/^grade_\d+_/, '')
-      : 'all';
+    const normalizedSubj = initialSubjectId ? canonicalizeSubjectKey(initialSubjectId) : 'all';
     setSubjectFilter(normalizedSubj || 'all');
     setStatusMsg(null);
   }, [isOpen, initialQuery, initialSubjectId, initialTab]);
@@ -104,8 +112,7 @@ export const OfflineGlossaryModal: React.FC<OfflineGlossaryModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
-    const gradeMatch = initialSubjectId.match(/^grade_(\d+)_/);
-    void ContentLoaderService.loadGradeContent(gradeMatch ? `grade_${gradeMatch[1]}` : 'grade_5');
+    void ContentLoaderService.loadGradeContent(activeGradeId);
     OfflineGlossaryService.searchTerms(query, subjectFilter, categoryFilter).then((res) => {
       if (!cancelled) setTerms(res);
     });
@@ -115,7 +122,7 @@ export const OfflineGlossaryModal: React.FC<OfflineGlossaryModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, query, subjectFilter, categoryFilter, contentVersion, initialSubjectId]);
+  }, [isOpen, query, subjectFilter, categoryFilter, contentVersion, activeGradeId]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -131,29 +138,38 @@ export const OfflineGlossaryModal: React.FC<OfflineGlossaryModalProps> = ({
     [srsCards]
   );
 
-  if (!isOpen || typeof document === 'undefined') return null;
+  const subjectOptions = useMemo(() => {
+    const grades = ContentLoaderService.getGrades();
+    const activeGrade = grades.find((g) => g.id === activeGradeId);
+    const catalogSubjects = activeGrade?.subjects || [];
+    const seen = new Map<string, string>();
 
-  const subjectOptions = [
-    { id: 'all', name: 'Усі предмети' },
-    { id: 'math', name: 'Математика' },
-    { id: 'ukrainian', name: 'Українська мова' },
-    { id: 'history', name: 'Історія України' },
-    { id: 'science', name: 'Природознавство' },
-    { id: 'physics', name: 'Фізика' },
-    { id: 'informatics', name: 'Інформатика' },
-    { id: 'cybersecurity', name: 'Кібербезпека' },
-    { id: 'music', name: 'Музичне мистецтво' },
-    { id: 'art', name: 'Образотворче мистецтво' },
-  ];
+    for (const subj of catalogSubjects) {
+      const key = canonicalizeSubjectKey(subj.subjectCategory || subj.id);
+      if (!seen.has(key)) {
+        seen.set(key, subj.name || ContentLoaderService.getSubjectCategoryName(key));
+      }
+    }
 
-  const startFeynmanForTerm = (term: StoredGlossaryTerm) => {
-    const existing = srsCards.find((c) => c.termId === term.id);
-    setSelectedTermForFeynman(term);
-    setFeynmanNote(existing?.feynmanNote || '');
-    setChecks([false, false, false]);
-    setStatusMsg(null);
-    setActiveTab('srs');
-  };
+    // Fallback union with subjects already present in indexed terms or SRS cards
+    for (const t of terms) {
+      const key = canonicalizeSubjectKey(t.subjectId);
+      if (key && key !== 'general' && !seen.has(key)) {
+        seen.set(key, ContentLoaderService.getSubjectCategoryName(key));
+      }
+    }
+    for (const card of srsCards) {
+      const key = canonicalizeSubjectKey(card.subjectId);
+      if (key && key !== 'general' && !seen.has(key)) {
+        seen.set(key, ContentLoaderService.getSubjectCategoryName(key));
+      }
+    }
+
+    return [
+      { id: 'all', name: 'Усі предмети' },
+      ...Array.from(seen.entries()).map(([id, name]) => ({ id, name })),
+    ];
+  }, [activeGradeId, contentVersion, terms, srsCards]);
 
   const activePrevSrsCard = useMemo(
     () =>
@@ -167,6 +183,17 @@ export const OfflineGlossaryModal: React.FC<OfflineGlossaryModalProps> = ({
     () => previewFsrsIntervals(activePrevSrsCard),
     [activePrevSrsCard]
   );
+
+  if (!isOpen || typeof document === 'undefined') return null;
+
+  const startFeynmanForTerm = (term: StoredGlossaryTerm) => {
+    const existing = srsCards.find((c) => c.termId === term.id);
+    setSelectedTermForFeynman(term);
+    setFeynmanNote(existing?.feynmanNote || '');
+    setChecks([false, false, false]);
+    setStatusMsg(null);
+    setActiveTab('srs');
+  };
 
   const handleSaveFsrsRating = async (rating: FsrsRating) => {
     if (!selectedTermForFeynman) return;
@@ -252,6 +279,21 @@ export const OfflineGlossaryModal: React.FC<OfflineGlossaryModalProps> = ({
           >
             📥 Імпорт CSV / Anki / QTI
           </button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              onClose();
+              useMicroFeedStore.getState().requestOpenFeed({
+                focusMode: 'fsrs_review',
+                previewLabel: 'Повторення FSRS із довідника',
+              });
+            }}
+            className="ml-auto text-xs font-bold"
+          >
+            ⚡ Повторити в стрічці
+          </Button>
         </div>
 
         {activeTab === 'oer_import' ? (

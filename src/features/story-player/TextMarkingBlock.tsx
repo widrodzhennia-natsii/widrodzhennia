@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { RichBlockText } from '../../components/ui/RichBlockText';
+import { ReadAloudBar } from '../../components/comfort/ReadAloudBar';
 
 interface MarkingToken {
   index: number;
@@ -142,6 +143,7 @@ export const TextMarkingBlock: React.FC<TextMarkingBlockProps> = ({
   onErrorSound,
   onSolved,
 }) => {
+  const speakId = useId();
   const tokens = useMemo(
     () => parseSentenceToTokens(sentence, targetTokens),
     [sentence, targetTokens]
@@ -230,7 +232,18 @@ export const TextMarkingBlock: React.FC<TextMarkingBlockProps> = ({
         <span className="text-xs font-extrabold text-[var(--primary-dark)] uppercase tracking-wide">
           ✍️ {title || 'Аналітичний розбір тексту'}
         </span>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+          <ReadAloudBar
+            sourceId={`text_marking_${speakId}`}
+            text={[
+              title,
+              prompt,
+              tokens.map((t) => t.text).join(' '),
+              tools.length > 0 ? `Інструменти: ${tools.map((t) => t.label).join(', ')}` : '',
+            ]
+              .filter(Boolean)
+              .join('. ')}
+          />
           {onOpenTheory && (
             <Button type="button" variant="outline" size="sm" onClick={onOpenTheory}>
               📖 Теорія (0 ₴)

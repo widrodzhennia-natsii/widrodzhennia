@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { acquireRootInert } from '../../core/utils/modalInertManager';
 
 interface ModalProps {
   isOpen: boolean;
@@ -51,6 +52,11 @@ export const Modal: React.FC<ModalProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    return acquireRootInert();
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {

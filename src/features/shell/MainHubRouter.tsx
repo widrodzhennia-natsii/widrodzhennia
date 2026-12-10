@@ -113,7 +113,7 @@ export const MainHubRouter: React.FC = () => {
         <Suspense
           fallback={
             <div className="p-6 text-center text-sm font-bold text-[var(--text-muted)]">
-              Завантаження Студії автора…
+              Завантаження Майстерні уроків…
             </div>
           }
         >

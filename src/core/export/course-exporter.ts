@@ -1,6 +1,7 @@
 import * as yaml from 'js-yaml';
 import { zipSync, strToU8 } from 'fflate';
 import { ContentLoaderService } from '../../services/contentLoaderService';
+import { MicroAnchorSpec } from '../contracts/microFeed.contract';
 
 export interface LessonExportPayload {
   id: string;
@@ -12,6 +13,7 @@ export interface LessonExportPayload {
   estimatedMinutes?: number;
   teacherHook?: string;
   familyMission?: string;
+  microAnchors?: MicroAnchorSpec[];
   blocks: any[];
 }
 
@@ -43,6 +45,9 @@ export const serializeLessonToYaml = (payload: LessonExportPayload): string => {
   }
   if (payload.familyMission?.trim()) {
     doc.familyMission = payload.familyMission.trim();
+  }
+  if (payload.microAnchors && payload.microAnchors.length > 0) {
+    doc.microAnchors = payload.microAnchors;
   }
 
   doc.blocks = payload.blocks || [];

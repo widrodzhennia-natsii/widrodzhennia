@@ -35,6 +35,7 @@ export function useAppNavigation() {
     markQuestStarted,
     setSubjectChapterIndex,
     setSelectedSubject,
+    setCurrentGrade,
   } = useProfileStore();
 
   const catalogVersion = useSyncExternalStore(
@@ -60,6 +61,10 @@ export function useAppNavigation() {
   const openDoor = (gradeId: string) => {
     audio.playClick();
     void ContentLoaderService.loadGradeContent(gradeId);
+    const parsedNum = Number(gradeId.replace(/\D+/g, ''));
+    if (Number.isFinite(parsedNum) && parsedNum >= 1 && parsedNum <= 12) {
+      setCurrentGrade(parsedNum);
+    }
     setSelectedGradeId(gradeId);
     setSelectedSubjectId('');
     setActiveView('bookshelf');

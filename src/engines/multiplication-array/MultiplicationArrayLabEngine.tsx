@@ -382,8 +382,8 @@ export const MultiplicationArrayLabEngine: React.FC<EngineProps<MultiplicationAr
   };
 
   return (
-    <div className="space-y-4">
-      <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold text-[var(--text)]">
+    <div className="space-y-2.5 sm:space-y-3">
+      <div className="border-l-2 border-[var(--accent)] pl-2.5 py-0.5 text-xs font-bold text-[var(--text)]">
         {config.instruction ||
           (activeMode === 'division_remainder'
             ? '🧱 Дослідіть ділення з остачею: змінюйте ділене та дільник і дивіться, скільки повних рядів і яка остача утворюється.'

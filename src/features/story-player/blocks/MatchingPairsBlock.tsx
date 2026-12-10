@@ -129,7 +129,18 @@ export const MatchingPairsBlock: React.FC<MatchingPairsBlockProps> = ({ step, ct
           <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
             <ReadAloudBar
               sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
-              text={[s.title, s.prompt].filter(Boolean).join('. ')}
+              text={[
+                s.title,
+                s.prompt,
+                pairs.length > 0
+                  ? `Ліворуч: ${pairs.map((p, i) => `${i + 1}. ${p.left}`).join('; ')}`
+                  : '',
+                rightOptions.length > 0
+                  ? `Праворуч: ${rightOptions.join('; ')}`
+                  : '',
+              ]
+                .filter(Boolean)
+                .join('. ')}
             />
             {ctx.nearestTheoryStepIndex !== null && (
               <Button type="button" variant="outline" size="sm" onClick={ctx.onStepJumpTheory}>

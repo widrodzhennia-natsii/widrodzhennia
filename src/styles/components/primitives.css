@@ -237,6 +237,64 @@
   transform: none;
 }
 
+/* Compact Labeled Micro-Feed Action Tiles (Immune to .btn 20px padding & character wrapping) */
+.micro-action-tile {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 4px;
+  min-height: 46px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.micro-action-tile:hover:not(:disabled) {
+  background-color: var(--surface-hover);
+  border-color: var(--accent);
+  color: var(--primary-dark);
+}
+
+.micro-action-tile--primary {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  box-shadow: var(--shadow-btn);
+}
+
+.micro-action-tile--primary:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--accent-text);
+}
+
+.micro-action-tile--accent {
+  background-color: var(--hl-bg);
+  border-color: var(--accent);
+  color: var(--hl-text);
+}
+
+.micro-action-tile:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 /* Input Fields */
 .input-field {
   width: 100%;

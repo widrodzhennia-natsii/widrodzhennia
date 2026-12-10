@@ -1,7 +1,7 @@
 # Етап 5 (`P1–P2`): Інклюзивність, аналітика ефективності якорів, офлайн та тестування
 
 > **Батьківський план:** [`MICRO_FEED_MASTER_PLAN.md`](./MICRO_FEED_MASTER_PLAN.md)  
-> **Статус етапу:** `[ ]` Заплановано (`0 / 5` підкроків)  
+> **Статус етапу:** `[x]` Реалізовано (`5 / 5` підкроків)  
 > **Залежності:** Завершені Етапи 1–4 + `vitest`, `scripts/audit-ui-bounds.mjs`, `useComfortStore`
 
 ---
@@ -60,6 +60,6 @@
 
 ## Критерії завершення (Ворота Етапу 5 і всього напряму)
 
-- [ ] Плеєр без затримок працює на мобільному екрані `320px` і в десктоп-режимі, включно з `calmMotion` та монохромом.
-- [ ] Всі юніт-тести, `tsc --noEmit`, `audit:ui` та `vite build` проходять без жодної помилки.
-- [ ] Після завершення реалізації статус в [`MICRO_FEED_MASTER_PLAN.md`](./MICRO_FEED_MASTER_PLAN.md) і [`../MASTER_FUTURE_CHECKLIST.md`](../MASTER_FUTURE_CHECKLIST.md) оновлюється на `[x]`.
+- [x] Плеєр без затримок працює на мобільному екрані `320px` і в десктоп-режимі, включно з `calmMotion` та монохромом.
+- [x] Всі юніт-тести, `tsc --noEmit`, `audit:ui` та `vite build` проходять без жодної помилки.
+- [x] Після завершення реалізації статус в [`MICRO_FEED_MASTER_PLAN.md`](./MICRO_FEED_MASTER_PLAN.md) і [`../MASTER_FUTURE_CHECKLIST.md`](../MASTER_FUTURE_CHECKLIST.md) оновлюється на `[x]`.

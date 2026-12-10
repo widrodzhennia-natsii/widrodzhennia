@@ -498,8 +498,8 @@ export const ClockCalendarMoneyEngine: React.FC<EngineProps<ClockCalendarMoneyCo
 
       {/* 2. CALENDAR */}
       {activeMode === 'calendar' && (
-        <div className="space-y-3">
-          <div className="p-3 rounded-[var(--radius-md)] border-2 border-[var(--border)] bg-[var(--surface)] space-y-2.5">
+        <div className="space-y-2.5">
+          <div className="p-2 sm:p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
               <span className="text-sm font-extrabold text-[var(--primary-dark)]">
                 📅 {MONTH_NAMES_UA[month - 1]} {year}

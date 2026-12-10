@@ -20,13 +20,24 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
 
 export const REGISTERED_WIDGET_TYPES = Object.keys(WIDGET_REGISTRY);
 
+export interface WidgetParamChangeEvent {
+  widgetType: string;
+  widgetLabel: string;
+  paramKey: string;
+  paramLabel: string;
+  value: number;
+  snapshot: Record<string, number>;
+}
+
 interface InlineWidgetRendererProps {
   widgetType: string;
   rawArgs: string;
   interactive?: boolean;
+  hideSliders?: boolean;
   resetSignal?: string;
   instanceKey?: string;
   renderRichText?: (text: string) => React.ReactNode;
+  onWidgetParamChange?: (event: WidgetParamChangeEvent) => void;
 }
 
 const INACTIVITY_RESET_MS = 25000;
@@ -36,9 +47,11 @@ export const InlineWidgetRenderer: React.FC<InlineWidgetRendererProps> = ({
   widgetType,
   rawArgs,
   interactive = false,
+  hideSliders = false,
   resetSignal = '',
   instanceKey = 'w',
   renderRichText,
+  onWidgetParamChange,
 }) => {
   const def = WIDGET_REGISTRY[widgetType];
   const parsedArgs = useMemo(() => parseWidgetArgString(rawArgs), [rawArgs]);
@@ -137,27 +150,55 @@ export const InlineWidgetRenderer: React.FC<InlineWidgetRendererProps> = ({
     const boundScopeKey = scopeKeyMap[key];
     if (boundScopeKey) {
       setScopeVar(boundScopeKey, nextVal);
-      return;
+    } else {
+      setOverride(storeKey, key, nextVal, (updated) => {
+        if (widgetType === 'fraction') {
+          const den = updated.den ?? sliders.find((s) => s.key === 'den')?.defaultValue ?? 4;
+          const num = updated.num ?? sliders.find((s) => s.key === 'num')?.defaultValue ?? 1;
+          if (num > den) return { ...updated, num: den };
+        }
+        if (widgetType === 'split') {
+          const total = updated.total ?? sliders.find((s) => s.key === 'total')?.defaultValue ?? 15;
+          const left = updated.left ?? sliders.find((s) => s.key === 'left')?.defaultValue ?? 10;
+          if (left >= total) return { ...updated, left: Math.max(1, total - 1) };
+        }
+        return updated;
+      });
+
+      if (inactivityRef.current) clearTimeout(inactivityRef.current);
+      inactivityRef.current = setTimeout(() => {
+        resetOverrides(storeKey);
+      }, INACTIVITY_RESET_MS);
     }
 
-    setOverride(storeKey, key, nextVal, (updated) => {
-      if (widgetType === 'fraction') {
-        const den = updated.den ?? sliders.find((s) => s.key === 'den')?.defaultValue ?? 4;
-        const num = updated.num ?? sliders.find((s) => s.key === 'num')?.defaultValue ?? 1;
-        if (num > den) return { ...updated, num: den };
+    if (onWidgetParamChange) {
+      const latestLocal = useWidgetStore.getState().instances[storeKey]?.overrides ?? localOverrides;
+      const baseDefaults: Record<string, number> = {};
+      if (def.getSliders) {
+        for (const sl of def.getSliders(parsedArgs)) {
+          baseDefaults[sl.key] = sl.defaultValue;
+        }
       }
-      if (widgetType === 'split') {
-        const total = updated.total ?? sliders.find((s) => s.key === 'total')?.defaultValue ?? 15;
-        const left = updated.left ?? sliders.find((s) => s.key === 'left')?.defaultValue ?? 10;
-        if (left >= total) return { ...updated, left: Math.max(1, total - 1) };
-      }
-      return updated;
-    });
-
-    if (inactivityRef.current) clearTimeout(inactivityRef.current);
-    inactivityRef.current = setTimeout(() => {
-      resetOverrides(storeKey);
-    }, INACTIVITY_RESET_MS);
+      const snapshot: Record<string, number> = {
+        ...baseDefaults,
+        ...scopeOverrides,
+        ...latestLocal,
+        [key]: nextVal,
+      };
+      const sliderMatch = def.getSliders?.(parsedArgs).find((s) => s.key === key);
+      const paramLabel =
+        sliderMatch?.label ||
+        WIDGET_ARIA_PARAM_LABELS[key] ||
+        (key === 'horizon' ? 'Горизонт' : key === 'vanishing' ? 'Точка сходу F' : key);
+      onWidgetParamChange({
+        widgetType,
+        widgetLabel: def.label,
+        paramKey: key,
+        paramLabel,
+        value: nextVal,
+        snapshot,
+      });
+    }
   };
 
   const hasOverrides = Object.keys(localOverrides).length > 0 || Object.keys(scopeOverrides).length > 0;
@@ -219,15 +260,40 @@ export const InlineWidgetRenderer: React.FC<InlineWidgetRendererProps> = ({
     liveSummaryText ||
     (fallbackArgDesc ? `${def.label}: ${fallbackArgDesc}` : def.label);
 
+  const isDirectTouchActive =
+    interactive &&
+    (hideSliders ||
+      isExploreOpen ||
+      def.type === 'binary_bits' ||
+      def.type === 'perspective_guide' ||
+      def.type === 'angle' ||
+      def.type === 'scale_gauge');
+
+  const inlineTouchCue =
+    isDirectTouchActive && def.type === 'perspective_guide'
+      ? '· ✋ тягніть точку F'
+      : isDirectTouchActive && def.type === 'angle'
+      ? '· ✋ тягніть промінь'
+      : isDirectTouchActive && def.type === 'scale_gauge'
+      ? '· ✋ тягніть рівень'
+      : isDirectTouchActive && (def.type === 'fraction' || def.type === 'binary_bits')
+      ? '· 👆 торкайтесь'
+      : '';
+
   return (
-    <div className="widget-frame my-2">
+    <div className="widget-frame my-1.5">
       <span className="sr-only-summary">{ariaSummaryText}</span>
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--border)] min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-[var(--border)] min-w-0">
         <span className="text-[11px] font-extrabold text-[var(--text-muted)] uppercase tracking-wide min-w-0 break-words">
           {def.label}
+          {inlineTouchCue && (
+            <span className="normal-case font-semibold text-[var(--primary-dark)] ml-1">
+              {inlineTouchCue}
+            </span>
+          )}
         </span>
 
-        {interactive && sliders.length > 0 && (
+        {interactive && !hideSliders && sliders.length > 0 && (
           <div className="flex flex-wrap items-center justify-end gap-1.5 max-w-full min-w-0">
             {isExploreOpen && (
               <Button
@@ -253,15 +319,15 @@ export const InlineWidgetRenderer: React.FC<InlineWidgetRendererProps> = ({
         )}
       </div>
 
-      <div className="pt-2 flex flex-col items-center w-full min-w-0 overflow-hidden">
+      <div className="pt-1.5 flex flex-col items-center w-full min-w-0 overflow-hidden">
         {def.render(parsedArgs, overrides, {
-          interactive: interactive && (isExploreOpen || def.type === 'binary_bits'),
+          interactive: isDirectTouchActive,
           onToggleOverride: updateOverride,
           renderRichText,
         })}
       </div>
 
-      {interactive && isExploreOpen && sliders.length > 0 && (
+      {interactive && !hideSliders && isExploreOpen && sliders.length > 0 && (
         <div className="mt-2.5 pt-2.5 border-t border-[var(--border)] space-y-2 min-w-0">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {sliders.map((sl) => {

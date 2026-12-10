@@ -4,7 +4,7 @@ import { GradeConfig, SubjectConfig } from '../../../curriculum/types';
 import { exportCourseToZipDownload, exportLessonYamlDownload } from '../../../core/export/course-exporter';
 
 interface AuthorTopBarProps {
-  studioTab: 'editor' | 'guide';
+  studioTab: 'editor' | 'guide' | 'micro_feed';
   lessonId: string;
   lessonTitle: string;
   lessonDesc: string;
@@ -13,7 +13,7 @@ interface AuthorTopBarProps {
   activeGrade: GradeConfig | undefined;
   activeSubject: SubjectConfig | undefined;
   onExitStudio: () => void;
-  onSetStudioTab: (tab: 'editor' | 'guide') => void;
+  onSetStudioTab: (tab: 'editor' | 'guide' | 'micro_feed') => void;
   onOpenImportModal: () => void;
   onToggleGateSettings: () => void;
   onLockSession: () => void;
@@ -43,7 +43,7 @@ export const AuthorTopBar: React.FC<AuthorTopBarProps> = ({
           ← Повернутися до навчання
         </Button>
         <span className="font-extrabold text-sm text-[var(--primary-dark)]">
-          🛠️ Студія автора та вчителя
+          🛠️ Майстерня уроків та вчителя
         </span>
       </div>
 
@@ -63,6 +63,14 @@ export const AuthorTopBar: React.FC<AuthorTopBarProps> = ({
           onClick={() => onSetStudioTab('guide')}
         >
           📖 Довідник автора
+        </Button>
+        <Button
+          type="button"
+          variant={studioTab === 'micro_feed' ? 'primary' : 'outline'}
+          size="sm"
+          onClick={() => onSetStudioTab('micro_feed')}
+        >
+          ⚡ Мікроуроки
         </Button>
         <Button type="button" variant="outline" size="sm" onClick={onOpenImportModal}>
           📥 Імпорт (.yaml / .zip)

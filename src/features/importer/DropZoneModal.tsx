@@ -12,6 +12,7 @@ import { useSessionStore } from '../../core/state/useSessionStore';
 import { useProfileStore } from '../../core/state/useProfileStore';
 import { useFeedbackStore } from '../../core/state/useFeedbackStore';
 import { StoryBlockZod } from '../../core/contracts/blocks.schema';
+import { ScenarioContractValidator } from '../../core/ingestion/scenario-contract-validator';
 import { AiYamlPromptGuide } from './AiYamlPromptGuide';
 import { ImportDestinationForm } from './ImportDestinationForm';
 import { ImportQueuePanel } from './ImportQueuePanel';
@@ -129,6 +130,25 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({ isOpen, onClose })
     const itemsToProcess = singleItem ? [singleItem] : fileQueue;
     if (itemsToProcess.length === 0) return;
 
+    const brokenLessons = itemsToProcess
+      .filter((item) => item.fileType === 'lesson')
+      .map((item) => ({
+        title: item.title,
+        result: ScenarioContractValidator.validateLessonContract({
+          blocks: item.pipeline || [],
+          title: item.title,
+        }),
+      }))
+      .filter((entry) => entry.result.errors.length > 0);
+
+    if (brokenLessons.length > 0) {
+      const firstErr = brokenLessons[0].result.errors[0];
+      setErrorMessage(
+        `Критична помилка контракту в «${brokenLessons[0].title}»: ${firstErr.message}`
+      );
+      return;
+    }
+
     const result = await commitImportedQueue({
       itemsToProcess,
       selectedGrade,
@@ -186,6 +206,24 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({ isOpen, onClose })
     description?: string,
     customQuestId?: string
   ) => {
+    const contractCheck = ScenarioContractValidator.validateLessonContract({
+      blocks,
+      title,
+      subjectId: selectedSubjectCategory,
+      gradeId: selectedGrade,
+    });
+    if (contractCheck.errors.length > 0) {
+      setErrorMessage(
+        `Помилка контракту сценарію «${title}»: ${contractCheck.errors[0].message}`
+      );
+      return;
+    }
+    if (contractCheck.warnings.length > 0) {
+      notify(
+        `Урок імпортовано (є ${contractCheck.warnings.length} педагогічних порад у Майстерні уроків).`,
+        'info'
+      );
+    }
     const questId = customQuestId || `quest_${Date.now()}`;
     const res = ContentLoaderService.registerCustomVolume({
       gradeId: selectedGrade,

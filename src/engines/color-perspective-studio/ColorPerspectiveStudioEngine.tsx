@@ -17,6 +17,7 @@ export type { PigmentId, ColorPerspectiveConfig };
 export const ColorPerspectiveStudioEngine: React.FC<EngineProps<ColorPerspectiveConfig>> = ({
   config,
   onSubmitAnswer,
+  onWrongAttempt,
   isReadOnly = false,
 }) => {
   const mode =
@@ -76,7 +77,9 @@ export const ColorPerspectiveStudioEngine: React.FC<EngineProps<ColorPerspective
   const handleVerifyColorMix = () => {
     if (pickedPigments.length < 2 || !mixedResult) {
       soundEngine.playError();
-      setStatusMsg('Оберіть дві фарби на палітрі, щоб утворити новий колір.');
+      const hint = 'Оберіть дві фарби на палітрі, щоб утворити новий колір.';
+      setStatusMsg(hint);
+      onWrongAttempt?.({ signature: 'color_mix_incomplete', expected: 2, actual: pickedPigments.length, misconceptionHint: hint });
       return;
     }
 
@@ -90,9 +93,9 @@ export const ColorPerspectiveStudioEngine: React.FC<EngineProps<ColorPerspective
       onSubmitAnswer?.(pickedPigments);
     } else {
       soundEngine.playError();
-      setStatusMsg(
-        `Утворився «${mixedResult.name}», а нам потрібен «${targetColorLabel}». Спробуйте іншу пару основних або ахроматичних фарб.`
-      );
+      const hint = `Утворився «${mixedResult.name}», а нам потрібен «${targetColorLabel}». Спробуйте іншу пару основних або ахроматичних фарб.`;
+      setStatusMsg(hint);
+      onWrongAttempt?.({ signature: 'color_mix_mismatch', expected: targetColorId, actual: mixedResult.id, misconceptionHint: hint });
     }
   };
 
@@ -125,7 +128,14 @@ export const ColorPerspectiveStudioEngine: React.FC<EngineProps<ColorPerspective
             : `змістіть точку сходу F лівіше (~${targetVanishing}%)`
         );
       }
-      setStatusMsg(`Потрібне невелике коригування: ${hints.join(' та ')}.`);
+      const msg = `Потрібне невелике коригування: ${hints.join(' та ')}.`;
+      setStatusMsg(msg);
+      onWrongAttempt?.({
+        signature: 'perspective_mismatch',
+        expected: { horizonPct: targetHorizon, vanishingPct: targetVanishing },
+        actual: { horizonPct, vanishingPct },
+        misconceptionHint: msg,
+      });
     }
   };
 
@@ -141,18 +151,24 @@ export const ColorPerspectiveStudioEngine: React.FC<EngineProps<ColorPerspective
       onSubmitAnswer?.({ lightAngle, hatchDensity });
     } else {
       soundEngine.playError();
-      setStatusMsg(
+      const msg =
         lightAngle < targetLightAngle
           ? `Джерело світла занадто ліворуч (${lightAngle}°). Перемістіть його трохи правіше (орієнтир ~${targetLightAngle}°).`
-          : `Джерело світла занадто праворуч (${lightAngle}°). Перемістіть його лівіше (орієнтир ~${targetLightAngle}°).`
-      );
+          : `Джерело світла занадто праворуч (${lightAngle}°). Перемістіть його лівіше (орієнтир ~${targetLightAngle}°).`;
+      setStatusMsg(msg);
+      onWrongAttempt?.({
+        signature: 'shading_angle_mismatch',
+        expected: targetLightAngle,
+        actual: lightAngle,
+        misconceptionHint: msg,
+      });
     }
   };
 
   return (
-    <div className="p-4 sm:p-5 bg-[var(--surface)] border-2 border-[var(--border)] rounded-[var(--radius-md)] shadow-card space-y-4 text-[var(--text)]">
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
-        <div className="space-y-0.5 min-w-0">
+    <div className="p-2.5 sm:p-4 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-md)] space-y-2.5 sm:space-y-3 text-[var(--text)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--border)]">
+        <div className="space-y-0.5 min-w-0 flex-prose-safe">
           <h4 className="text-sm font-extrabold text-[var(--primary-dark)] uppercase tracking-wide flex items-center gap-1.5">
             <span aria-hidden="true">{mode === 'color_mix' ? '🎨' : mode === 'perspective' ? '📐' : '🕯️'}</span>
             <span>
@@ -171,10 +187,17 @@ export const ColorPerspectiveStudioEngine: React.FC<EngineProps<ColorPerspective
                 : mode === 'perspective'
                 ? `Налаштуйте лінію горизонту (~${targetHorizon}%) та точку сходу F (~${targetVanishing}%).`
                 : `Установіть кут падіння світла (~${targetLightAngle}°) та простежте за утворенням падаючої тіні.`)}
+            {!isReadOnly && mode !== 'color_mix' && (
+              <span className="font-semibold text-[var(--primary-dark)]">
+                {mode === 'perspective'
+                  ? ' · ✋ тягніть точку F прямо по сцені'
+                  : ' · ✋ пересувайте сонце по дузі'}
+              </span>
+            )}
           </p>
         </div>
 
-        <span className="surface-subtle px-2.5 py-1 rounded-[var(--radius-sm)] text-[11px] font-mono font-bold tabular-nums shrink-0">
+        <span className="surface-subtle px-2 py-0.5 rounded-[var(--radius-sm)] text-[11px] font-mono font-bold tabular-nums shrink-0">
           {mode === 'color_mix'
             ? `Ціль: ${targetColorLabel}`
             : mode === 'perspective'

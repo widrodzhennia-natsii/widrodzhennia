@@ -28,6 +28,7 @@ export const RecognitionQuizBlock: React.FC<RecognitionQuizBlockProps> = ({ step
         vars: ctx.resolvedVars,
         seed: `${ctx.questId}::${ctx.blockId}::${ctx.variantNonce}`,
         defaultTheoryRefId: s.theoryRefId,
+        maxWrongOptions: ctx.maxWrongOptions,
       }),
     [
       s.options,
@@ -40,6 +41,7 @@ export const RecognitionQuizBlock: React.FC<RecognitionQuizBlockProps> = ({ step
       ctx.questId,
       ctx.blockId,
       ctx.variantNonce,
+      ctx.maxWrongOptions,
     ]
   );
 
@@ -90,7 +92,16 @@ export const RecognitionQuizBlock: React.FC<RecognitionQuizBlockProps> = ({ step
           <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
             <ReadAloudBar
               sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
-              text={questionPrompt}
+              text={[
+                questionPrompt,
+                opts.length > 0
+                  ? `Варіанти відповіді: ${opts
+                      .map((opt, idx) => `${String.fromCharCode(1040 + idx)}. ${opt.text}`)
+                      .join('. ')}`
+                  : '',
+              ]
+                .filter(Boolean)
+                .join('. ')}
             />
             {ctx.hasBlockVars && (
               <Button

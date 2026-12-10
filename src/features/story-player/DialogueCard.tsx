@@ -240,10 +240,18 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
                 <RichBlockText text={interpolatedText} vars={vars} interactiveWidgets={true} />
               </div>
             ) : (
-              <p className="text-sm font-semibold text-[var(--text)] leading-relaxed whitespace-pre-wrap">
-                {displayedText}
-                {isTyping && <span className="font-bold text-[var(--accent)]">|</span>}
-              </p>
+              <div>
+                <span className="sr-only-summary">
+                  {speaker}: {typewriterPlainText}
+                </span>
+                <p
+                  aria-hidden="true"
+                  className="text-sm font-semibold text-[var(--text)] leading-relaxed whitespace-pre-wrap"
+                >
+                  {displayedText}
+                  {isTyping && <span className="font-bold text-[var(--accent)]">|</span>}
+                </p>
+              </div>
             )}
           </div>
         </div>

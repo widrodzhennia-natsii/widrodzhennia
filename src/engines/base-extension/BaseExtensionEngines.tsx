@@ -44,6 +44,7 @@ export const ThesisOutlineBuilderEngine: React.FC<EngineProps<ThesisOutlineConfi
   config,
   onStateChange,
   onSubmitAnswer,
+  onWrongAttempt,
   isReadOnly = false,
 }) => {
   const source = config.cards && config.cards.length > 0 ? config.cards : DEFAULT_OUTLINE_CARDS;
@@ -86,7 +87,14 @@ export const ThesisOutlineBuilderEngine: React.FC<EngineProps<ThesisOutlineConfi
       setFeedback('✅ Логічну структуру опорного конспекту зібрано бездоганно: Теза → Аргумент → Факт → Висновок!');
       onSubmitAnswer?.(cards.map((c) => c.id));
     } else {
-      setFeedback('🧩 Перевірте логіку: спершу сформулюйте Тезу, потім Аргумент, далі Факт і в кінці Висновок.');
+      const hint = 'Перевірте логіку: спершу сформулюйте Тезу, потім Аргумент, далі Факт і в кінці Висновок.';
+      setFeedback(`🧩 ${hint}`);
+      onWrongAttempt?.({
+        signature: 'thesis_outline_order_error',
+        expected: ['thesis', 'argument', 'fact', 'conclusion'],
+        actual: cards.map((c) => c.role),
+        misconceptionHint: hint,
+      });
     }
   };
 
@@ -175,6 +183,7 @@ export const DensityMassLabEngine: React.FC<EngineProps<DensityMassConfig>> = ({
   config,
   onStateChange,
   onSubmitAnswer,
+  onWrongAttempt,
   isReadOnly = false,
 }) => {
   const targetDensity = config.targetDensity ?? 2.7;
@@ -207,7 +216,14 @@ export const DensityMassLabEngine: React.FC<EngineProps<DensityMassConfig>> = ({
       setFeedback(`✅ Точно! ρ = ${massG} / ${volumeCm3} = ${rho.toFixed(2)} г/см³ (ціль ${targetDensity} г/см³).`);
       onSubmitAnswer?.(Number(rho.toFixed(2)));
     } else {
-      setFeedback(`⚖️ Зараз ρ = ${rho.toFixed(2)} г/см³. Змініть масу або об’єм, щоб наблизитися до ${targetDensity} г/см³.`);
+      const hint = `Зараз ρ = ${rho.toFixed(2)} г/см³. Змініть масу або об’єм, щоб наблизитися до ${targetDensity} г/см³.`;
+      setFeedback(`⚖️ ${hint}`);
+      onWrongAttempt?.({
+        signature: 'density_mismatch',
+        expected: targetDensity,
+        actual: Number(rho.toFixed(2)),
+        misconceptionHint: hint,
+      });
     }
   };
 
@@ -340,6 +356,7 @@ export const EcoBalanceSimEngine: React.FC<EngineProps<EcoBalanceConfig>> = ({
   config,
   onStateChange,
   onSubmitAnswer,
+  onWrongAttempt,
   isReadOnly = false,
 }) => {
   const minStability = config.minStability ?? 80;
@@ -363,9 +380,14 @@ export const EcoBalanceSimEngine: React.FC<EngineProps<EcoBalanceConfig>> = ({
       setFeedback(`🌱 Екосистему збалансовано! Стійкість ${stability}% (CO₂ знижено до ${co2Index}).`);
       onSubmitAnswer?.(stability);
     } else {
-      setFeedback(
-        `🌍 Поточна стійкість ${stability}% (ціль ≥ ${minStability}%). Підніміть озеленення та збереження води принаймні до 60%.`
-      );
+      const hint = `Поточна стійкість ${stability}% (ціль ≥ ${minStability}%). Підніміть озеленення та збереження води принаймні до 60%.`;
+      setFeedback(`🌍 ${hint}`);
+      onWrongAttempt?.({
+        signature: 'eco_balance_unstable',
+        expected: minStability,
+        actual: stability,
+        misconceptionHint: hint,
+      });
     }
   };
 

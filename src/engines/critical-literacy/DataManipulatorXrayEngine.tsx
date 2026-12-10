@@ -99,6 +99,7 @@ const DEFAULT_CASES: XrayCaseSpec[] = [
 export const DataManipulatorXrayEngine: React.FC<EngineProps> = ({
   config,
   onSubmitAnswer,
+  onWrongAttempt,
   isReadOnly = false,
 }) => {
   const hasCustom = Boolean(config?.headline && Array.isArray(config?.values));
@@ -166,10 +167,12 @@ export const DataManipulatorXrayEngine: React.FC<EngineProps> = ({
 
   const handleVerify = () => {
     if (!isAxisHonest && activeCase.truncatedMin > activeCase.honestMin) {
+      const hint = 'Спочатку вирівняйте вісь Y до чесного нуля (0) за допомогою повзунка або кнопки рентгену!';
       setFeedback({
         ok: false,
-        text: 'Спочатку вирівняйте вісь Y до чесного нуля (0) за допомогою повзунка або кнопки рентгену!',
+        text: hint,
       });
+      onWrongAttempt?.({ signature: 'xray_axis_still_truncated', expected: activeCase.honestMin, actual: yBase, misconceptionHint: hint });
       return;
     }
 
@@ -185,10 +188,12 @@ export const DataManipulatorXrayEngine: React.FC<EngineProps> = ({
       });
       onSubmitAnswer?.({ caseId: activeCase.id, selectedTags, yBase });
     } else {
+      const hint = 'Перевірте вибрані ознаки маніпуляції: зіставте значення стовпчиків, початок осі Y та розмір вибірки n.';
       setFeedback({
         ok: false,
-        text: 'Перевірте вибрані ознаки маніпуляції: зіставте значення стовпчиків, початок осі Y та розмір вибірки n.',
+        text: hint,
       });
+      onWrongAttempt?.({ signature: 'xray_tags_mismatch', expected: activeCase.expectedTags, actual: selectedTags, misconceptionHint: hint });
     }
   };
 

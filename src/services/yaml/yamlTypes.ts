@@ -1,4 +1,5 @@
 import { StoryBlock } from '../../core/contracts/campaign.contract';
+import { MicroAnchorSpec } from '../../core/contracts/microFeed.contract';
 import { Blueprint } from '../../core/contracts/blueprint.schema';
 import { WorldMapSchema } from '../../curriculum/types';
 
@@ -20,6 +21,7 @@ export interface ParsedYamlQuest {
   mapTopology?: WorldMapSchema;
   copilotAdvice?: string;
   vars?: Record<string, any>;
+  microAnchors?: MicroAnchorSpec[];
   pipeline: StoryBlock[];
 }
 

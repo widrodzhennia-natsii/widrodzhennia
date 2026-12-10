@@ -16,6 +16,7 @@ import { useNotebookStore } from '../../features/notebook/useNotebookStore';
 import { useMasteryStore } from '../../core/state/useMasteryStore';
 import { WorkshopUnlockSection } from '../../features/economy/WorkshopUnlockSection';
 import { usePblPortfolioStore } from '../../features/pbl/usePblPortfolioStore';
+import { useMicroFeedStore } from '../../core/state/useMicroFeedStore';
 
 interface ProfileModalProps {
   isOpen: boolean;
@@ -48,6 +49,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   );
   const openNotebookTab = useNotebookStore((s) => s.openWithTab);
   const { conceptMastery, misconceptions, hydrateMastery } = useMasteryStore();
+  const microAnalytics = useMicroFeedStore((s) => s.analytics);
+  const setMicroSettingsOpen = useMicroFeedStore((s) => s.setSettingsOpen);
+  const requestOpenMicroFeed = useMicroFeedStore((s) => s.requestOpenFeed);
   const importInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -325,6 +329,59 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 )}
               </p>
             </div>
+
+            <div className="p-3 bg-[var(--color-bg)] rounded-[var(--radius-sm)] border border-[var(--color-border)] text-xs space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-[var(--color-primary-dark)]">
+                  ⚡ Мікрострічка (асоціативні якорі 5–60 сек):
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      onClose();
+                      setMicroSettingsOpen(true);
+                    }}
+                  >
+                    ⚙️ Опції старту
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      onClose();
+                      requestOpenMicroFeed();
+                    }}
+                  >
+                    ▶ Відкрити
+                  </Button>
+                </div>
+              </div>
+              <p className="text-[var(--color-muted)] tabular-nums">
+                Закріплено якорів:{' '}
+                <strong className="text-[var(--color-text)]">{microAnalytics.anchorsSavedTotal}</strong>
+                {' · '}
+                Влучні 1-ші спроби:{' '}
+                <strong className="text-[var(--color-primary-dark)]">
+                  {microAnalytics.checksAttemptedTotal > 0
+                    ? `${Math.round(
+                        (microAnalytics.checksFirstTryPassedTotal /
+                          microAnalytics.checksAttemptedTotal) *
+                          100
+                      )}%`
+                    : '—'}
+                </strong>
+                {' · '}
+                Переходів в урок:{' '}
+                <strong className="text-[var(--color-text)]">{microAnalytics.lessonJumpsTotal}</strong>
+                {' · '}
+                Сесій:{' '}
+                <strong className="text-[var(--color-text)]">{microAnalytics.completedSessionsTotal}</strong>
+              </p>
+            </div>
           </div>
         )}
 
@@ -524,10 +581,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               🔐 Захищений простір вчителя та автора
             </h4>
             <p className="text-xs text-[var(--text)] leading-relaxed">
-              Створення, імпорт, експорт, редагування курсів і скидання прогресу перенесено до захищеної Студії автора, щоб учень випадково не видалив матеріали або досягнення.
+              Створення, імпорт, експорт, редагування курсів і скидання прогресу перенесено до захищеної Майстерні уроків, щоб учень випадково не видалив матеріали або досягнення.
             </p>
             <Button type="button" variant="primary" size="sm" onClick={handleOpenAuthorStudio}>
-              🛠️ Відкрити Студію автора
+              🛠️ Відкрити Майстерню уроків
             </Button>
           </div>
         )}
@@ -556,7 +613,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
           </div>
 
           <Button type="button" variant="outline" size="sm" onClick={handleOpenAuthorStudio}>
-            🔐 Студія автора
+            🔐 Майстерня уроків
           </Button>
         </div>
 

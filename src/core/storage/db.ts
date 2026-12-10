@@ -1,4 +1,13 @@
 import Dexie, { type Table } from 'dexie';
+import type {
+  MicroCardPack,
+  MicroDictionaryKind,
+  MicroFeedCategoryId,
+  StoredDictionaryEntry,
+  StoredMicroFeedProgress,
+} from '../contracts/microFeed.contract';
+import { canonicalizeSubjectRef } from '../pedagogy/subjectIdentity';
+export type { MicroCardPack, StoredDictionaryEntry, StoredMicroFeedProgress };
 
 export interface StoredCampaign {
   id: string;
@@ -49,6 +58,7 @@ export interface StoredSrsCard {
   termId: string;
   termTitle: string;
   subjectId: string;
+  gradeId?: string;
   intervalDays: number;
   repetitions: number;
   feynmanNote: string;
@@ -66,6 +76,7 @@ export interface StoredConceptMastery {
   conceptId: string;
   conceptLabel: string;
   subjectId: string;
+  gradeId?: string;
   masteryScore: number; // 0..1
   attemptsCount: number;
   firstTrySuccessCount: number;
@@ -80,6 +91,7 @@ export interface StoredMisconceptionRecord {
   title: string;
   explanation: string;
   subjectId: string;
+  gradeId?: string;
   conceptId?: string;
   occurrences: number;
   resolved: boolean;
@@ -190,6 +202,9 @@ export class EduCombineDatabase extends Dexie {
   audiobookCache!: Table<StoredAudiobookCache, string>;
   conceptMastery!: Table<StoredConceptMastery, string>;
   misconceptionLogs!: Table<StoredMisconceptionRecord, string>;
+  microFeedProgress!: Table<StoredMicroFeedProgress, string>;
+  microCardPacks!: Table<MicroCardPack, string>;
+  dictionaryEntries!: Table<StoredDictionaryEntry, string>;
 
   constructor() {
     super('EduCombineDatabase');
@@ -231,6 +246,38 @@ export class EduCombineDatabase extends Dexie {
       conceptMastery: 'conceptId, subjectId, masteryScore, lastPracticedAt',
       misconceptionLogs: 'id, misconceptionTag, subjectId, resolved, occurrences, lastSeenAt',
     });
+    this.version(5).stores({
+      campaigns: 'id, title, grade, subject, version',
+      lessons: 'id, campaignId, title, order',
+      assets: 'path, campaignId, mimeType, createdAt',
+      glossaryTerms: 'id, term, subjectId, category, updatedAt',
+      srsCards: 'id, termId, subjectId, intervalDays, nextReviewAt',
+      studentNotes: 'id, noteType, updatedAt, createdAt',
+      bookReaderMarks: 'id, lessonId, stepIndex, kind, updatedAt',
+      diaryEntries: 'id, dateKey, kind, subjectId, lessonId, createdAt',
+      studyScheduleBlocks: 'id, dayOfWeek, status, order, createdAt',
+      audiobookCache: 'id, trackId, updatedAt',
+      conceptMastery: 'conceptId, subjectId, masteryScore, lastPracticedAt',
+      misconceptionLogs: 'id, misconceptionTag, subjectId, resolved, occurrences, lastSeenAt',
+      microFeedProgress: 'frameId, gradeId, subjectId, chapterId, conceptId, chainId, lastSeenAt, cooldownUntil',
+    });
+    this.version(6).stores({
+      campaigns: 'id, title, grade, subject, version',
+      lessons: 'id, campaignId, title, order',
+      assets: 'path, campaignId, mimeType, createdAt',
+      glossaryTerms: 'id, term, subjectId, category, updatedAt',
+      srsCards: 'id, termId, subjectId, intervalDays, nextReviewAt',
+      studentNotes: 'id, noteType, updatedAt, createdAt',
+      bookReaderMarks: 'id, lessonId, stepIndex, kind, updatedAt',
+      diaryEntries: 'id, dateKey, kind, subjectId, lessonId, createdAt',
+      studyScheduleBlocks: 'id, dayOfWeek, status, order, createdAt',
+      audiobookCache: 'id, trackId, updatedAt',
+      conceptMastery: 'conceptId, subjectId, masteryScore, lastPracticedAt',
+      misconceptionLogs: 'id, misconceptionTag, subjectId, resolved, occurrences, lastSeenAt',
+      microFeedProgress: 'frameId, gradeId, subjectId, chapterId, conceptId, chainId, lastSeenAt, cooldownUntil',
+      microCardPacks: 'id, category, scope, langCode, gradeId, subjectId, isEnabled, updatedAt',
+      dictionaryEntries: 'id, packId, kind, langCode, category, normalizedWord, [kind+normalizedWord], updatedAt',
+    });
   }
 
   public async saveAssetBlob(path: string, blob: Blob, mimeType: string, campaignId?: string): Promise<string> {
@@ -270,27 +317,201 @@ export class EduCombineDatabase extends Dexie {
   }
 
   public async getAllSrsCards(): Promise<StoredSrsCard[]> {
-    return this.srsCards.orderBy('nextReviewAt').toArray();
+    const rows = await this.srsCards.orderBy('nextReviewAt').toArray();
+    return rows.map((row) => {
+      const ref = canonicalizeSubjectRef(row.subjectId, row.gradeId);
+      return {
+        ...row,
+        subjectId: ref.subjectKey,
+        gradeId: ref.gradeId ?? row.gradeId,
+      };
+    });
   }
 
   public async upsertSrsCard(card: StoredSrsCard): Promise<void> {
-    await this.srsCards.put(card);
+    const ref = canonicalizeSubjectRef(card.subjectId, card.gradeId);
+    await this.srsCards.put({
+      ...card,
+      subjectId: ref.subjectKey,
+      gradeId: ref.gradeId ?? card.gradeId,
+    });
   }
 
   public async getAllConceptMastery(): Promise<StoredConceptMastery[]> {
-    return this.conceptMastery.toArray();
+    const rows = await this.conceptMastery.toArray();
+    return rows.map((row) => {
+      const ref = canonicalizeSubjectRef(row.subjectId, row.gradeId);
+      return {
+        ...row,
+        subjectId: ref.subjectKey,
+        gradeId: ref.gradeId ?? row.gradeId,
+      };
+    });
   }
 
   public async upsertConceptMastery(record: StoredConceptMastery): Promise<void> {
-    await this.conceptMastery.put(record);
+    const ref = canonicalizeSubjectRef(record.subjectId, record.gradeId);
+    await this.conceptMastery.put({
+      ...record,
+      subjectId: ref.subjectKey,
+      gradeId: ref.gradeId ?? record.gradeId,
+    });
   }
 
   public async getAllMisconceptionLogs(): Promise<StoredMisconceptionRecord[]> {
-    return this.misconceptionLogs.orderBy('lastSeenAt').reverse().toArray();
+    const rows = await this.misconceptionLogs.orderBy('lastSeenAt').reverse().toArray();
+    return rows.map((row) => {
+      const ref = canonicalizeSubjectRef(row.subjectId, row.gradeId);
+      return {
+        ...row,
+        subjectId: ref.subjectKey,
+        gradeId: ref.gradeId ?? row.gradeId,
+      };
+    });
   }
 
   public async upsertMisconceptionLog(record: StoredMisconceptionRecord): Promise<void> {
-    await this.misconceptionLogs.put(record);
+    const ref = canonicalizeSubjectRef(record.subjectId, record.gradeId);
+    await this.misconceptionLogs.put({
+      ...record,
+      subjectId: ref.subjectKey,
+      gradeId: ref.gradeId ?? record.gradeId,
+    });
+  }
+
+  public async getAllMicroFeedProgress(): Promise<StoredMicroFeedProgress[]> {
+    try {
+      const rows = await this.microFeedProgress.toArray();
+      return rows.map((row) => {
+        const ref = canonicalizeSubjectRef(row.subjectId, row.gradeId);
+        return {
+          ...row,
+          subjectId: ref.subjectKey,
+          gradeId: ref.gradeId || row.gradeId,
+        };
+      });
+    } catch {
+      return [];
+    }
+  }
+
+  public async upsertMicroFeedProgress(record: StoredMicroFeedProgress): Promise<void> {
+    try {
+      const ref = canonicalizeSubjectRef(record.subjectId, record.gradeId);
+      await this.microFeedProgress.put({
+        ...record,
+        subjectId: ref.subjectKey,
+        gradeId: ref.gradeId || record.gradeId,
+      });
+    } catch {
+      // Non-blocking IndexedDB fallback
+    }
+  }
+
+  public async getAllMicroCardPacks(): Promise<MicroCardPack[]> {
+    try {
+      return await this.microCardPacks.orderBy('updatedAt').reverse().toArray();
+    } catch {
+      return [];
+    }
+  }
+
+  public async upsertMicroCardPack(pack: MicroCardPack): Promise<void> {
+    await this.microCardPacks.put(pack);
+  }
+
+  public async deleteMicroCardPack(packId: string): Promise<void> {
+    await this.transaction('rw', this.microCardPacks, this.dictionaryEntries, async () => {
+      await this.microCardPacks.delete(packId);
+      await this.dictionaryEntries.where('packId').equals(packId).delete();
+    });
+  }
+
+  public async importDictionaryEntriesChunked(
+    entries: StoredDictionaryEntry[],
+    chunkSize: number = 250
+  ): Promise<number> {
+    if (!entries.length) return 0;
+    const safeChunk = Math.max(25, Math.min(1000, chunkSize));
+    for (let i = 0; i < entries.length; i += safeChunk) {
+      const slice = entries.slice(i, i + safeChunk);
+      await this.dictionaryEntries.bulkPut(slice);
+    }
+    return entries.length;
+  }
+
+  public async queryDictionaryEntries(params: {
+    kind?: MicroDictionaryKind;
+    langCode?: string;
+    category?: MicroFeedCategoryId;
+    prefix?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<StoredDictionaryEntry[]> {
+    try {
+      const prefix = (params.prefix || '').trim().toLowerCase();
+      const limit = Math.max(1, Math.min(200, params.limit ?? 40));
+      const offset = Math.max(0, params.offset ?? 0);
+
+      let collection = params.kind
+        ? prefix
+          ? this.dictionaryEntries
+              .where('[kind+normalizedWord]')
+              .between([params.kind, prefix], [params.kind, `${prefix}\uffff`])
+          : this.dictionaryEntries.where('kind').equals(params.kind)
+        : prefix
+        ? this.dictionaryEntries.where('normalizedWord').startsWith(prefix)
+        : this.dictionaryEntries.toCollection();
+
+      if (params.langCode || params.category) {
+        collection = collection.filter((row) => {
+          if (params.langCode && row.langCode !== params.langCode) return false;
+          if (params.category && row.category !== params.category) return false;
+          return true;
+        });
+      }
+
+      return await collection.offset(offset).limit(limit).toArray();
+    } catch {
+      return [];
+    }
+  }
+
+  public async deleteDictionaryByKind(kind: MicroDictionaryKind): Promise<number> {
+    try {
+      return await this.dictionaryEntries.where('kind').equals(kind).delete();
+    } catch {
+      return 0;
+    }
+  }
+
+  public async getDictionaryStats(): Promise<{
+    total: number;
+    estimatedBytes: number;
+    byKind: Record<MicroDictionaryKind, number>;
+  }> {
+    const kinds: MicroDictionaryKind[] = ['orthographic', 'explanatory', 'phraseology', 'foreign'];
+    const byKind: Record<MicroDictionaryKind, number> = {
+      orthographic: 0,
+      explanatory: 0,
+      phraseology: 0,
+      foreign: 0,
+    };
+    try {
+      const counts = await Promise.all(
+        kinds.map((k) => this.dictionaryEntries.where('kind').equals(k).count())
+      );
+      let total = 0;
+      kinds.forEach((k, idx) => {
+        byKind[k] = counts[idx] || 0;
+        total += byKind[k];
+      });
+      // ~340 bytes average per entry including indexes
+      const estimatedBytes = total * 340;
+      return { total, estimatedBytes, byKind };
+    } catch {
+      return { total: 0, estimatedBytes: 0, byKind };
+    }
   }
 }
 

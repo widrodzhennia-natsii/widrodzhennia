@@ -1,5 +1,6 @@
 import { Blueprint } from '../core/contracts/blueprint.schema';
 import { BlockHintItem } from '../core/contracts/campaign.contract';
+import { MicroAnchorSpec } from '../core/contracts/microFeed.contract';
 
 export interface ConceptBreakdown {
   number1: number;
@@ -80,6 +81,7 @@ export interface Chapter {
   subjectId?: string;
   gradeId?: string;
   mapTopology?: WorldMapSchema;
+  microAnchors?: MicroAnchorSpec[];
   lesson: ChapterLesson;
 }
 

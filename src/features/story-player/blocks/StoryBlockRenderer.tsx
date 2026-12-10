@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { StoryBlock } from '../../../core/contracts/campaign.contract';
-import { applyVarsToValue, generateVarScope } from '../../../core/vars/var-engine';
-import { resolveDomainGenerator } from '../../../core/vars/domainGenerators';
+import { resolveBlockVariability } from '../../../core/vars/variabilityStrategy';
 import { Button } from '../../../components/ui/Button';
 import { RichBlockText } from '../../../components/ui/RichBlockText';
 import { TextMarkingBlock } from '../TextMarkingBlock';
@@ -28,6 +27,9 @@ import { BranchingDecisionBlock } from './BranchingDecisionBlock';
 
 export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
   questId,
+  subjectId,
+  gradeId,
+  questTitle,
   rawStep,
   stepIndex,
   totalSteps,
@@ -69,53 +71,22 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
   const isLast = stepIndex >= totalSteps - 1;
   const blockId = rawStep.id || `step_${stepIndex}`;
   const resetSignal = `${questId}_${stepIndex}_${variantNonce}`;
-  const activeTier = rawStep.difficultyProfiles ? recommendedTier : 'core';
-
-  const resolvedVars = useMemo(() => {
-    const seedStr = `${profileSeed}::${blockId}::${questId}::${variantNonce}`;
-    const domainScope = resolveDomainGenerator(rawStep.domainGenerator, seedStr);
-    const effectiveBaseVars = {
-      ...(rawStep.generatorSpecs?.vars || {}),
-      ...(rawStep.vars || {}),
-    };
-    return generateVarScope(effectiveBaseVars, {
-      difficultyProfiles: rawStep.difficultyProfiles,
-      tier: activeTier,
-      where: rawStep.generatorSpecs?.where,
-      domainVars: domainScope.vars,
-      seedContext: {
-        profileSeed,
-        lessonId: blockId,
-        chapterId: questId,
-        variantNonce,
-      },
-    });
-  }, [
-    rawStep.vars,
-    rawStep.difficultyProfiles,
-    rawStep.domainGenerator,
-    rawStep.generatorSpecs,
-    activeTier,
-    profileSeed,
-    blockId,
-    questId,
-    variantNonce,
-  ]);
-
-  const hasBlockVars = Boolean(
-    (rawStep.vars && Object.keys(rawStep.vars).length > 0) ||
-      rawStep.difficultyProfiles ||
-      rawStep.domainGenerator ||
-      rawStep.generatorSpecs
-  );
-
-  const currentStep = useMemo<StoryBlock>(
+  const variability = useMemo(
     () =>
-      Object.keys(resolvedVars).length > 0 || hasBlockVars
-        ? applyVarsToValue(rawStep, resolvedVars)
-        : rawStep,
-    [rawStep, resolvedVars, hasBlockVars]
+      resolveBlockVariability(rawStep, {
+        recommendedTier,
+        profileSeed,
+        questId,
+        blockId,
+        variantNonce,
+      }),
+    [rawStep, recommendedTier, profileSeed, blockId, questId, variantNonce]
   );
+
+  const activeTier = variability.effectiveTier;
+  const resolvedVars = variability.resolvedVars;
+  const hasBlockVars = variability.hasVariability;
+  const currentStep = variability.step;
 
   const localFeedback = stepFeedback?.stepIndex === stepIndex ? stepFeedback : null;
   const isStacked = !previewMode && effectiveDensity !== 'slides';
@@ -123,6 +94,9 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
 
   const ctx: ResolvedBlockContext = {
     questId,
+    subjectId,
+    gradeId,
+    questTitle,
     blockId,
     stepIndex,
     isLast,
@@ -143,6 +117,10 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
     hasBlockVars,
     variantNonce,
     recommendedTier: activeTier,
+    syntheticScaffoldTip: variability.syntheticScaffoldTip,
+    maxWrongOptions: variability.maxWrongOptions,
+    maxBankDistractors: variability.maxBankDistractors,
+    isInverseActive: variability.isInverseActive,
     needsFreshRetest,
     isFreshRetestActive,
     resetSignal,
@@ -250,7 +228,7 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
       }}
       className={`scroll-mt-24 transition-all ${
         isStacked && isCurrent && !isBookPageFlow
-          ? 'ring-2 ring-[var(--accent)] rounded-[var(--radius-md)] p-1 bg-[var(--surface-alt)]'
+          ? 'border-l-2 sm:border-l-4 border-[var(--accent)] pl-2 sm:pl-3'
           : ''
       }`}
     >
@@ -274,25 +252,23 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
               </span>
             )}
           </button>
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
-            {rawStep.difficultyProfiles && (
-              <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] text-[var(--text-muted)] text-[0.625rem] font-extrabold">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full text-[11px] font-bold text-[var(--text-muted)]">
+            {(rawStep.difficultyProfiles || variability.isSyntheticTier || activeTier !== 'core') && (
+              <span>
                 {activeTier === 'scaffold'
-                  ? '🪜 Опорний'
+                  ? 'Опорний рівень'
                   : activeTier === 'extension'
-                  ? '🚀 Поглиблений'
-                  : '📘 Стандарт'}
+                  ? variability.isInverseActive
+                    ? 'Поглиблений · Обернена задача'
+                    : 'Поглиблений рівень'
+                  : 'Стандарт'}
               </span>
             )}
             {isFreshRetestActive && (
-              <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--ok-bg)] border border-[var(--ok-border)] text-[var(--ok-text)] text-[0.625rem] font-extrabold">
-                🔄 Новий варіант
-              </span>
+              <span className="text-[var(--ok-text)]">· Новий варіант</span>
             )}
             {isCurrent && (
-              <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--hl-bg)] border border-[var(--hl-border)] text-[var(--hl-text)] text-[0.625rem] font-extrabold">
-                Активний
-              </span>
+              <span className="text-[var(--hl-text)] font-extrabold">· Активний крок</span>
             )}
           </div>
         </div>

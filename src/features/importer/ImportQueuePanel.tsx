@@ -1,6 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Button } from '../../components/ui/Button';
 import { ExtractedLessonItem } from '../../core/ingestion/archive-extractor';
+import {
+  ScenarioContractResult,
+  ScenarioContractValidator,
+} from '../../core/ingestion/scenario-contract-validator';
 
 type QueueItemFileType = ExtractedLessonItem['fileType'];
 
@@ -27,6 +31,30 @@ export const ImportQueuePanel: React.FC<ImportQueuePanelProps> = ({
   onUpdateItemId,
   onExecuteImport,
 }) => {
+  const lessonValidations = useMemo(() => {
+    const map = new Map<number, ScenarioContractResult>();
+    fileQueue.forEach((item, idx) => {
+      if (item.fileType === 'lesson') {
+        map.set(
+          idx,
+          ScenarioContractValidator.validateLessonContract({
+            blocks: item.pipeline || [],
+            title: item.title,
+          })
+        );
+      }
+    });
+    return map;
+  }, [fileQueue]);
+
+  const totalCriticalErrors = useMemo(() => {
+    let sum = 0;
+    lessonValidations.forEach((v) => {
+      sum += v.errors.length;
+    });
+    return sum;
+  }, [lessonValidations]);
+
   if (fileQueue.length === 0) return null;
 
   return (
@@ -152,21 +180,53 @@ export const ImportQueuePanel: React.FC<ImportQueuePanelProps> = ({
                       b.type === 'block_interactive_sandbox' ||
                       b.type === 'block_boss_challenge'
                   ).length;
+                  const contractRes = lessonValidations.get(idx);
                   return (
-                    <div className="flex flex-wrap gap-1.5 font-sans text-[10px] font-bold">
-                      <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)]">
-                        📖 Теорія/Факти: {theoryCount}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)]">
-                        💬 Діалоги: {dialogueCount}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)]">
-                        🎯 Тести/Завдання: {practiceCount}
-                      </span>
-                      {blocks.length === 0 && (
-                        <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--color-warning-bg)] border border-[var(--color-warning-border)] text-[var(--color-warning-text)]">
-                          ⚠️ Блоки сценарію не знайдено — перевірте ключі blocks/steps у файлі
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap gap-1.5 font-sans text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)]">
+                          📖 Теорія/Факти: {theoryCount}
                         </span>
+                        <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)]">
+                          💬 Діалоги: {dialogueCount}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)]">
+                          🎯 Тести/Завдання: {practiceCount}
+                        </span>
+                        {contractRes && contractRes.errors.length > 0 ? (
+                          <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--err-bg)] border border-[var(--err-border)] text-[var(--err-text)]">
+                            ⛔ Помилки контракту: {contractRes.errors.length}
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--ok-bg)] border border-[var(--ok-border)] text-[var(--ok-text)]">
+                            ✓ Контракт валідний
+                          </span>
+                        )}
+                        {contractRes && contractRes.warnings.length > 0 && (
+                          <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--color-warning-bg)] border border-[var(--color-warning-border)] text-[var(--color-warning-text)]">
+                            💡 Порад якості: {contractRes.warnings.length} (не блокують)
+                          </span>
+                        )}
+                      </div>
+
+                      {contractRes && (contractRes.errors.length > 0 || contractRes.warnings.length > 0) && (
+                        <details className="font-sans text-[11px]">
+                          <summary className="cursor-pointer font-bold text-[var(--primary-dark)] select-none">
+                            Переглянути деталі перевірки ({contractRes.errors.length} критич. · {contractRes.warnings.length} порад)
+                          </summary>
+                          <div className="mt-1.5 space-y-1 max-h-32 overflow-y-auto">
+                            {contractRes.errors.map((e, eIdx) => (
+                              <div key={`e-${eIdx}`} className="text-[var(--err-text)]">
+                                ⛔ <strong>{e.path}:</strong> {e.message}
+                              </div>
+                            ))}
+                            {contractRes.warnings.map((w, wIdx) => (
+                              <div key={`w-${wIdx}`} className="text-[var(--color-warning-text)]">
+                                💡 <strong>{w.path}:</strong> {w.message}
+                              </div>
+                            ))}
+                          </div>
+                        </details>
                       )}
                     </div>
                   );
@@ -177,13 +237,22 @@ export const ImportQueuePanel: React.FC<ImportQueuePanelProps> = ({
         ))}
       </div>
 
+      {totalCriticalErrors > 0 && (
+        <div className="status-panel status-panel--danger text-xs">
+          ⛔ Знайдено критичні помилки контракту ({totalCriticalErrors}) у черзі імпорту. Виправте зламані посилання, невідомі рушії або порожні відповіді (або вилучіть проблемний файл), перш ніж імпортувати.
+        </div>
+      )}
+
       <Button
         variant="accent"
         size="sm"
+        disabled={totalCriticalErrors > 0}
         onClick={onExecuteImport}
         className="w-full text-xs font-bold py-2.5"
       >
-        {fileQueue.every((i) => i.fileType === 'developmental_pack')
+        {totalCriticalErrors > 0
+          ? `⛔ Виправте критичні помилки контракту (${totalCriticalErrors}) перед імпортом`
+          : fileQueue.every((i) => i.fileType === 'developmental_pack')
           ? `🌿 Імпортувати ${fileQueue.length} розвивальний(і) пакет(и) поза предметами`
           : `🚀 Імпортувати ${fileQueue.length} елемент(ів) у «${currentGradeName}»`}
       </Button>

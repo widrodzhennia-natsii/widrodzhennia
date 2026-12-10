@@ -3,6 +3,8 @@ import { QuestStep } from '../contracts/campaign.contract';
 import { CrashGuard } from '../storage/crash-guard';
 import { ActiveView, SubjectViewMode } from '../../app/appTypes';
 import type { TextLensMode } from '../../features/story-player/TextLensSwitch';
+import { useProfileStore } from './useProfileStore';
+import { resolveInitialNavigation } from './startupNavigationResolver';
 
 const LEFT_PANEL_PREF_KEY = 'nush_context_expanded_v1';
 const DELETE_MODE_KEY = 'nush_delete_mode_enabled';
@@ -106,12 +108,13 @@ interface SessionState {
 }
 
 const recoveredFlash = CrashGuard.recoverFlashBuffer();
+const initialNav = resolveInitialNavigation(useProfileStore.getState().profile);
 
 export const useSessionStore = create<SessionState>((set) => ({
   // Initial Navigation State
-  activeView: 'doors',
-  simulatorLabReturnView: 'doors',
-  selectedGradeId: 'grade_5',
+  activeView: initialNav.activeView,
+  simulatorLabReturnView: initialNav.activeView,
+  selectedGradeId: initialNav.selectedGradeId,
   selectedSubjectId: '',
   subjectViewMode: 'map',
   isMapExpanded: false,

@@ -4,9 +4,16 @@ import { Button } from '../../components/ui/Button';
 import { useComfortStore, resolveEffectiveDualCoding } from '../../core/state/useComfortStore';
 import { useThemeStore } from '../../core/state/useThemeStore';
 
-export type DialogueBuilderMode = 'sentence_order' | 'tense_agreement';
+export type DialogueBuilderMode = 'sentence_order' | 'tense_agreement' | 'vocab_match';
 export type SentenceFormType = 'statement' | 'question' | 'negative';
 export type GrammarTenseType = 'present_simple' | 'past_simple' | 'future_simple';
+
+export interface VocabPairSpec {
+  id: string;
+  word: string;
+  translation: string;
+  cue?: string;
+}
 
 export interface DialoguePhraseConfig {
   mode?: DialogueBuilderMode | 'all';
@@ -27,8 +34,17 @@ export interface DialoguePhraseConfig {
   targetTense?: GrammarTenseType;
   targetForm?: SentenceFormType;
   targetAgreementSentence?: string;
+  // Vocab match mode
+  vocabPairs?: VocabPairSpec[];
   instruction?: string;
 }
+
+const DEFAULT_VOCAB_PAIRS: VocabPairSpec[] = [
+  { id: 'v1', word: 'backpack', translation: 'рюкзак', cue: '🎒' },
+  { id: 'v2', word: 'timetable', translation: 'розклад уроків', cue: '📅' },
+  { id: 'v3', word: 'library', translation: 'бібліотека', cue: '📚' },
+  { id: 'v4', word: 'experiment', translation: 'дослід', cue: '🧪' },
+];
 
 interface DialogueTemplate {
   id: string;
@@ -273,6 +289,7 @@ export const DialoguePhraseBuilderEngine: React.FC<EngineProps<DialoguePhraseCon
   config,
   onStateChange,
   onSubmitAnswer,
+  onWrongAttempt,
   isReadOnly = false,
 }) => {
   const theme = useThemeStore((s) => s.themeMode);
@@ -281,6 +298,18 @@ export const DialoguePhraseBuilderEngine: React.FC<EngineProps<DialoguePhraseCon
 
   const lockedMode = config.mode && config.mode !== 'all' ? config.mode : null;
   const [activeMode, setActiveMode] = useState<DialogueBuilderMode>(lockedMode || 'sentence_order');
+
+  // Vocab match state
+  const vocabPairs = useMemo(
+    () => (Array.isArray(config.vocabPairs) && config.vocabPairs.length > 0 ? config.vocabPairs : DEFAULT_VOCAB_PAIRS),
+    [config.vocabPairs]
+  );
+  const shuffledTranslations = useMemo(
+    () => [...vocabPairs].sort((a, b) => a.translation.localeCompare(b.translation, 'uk')),
+    [vocabPairs]
+  );
+  const [selectedVocabId, setSelectedVocabId] = useState<string | null>(null);
+  const [vocabMatches, setVocabMatches] = useState<Record<string, string>>({});
 
   // Sentence order state
   const [templateIdx, setTemplateIdx] = useState(0);
@@ -308,6 +337,8 @@ export const DialoguePhraseBuilderEngine: React.FC<EngineProps<DialoguePhraseCon
     const nextLocked = config.mode && config.mode !== 'all' ? config.mode : null;
     if (nextLocked) setActiveMode(nextLocked);
     setSelectedIds([]);
+    setSelectedVocabId(null);
+    setVocabMatches({});
     setSubject(config.initialSubject || 'She');
     setTense(config.initialTense || 'present_simple');
     setForm(config.initialForm || 'question');
@@ -406,6 +437,32 @@ export const DialoguePhraseBuilderEngine: React.FC<EngineProps<DialoguePhraseCon
   };
 
   const handleVerify = () => {
+    if (activeMode === 'vocab_match') {
+      const unassigned = vocabPairs.filter((p) => !vocabMatches[p.id]);
+      if (unansweredOrMissing(unassigned.length)) {
+        setIsSuccess(false);
+        setFeedback(`🔤 З’єднайте всі слова з перекладом (залишилось: ${unassigned.length}).`);
+        return;
+      }
+      const wrong = vocabPairs.filter((p) => vocabMatches[p.id] !== p.id);
+      if (wrong.length === 0) {
+        setIsSuccess(true);
+        setFeedback(`✅ Усі ${vocabPairs.length} слів підібрано безпомилково!`);
+        onSubmitAnswer?.({ mode: 'vocab_match', vocabMatches });
+      } else {
+        setIsSuccess(false);
+        const hint = `Неправильних пар: ${wrong.length}. Перевірте слово «${wrong[0].word}».`;
+        setFeedback(`⚠️ ${hint}`);
+        onWrongAttempt?.({
+          signature: `vocab_${wrong[0].id}_${vocabMatches[wrong[0].id]}`,
+          expected: wrong[0].translation,
+          actual: vocabMatches[wrong[0].id],
+          misconceptionHint: hint,
+        });
+      }
+      return;
+    }
+
     if (activeMode === 'sentence_order') {
       const expectedText = hasCustomSentence
         ? normalizeSentence(config.targetSentence || (config.targetTokens || []).join(' '))
@@ -424,7 +481,12 @@ export const DialoguePhraseBuilderEngine: React.FC<EngineProps<DialoguePhraseCon
           onSubmitAnswer?.({ mode: 'sentence_order', sentence: assembledSentence });
         } else {
           setIsSuccess(false);
-          setFeedback('📏 Використайте всі слова з банку, щоб утворити повне речення.');
+          const hint = 'Використайте всі слова з банку, щоб утворити повне речення.';
+          setFeedback(`📏 ${hint}`);
+          onWrongAttempt?.({
+            signature: `dialogue_incomplete_${assembledItems.length}`,
+            misconceptionHint: hint,
+          });
         }
         return;
       }
@@ -435,9 +497,14 @@ export const DialoguePhraseBuilderEngine: React.FC<EngineProps<DialoguePhraseCon
         onSubmitAnswer?.({ mode: 'sentence_order', sentence: assembledSentence });
       } else {
         setIsSuccess(false);
-        setFeedback(
-          `🔍 Зараз вийшло: «${assembledSentence}». Зверніть увагу на порядок підмета, допоміжного та основного дієслова.`
-        );
+        const hint = `Зараз вийшло: «${assembledSentence}». Зверніть увагу на порядок підмета, допоміжного та основного дієслова.`;
+        setFeedback(`🔍 ${hint}`);
+        onWrongAttempt?.({
+          signature: `dialogue_order_${assembledSentence}`,
+          expected: expectedText,
+          actual: assembledSentence,
+          misconceptionHint: hint,
+        });
       }
       return;
     }
@@ -462,11 +529,20 @@ export const DialoguePhraseBuilderEngine: React.FC<EngineProps<DialoguePhraseCon
       });
     } else {
       setIsSuccess(false);
-      setFeedback(
-        `🔎 Зараз: «${conjugated.sentence}». Перевірте потрібний підмет, граматичний час або тип речення (+ / ? / −).`
-      );
+      const hint = `Зараз: «${conjugated.sentence}». Перевірте потрібний підмет, граматичний час або тип речення (+ / ? / −).`;
+      setFeedback(`🔎 ${hint}`);
+      onWrongAttempt?.({
+        signature: `dialogue_tense_${subject}_${tense}_${form}`,
+        expected: config.targetAgreementSentence || { subject: config.targetSubject, tense: config.targetTense, form: config.targetForm },
+        actual: conjugated.sentence,
+        misconceptionHint: hint,
+      });
     }
   };
+
+  function unansweredOrMissing(count: number) {
+    return count > 0;
+  }
 
   const currentPrompt = hasCustomSentence
     ? config.promptQuestion || 'Складіть відповідь у правильному порядку слів:'
@@ -508,10 +584,77 @@ export const DialoguePhraseBuilderEngine: React.FC<EngineProps<DialoguePhraseCon
           >
             ⚙️ Узгодження часів
           </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={activeMode === 'vocab_match' ? 'accent' : 'outline'}
+            onClick={() => {
+              setActiveMode('vocab_match');
+              setFeedback(null);
+            }}
+          >
+            🗂️ Лексика і переклад
+          </Button>
         </div>
       )}
 
-      {activeMode === 'sentence_order' ? (
+      {activeMode === 'vocab_match' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)]">
+          <div className="space-y-1.5">
+            <div className="text-xs font-bold text-[var(--text-muted)]">1. Оберіть слово (EN):</div>
+            {vocabPairs.map((pair) => {
+              const matchedId = vocabMatches[pair.id];
+              const matchedPair = vocabPairs.find((p) => p.id === matchedId);
+              const isSelected = selectedVocabId === pair.id;
+              return (
+                <button
+                  key={pair.id}
+                  type="button"
+                  disabled={isReadOnly}
+                  onClick={() => setSelectedVocabId(isSelected ? null : pair.id)}
+                  className={`w-full p-2.5 rounded-[var(--radius-sm)] border-2 text-left text-xs font-bold flex items-center justify-between gap-2 cursor-pointer ${
+                    isSelected
+                      ? 'bg-[var(--hl-bg)] border-[var(--accent)] text-[var(--hl-text)]'
+                      : matchedPair
+                      ? 'bg-[var(--ok-bg)] border-[var(--ok-border)] text-[var(--ok-text)]'
+                      : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)]'
+                  }`}
+                >
+                  <span>
+                    {pair.cue ? `${pair.cue} ` : ''}
+                    {pair.word}
+                  </span>
+                  {matchedPair && <span className="font-mono text-[11px]">→ {matchedPair.translation}</span>}
+                </button>
+              );
+            })}
+          </div>
+          <div className="space-y-1.5">
+            <div className="text-xs font-bold text-[var(--text-muted)]">2. З’єднайте з перекладом (UA):</div>
+            {shuffledTranslations.map((tr) => (
+              <button
+                key={tr.id}
+                type="button"
+                disabled={isReadOnly || !selectedVocabId}
+                onClick={() => {
+                  if (!selectedVocabId) return;
+                  setVocabMatches((prev) => ({ ...prev, [selectedVocabId]: tr.id }));
+                  setSelectedVocabId(null);
+                  setFeedback(null);
+                  setIsSuccess(false);
+                }}
+                className={`w-full p-2.5 rounded-[var(--radius-sm)] border text-left text-xs font-bold cursor-pointer ${
+                  selectedVocabId
+                    ? 'bg-[var(--surface-alt)] hover:bg-[var(--hl-bg)] border-[var(--accent)] text-[var(--text)]'
+                    : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text-muted)]'
+                }`}
+              >
+                {tr.translation}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : activeMode === 'sentence_order' ? (
         <div className="space-y-3">
           {!hasCustomSentence && !isReadOnly && (
             <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">

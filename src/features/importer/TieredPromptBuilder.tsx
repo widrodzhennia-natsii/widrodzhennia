@@ -42,6 +42,7 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
     includePedagogicalBridge: true,
     developmentalMode: 'none',
     includeFewShot: false,
+    includeMicroAnchors: false,
   }));
   const [activePresetId, setActivePresetId] = useState<string>('basic_no_engines');
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
@@ -260,6 +261,22 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
                 }}
               />
               <span>Місток (teacherHook + familyMission)</span>
+            </label>
+
+            <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(options.includeMicroAnchors)}
+                onChange={(e) => {
+                  setActivePresetId('custom');
+                  setOptions((p) => ({
+                    ...p,
+                    developmentalMode: 'none',
+                    includeMicroAnchors: e.target.checked,
+                  }));
+                }}
+              />
+              <span>⚡ Мікрострічка (microAnchors)</span>
             </label>
 
             <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer">

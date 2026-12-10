@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StoryBlock } from '../../../core/contracts/campaign.contract';
 import { Button } from '../../../components/ui/Button';
 import { RichBlockText } from '../../../components/ui/RichBlockText';
@@ -82,19 +82,38 @@ export const ClozeFillBlock: React.FC<ClozeFillBlockProps> = ({ step, ctx }) => 
   const [activeGapIdx, setActiveGapIdx] = useState<number>(0);
   const [checkedResults, setCheckedResults] = useState<boolean[] | null>(null);
 
+  useEffect(() => {
+    setAnswers(expectedGaps.map(() => ''));
+    setActiveGapIdx(0);
+    setCheckedResults(null);
+  }, [ctx.resetSignal, expectedGaps.length]);
+
   const bankChips = useMemo(() => {
     if (s.inputMode === 'typing') return [];
+    const expectedList = expectedGaps.map((g) => g.split('|')[0].trim()).filter(Boolean);
+    const expectedNormSet = new Set(expectedList.map((w) => w.toLowerCase()));
+    const maxExtra =
+      typeof ctx.maxBankDistractors === 'number' ? Math.max(1, ctx.maxBankDistractors) : 4;
     const customBank: string[] = Array.isArray(s.wordBank) ? s.wordBank : [];
-    const baseWords =
-      customBank.length > 0
-        ? customBank
-        : [
-            ...expectedGaps.map((g) => g.split('|')[0].trim()),
-            ...(Array.isArray(s.distractors) ? s.distractors : []),
-          ];
-    const unique = Array.from(new Set(baseWords.filter(Boolean)));
+    const rawDistractors: string[] = Array.isArray(s.distractors) ? s.distractors : [];
+
+    const sourceWords =
+      customBank.length > 0 ? [...customBank, ...rawDistractors] : [...expectedList, ...rawDistractors];
+    const extras = sourceWords
+      .filter((w) => Boolean(w) && !expectedNormSet.has(String(w).trim().toLowerCase()))
+      .slice(0, maxExtra);
+
+    const unique = Array.from(new Set([...expectedList, ...extras].filter(Boolean)));
     return deterministicShuffle(unique, `${ctx.resetSignal}_${templateText}`);
-  }, [s.inputMode, s.wordBank, s.distractors, expectedGaps, ctx.resetSignal, templateText]);
+  }, [
+    s.inputMode,
+    s.wordBank,
+    s.distractors,
+    expectedGaps,
+    ctx.maxBankDistractors,
+    ctx.resetSignal,
+    templateText,
+  ]);
 
   const handleGapChange = (idx: number, val: string) => {
     setAnswers((prev) => {
@@ -164,8 +183,25 @@ export const ClozeFillBlock: React.FC<ClozeFillBlockProps> = ({ step, ctx }) => 
           <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
             <ReadAloudBar
               sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
-              text={[s.title, s.prompt].filter(Boolean).join('. ')}
+              text={[
+                s.title,
+                s.prompt,
+                templateText,
+                bankChips.length > 0 ? `Варіанти слів: ${bankChips.join(', ')}` : '',
+              ]
+                .filter(Boolean)
+                .join('. ')}
             />
+            {ctx.hasBlockVars && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={ctx.onTriggerFreshRetest}
+              >
+                🔄 Інший варіант
+              </Button>
+            )}
             {ctx.nearestTheoryStepIndex !== null && (
               <Button type="button" variant="outline" size="sm" onClick={ctx.onStepJumpTheory}>
                 📖 Теорія (0 ₴)

@@ -145,6 +145,48 @@ export function parseQuestYaml(yamlContent: string, fallbackFileName: string = '
           ? rawDomainHint
           : undefined;
 
+      const microAnchors = Array.isArray(doc.microAnchors)
+        ? doc.microAnchors
+            .filter((a: any) => a && typeof a === 'object' && a.title && a.associativeHook)
+            .map((a: any) => ({
+              id: a.id ? String(a.id).trim() : undefined,
+              title: String(a.title).trim(),
+              targetConceptId: a.targetConceptId ? String(a.targetConceptId).trim() : undefined,
+              estimatedSec:
+                Number.isFinite(Number(a.estimatedSec)) && Number(a.estimatedSec) >= 5
+                  ? Math.min(60, Math.round(Number(a.estimatedSec)))
+                  : undefined,
+              associativeHook: String(a.associativeHook).trim(),
+              anchorVisualHint: a.anchorVisualHint ? String(a.anchorVisualHint).trim() : undefined,
+              explanation: a.explanation ? String(a.explanation).trim() : undefined,
+              sourceStepId: a.sourceStepId ? String(a.sourceStepId).trim() : undefined,
+              miniCheck:
+                a.miniCheck && typeof a.miniCheck === 'object' && a.miniCheck.question
+                  ? {
+                      question: String(a.miniCheck.question).trim(),
+                      options: Array.isArray(a.miniCheck.options)
+                        ? a.miniCheck.options.map((o: any) => String(o))
+                        : undefined,
+                      correctIndex:
+                        typeof a.miniCheck.correctIndex === 'number'
+                          ? a.miniCheck.correctIndex
+                          : undefined,
+                      expectedAnswer:
+                        a.miniCheck.expectedAnswer !== undefined
+                          ? String(a.miniCheck.expectedAnswer)
+                          : undefined,
+                      explanation: a.miniCheck.explanation
+                        ? String(a.miniCheck.explanation).trim()
+                        : undefined,
+                      vars:
+                        a.miniCheck.vars && typeof a.miniCheck.vars === 'object'
+                          ? a.miniCheck.vars
+                          : undefined,
+                    }
+                  : undefined,
+            }))
+        : undefined;
+
       return {
         id: questId,
         grade: doc.grade,
@@ -163,6 +205,7 @@ export function parseQuestYaml(yamlContent: string, fallbackFileName: string = '
         mapTopology,
         copilotAdvice,
         vars: docVars,
+        microAnchors: microAnchors && microAnchors.length > 0 ? microAnchors : undefined,
         pipeline,
       };
     }

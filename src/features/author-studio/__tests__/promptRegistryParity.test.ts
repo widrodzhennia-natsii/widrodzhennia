@@ -27,10 +27,10 @@ describe('PromptTagRegistry & Author Catalog Parity (Stage 6)', () => {
     const nonAliasEngines = EngineRegistry.getAllEngines().filter(
       (e) => !ALIAS_PROMPT_ENGINE_IDS.has(e.engineId)
     );
-    expect(nonAliasEngines).toHaveLength(38);
+    expect(nonAliasEngines).toHaveLength(45);
 
     const promptIds = new Set(ENGINE_PROMPT_SPECS.map((e) => e.engineId));
-    expect(promptIds.size).toBe(38);
+    expect(promptIds.size).toBe(45);
 
     for (const eng of nonAliasEngines) {
       expect(

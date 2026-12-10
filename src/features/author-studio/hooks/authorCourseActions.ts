@@ -1,5 +1,6 @@
 import { ContentLoaderService } from '../../../services/contentLoaderService';
 import { Chapter, GradeConfig, SubjectConfig } from '../../../curriculum/types';
+import { MicroAnchorSpec } from '../../../core/contracts/microFeed.contract';
 import { BLOCK_TYPE_TEMPLATES } from '../presets/blockTemplates';
 
 export interface ConfirmDialogFn {
@@ -24,6 +25,7 @@ export function saveLessonDraft(params: {
   lessonEstimatedMinutes?: number;
   lessonTeacherHook?: string;
   lessonFamilyMission?: string;
+  lessonMicroAnchors?: MicroAnchorSpec[];
   draftBlocks: any[];
   onRefresh: () => void;
   onSelectVolumeAndChapter: (volumeId: string, questId: string) => void;
@@ -39,6 +41,7 @@ export function saveLessonDraft(params: {
     lessonEstimatedMinutes,
     lessonTeacherHook,
     lessonFamilyMission,
+    lessonMicroAnchors,
     draftBlocks,
     onRefresh,
     onSelectVolumeAndChapter,
@@ -57,6 +60,7 @@ export function saveLessonDraft(params: {
         estimatedMinutes: lessonEstimatedMinutes,
         teacherHook: lessonTeacherHook?.trim() || undefined,
         familyMission: lessonFamilyMission?.trim() || undefined,
+        microAnchors: lessonMicroAnchors?.length ? lessonMicroAnchors : undefined,
       },
       draftBlocks
     );
@@ -83,6 +87,7 @@ export function saveLessonDraft(params: {
       estimatedMinutes: lessonEstimatedMinutes,
       teacherHook: lessonTeacherHook?.trim() || undefined,
       familyMission: lessonFamilyMission?.trim() || undefined,
+      microAnchors: lessonMicroAnchors?.length ? lessonMicroAnchors : undefined,
       pipeline: draftBlocks,
     },
     mode: 'create_new_book',
@@ -106,7 +111,7 @@ export function createAuthorCourse(params: {
     subjectCategory: newCourseCategory,
     bookTitle: newCourseName.trim(),
     authorLabel: 'Авторський курс вчителя',
-    description: 'Власний курс, створений у Студії автора.',
+    description: 'Власний курс, створений у Майстерні уроків.',
     quest: {
       id: `lesson_${Date.now()}`,
       title: 'Урок 1. Вступ до теми',

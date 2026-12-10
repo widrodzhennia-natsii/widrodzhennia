@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { WidgetDefinition, strArg } from '../widget.types';
 
 export const TimelineSvg: React.FC<{ eventsRaw: string }> = ({ eventsRaw }) => {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const events = eventsRaw
     .split('|')
     .map((e) => e.trim())
@@ -15,28 +16,70 @@ export const TimelineSvg: React.FC<{ eventsRaw: string }> = ({ eventsRaw }) => {
       return { date: '', label: entry };
     });
 
-  const width = 340;
+  const width = 420;
   const count = Math.max(1, events.length);
-  const padX = 36;
+  const padX = count === 1 ? 210 : 78;
   const stepX = count > 1 ? (width - padX * 2) / (count - 1) : 0;
 
   return (
-    <svg viewBox="0 0 340 104" className="w-full max-w-[380px] h-auto" role="img" aria-label="Хронологічна стрічка">
-      <line x1="20" y1="52" x2="320" y2="52" stroke="var(--border-hover)" strokeWidth="3" strokeLinecap="round" />
-      <polygon points="326,52 316,47 316,57" fill="var(--accent)" />
+    <svg
+      id={`timeline_svg_${uid}`}
+      viewBox="0 0 420 122"
+      className="w-full max-w-[440px] h-auto"
+      role="img"
+      aria-label="Хронологічна стрічка"
+    >
+      <line
+        id={`timeline_axis_${uid}`}
+        x1="14"
+        y1="60"
+        x2="402"
+        y2="60"
+        stroke="var(--border-hover)"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <polygon points="410,60 400,55 400,65" fill="var(--accent)" />
       {events.map((ev, idx) => {
-        const cx = count === 1 ? 170 : padX + idx * stepX;
+        const cx = count === 1 ? 210 : padX + idx * stepX;
         const topLabel = idx % 2 === 0;
+        const textAnchor =
+          count > 2 && idx === 0
+            ? 'start'
+            : count > 2 && idx === count - 1
+            ? 'end'
+            : 'middle';
+        const textX =
+          textAnchor === 'start'
+            ? Math.max(12, cx - 32)
+            : textAnchor === 'end'
+            ? Math.min(404, cx + 32)
+            : cx;
+
         return (
-          <g key={idx}>
-            <circle cx={cx} cy="52" r="6" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />
+          <g key={`tl_ev_${uid}_${idx}`} id={`timeline_ev_${uid}_${idx}`}>
+            <circle cx={cx} cy="60" r="6" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />
             {ev.date && (
-              <text x={cx} y={topLabel ? 26 : 86} textAnchor="middle" fontSize="10" fontWeight="800" fill="var(--primary-dark)">
+              <text
+                x={textX}
+                y={topLabel ? 30 : 94}
+                textAnchor={textAnchor}
+                fontSize="10.5"
+                fontWeight="800"
+                fill="var(--primary-dark)"
+              >
                 {ev.date}
               </text>
             )}
-            <text x={cx} y={topLabel ? 39 : 73} textAnchor="middle" fontSize="9.5" fontWeight="600" fill="var(--text)">
-              {ev.label.slice(0, 18)}
+            <text
+              x={textX}
+              y={topLabel ? 44 : 80}
+              textAnchor={textAnchor}
+              fontSize="9.5"
+              fontWeight="600"
+              fill="var(--text)"
+            >
+              {ev.label.slice(0, 22)}
             </text>
           </g>
         );
@@ -46,23 +89,39 @@ export const TimelineSvg: React.FC<{ eventsRaw: string }> = ({ eventsRaw }) => {
 };
 
 export const TreeSvg: React.FC<{ root: string; children: string[] }> = ({ root, children }) => {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const count = Math.max(1, Math.min(4, children.length));
-  const spacing = 300 / count;
+  const spacing = 340 / count;
   return (
-    <svg viewBox="0 0 320 118" className="w-full max-w-[350px] h-auto" role="img" aria-label={`Дерево: ${root}`}>
-      <rect x="86" y="10" width="148" height="30" rx="8" fill="var(--hl-bg)" stroke="var(--accent)" strokeWidth="2" />
-      <text x="160" y="29" textAnchor="middle" fontSize="11.5" fontWeight="800" fill="var(--hl-text)">
-        {root.slice(0, 22)}
+    <svg
+      id={`tree_svg_${uid}`}
+      viewBox="0 0 360 122"
+      className="w-full max-w-[380px] h-auto"
+      role="img"
+      aria-label={`Дерево: ${root}`}
+    >
+      <rect x="96" y="10" width="168" height="30" rx="8" fill="var(--hl-bg)" stroke="var(--accent)" strokeWidth="2" />
+      <text x="180" y="29" textAnchor="middle" fontSize="11.5" fontWeight="800" fill="var(--hl-text)">
+        {root.slice(0, 24)}
       </text>
       {children.slice(0, 4).map((child, idx) => {
         const cx = 10 + spacing * idx + spacing / 2;
-        const bw = Math.min(86, spacing - 8);
+        const bw = Math.min(98, spacing - 8);
         return (
-          <g key={idx}>
-            <line x1="160" y1="40" x2={cx} y2="74" stroke="var(--border-hover)" strokeWidth="1.8" />
-            <rect x={cx - bw / 2} y="74" width={bw} height="30" rx="7" fill="var(--surface-alt)" stroke="var(--border-hover)" strokeWidth="1.5" />
-            <text x={cx} y="93" textAnchor="middle" fontSize="10" fontWeight="700" fill="var(--text)">
-              {child.slice(0, 14)}
+          <g key={`tree_nd_${uid}_${idx}`} id={`tree_node_${uid}_${idx}`}>
+            <line x1="180" y1="40" x2={cx} y2="76" stroke="var(--border-hover)" strokeWidth="1.8" />
+            <rect
+              x={cx - bw / 2}
+              y="76"
+              width={bw}
+              height="32"
+              rx="7"
+              fill="var(--surface-alt)"
+              stroke="var(--border-hover)"
+              strokeWidth="1.5"
+            />
+            <text x={cx} y="96" textAnchor="middle" fontSize="10" fontWeight="700" fill="var(--text)">
+              {child.slice(0, 16)}
             </text>
           </g>
         );

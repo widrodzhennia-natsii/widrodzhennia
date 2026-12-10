@@ -20,6 +20,7 @@ export const CircuitFlashlightEngine: React.FC<EngineProps<CircuitFlashlightEngi
   config,
   onStateChange,
   onSubmitAnswer,
+  onWrongAttempt,
   isReadOnly = false,
 }) => {
   const voltageV = config.voltageV ?? config.sourceVoltage ?? 3.7;
@@ -64,19 +65,21 @@ export const CircuitFlashlightEngine: React.FC<EngineProps<CircuitFlashlightEngi
 
   const handleCheck = () => {
     if (!isSwitchOn) {
-      setFeedback('⚠️ Замкніть вимикач, щоб струм пішов у коло!');
+      const hint = 'Замкніть вимикач, щоб струм пішов у коло!';
+      setFeedback(`⚠️ ${hint}`);
+      onWrongAttempt?.({ signature: 'circuit_switch_open', expected: 'closed', actual: 'open', misconceptionHint: hint });
       return;
     }
     if (isBurnedOut) {
-      setFeedback(
-        `🔥 Перевантаження! Струм ${currentMa.toFixed(1)} мА перевищує 25 мА — світлодіод згорів. Збільште опір резистора!`
-      );
+      const hint = `Струм ${currentMa.toFixed(1)} мА перевищує 25 мА — світлодіод згорів. Збільште опір резистора!`;
+      setFeedback(`🔥 Перевантаження! ${hint}`);
+      onWrongAttempt?.({ signature: 'circuit_overcurrent_burnout', expected: `${targetMin}-${targetMax}mA`, actual: Number(currentMa.toFixed(1)), misconceptionHint: hint });
       return;
     }
     if (isUnderpowered) {
-      setFeedback(
-        `🕯️ Занадто слабкий струм (${currentMa.toFixed(1)} мА). Потрібно ${targetMin}–${targetMax} мА. Зменште опір резистора.`
-      );
+      const hint = `Занадто слабкий струм (${currentMa.toFixed(1)} мА). Потрібно ${targetMin}–${targetMax} мА. Зменште опір резистора.`;
+      setFeedback(`🕯️ ${hint}`);
+      onWrongAttempt?.({ signature: 'circuit_underpowered', expected: `${targetMin}-${targetMax}mA`, actual: Number(currentMa.toFixed(1)), misconceptionHint: hint });
       return;
     }
     if (isOptimal) {
@@ -86,9 +89,9 @@ export const CircuitFlashlightEngine: React.FC<EngineProps<CircuitFlashlightEngi
       onSubmitAnswer?.(resistorOhm);
       return;
     }
-    setFeedback(
-      `⚡ Струм ${currentMa.toFixed(1)} мА занадто великий для оптимального діапазону ${targetMin}–${targetMax} мА. Підвищте опір.`
-    );
+    const hint = `Струм ${currentMa.toFixed(1)} мА занадто великий для оптимального діапазону ${targetMin}–${targetMax} мА. Підвищте опір.`;
+    setFeedback(`⚡ ${hint}`);
+    onWrongAttempt?.({ signature: 'circuit_high_current', expected: `${targetMin}-${targetMax}mA`, actual: Number(currentMa.toFixed(1)), misconceptionHint: hint });
   };
 
   const statusTone = !isSwitchOn
@@ -100,15 +103,15 @@ export const CircuitFlashlightEngine: React.FC<EngineProps<CircuitFlashlightEngi
     : 'var(--hl-border)';
 
   return (
-    <div className="space-y-4">
-      <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold text-[var(--text)]">
+    <div className="space-y-2.5 sm:space-y-3">
+      <div className="border-l-2 border-[var(--accent)] pl-2.5 py-0.5 text-xs font-bold text-[var(--text)]">
         {config.instruction ||
           `🔋 Доберіть резистор для Li-ion (${voltageV} В) та світлодіода (Vf = ${ledForwardV} В), щоб струм був у безпечному діапазоні ${targetMin}–${targetMax} мА (без перегріву > 25 мА).`}
       </div>
 
       {/* Interactive SVG Circuit Diagram */}
-      <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-3 flex flex-col items-center">
-        <svg viewBox="0 0 360 180" className="w-full max-w-[440px] h-auto" role="img" aria-label="Електричне коло ліхтарика">
+      <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-1.5 sm:p-2.5 flex flex-col items-center">
+        <svg viewBox="0 0 360 180" className="w-full max-w-[460px] h-auto" role="img" aria-label="Електричне коло ліхтарика">
           {/* Outer loop wire */}
           <rect
             x="44"

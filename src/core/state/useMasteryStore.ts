@@ -6,8 +6,8 @@ import {
 } from '../storage/db';
 import {
   computeNextMasteryScore,
-  normalizeSubjectKey,
 } from '../pedagogy/conceptMasteryEngine';
+import { canonicalizeSubjectRef } from '../pedagogy/subjectIdentity';
 
 interface MasteryStoreState {
   conceptMastery: Record<string, StoredConceptMastery>;
@@ -18,6 +18,7 @@ interface MasteryStoreState {
     conceptId: string;
     conceptLabel: string;
     subjectId: string;
+    gradeId?: string;
     isCorrect: boolean;
     firstTryClean: boolean;
     hintUsed: boolean;
@@ -36,6 +37,7 @@ interface MasteryStoreState {
     title: string;
     explanation: string;
     subjectId: string;
+    gradeId?: string;
     conceptId?: string;
     sampleWrongAnswer?: string;
   }) => Promise<StoredMisconceptionRecord>;
@@ -90,10 +92,12 @@ export const useMasteryStore = create<MasteryStoreState>((set, get) => ({
         ? Math.round((prevAvg * prev.attemptsCount + sampleMs) / attemptsCount)
         : Math.round(sampleMs);
 
+    const ref = canonicalizeSubjectRef(params.subjectId, params.gradeId);
     const updated: StoredConceptMastery = {
       conceptId: params.conceptId,
       conceptLabel: params.conceptLabel || prev?.conceptLabel || params.conceptId,
-      subjectId: normalizeSubjectKey(params.subjectId),
+      subjectId: ref.subjectKey,
+      gradeId: ref.gradeId ?? prev?.gradeId,
       masteryScore: nextScore,
       attemptsCount,
       firstTrySuccessCount:
@@ -131,10 +135,12 @@ export const useMasteryStore = create<MasteryStoreState>((set, get) => ({
         ? Math.max(prev?.masteryScore ?? 0, 0.86)
         : Math.min(prev?.masteryScore ?? 0.25, 0.25);
 
+      const ref = canonicalizeSubjectRef(entry.subjectId);
       const record: StoredConceptMastery = {
         conceptId: entry.conceptId,
         conceptLabel: entry.conceptLabel,
-        subjectId: normalizeSubjectKey(entry.subjectId),
+        subjectId: ref.subjectKey,
+        gradeId: ref.gradeId ?? prev?.gradeId,
         masteryScore: diagScore,
         attemptsCount: (prev?.attemptsCount || 0) + 1,
         firstTrySuccessCount: (prev?.firstTrySuccessCount || 0) + (entry.isCorrect ? 1 : 0),
@@ -162,15 +168,16 @@ export const useMasteryStore = create<MasteryStoreState>((set, get) => ({
     if (!get().hydrated) {
       await get().hydrateMastery();
     }
-    const normSubj = normalizeSubjectKey(params.subjectId);
-    const id = `${normSubj}::${params.misconceptionTag}`;
+    const ref = canonicalizeSubjectRef(params.subjectId, params.gradeId);
+    const id = `${ref.subjectKey}::${params.misconceptionTag}`;
     const existing = get().misconceptions.find((m) => m.id === id);
     const updated: StoredMisconceptionRecord = {
       id,
       misconceptionTag: params.misconceptionTag,
       title: params.title,
       explanation: params.explanation,
-      subjectId: normSubj,
+      subjectId: ref.subjectKey,
+      gradeId: ref.gradeId ?? existing?.gradeId,
       conceptId: params.conceptId || existing?.conceptId,
       occurrences: (existing?.occurrences || 0) + 1,
       resolved: false,

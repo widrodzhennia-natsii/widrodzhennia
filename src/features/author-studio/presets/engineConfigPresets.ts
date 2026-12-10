@@ -272,4 +272,59 @@ export const ENGINE_CONFIG_PRESETS: Record<string, EngineConfigPreset> = {
       gravity: 9.81,
     },
   },
+  'sandbox-game-bridge': {
+    instruction: 'Проведіть швидкий тематичний бліц у міні-грі з опційним вибором щадної палітри комбайна.',
+    config: {
+      targetScore: 3,
+      gameTitle: 'Тематичний бліц-міст',
+    },
+  },
+  'motion-kinematics-lab': {
+    instruction: 'Налаштуйте швидкості v₁, v₂ та час руху t, щоб об’єкти зустрілися рівно за 2 год на ділянці 200 км.',
+    config: {
+      mode: 'meeting',
+      initialV1: 60,
+      initialV2: 40,
+      initialDistanceKm: 200,
+      initialTimeH: 1,
+      targetTimeH: 2,
+      targetGapKm: 0,
+    },
+  },
+  'percent-ratio-balance': {
+    instruction: 'Закрасьте на сітці 10×10 рівно 25% (1/4 = 0,25) або вирівняйте середнє арифметичне стовпчиків.',
+    config: {
+      mode: 'all',
+      targetPercent: 25,
+    },
+  },
+  'ortho-punctuation-lab': {
+    instruction: 'Оберіть правильні літери в сумнівних позиціях, поставте наголос або розставте розділові знаки.',
+    config: {
+      mode: 'all',
+    },
+  },
+  'historical-sources-lab': {
+    instruction: 'Класифікуйте історичні джерела, відрізніть факт від судження та визначте століття події.',
+    config: {
+      mode: 'all',
+    },
+  },
+  'nature-phenomena-lab': {
+    instruction: 'Змініть температуру для переходу води у водяну пару (≥ 100 °C) або зберіть кругообіг води.',
+    config: {
+      mode: 'all',
+      initialTempC: 20,
+      targetState: 'gas',
+    },
+  },
+  'algo-grid-runner': {
+    instruction: 'Проведіть виконавця від старту (0;2) до зірки (4;1), обійшовши стіни за допомогою циклів і поворотів.',
+    config: {
+      cols: 6,
+      rows: 5,
+      start: { x: 0, y: 2, dir: 0 },
+      target: { x: 4, y: 1 },
+    },
+  },
 };

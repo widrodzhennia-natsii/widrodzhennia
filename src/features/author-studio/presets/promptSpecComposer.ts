@@ -24,6 +24,7 @@ export interface PromptComposeOptions {
   includePedagogicalBridge: boolean;
   developmentalMode: DevelopmentalPromptMode;
   includeFewShot: boolean;
+  includeMicroAnchors?: boolean;
 }
 
 export interface ComposedPromptResult {
@@ -267,7 +268,7 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   }
   layer1Lines.push(
     '- Правило тестів: у block_recognition_quiz завжди давай options[].isCorrect: true/false або correctIndex + explanation (варіанти пиши стисло для охайної верстки у 2 колонки).',
-    '- Формули та граф: математичні вирази пиши у `$...$` (напр. `$S = a \\cdot b$`); опційно кожен блок може мати nextBlockId: "id_наступного_блоку".'
+    '- Ролі та формули: опційно вказуй blockRoleTag ("theory" | "practice_task" | "engine_module" | "sandbox_game") для розділення теорії, вправ, канвас-рушіїв та ігор; формули пиши у `$...$`, граф — nextBlockId.'
   );
   sections.push(layer1Lines.join('\n'));
 
@@ -315,6 +316,11 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
         })}`
       );
     }
+    if (selectedEngines.some((e) => e.engineId === 'sandbox-game-bridge')) {
+      layer3Lines.push(
+        '- Для ігрового моста (sandbox_game) можна задавати sandboxPalette: "combine_theme" (щадна палітра) | "game_native".'
+      );
+    }
     sections.push(layer3Lines.join('\n'));
   }
 
@@ -328,6 +334,11 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   if (options.includeAntiGuessing) {
     layer4Lines.push(
       '- Діагностика й анти-вгадування: додавай conceptId (напр. "math.rect_area"), difficultyTier ("scaffold"|"core"|"extension"), theoryRefId: "id_теорії" та diagnosticTraps: [{ matchAnswer, misconceptionTag, diagnosticFeedback }]. Для задач можна додати distractorSpecs.'
+    );
+  }
+  if (options.includeMicroAnchors) {
+    layer4Lines.push(
+      '- Мікрострічка (1 картка = 1–2 тези): додай у корінь microAnchors[] АБО на блоках microEligible: true/false, microSummary (<=150 симв.) та associativeHook — без перевантаження в одній картці.'
     );
   }
   if (layer4Lines.length > 0) {

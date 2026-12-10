@@ -1,6 +1,27 @@
 import { z } from 'zod';
 import { BlockSchema } from './blocks.schema';
 
+export const MicroAnchorMiniCheckSchema = z.object({
+  question: z.string().min(1),
+  options: z.array(z.string()).optional(),
+  correctIndex: z.number().int().nonnegative().optional(),
+  expectedAnswer: z.union([z.string(), z.number()]).transform(String).optional(),
+  explanation: z.string().optional(),
+  vars: z.record(z.string(), z.any()).optional(),
+});
+
+export const MicroAnchorSpecSchema = z.object({
+  id: z.string().optional(),
+  title: z.string().min(1),
+  targetConceptId: z.string().optional(),
+  estimatedSec: z.number().int().min(5).max(60).optional(),
+  associativeHook: z.string().min(1),
+  anchorVisualHint: z.string().optional(),
+  explanation: z.string().optional(),
+  miniCheck: MicroAnchorMiniCheckSchema.optional(),
+  sourceStepId: z.string().optional(),
+});
+
 export const ChapterManifestSchema = z.object({
   id: z.string().min(1, 'ID епізоду є обов’язковим'),
   title: z.string().min(1, 'Назва епізоду обов’язкова'),
@@ -11,6 +32,7 @@ export const ChapterManifestSchema = z.object({
   teacherHook: z.string().optional(),
   familyMission: z.string().optional(),
   lifeDomainHint: z.enum(['law', 'valeology', 'ecology', 'diction', 'resilience']).optional(),
+  microAnchors: z.array(MicroAnchorSpecSchema).optional(),
   pipeline: z.array(z.any()).min(1, 'Епізод має містити хоча б один блоковий крок'),
 });
 

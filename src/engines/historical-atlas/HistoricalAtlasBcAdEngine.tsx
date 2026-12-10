@@ -57,6 +57,7 @@ export const HistoricalAtlasBcAdEngine: React.FC<EngineProps<HistoricalAtlasConf
   config,
   onStateChange,
   onSubmitAnswer,
+  onWrongAttempt,
   isReadOnly = false,
 }) => {
   const hatchIds = useWidgetHatchIds();
@@ -139,11 +140,16 @@ export const HistoricalAtlasBcAdEngine: React.FC<EngineProps<HistoricalAtlasConf
       onSubmitAnswer?.({ pointA, pointB, realKm, elapsedYears, orderedIds: ordered.map((o) => o.id) });
     } else {
       setIsSuccess(false);
-      setFeedback(
-        !timelineOk
-          ? '⏳ Перевірте порядок подій: роки «до н. е.» йдуть у зворотному рахунку до 1 н. е. (напр., 550 до н. е. раніше за 98 н. е.).'
-          : `🗺️ Оберіть іншу пару точок, щоб відстань була ближчою до ${config.targetDistanceKm} км (зараз ${realKm} км).`
-      );
+      const hint = !timelineOk
+        ? 'Перевірте порядок подій: роки «до н. е.» йдуть у зворотному рахунку до 1 н. е. (напр., 550 до н. е. раніше за 98 н. е.).'
+        : `Оберіть іншу пару точок, щоб відстань була ближчою до ${config.targetDistanceKm} км (зараз ${realKm} км).`;
+      setFeedback(!timelineOk ? `⏳ ${hint}` : `🗺️ ${hint}`);
+      onWrongAttempt?.({
+        signature: !timelineOk ? 'historical_atlas_bc_ad_order' : 'historical_atlas_distance_mismatch',
+        expected: !timelineOk ? 'chronological' : config.targetDistanceKm,
+        actual: !timelineOk ? ordered.map((o) => `${o.year}${o.era}`) : realKm,
+        misconceptionHint: hint,
+      });
     }
   };
 

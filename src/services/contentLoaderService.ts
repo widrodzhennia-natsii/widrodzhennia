@@ -1,6 +1,7 @@
 import { ParsedYamlQuest, YamlCurriculumParser } from './yamlCurriculumParser';
 import { WorldMapSchema, GradeConfig, SubjectConfig, Chapter } from '../curriculum/types';
 import { StoryBlock } from '../core/contracts/campaign.contract';
+import { MicroAnchorSpec } from '../core/contracts/microFeed.contract';
 import { Blueprint } from '../core/contracts/blueprint.schema';
 import { normalizeGradeId } from './content/contentPathRouter';
 import { getFallbackSubjectLabel, getSubjectCategoryName } from './content/subjectFallbackCatalog';
@@ -452,6 +453,7 @@ export class ContentLoaderService {
       estimatedMinutes?: number;
       teacherHook?: string;
       familyMission?: string;
+      microAnchors?: MicroAnchorSpec[];
     },
     pipeline: StoryBlock[]
   ): boolean {

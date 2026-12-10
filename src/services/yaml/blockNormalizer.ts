@@ -59,6 +59,23 @@ export function mapObjectBlock(
 
   if (!mapped) return null;
 
+  const rawRole = String(raw.blockRoleTag || raw.roleTag || '').trim().toLowerCase();
+  if (
+    rawRole === 'theory' ||
+    rawRole === 'practice_task' ||
+    rawRole === 'engine_module' ||
+    rawRole === 'sandbox_game'
+  ) {
+    mapped.blockRoleTag = rawRole;
+  }
+  const rawPalette = String(raw.sandboxPalette || '').trim().toLowerCase();
+  if (rawPalette === 'game_native' || rawPalette === 'combine_theme') {
+    mapped.sandboxPalette = rawPalette;
+  }
+  if (Array.isArray(raw.taskPool) && raw.taskPool.length > 0) {
+    mapped.taskPool = raw.taskPool.filter((item: any) => item && typeof item === 'object');
+  }
+
   const rawTier = String(raw.difficultyTier || raw.tier || '').trim().toLowerCase();
   if (rawTier === 'scaffold' || rawTier === 'core' || rawTier === 'extension') {
     mapped.difficultyTier = rawTier;
@@ -120,6 +137,18 @@ export function mapObjectBlock(
   }
   if (typeof raw.regenerateOnRetry === 'boolean') {
     mapped.regenerateOnRetry = raw.regenerateOnRetry;
+  }
+  if (typeof raw.microEligible === 'boolean') {
+    mapped.microEligible = raw.microEligible;
+  }
+  if (typeof raw.associativeHook === 'string' && raw.associativeHook.trim()) {
+    mapped.associativeHook = raw.associativeHook.trim();
+  }
+  if (typeof raw.anchorVisualHint === 'string' && raw.anchorVisualHint.trim()) {
+    mapped.anchorVisualHint = raw.anchorVisualHint.trim();
+  }
+  if (typeof raw.microSummary === 'string' && raw.microSummary.trim()) {
+    mapped.microSummary = raw.microSummary.trim();
   }
 
   return mapped;

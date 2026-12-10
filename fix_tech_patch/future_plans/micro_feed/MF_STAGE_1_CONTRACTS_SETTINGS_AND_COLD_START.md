@@ -1,7 +1,7 @@
 # Етап 1 (`P0`): Типізовані контракти, налаштування старту, вибір класів і схема БД
 
 > **Батьківський план:** [`MICRO_FEED_MASTER_PLAN.md`](./MICRO_FEED_MASTER_PLAN.md)  
-> **Статус етапу:** `[ ]` Заплановано (`0 / 5` підкроків)  
+> **Статус етапу:** `[x]` Реалізовано (`5 / 5` підкроків)  
 > **Залежності:** Існуючі `src/core/contracts/blocks.schema.ts`, `src/core/state/useSettingsStore.ts`, `src/core/storage/db.ts` (версія 4)
 
 ---
@@ -62,12 +62,12 @@ export type MicroFeedGradeMode = 'follow_active_door' | 'manual';
 ### 1.3. Персистентний стор налаштувань `src/core/state/useMicroFeedStore.ts`
 Створити окремий компактний Zustand-стор (без роздування `useSettingsStore.ts` чи `useSessionStore.ts`), збережений у `localStorage` (`nush_micro_feed_prefs_v1`):
 
-- **Стартова поведінка:**
-  - `startTriggerMode: MicroFeedStartMode` (`'off'` за замовчуванням для абсолютної ненав'язливості до моменту, поки користувач сам не увімкне опцію або не прийме підказку).
-  - `cardsPerStartSession: 3 | 5 | 7 | 10` (дефолт `5`).
-  - `autoPromptCooldownHours: number` (напр. `12` годин, щоб не надокучати при повторному перезапуску в той самий день; кнопка «Більше не питати сьогодні» ставить `snoozeUntilTimestamp`).
+- **Режим запуску та повторного входу:**
+  - `launchMode: 'manual_only' | 'auto_on_app_launch'` (`'manual_only'` за замовчуванням: вибір класу робить контент доступним через піктограму панелі, без нав'язливого запиту; якщо користувач увімкне `'auto_on_app_launch'`, показ спрацьовує при старті або повторному вході в застосунок).
+  - `cardsPerLaunchSession: 3 | 5 | 7 | 10` (дефолт `5`).
+  - `minReentryIntervalMinutes: number` (щоб не запускатись повторно при випадковому F5 протягом 1–2 хв, якщо вже переглянуто в поточному вікні, або спрацьовувати на кожну нову сесію).
 - **Вибір класів і предметів (працює навіть без статистики):**
-  - `gradeSelectionMode: 'follow_active_door' | 'manual'` (за замовчуванням `'follow_active_door'`, тобто підхоплює вибрані Двері класу, але перемикач `'manual'` дозволяє обрати будь-які `manualGradeIds: string[]`, наприклад `['grade_5', 'grade_6']` одразу).
+  - `gradeSelectionMode: 'follow_active_door' | 'manual'` (після вибору класу на Дверях контент цього класу стає готовим для стрічки автоматично; перемикач `'manual'` дозволяє обрати конкретні `manualGradeIds: string[]`, напр. `['grade_5', 'grade_6']`).
   - `manualGradeIds: string[]` (напр. `['grade_5']`).
   - `selectedSubjectCategories: string[]` (порожній масив = усі доступні предмети обраних класів).
 - **Режим подачі та темпу:**
@@ -75,7 +75,7 @@ export type MicroFeedGradeMode = 'follow_active_door' | 'manual';
   - `preferSystemicChains: boolean` (дефолт `true` — подавати нові теми зв'язаними ланцюжками `2–4` фреймів, а не розрізненими картками).
   - `showPaceTimer: boolean` (дефолт `true` — м'який 5–60-сек індикатор; автоматично пригнічується при `calmMotion`).
 - **Методи керування сесією (не персистентний runtime-стан):**
-  - `isFeedOpen`, `activeFrames`, `currentIndex`, `sessionRoundCount`, `openFeed(overrideOptions?)`, `closeFeed()`, `snoozeStartPromptForToday()`.
+  - `isFeedOpen`, `activeFrames`, `currentIndex`, `sessionRoundCount`, `openFeed(overrideOptions?)`, `closeFeed()`.
 
 ### 1.4. Розширення Dexie IndexedDB (`src/core/storage/db.ts`, версія 5)
 Додати нову таблицю `microFeedProgress` у `EduCombineDatabase` (`this.version(5).stores(...)` із перенесенням усіх таблиць v4):
@@ -109,7 +109,7 @@ export interface StoredMicroFeedProgress {
 
 ## Критерії завершення (Ворота Етапу 1)
 
-- [ ] Визначені типи в `microFeed.contract.ts` покривають усі 5 форматів фреймів, ланцюги якорів і режими старту.
-- [ ] Старі YAML-файли проходять `YamlCurriculumParser` без жодного попередження чи падіння.
-- [ ] `useMicroFeedStore` коректно персиститься та дозволяє обрати клас вручну при порожніх `srsCards` і `conceptMastery`.
-- [ ] Оновлення Dexie до `version(5)` не руйнує наявні дані версій 1–4.
+- [x] Визначені типи в `microFeed.contract.ts` покривають усі 5 форматів фреймів, ланцюги якорів і режими старту.
+- [x] Старі YAML-файли проходять `YamlCurriculumParser` без жодного попередження чи падіння.
+- [x] `useMicroFeedStore` коректно персиститься та дозволяє обрати клас вручну при порожніх `srsCards` і `conceptMastery`.
+- [x] Оновлення Dexie до `version(5)` не руйнує наявні дані версій 1–4.

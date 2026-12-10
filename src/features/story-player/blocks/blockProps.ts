@@ -11,6 +11,9 @@ export interface StepFeedbackState {
 
 export interface StepBlockCardProps {
   questId: string;
+  subjectId?: string;
+  gradeId?: string;
+  questTitle?: string;
   rawStep: StoryBlock;
   stepIndex: number;
   totalSteps: number;
@@ -67,6 +70,9 @@ export interface StepBlockCardProps {
 
 export interface ResolvedBlockContext {
   questId: string;
+  subjectId?: string;
+  gradeId?: string;
+  questTitle?: string;
   blockId: string;
   stepIndex: number;
   isLast: boolean;
@@ -87,6 +93,10 @@ export interface ResolvedBlockContext {
   hasBlockVars: boolean;
   variantNonce: number;
   recommendedTier: 'scaffold' | 'core' | 'extension';
+  syntheticScaffoldTip?: string;
+  maxWrongOptions?: number;
+  maxBankDistractors?: number;
+  isInverseActive?: boolean;
   needsFreshRetest: boolean;
   isFreshRetestActive: boolean;
   resetSignal: string;

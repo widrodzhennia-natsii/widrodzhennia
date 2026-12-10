@@ -16,6 +16,7 @@ import { Button } from '../../components/ui/Button';
 import { exportLessonYamlDownload } from '../../core/export/course-exporter';
 import { TagPalettePanel } from './TagPalettePanel';
 import { AuthorGuidePanel } from './AuthorGuidePanel';
+import { MicroFeedAuthorTab } from './MicroFeedAuthorTab';
 import { DiagramBuilderForm } from './DiagramBuilderForm';
 import { BLOCK_TYPE_TEMPLATES } from './presets/blockTemplates';
 import { SortableBlockChip } from './components/SortableBlockChip';
@@ -91,6 +92,18 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
             st.handleInsertSnippet(snip);
             st.setStudioTab('editor');
           }}
+        />
+      ) : st.studioTab === 'micro_feed' ? (
+        <MicroFeedAuthorTab
+          activeGrade={st.activeGrade}
+          activeSubject={st.activeSubject}
+          activeChapter={st.activeChapter}
+          lessonTitle={st.lessonTitle}
+          draftBlocks={st.draftBlocks}
+          anchors={st.lessonMicroAnchors}
+          onChangeAnchors={st.setLessonMicroAnchors}
+          onSaveLesson={st.handleSaveLesson}
+          onNotify={st.notify}
         />
       ) : (
         <>
@@ -274,6 +287,7 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
                               estimatedMinutes: st.lessonEstimatedMinutes,
                               teacherHook: st.lessonTeacherHook,
                               familyMission: st.lessonFamilyMission,
+                              microAnchors: st.lessonMicroAnchors.length > 0 ? st.lessonMicroAnchors : undefined,
                               blocks: st.draftBlocks,
                             });
                             st.notify('YAML перевірено й експортовано!', 'success');
@@ -380,6 +394,9 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
                         selectedBlockIdx={st.selectedBlockIdx}
                         totalBlocks={st.draftBlocks.length}
                         resolvedPreviewVars={st.resolvedPreviewVars}
+                        draftBlocks={st.draftBlocks}
+                        gradeId={st.activeGrade?.id}
+                        subjectCategory={st.activeSubject?.subjectCategory || st.activeSubject?.id}
                         onUpdateBlock={(patch) => st.updateBlockAt(st.selectedBlockIdx, patch)}
                         onMoveBlockUp={() => {
                           const idx = st.selectedBlockIdx;
@@ -404,18 +421,38 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
                 )}
 
                 <div className="pt-2 border-t border-[var(--border)] space-y-1.5 text-xs">
-                  <span className="font-extrabold text-[var(--primary-dark)] block">
-                    🛡️ Діагностика схеми та паритету інструментів:
-                  </span>
-                  {st.validation.isValid ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-extrabold text-[var(--primary-dark)]">
+                      🛡️ Контракт сценарію та педагогічна діагностика:
+                    </span>
+                    <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                      Критичні: {st.validation.errors.length} · Поради: {st.validation.warnings.length}
+                    </span>
+                  </div>
+
+                  {st.validation.errors.length === 0 && st.validation.warnings.length === 0 ? (
                     <div className="status-panel status-panel--success text-xs">
-                      ✅ Усі {st.draftBlocks.length} блоків пройшли валідацію без помилок!
+                      ✅ Усі {st.draftBlocks.length} блоків пройшли контракт і педагогічні критерії без зауважень!
                     </div>
                   ) : (
-                    <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                      {st.validation.issues.map((iss, i) => (
-                        <div key={i} className="status-panel status-panel--warning text-xs space-y-0.5">
-                          <strong>{iss.path}</strong>
+                    <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                      {st.validation.errors.length === 0 && (
+                        <div className="status-panel status-panel--success text-xs">
+                          ✅ Контракт структури валідний (критичних помилок немає).
+                        </div>
+                      )}
+                      {st.validation.errors.map((iss, i) => (
+                        <div key={`err-${i}`} className="status-panel status-panel--danger text-xs space-y-0.5">
+                          <strong>⛔ {iss.path}</strong>
+                          <div>{iss.message}</div>
+                          {iss.suggestion && (
+                            <div className="text-[11px] opacity-90">Виправлення: {iss.suggestion}</div>
+                          )}
+                        </div>
+                      ))}
+                      {st.validation.warnings.map((iss, i) => (
+                        <div key={`warn-${i}`} className="status-panel status-panel--warning text-xs space-y-0.5">
+                          <strong>💡 {iss.path}</strong>
                           <div>{iss.message}</div>
                           {iss.suggestion && (
                             <div className="text-[11px] opacity-85">Порада: {iss.suggestion}</div>

@@ -104,12 +104,12 @@ export const SafeCanvasStage: React.FC<SafeCanvasStageProps> = ({
   return (
     <div
       ref={stageRef}
-      className={`safe-canvas-stage space-y-2 ${isExpanded ? 'safe-canvas-stage--expanded' : ''} ${className}`}
+      className={`safe-canvas-stage space-y-1.5 ${isExpanded ? 'safe-canvas-stage--expanded' : ''} ${className}`}
       data-narrow={isNarrow ? 'true' : 'false'}
       onClick={isExpanded ? () => setIsExpanded(false) : undefined}
     >
       <div
-        className={isExpanded ? 'safe-canvas-expanded-shell' : 'space-y-2'}
+        className={isExpanded ? 'safe-canvas-expanded-shell' : 'space-y-1.5'}
         onClick={isExpanded ? (e) => e.stopPropagation() : undefined}
         role={isExpanded ? 'dialog' : undefined}
         aria-modal={isExpanded ? true : undefined}
@@ -132,7 +132,7 @@ export const SafeCanvasStage: React.FC<SafeCanvasStageProps> = ({
         )}
 
         {/* Pure Canvas Viewport Box */}
-        <div className="safe-canvas-frame relative rounded-[var(--radius-md)] overflow-hidden border sm:border-2 border-[var(--border)] shadow-inner bg-[var(--surface-alt)]">
+        <div className="safe-canvas-frame relative rounded-[var(--radius-sm)] sm:rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)] bg-[var(--surface)]">
           {children}
 
           {isIdleSleeping && (
@@ -145,12 +145,12 @@ export const SafeCanvasStage: React.FC<SafeCanvasStageProps> = ({
           </div>
         </div>
 
-        {/* 1-Line Mobile Hint + Textual Twin + Fullscreen Expand + Bottom Sheet Details */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] text-xs min-w-0 max-w-full">
-          <span className="truncate font-semibold text-[var(--text)] flex-prose-safe">
+        {/* Unboxed 1-Line Mobile Hint + Textual Twin + Fullscreen Expand + Bottom Sheet Details */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 pt-0.5 text-xs min-w-0 max-w-full">
+          <span className="truncate font-semibold text-[var(--text-muted)] flex-prose-safe">
             {mobileHint || mobileFullHelp || 'Інтерактивна сцена'}
           </span>
-          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0 max-w-full">
             {(liveDescription || mobileHint) && (
               <button
                 type="button"
