@@ -11,6 +11,7 @@ import {
   computeExportMurmurCadenceMs,
   drawBatchMicroCardSceneFrame,
   drawMicroCardSceneFrame,
+  drawMicroCardStaticSnapshot,
   evaluateBatchTimelineAt,
   evaluateExportTimelineAt,
   ExportAspectRatio,
@@ -23,7 +24,7 @@ import {
 } from './microCardCanvasRenderer';
 import { encodeCanvasFramesToGif, GifFrameInput } from './offlineGifEncoder';
 
-export type MicroCardExportFormat = 'video' | 'gif';
+export type MicroCardExportFormat = 'video' | 'gif' | 'image';
 export type BatchExportMode = 'single_combined_video' | 'separate_per_card';
 
 export interface MicroCardExportOptions {
@@ -142,6 +143,18 @@ export async function exportMicroCardMedia(
     throw new Error('Не вдалося ініціалізувати 2D-контекст полотна.');
   }
 
+  if (format === 'image') {
+    return exportTimelineAsPngImage(
+      canvas,
+      ctx,
+      () => drawMicroCardStaticSnapshot(ctx, timeline, dims, theme),
+      buildExportFilename(timeline.frame, dims.aspectRatio, 'png'),
+      dims,
+      onProgress,
+      signal
+    );
+  }
+
   if (format === 'gif') {
     return exportTimelineAsOfflineGif(
       canvas,
@@ -248,6 +261,78 @@ export async function exportBatchMicroCardsMedia(
     throw new Error('Не вдалося ініціалізувати 2D-контекст полотна.');
   }
 
+  if (format === 'image') {
+    const count = batchTimeline.slots.length;
+    const cols = count <= 2 ? count : Math.min(3, Math.ceil(Math.sqrt(count)));
+    const rows = Math.ceil(count / cols);
+    const gap = 24;
+    const rawTileW = dims.width;
+    const rawTileH = dims.height;
+    const maxSheetW = 2400;
+    const maxSheetH = 3840;
+    const scaleFactor = Math.min(
+      1,
+      (maxSheetW - gap * (cols + 1)) / (cols * rawTileW),
+      (maxSheetH - gap * (rows + 1)) / (rows * rawTileH)
+    );
+    const tileW = Math.max(180, Math.round(rawTileW * scaleFactor));
+    const tileH = Math.max(180, Math.round(rawTileH * scaleFactor));
+    const sheetW = gap + cols * (tileW + gap);
+    const sheetH = gap + rows * (tileH + gap);
+
+    canvas.width = sheetW;
+    canvas.height = sheetH;
+    ctx.fillStyle = theme.bg;
+    ctx.fillRect(0, 0, sheetW, sheetH);
+
+    const tileCanvas = document.createElement('canvas');
+    tileCanvas.width = dims.width;
+    tileCanvas.height = dims.height;
+    const tileCtx = tileCanvas.getContext('2d');
+    if (!tileCtx) {
+      throw new Error('Не вдалося ініціалізувати 2D-контекст для композиції зображень.');
+    }
+
+    batchTimeline.slots.forEach((slot, idx) => {
+      if (signal?.aborted) {
+        throw new DOMException('Експорт скасовано', 'AbortError');
+      }
+      drawMicroCardStaticSnapshot(
+        tileCtx,
+        slot.timeline,
+        dims,
+        theme,
+        `${idx + 1}/${count}`
+      );
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const dx = gap + col * (tileW + gap);
+      const dy = gap + row * (tileH + gap);
+      ctx.drawImage(tileCanvas, dx, dy, tileW, tileH);
+      onProgress?.(
+        Math.round(((idx + 1) / count) * 85),
+        `Рендер картки ${idx + 1}/${count}…`
+      );
+    });
+
+    const sheetDims: ExportCanvasDimensions = {
+      ...dims,
+      width: sheetW,
+      height: sheetH,
+    };
+    const res = await exportTimelineAsPngImage(
+      canvas,
+      ctx,
+      () => {},
+      buildBatchExportFilename(batchTimeline.frameCount, dims.aspectRatio, 'png'),
+      sheetDims,
+      onProgress,
+      signal,
+      true
+    );
+    return [res];
+  }
+
   if (format === 'gif') {
     const res = await exportTimelineAsOfflineGif(
       canvas,
@@ -285,6 +370,58 @@ export async function exportBatchMicroCardsMedia(
     signal
   );
   return [res];
+}
+
+async function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  if (typeof canvas.toBlob === 'function') {
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/png')
+    );
+    if (blob) return blob;
+  }
+  const dataUrl = canvas.toDataURL('image/png');
+  const commaIdx = dataUrl.indexOf(',');
+  const b64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : '';
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: 'image/png' });
+}
+
+async function exportTimelineAsPngImage(
+  canvas: HTMLCanvasElement,
+  _ctx: CanvasRenderingContext2D,
+  drawSnapshot: () => void,
+  filename: string,
+  dims: ExportCanvasDimensions,
+  onProgress?: (pct: number, statusLabel: string) => void,
+  signal?: AbortSignal,
+  alreadyDrawn = false
+): Promise<MicroCardExportResult> {
+  if (signal?.aborted) {
+    throw new DOMException('Експорт скасовано', 'AbortError');
+  }
+  onProgress?.(35, 'Малюємо зображення картки з виконаними діями…');
+  if (!alreadyDrawn) {
+    drawSnapshot();
+  }
+  if (signal?.aborted) {
+    throw new DOMException('Експорт скасовано', 'AbortError');
+  }
+  onProgress?.(80, 'Зберігаємо PNG без втрати якості…');
+  const blob = await canvasToPngBlob(canvas);
+  onProgress?.(100, 'Зображення PNG готове до збереження!');
+  return {
+    blob,
+    filename,
+    mimeType: 'image/png',
+    format: 'image',
+    durationMs: 0,
+    width: dims.width,
+    height: dims.height,
+  };
 }
 
 async function exportTimelineAsOfflineGif(

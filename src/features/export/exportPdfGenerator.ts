@@ -77,7 +77,7 @@ function measurePdfLayoutGeometry(rootEl: HTMLElement): {
   };
 
   pushElements(
-    '.export-doc-header, .export-toc, .export-step, .export-layer-group, .export-layer-window, .export-option-card, .export-canvas-frame, .export-formula-box, .export-code-block, .export-student-appendix, .export-callout, tr',
+    '.export-doc-header, .export-toc, .export-step, .export-layer-group, .export-layer-window, .export-svg-box, .export-storyboard-card, .export-option-card, .export-canvas-frame, .export-formula-box, .export-code-block, .export-student-appendix, .export-callout, tr',
     'card'
   );
   pushElements('p, li, .export-math-block, .export-table', 'item');
@@ -140,7 +140,7 @@ export async function exportHtmlToPdfDownload(
     .replace(/:root\s*\{/g, '.pdf-export-root {')
     .replace(/\bbody\s*\{/g, '.pdf-export-root {')
     .replace(/@page\s*\{[\s\S]*?\}/g, '')
-    .replace(/@media print\s*\{[\s\S]*?\}/g, '');
+    .replace(/@media print\s*\{[\s\S]*$/g, '');
 
   host.innerHTML = `<style>
     ${sanitizedCss}

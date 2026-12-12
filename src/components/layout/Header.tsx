@@ -66,8 +66,8 @@ export const Header: React.FC<HeaderProps> = ({
         >
           {activeView !== 'doors' && <span aria-hidden="true">←</span>}
           <span aria-hidden="true">🏛️</span>
-          <span className="hidden sm:inline truncate">НУШ Навчальний Простір</span>
-          <span className="sm:hidden">НУШ</span>
+          <span className="hidden sm:inline truncate">Навчальний Простір</span>
+          <span className="sm:hidden">Простір</span>
         </button>
 
         {/* Desktop Resource Strip centered in Game Mode */}

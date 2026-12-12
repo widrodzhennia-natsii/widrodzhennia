@@ -143,7 +143,7 @@ export const normalizeTraits = (raw?: Record<string, unknown>): PersonalityTrait
 
 export const generateProfileSeed = (): string => {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let seed = 'NUSH-';
+  let seed = 'STUDY-';
   for (let i = 0; i < 6; i++) {
     seed += alphabet[Math.floor(Math.random() * alphabet.length)];
   }

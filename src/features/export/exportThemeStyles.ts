@@ -1,5 +1,14 @@
 export type ExportColorTheme = 'active' | 'bw';
 
+export type ExportTextAiriness = 'normal' | 'relaxed';
+
+export interface ExportTypographyOptions {
+  preserveFontSettings?: boolean;
+  fontScale?: number;
+  easyReadingFont?: boolean;
+  textAiriness?: ExportTextAiriness;
+}
+
 export interface ExportThemePalette {
   mode: ExportColorTheme;
   themeId: string;
@@ -28,6 +37,13 @@ export interface ExportThemePalette {
   fontFamily: string;
   monoFontFamily: string;
   fontSizePx: number;
+  preserveTypography: boolean;
+  fontScale: number;
+  easyReadingFont: boolean;
+  textAiriness: ExportTextAiriness;
+  lineHeight: number;
+  letterSpacing: string;
+  wordSpacing: string;
 }
 
 function parseColorChannels(raw: string): [number, number, number, number] | null {
@@ -117,6 +133,13 @@ export const BW_PRINT_PALETTE: ExportThemePalette = {
   fontFamily: "'Noto Sans', 'e-Ukraine', system-ui, -apple-system, 'Segoe UI', sans-serif",
   monoFontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
   fontSizePx: 14,
+  preserveTypography: true,
+  fontScale: 1,
+  easyReadingFont: false,
+  textAiriness: 'normal',
+  lineHeight: 1.62,
+  letterSpacing: '0em',
+  wordSpacing: '0em',
 };
 
 export const CREAM_FALLBACK_PALETTE: ExportThemePalette = {
@@ -147,6 +170,13 @@ export const CREAM_FALLBACK_PALETTE: ExportThemePalette = {
   fontFamily: "'Noto Sans', 'e-Ukraine', system-ui, -apple-system, 'Segoe UI', sans-serif",
   monoFontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
   fontSizePx: 14,
+  preserveTypography: true,
+  fontScale: 1,
+  easyReadingFont: false,
+  textAiriness: 'normal',
+  lineHeight: 1.62,
+  letterSpacing: '0em',
+  wordSpacing: '0em',
 };
 
 function readCssVar(cs: CSSStyleDeclaration, name: string, fallback: string): string {
@@ -189,21 +219,50 @@ function finalizeNormalizedPalette(raw: ExportThemePalette): ExportThemePalette 
 
 export function resolveExportThemePalette(
   colorTheme: ExportColorTheme = 'bw',
-  overridePalette?: Partial<ExportThemePalette>
+  overridePalette?: Partial<ExportThemePalette>,
+  typography?: ExportTypographyOptions
 ): ExportThemePalette {
   const isDom = typeof document !== 'undefined' && typeof window !== 'undefined';
-  const easyFontActive = isDom && document.body?.getAttribute('data-easy-font') === 'true';
-  const fontScaleRaw = isDom ? Number(document.documentElement.getAttribute('data-font-scale') || '1') : 1;
-  const boundedScale = Number.isFinite(fontScaleRaw) ? Math.min(1.2, Math.max(0.95, fontScaleRaw)) : 1;
-  const fontFamily = easyFontActive
-    ? "'Andika', 'Noto Sans', system-ui, -apple-system, sans-serif"
+  const preserveTypography = typography?.preserveFontSettings ?? true;
+
+  const domEasyFont = isDom && document.body?.getAttribute('data-easy-font') === 'true';
+  const domScaleRaw = isDom ? Number(document.documentElement.getAttribute('data-font-scale') || '1') : 1;
+  const domAiriness: ExportTextAiriness =
+    isDom && document.body?.getAttribute('data-airiness') === 'relaxed' ? 'relaxed' : 'normal';
+
+  const easyReadingFont = preserveTypography
+    ? (typography?.easyReadingFont ?? domEasyFont)
+    : false;
+  const rawScale = preserveTypography ? (typography?.fontScale ?? domScaleRaw) : 1;
+  const fontScale = Number.isFinite(rawScale) ? Math.min(1.6, Math.max(0.85, rawScale)) : 1;
+  const textAiriness: ExportTextAiriness = preserveTypography
+    ? (typography?.textAiriness ?? domAiriness)
+    : 'normal';
+
+  const fontFamily = easyReadingFont
+    ? "'Andika', 'Noto Sans', 'e-Ukraine', system-ui, -apple-system, sans-serif"
     : "'Noto Sans', 'e-Ukraine', system-ui, -apple-system, 'Segoe UI', sans-serif";
+  const fontSizePx = Math.round(14 * fontScale);
+  const lineHeight = textAiriness === 'relaxed' ? 1.76 : 1.62;
+  const letterSpacing = textAiriness === 'relaxed' ? '0.035em' : '0em';
+  const wordSpacing = textAiriness === 'relaxed' ? '0.12em' : '0em';
+
+  const typographyPatch = {
+    fontFamily,
+    fontSizePx,
+    preserveTypography,
+    fontScale,
+    easyReadingFont,
+    textAiriness,
+    lineHeight,
+    letterSpacing,
+    wordSpacing,
+  };
 
   if (colorTheme === 'bw') {
     return finalizeNormalizedPalette({
       ...BW_PRINT_PALETTE,
-      fontFamily,
-      fontSizePx: Math.round(14 * boundedScale),
+      ...typographyPatch,
       ...overridePalette,
       mode: 'bw',
     });
@@ -212,8 +271,7 @@ export function resolveExportThemePalette(
   if (!isDom) {
     return finalizeNormalizedPalette({
       ...CREAM_FALLBACK_PALETTE,
-      fontFamily,
-      fontSizePx: Math.round(14 * boundedScale),
+      ...typographyPatch,
       ...overridePalette,
       mode: 'active',
     });
@@ -247,9 +305,8 @@ export function resolveExportThemePalette(
     codeBg: readCssVar(cs, '--code-bg', CREAM_FALLBACK_PALETTE.codeBg),
     codeBorder: readCssVar(cs, '--code-border', CREAM_FALLBACK_PALETTE.codeBorder),
     codeText: readCssVar(cs, '--code-text', CREAM_FALLBACK_PALETTE.codeText),
-    fontFamily,
     monoFontFamily: CREAM_FALLBACK_PALETTE.monoFontFamily,
-    fontSizePx: Math.round(14 * boundedScale),
+    ...typographyPatch,
     ...overridePalette,
   });
 }
@@ -257,6 +314,10 @@ export function resolveExportThemePalette(
 export function buildExportDocumentCss(palette: ExportThemePalette, forEpub = false): string {
   const isBw = palette.mode === 'bw';
   const pageRadius = forEpub ? '8px' : '12px';
+  const epubBodyEm = (palette.fontSizePx / 14).toFixed(2);
+  const printPt = palette.preserveTypography
+    ? (11 * (palette.fontSizePx / 14)).toFixed(1)
+    : '11';
 
   return `
     ${forEpub ? '' : '@page { size: A4; margin: 12mm; }'}
@@ -286,9 +347,11 @@ export function buildExportDocumentCss(palette: ExportThemePalette, forEpub = fa
       font-family: ${palette.fontFamily};
       color: var(--exp-text);
       background-color: ${isBw ? '#ffffff' : 'var(--exp-bg)'};
-      line-height: 1.62;
+      line-height: ${palette.lineHeight};
+      letter-spacing: ${palette.letterSpacing};
+      word-spacing: ${palette.wordSpacing};
       ${forEpub ? 'margin: 0; padding: 0.75em 0.9em 1.5em;' : 'max-width: 820px; margin: 22px auto; padding: 0 20px 44px;'}
-      font-size: ${forEpub ? '1em' : `${palette.fontSizePx}px`};
+      font-size: ${forEpub ? `${epubBodyEm}em` : `${palette.fontSizePx}px`};
       overflow-wrap: break-word;
     }
     .export-doc-header {
@@ -302,9 +365,9 @@ export function buildExportDocumentCss(palette: ExportThemePalette, forEpub = fa
       break-inside: avoid;
       page-break-inside: avoid;
     }
-    h1 { font-size: 22px; line-height: 1.28; margin: 0 0 6px; color: var(--exp-primary-dark); font-weight: 800; }
+    h1 { font-size: 1.55em; line-height: 1.28; margin: 0 0 6px; color: var(--exp-primary-dark); font-weight: 800; }
     h2 {
-      font-size: 17.5px;
+      font-size: 1.28em;
       line-height: 1.3;
       margin: 22px 0 10px;
       padding-bottom: 6px;
@@ -314,12 +377,12 @@ export function buildExportDocumentCss(palette: ExportThemePalette, forEpub = fa
       break-after: avoid;
       page-break-after: avoid;
     }
-    h3 { font-size: 15px; line-height: 1.35; margin: 6px 0 6px; color: var(--exp-primary-dark); font-weight: 800; }
-    h4 { font-size: 13.5px; line-height: 1.35; margin: 8px 0 4px; color: var(--exp-text); font-weight: 700; }
+    h3 { font-size: 1.12em; line-height: 1.35; margin: 6px 0 6px; color: var(--exp-primary-dark); font-weight: 800; }
+    h4 { font-size: 1.02em; line-height: 1.35; margin: 8px 0 4px; color: var(--exp-text); font-weight: 700; }
     p { margin: 6px 0; }
     ul, ol { margin: 6px 0; padding-left: 22px; }
     li { margin: 4px 0; }
-    .export-meta-line { font-size: 12px; color: var(--exp-muted); margin-bottom: 6px; }
+    .export-meta-line { font-size: 0.86em; color: var(--exp-muted); margin-bottom: 6px; }
     .export-toc {
       border: 1.5px solid var(--exp-border);
       border-radius: ${pageRadius};
@@ -364,7 +427,7 @@ export function buildExportDocumentCss(palette: ExportThemePalette, forEpub = fa
     }
     .export-step-tag {
       display: inline-block;
-      font-size: 10.5px;
+      font-size: 0.78em;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.04em;
@@ -377,7 +440,7 @@ export function buildExportDocumentCss(palette: ExportThemePalette, forEpub = fa
     }
     .export-step-body > p:first-child { margin-top: 2px; }
     .export-step-body > p:last-child { margin-bottom: 2px; }
-    .export-sublabel { font-size: 12px; font-weight: 800; color: var(--exp-primary-dark); margin: 8px 0 4px; }
+    .export-sublabel { font-size: 0.88em; font-weight: 800; color: var(--exp-primary-dark); margin: 8px 0 4px; }
     .export-options-list {
       list-style: none;
       padding-left: 0;
@@ -428,8 +491,8 @@ export function buildExportDocumentCss(palette: ExportThemePalette, forEpub = fa
       break-inside: avoid;
       page-break-inside: avoid;
     }
-    .export-layer-title { font-size: 12px; font-weight: 800; margin-bottom: 7px; color: var(--exp-primary-dark); }
-    .export-layer-submeta { font-size: 11px; color: var(--exp-muted); margin-bottom: 5px; font-weight: 600; }
+    .export-layer-title { font-size: 0.88em; font-weight: 800; margin-bottom: 7px; color: var(--exp-primary-dark); }
+    .export-layer-submeta { font-size: 0.82em; color: var(--exp-muted); margin-bottom: 5px; font-weight: 600; }
     .export-layer-windows {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -448,7 +511,7 @@ export function buildExportDocumentCss(palette: ExportThemePalette, forEpub = fa
     .export-layer-window--before { border-left: 3px solid var(--exp-muted); }
     .export-layer-window--after { border-left: 3px solid var(--exp-ok-border); }
     .export-layer-window--callout { background-color: var(--exp-hl-bg); border-color: var(--exp-hl-border); border-left: 3px solid var(--exp-hl-border); color: var(--exp-hl-text); }
-    .export-layer-badge { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--exp-primary-dark); margin-bottom: 4px; }
+    .export-layer-badge { font-size: 0.82em; font-weight: 800; text-transform: uppercase; color: var(--exp-primary-dark); margin-bottom: 4px; }
     .export-chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
     .export-chip-item {
       display: inline-block;
@@ -457,7 +520,7 @@ export function buildExportDocumentCss(palette: ExportThemePalette, forEpub = fa
       color: var(--exp-text);
       border-radius: 6px;
       padding: 3px 8px;
-      font-size: 12px;
+      font-size: 0.86em;
       font-weight: 600;
     }
     .export-morpheme-row { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -472,12 +535,12 @@ export function buildExportDocumentCss(palette: ExportThemePalette, forEpub = fa
       align-items: center;
       min-width: 58px;
     }
-    .export-morpheme-role { font-size: 10px; text-transform: uppercase; color: var(--exp-muted); font-weight: 700; }
-    .export-morpheme-val { font-size: 13.5px; color: var(--exp-primary-dark); }
+    .export-morpheme-role { font-size: 0.72em; text-transform: uppercase; color: var(--exp-muted); font-weight: 700; }
+    .export-morpheme-val { font-size: 1em; color: var(--exp-primary-dark); }
     .export-morpheme-inline { display: inline-flex; flex-wrap: wrap; gap: 3px; vertical-align: baseline; }
     .export-morpheme-chip { border: 1px solid var(--exp-border); border-radius: 4px; padding: 0 5px; background-color: var(--exp-surface-alt); font-weight: 700; }
-    .export-morpheme-chip sub { font-size: 9px; font-weight: 600; color: var(--exp-muted); margin-left: 2px; }
-    .export-sem-tag { font-size: 9.5px; font-weight: 700; color: var(--exp-muted); margin-left: 2px; }
+    .export-morpheme-chip sub { font-size: 0.68em; font-weight: 600; color: var(--exp-muted); margin-left: 2px; }
+    .export-sem-tag { font-size: 0.7em; font-weight: 700; color: var(--exp-muted); margin-left: 2px; }
     .export-canvas-frame {
       margin: 10px 0;
       border: 1px solid var(--exp-border);
@@ -499,7 +562,7 @@ export function buildExportDocumentCss(palette: ExportThemePalette, forEpub = fa
     }
     .export-canvas-frame figcaption, .export-interactive-note {
       margin-top: 6px;
-      font-size: 11px;
+      font-size: 0.8em;
       font-weight: 700;
       color: var(--exp-muted);
     }
@@ -544,12 +607,12 @@ export function buildExportDocumentCss(palette: ExportThemePalette, forEpub = fa
       gap: 4px;
     }
     .export-storyboard-title {
-      font-size: 11.5px;
+      font-size: 0.84em;
       font-weight: 800;
       color: var(--exp-primary-dark);
     }
     .export-storyboard-badge {
-      font-size: 9.5px;
+      font-size: 0.72em;
       font-weight: 700;
       padding: 1px 6px;
       border-radius: 4px;
@@ -563,12 +626,12 @@ export function buildExportDocumentCss(palette: ExportThemePalette, forEpub = fa
     }
     .export-storyboard-svg svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
     .export-storyboard-note {
-      font-size: 10.5px;
+      font-size: 0.78em;
       color: var(--exp-muted);
       font-weight: 600;
       text-align: center;
     }
-    .export-table { width: 100%; border-collapse: collapse; font-size: 12.5px; background-color: var(--exp-surface); color: var(--exp-text); }
+    .export-table { width: 100%; border-collapse: collapse; font-size: 0.9em; background-color: var(--exp-surface); color: var(--exp-text); }
     .export-table th, .export-table td { border: 1px solid var(--exp-border); padding: 5px 8px; text-align: left; }
     .export-table th { background-color: var(--exp-surface-alt); font-weight: 800; color: var(--exp-primary-dark); }
     .export-formula-box {
@@ -580,7 +643,7 @@ export function buildExportDocumentCss(palette: ExportThemePalette, forEpub = fa
       margin: 8px 0;
       text-align: center;
       font-weight: 700;
-      font-size: 14.5px;
+      font-size: 1.06em;
       break-inside: avoid;
       page-break-inside: avoid;
     }
@@ -605,7 +668,7 @@ export function buildExportDocumentCss(palette: ExportThemePalette, forEpub = fa
       border-radius: 6px;
       padding: 4px 10px;
       font-weight: 700;
-      font-size: 13.5px;
+      font-size: 0.98em;
       line-height: 1.35;
     }
     .export-math-inline {
@@ -648,8 +711,8 @@ export function buildExportDocumentCss(palette: ExportThemePalette, forEpub = fa
       break-inside: avoid;
       page-break-inside: avoid;
     }
-    .export-code-lang { font-size: 10.5px; font-weight: 700; padding: 4px 10px; border-bottom: 1px solid var(--exp-code-border); color: var(--exp-muted); }
-    .export-code-block pre { margin: 0; padding: 10px; white-space: pre-wrap; font-family: ${palette.monoFontFamily}; font-size: 12px; }
+    .export-code-lang { font-size: 0.78em; font-weight: 700; padding: 4px 10px; border-bottom: 1px solid var(--exp-code-border); color: var(--exp-muted); }
+    .export-code-block pre { margin: 0; padding: 10px; white-space: pre-wrap; font-family: ${palette.monoFontFamily}; font-size: 0.88em; }
     .export-callout {
       padding: 8px 11px;
       margin: 7px 0;
@@ -687,7 +750,7 @@ export function buildExportDocumentCss(palette: ExportThemePalette, forEpub = fa
       page-break-before: always;
     }
     @media print {
-      body { margin: 0; max-width: 100%; padding: 0; font-size: 11pt; }
+      body { margin: 0; max-width: 100%; padding: 0; font-size: ${printPt}pt; }
       ${isBw ? '.export-step, .export-layer-window, .export-student-appendix, .export-answer-appendix { background: #ffffff !important; }' : ''}
     }
   `;

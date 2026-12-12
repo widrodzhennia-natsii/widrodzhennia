@@ -102,93 +102,121 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
   const hasSeparateTitle = subjectTitle.trim().toLowerCase() !== subjectCategoryName.trim().toLowerCase();
 
   return (
-    <div className="space-y-3 sm:space-y-4 max-w-[1020px] mx-auto py-1 sm:py-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 p-2.5 sm:p-3.5 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] shadow-xs">
-        <div className="flex items-center gap-2 text-xs flex-wrap">
-          <Button variant="outline" size="sm" onClick={onBackToBookshelf} className="text-xs font-bold py-1">
-            ← До полиці
-          </Button>
-          <span className="text-[var(--color-muted)]" aria-hidden="true">·</span>
-          <div className="flex flex-wrap items-center gap-1.5 font-extrabold text-[var(--color-primary-dark)]">
-            <span>🚪 {gradeLabel}</span>
-            <span aria-hidden="true">·</span>
-            <span>{subject?.iconName || '📘'} {subjectCategoryName}</span>
-            {hasSeparateTitle && (
-              <>
-                <span aria-hidden="true">—</span>
-                <span className="text-[var(--color-text)]">{subjectTitle}</span>
-              </>
-            )}
-            {subject?.authorLabel && (
-              <span className="hidden sm:inline font-semibold text-[var(--color-muted)]">
-                ({subject.authorLabel})
+    <div className="space-y-2.5 sm:space-y-3.5 max-w-[1020px] mx-auto py-1 sm:py-2">
+      <div className="p-2 sm:p-3 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] shadow-xs space-y-2">
+        {/* Row 1: Back, compact subject breadcrumb, and Map/Topics switcher */}
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 text-xs min-w-0 flex-1">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onBackToBookshelf}
+              aria-label="Повернутися до полиці предметів"
+              title="Повернутися до полиці предметів"
+              className="text-xs font-bold px-2 sm:px-2.5 py-1 shrink-0 !min-h-[34px] sm:!min-h-0"
+            >
+              <span>←</span>
+              <span className="hidden sm:inline">До полиці</span>
+            </Button>
+            <div className="flex items-center gap-1 sm:gap-1.5 font-extrabold text-[var(--color-primary-dark)] min-w-0 truncate">
+              <span className="shrink-0 text-[11px] sm:text-xs text-[var(--color-muted)] font-bold">
+                {gradeLabel}
               </span>
-            )}
+              <span className="text-[var(--color-muted)] shrink-0" aria-hidden="true">·</span>
+              <span className="truncate text-xs sm:text-sm">
+                {subject?.iconName || '📘'} {hasSeparateTitle ? `${subjectCategoryName} — ${subjectTitle}` : subjectCategoryName}
+              </span>
+              {subject?.authorLabel && (
+                <span className="hidden lg:inline font-semibold text-[var(--color-muted)] text-xs shrink-0">
+                  ({subject.authorLabel})
+                </span>
+              )}
+            </div>
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-3 min-w-0 max-w-full">
-          <div className="flex flex-wrap gap-1 p-0.5 sm:p-1 bg-[var(--color-bg)] rounded-lg border border-[var(--color-border)] text-[11px] font-bold max-w-full">
+          <div
+            className="flex items-center gap-0.5 p-0.5 bg-[var(--color-bg)] rounded-[var(--radius-sm)] border border-[var(--color-border)] text-[11px] font-bold shrink-0"
+            role="group"
+            aria-label="Режим перегляду тем"
+          >
             <button
               type="button"
               onClick={() => onToggleViewMode('map')}
-              className={`px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-md transition-all cursor-pointer ${
+              aria-pressed={viewMode === 'map'}
+              title="Перегляд мапою"
+              className={`px-2 sm:px-3 py-1 rounded-[calc(var(--radius-sm)-2px)] transition-all cursor-pointer flex items-center gap-1 ${
                 viewMode === 'map'
                   ? 'bg-[var(--accent)] text-[var(--accent-text)] shadow-xs'
                   : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
               }`}
             >
-              🗺️ Мапа
+              <span aria-hidden="true">🗺️</span>
+              <span>Мапа</span>
             </button>
             <button
               type="button"
               onClick={() => onToggleViewMode('topic_list')}
-              className={`px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-md transition-all cursor-pointer ${
+              aria-pressed={viewMode === 'topic_list'}
+              title="Перегляд списком тем"
+              className={`px-2 sm:px-3 py-1 rounded-[calc(var(--radius-sm)-2px)] transition-all cursor-pointer flex items-center gap-1 ${
                 viewMode === 'topic_list'
                   ? 'bg-[var(--accent)] text-[var(--accent-text)] shadow-xs'
                   : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
               }`}
             >
-              📋 Теми
+              <span aria-hidden="true">📋</span>
+              <span>Теми</span>
             </button>
           </div>
+        </div>
 
+        {/* Row 2: Compact icon action dock (fits cleanly in one strip on mobile) */}
+        <div
+          className="grid grid-flow-col auto-cols-fr sm:flex sm:flex-wrap sm:items-center gap-1 sm:gap-1.5 pt-1.5 border-t border-[var(--color-border)]"
+          role="toolbar"
+          aria-label="Інструменти книги предмета"
+        >
           {chapters.length > 0 && (
             <>
-              <Button
-                variant="outline"
-                size="sm"
+              <button
+                type="button"
                 onClick={() => setIsBookExportOpen(true)}
-                className="font-bold text-xs py-1 sm:py-1.5"
+                title="Експорт книги (PDF, EPUB, HTML)"
+                aria-label="Експорт книги"
+                className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2.5 py-1 sm:py-1.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-bg)] hover:border-[var(--accent)] hover:bg-[var(--surface-hover)] text-[var(--color-text)] font-bold text-[10px] sm:text-xs leading-tight cursor-pointer transition-colors min-w-0"
               >
-                📥 Експорт книги
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
+                <span aria-hidden="true" className="text-sm sm:text-xs">📥</span>
+                <span className="truncate max-w-full">Експорт</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setIsDiagnosticOpen(true)}
-                className="font-bold text-xs py-1 sm:py-1.5"
+                title="Вхідний скринінг знань"
+                aria-label="Вхідний скринінг знань"
+                className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2.5 py-1 sm:py-1.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-bg)] hover:border-[var(--accent)] hover:bg-[var(--surface-hover)] text-[var(--color-text)] font-bold text-[10px] sm:text-xs leading-tight cursor-pointer transition-colors min-w-0"
               >
-                🧭 Вхідний скринінг знань
-              </Button>
+                <span aria-hidden="true" className="text-sm sm:text-xs">🧭</span>
+                <span className="truncate max-w-full">Скринінг</span>
+              </button>
             </>
           )}
 
           {onOpenQuestionBank && (
-            <Button
-              variant="outline"
-              size="sm"
+            <button
+              type="button"
               onClick={onOpenQuestionBank}
-              className="font-bold text-xs py-1 sm:py-1.5"
+              title="Банк задач предмета"
+              aria-label="Банк задач"
+              className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2.5 py-1 sm:py-1.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-bg)] hover:border-[var(--accent)] hover:bg-[var(--surface-hover)] text-[var(--color-text)] font-bold text-[10px] sm:text-xs leading-tight cursor-pointer transition-colors min-w-0"
             >
-              🧠 Банк задач
-            </Button>
+              <span aria-hidden="true" className="text-sm sm:text-xs">🧠</span>
+              <span className="truncate max-w-full">Задачі</span>
+            </button>
           )}
 
           {chapters.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
+            <button
+              type="button"
               onClick={() =>
                 requestOpenFeed({
                   gradeIds: [selectedGradeId],
@@ -197,25 +225,30 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
                   previewLabel: subjectTitle,
                 })
               }
-              className="font-bold text-xs py-1 sm:py-1.5"
+              title="Зернята теми (мікрострічка повторення)"
+              aria-label="Зернята теми"
+              className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2.5 py-1 sm:py-1.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-bg)] hover:border-[var(--accent)] hover:bg-[var(--surface-hover)] text-[var(--color-text)] font-bold text-[10px] sm:text-xs leading-tight cursor-pointer transition-colors min-w-0"
             >
-              ⚡ Зернята теми
-            </Button>
+              <span aria-hidden="true" className="text-sm sm:text-xs">⚡</span>
+              <span className="truncate max-w-full">Зернята</span>
+            </button>
           )}
 
-          <Button
-            variant="accent"
-            size="sm"
+          <button
+            type="button"
             onClick={onOpenYamlImporter}
-            className="font-bold text-xs py-1 sm:py-1.5"
+            title="Майстерня уроків"
+            aria-label="Майстерня уроків"
+            className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2.5 py-1 sm:py-1.5 rounded-[var(--radius-sm)] border border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-text)] hover:opacity-95 font-bold text-[10px] sm:text-xs leading-tight cursor-pointer transition-opacity min-w-0 sm:ml-auto"
           >
-            🔐 Майстерня уроків
-          </Button>
+            <span aria-hidden="true" className="text-sm sm:text-xs">🔐</span>
+            <span className="truncate max-w-full">Майстерня</span>
+          </button>
         </div>
       </div>
 
       {hydrated && !hasSubjectMastery && !dismissDiagBanner && chapters.length > 0 && (
-        <div className="p-3 rounded-[var(--radius-md)] border border-[var(--hl-border)] bg-[var(--hl-bg)] text-[var(--hl-text)] flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="p-2.5 sm:p-3 rounded-[var(--radius-md)] border border-[var(--hl-border)] bg-[var(--hl-bg)] text-[var(--hl-text)] flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex-prose-safe">
             <span className="font-extrabold">🧭 Новий у предметі «{subjectTitle}»?</span>{' '}
             <span className="opacity-90">

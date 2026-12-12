@@ -525,7 +525,7 @@ export const MicroFeedSettingsModal: React.FC = () => {
             {/* Export Video / GIF Output Size */}
             <div className="space-y-2">
               <div className="text-xs font-extrabold text-[var(--primary-dark)]">
-                Вихідний розмір відео та GIF при експорті:
+                Вихідний розмір відео, GIF та PNG при експорті:
               </div>
               <div className="flex flex-wrap gap-2 min-w-0 max-w-full">
                 {EXPORT_RESOLUTION_OPTIONS.map((opt) => (

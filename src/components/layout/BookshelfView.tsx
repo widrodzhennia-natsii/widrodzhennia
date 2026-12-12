@@ -5,7 +5,6 @@ import { ContentLoaderService } from '../../services/contentLoaderService';
 import { SubjectConfig } from '../../curriculum/types';
 import { useMusicStudioStore } from '../../features/music-studio/useMusicStudioStore';
 import { useSessionStore } from '../../core/state/useSessionStore';
-import { useMicroFeedStore } from '../../core/state/useMicroFeedStore';
 
 const LessonBookExportModal = React.lazy(() =>
   import('../../features/export/LessonBookExportModal').then((m) => ({
@@ -31,7 +30,6 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
   const [exportSubjectTarget, setExportSubjectTarget] = useState<{ id: string; title: string } | null>(null);
   const { setStudioModalOpen } = useMusicStudioStore();
   const { openCartridges, openCoop, openSimulatorLab } = useSessionStore();
-  const requestOpenFeed = useMicroFeedStore((s) => s.requestOpenFeed);
 
   useEffect(() => {
     const handleStorageChange = () => setRefreshKey((prev) => prev + 1);
@@ -95,19 +93,6 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
           <span className="text-xs font-extrabold text-[var(--color-primary-dark)]">
             🚪 {grade.name}
           </span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              requestOpenFeed({
-                gradeIds: [selectedGradeId],
-                previewLabel: `${grade.name} · Мікрострічка`,
-              })
-            }
-            className="text-xs font-bold"
-          >
-            ⚡ Мікрострічка
-          </Button>
           <Button
             variant="outline"
             size="sm"

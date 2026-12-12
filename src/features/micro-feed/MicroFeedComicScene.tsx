@@ -299,9 +299,9 @@ export const MicroFeedComicScene: React.FC<MicroFeedComicSceneProps> = ({
                 onExportClick();
               }}
               className="!min-h-[30px] !py-0.5 !px-2 text-[11px]"
-              aria-label="Зберегти сценку як відео або GIF"
+              aria-label="Зберегти сценку як PNG, відео або GIF"
             >
-              🎬 Відео/GIF
+              🎬 PNG / Відео
             </Button>
           )}
         </div>

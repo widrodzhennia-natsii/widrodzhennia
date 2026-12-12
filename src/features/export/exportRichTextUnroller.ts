@@ -1,4 +1,5 @@
 import {
+  InlineToken,
   normalizeReadableText,
   sanitizeProseSegment,
   scanInlineTokens,
@@ -135,6 +136,7 @@ function unrollWidgetToHtml(
     return `
       <div class="export-layer-group">
         <div class="export-layer-title">📍 ${escapeHtml(title)} (розгорнуті фокус-точки)</div>
+        ${svgDiagram ? `<div class="export-svg-box">${svgDiagram}</div>` : ''}
         <div class="export-layer-windows">
           ${points
             .map(
@@ -208,6 +210,7 @@ function unrollWidgetToHtml(
     return `
       <div class="export-layer-group">
         <div class="export-layer-title">🧭 ${escapeHtml(title)} — ${escapeHtml(root)}</div>
+        ${svgDiagram ? `<div class="export-svg-box">${svgDiagram}</div>` : ''}
         <div class="export-layer-windows">
           ${rows
             .map(
@@ -285,6 +288,7 @@ function unrollWidgetToHtml(
     return `
       <div class="export-layer-group">
         <div class="export-layer-title">🔢 8-бітний регістр: ${clamped}₁₀ = ${bits.join('')}₂</div>
+        ${svgDiagram ? `<div class="export-svg-box">${svgDiagram}</div>` : ''}
         <div class="export-morpheme-row">
           ${bits
             .map(
@@ -316,6 +320,7 @@ function unrollWidgetToHtml(
     return `
       <div class="export-layer-group">
         <div class="export-layer-title">📐 ${escapeHtml(title)}</div>
+        ${svgDiagram ? `<div class="export-svg-box">${svgDiagram}</div>` : ''}
         <div class="export-layer-windows">
           ${items
             .map(
@@ -339,6 +344,7 @@ function unrollWidgetToHtml(
     return `
       <div class="export-layer-group">
         <div class="export-layer-title">🌳 Ієрархія: ${escapeHtml(root)}</div>
+        ${svgDiagram ? `<div class="export-svg-box">${svgDiagram}</div>` : ''}
         <div class="export-layer-windows">
           ${children
             .map(
@@ -362,6 +368,7 @@ function unrollWidgetToHtml(
     return `
       <div class="export-layer-group">
         <div class="export-layer-title">🔄 ${escapeHtml(title)}</div>
+        ${svgDiagram ? `<div class="export-svg-box">${svgDiagram}</div>` : ''}
         <div class="export-layer-windows">
           ${nodes
             .map(
@@ -427,6 +434,7 @@ function unrollWidgetToHtml(
     return `
       <div class="export-layer-group">
         <div class="export-layer-title">⏳ Хронологічна стрічка</div>
+        ${svgDiagram ? `<div class="export-svg-box">${svgDiagram}</div>` : ''}
         <div class="export-layer-windows">
           ${events
             .map((ev, idx) => {
@@ -456,6 +464,7 @@ function unrollWidgetToHtml(
     return `
       <div class="export-layer-group">
         <div class="export-layer-title">🎵 Музичний ритм</div>
+        ${svgDiagram ? `<div class="export-svg-box">${svgDiagram}</div>` : ''}
         <div class="export-layer-submeta">Темп: <strong>${bpm} BPM</strong></div>
         <div class="export-morpheme-row">
           ${pattern
@@ -478,6 +487,7 @@ function unrollWidgetToHtml(
     return `
       <div class="export-layer-window">
         <div class="export-layer-badge">🎨 Схема лінійної перспективи</div>
+        ${svgDiagram ? `<div class="export-svg-box">${svgDiagram}</div>` : ''}
         <div class="export-chip-list">
           <span class="export-chip-item">Лінія горизонту: <strong>${hPct}%</strong></span>
           <span class="export-chip-item">Точка сходу F: <strong>${vPct}%</strong></span>
@@ -728,6 +738,105 @@ export function formatLatexMathToExportHtml(rawLatex: string): string {
   return expr.replace(/\\([a-zA-Z]+)/g, '$1');
 }
 
+function renderSingleTokenToHtml(
+  tok: InlineToken,
+  depth: number,
+  palette: ExportThemePalette,
+  includeWidgetStoryboards: boolean
+): { html: string; isBlock: boolean } {
+  switch (tok.kind) {
+    case 'code':
+      return {
+        html: `<code class="export-code-inline">${escapeHtml(tok.value)}</code>`,
+        isBlock: false,
+      };
+    case 'bold':
+      return {
+        html: `<strong>${
+          depth < 2
+            ? renderInlineTokensToHtml(tok.value, depth + 1, palette, includeWidgetStoryboards)
+            : escapeHtml(tok.value)
+        }</strong>`,
+        isBlock: false,
+      };
+    case 'italic':
+      return {
+        html: `<em>${
+          depth < 2
+            ? renderInlineTokensToHtml(tok.value, depth + 1, palette, includeWidgetStoryboards)
+            : escapeHtml(tok.value)
+        }</em>`,
+        isBlock: false,
+      };
+    case 'syntax': {
+      const roleLabel = SYNTAX_ROLE_LABELS[tok.role] || tok.role;
+      return {
+        html: `<span class="export-sem export-sem--${escapeHtml(tok.role)}">${escapeHtml(
+          tok.value
+        )}<sup class="export-sem-tag">(${escapeHtml(roleLabel)})</sup></span>`,
+        isBlock: false,
+      };
+    }
+    case 'ortho':
+      return { html: `<span class="export-ortho">${escapeHtml(tok.value)}</span>`, isBlock: false };
+    case 'morpheme':
+      return {
+        html: `<span class="export-morpheme-inline">${tok.parts
+          .map((mp) => {
+            const role = MORPHEME_ROLE_LABELS[mp.partKind.toLowerCase()] || '';
+            return `<span class="export-morpheme-chip">${escapeHtml(mp.text)}${
+              role ? `<sub>${escapeHtml(role)}</sub>` : ''
+            }</span>`;
+          })
+          .join('')}</span>`,
+        isBlock: false,
+      };
+    case 'callout': {
+      const icon = tok.role === 'quote' ? '❝ ' : tok.role === 'thesis' ? '📌 ' : '⚠️ ';
+      const inner =
+        depth < 2
+          ? renderInlineTokensToHtml(tok.value, depth + 1, palette, includeWidgetStoryboards)
+          : escapeHtml(tok.value);
+      if (depth > 0) {
+        return {
+          html: `<span class="export-callout export-callout--${escapeHtml(tok.role)}">${icon}${inner}</span>`,
+          isBlock: false,
+        };
+      }
+      return {
+        html: `<div class="export-callout export-callout--${escapeHtml(tok.role)}">${icon}${inner}</div>`,
+        isBlock: true,
+      };
+    }
+    case 'math': {
+      const formattedMath = formatLatexMathToExportHtml(tok.value);
+      if (tok.displayMode && depth === 0) {
+        return { html: `<div class="export-math-block">${formattedMath}</div>`, isBlock: true };
+      }
+      return { html: `<span class="export-math-inline">${formattedMath}</span>`, isBlock: false };
+    }
+    case 'widget': {
+      const widgetHtml = unrollWidgetToHtml(
+        tok.widgetType,
+        tok.rawArgs,
+        palette,
+        includeWidgetStoryboards
+      );
+      const trimmed = widgetHtml.trim();
+      const startsWithBlock = /^<(div|figure|section|table|ul|ol|blockquote)\b/i.test(trimmed);
+      if (startsWithBlock && depth > 0) {
+        return {
+          html: `<span class="export-widget-inline-wrap">${trimmed}</span>`,
+          isBlock: false,
+        };
+      }
+      return { html: widgetHtml, isBlock: startsWithBlock };
+    }
+    default:
+      return { html: escapeHtml(tok.value), isBlock: false };
+  }
+}
+
 function renderInlineTokensToHtml(
   line: string,
   depth = 0,
@@ -736,60 +845,39 @@ function renderInlineTokensToHtml(
 ): string {
   const tokens = scanInlineTokens(line);
   return tokens
-    .map((tok) => {
-      switch (tok.kind) {
-        case 'code':
-          return `<code class="export-code-inline">${escapeHtml(tok.value)}</code>`;
-        case 'bold':
-          return `<strong>${
-            depth < 2
-              ? renderInlineTokensToHtml(tok.value, depth + 1, palette, includeWidgetStoryboards)
-              : escapeHtml(tok.value)
-          }</strong>`;
-        case 'italic':
-          return `<em>${
-            depth < 2
-              ? renderInlineTokensToHtml(tok.value, depth + 1, palette, includeWidgetStoryboards)
-              : escapeHtml(tok.value)
-          }</em>`;
-        case 'syntax': {
-          const roleLabel = SYNTAX_ROLE_LABELS[tok.role] || tok.role;
-          return `<span class="export-sem export-sem--${escapeHtml(tok.role)}">${escapeHtml(
-            tok.value
-          )}<sup class="export-sem-tag">(${escapeHtml(roleLabel)})</sup></span>`;
-        }
-        case 'ortho':
-          return `<span class="export-ortho">${escapeHtml(tok.value)}</span>`;
-        case 'morpheme':
-          return `<span class="export-morpheme-inline">${tok.parts
-            .map((mp) => {
-              const role = MORPHEME_ROLE_LABELS[mp.partKind.toLowerCase()] || '';
-              return `<span class="export-morpheme-chip">${escapeHtml(mp.text)}${
-                role ? `<sub>${escapeHtml(role)}</sub>` : ''
-              }</span>`;
-            })
-            .join('')}</span>`;
-        case 'callout': {
-          const icon = tok.role === 'quote' ? '❝ ' : tok.role === 'thesis' ? '📌 ' : '⚠️ ';
-          return `<div class="export-callout export-callout--${escapeHtml(tok.role)}">${icon}${
-            depth < 2
-              ? renderInlineTokensToHtml(tok.value, depth + 1, palette, includeWidgetStoryboards)
-              : escapeHtml(tok.value)
-          }</div>`;
-        }
-        case 'math': {
-          const formattedMath = formatLatexMathToExportHtml(tok.value);
-          return tok.displayMode
-            ? `<div class="export-math-block">${formattedMath}</div>`
-            : `<span class="export-math-inline">${formattedMath}</span>`;
-        }
-        case 'widget':
-          return unrollWidgetToHtml(tok.widgetType, tok.rawArgs, palette, includeWidgetStoryboards);
-        default:
-          return escapeHtml(tok.value);
-      }
-    })
+    .map((tok) => renderSingleTokenToHtml(tok, depth, palette, includeWidgetStoryboards).html)
     .join('');
+}
+
+function renderProseLineBlocksToHtml(
+  line: string,
+  palette: ExportThemePalette,
+  includeWidgetStoryboards: boolean
+): string[] {
+  const tokens = scanInlineTokens(line);
+  const blocks: string[] = [];
+  let inlineBuf = '';
+
+  const flushInline = () => {
+    if (inlineBuf.trim()) {
+      blocks.push(`<p>${inlineBuf}</p>`);
+    }
+    inlineBuf = '';
+  };
+
+  for (const tok of tokens) {
+    const rendered = renderSingleTokenToHtml(tok, 0, palette, includeWidgetStoryboards);
+    if (rendered.isBlock) {
+      flushInline();
+      if (rendered.html.trim()) {
+        blocks.push(rendered.html);
+      }
+    } else {
+      inlineBuf += rendered.html;
+    }
+  }
+  flushInline();
+  return blocks;
 }
 
 export function renderExportRichHtml(
@@ -864,15 +952,13 @@ export function renderExportRichHtml(
           out.push(
             `<h4>${renderInlineTokensToHtml(
               headingMatch[2],
-              0,
+              1,
               palette,
               includeWidgetStoryboards
             )}</h4>`
           );
         } else if (line.trim()) {
-          out.push(
-            `<p>${renderInlineTokensToHtml(line, 0, palette, includeWidgetStoryboards)}</p>`
-          );
+          out.push(...renderProseLineBlocksToHtml(line, palette, includeWidgetStoryboards));
         }
       }
       if (inList) out.push('</ul>');

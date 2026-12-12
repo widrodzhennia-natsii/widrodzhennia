@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StoryBlock } from '../../core/contracts/campaign.contract';
 import { useFeedbackStore } from '../../core/state/useFeedbackStore';
+import { useComfortStore, FontScale, TextAiriness } from '../../core/state/useComfortStore';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import {
@@ -19,6 +20,13 @@ import {
 import { captureLiveLessonSnapshots } from './exportSvgSnapshotters';
 import { exportHtmlToPdfDownload } from './exportPdfGenerator';
 import { ExportColorTheme, resolveExportThemePalette } from './exportThemeStyles';
+
+const EXPORT_FONT_SCALES: Array<{ value: FontScale; label: string }> = [
+  { value: 1, label: '100%' },
+  { value: 1.15, label: '115%' },
+  { value: 1.3, label: '130%' },
+  { value: 1.5, label: '150%' },
+];
 
 export type ExportScope = 'lesson' | 'book';
 export type ExportFormat = 'pdf' | 'epub' | 'html' | 'markdown' | 'print';
@@ -51,6 +59,9 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
   subjectTitle,
 }) => {
   const { notify } = useFeedbackStore();
+  const comfortFontScale = useComfortStore((s) => s.fontScale);
+  const comfortEasyFont = useComfortStore((s) => s.easyReadingFont);
+  const comfortAiriness = useComfortStore((s) => s.textAiriness);
   const canExportLesson = Boolean(currentLesson);
   const canExportBook = Boolean(subjectId);
 
@@ -63,6 +74,10 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
 
   const [scope, setScope] = useState<ExportScope>(resolvedInitialScope);
   const [colorTheme, setColorTheme] = useState<ExportColorTheme>('active');
+  const [preserveFontSettings, setPreserveFontSettings] = useState(true);
+  const [exportFontScale, setExportFontScale] = useState<FontScale>(comfortFontScale);
+  const [exportEasyFont, setExportEasyFont] = useState<boolean>(comfortEasyFont);
+  const [exportTextAiriness, setExportTextAiriness] = useState<TextAiriness>(comfortAiriness);
   const [includeStudentNotes, setIncludeStudentNotes] = useState(true);
   const [includeWidgetStoryboards, setIncludeWidgetStoryboards] = useState(true);
   // Hidden by default so quiz/task answers are never spoiled inline inside exercises
@@ -72,8 +87,11 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setScope(resolvedInitialScope);
+      setExportFontScale(comfortFontScale);
+      setExportEasyFont(comfortEasyFont);
+      setExportTextAiriness(comfortAiriness);
     }
-  }, [isOpen, resolvedInitialScope]);
+  }, [isOpen, resolvedInitialScope, comfortFontScale, comfortEasyFont, comfortAiriness]);
 
   const isExporting = exportingFormat !== null;
 
@@ -82,13 +100,20 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
     setExportingFormat(format);
 
     try {
-      const resolvedPalette = resolveExportThemePalette(colorTheme);
+      const typographyOptions = {
+        preserveFontSettings,
+        fontScale: exportFontScale,
+        easyReadingFont: exportEasyFont,
+        textAiriness: exportTextAiriness,
+      };
+      const resolvedPalette = resolveExportThemePalette(colorTheme, undefined, typographyOptions);
       const options = {
         includeStudentNotes,
         includeAnswerKeys,
         includeWidgetStoryboards,
         colorTheme,
         paletteOverride: resolvedPalette,
+        ...typographyOptions,
       };
 
       if (scope === 'lesson' && currentLesson) {
@@ -261,7 +286,7 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
           </div>
         )}
 
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <div className="font-extrabold text-[var(--primary-dark)] uppercase tracking-wide text-[11px]">
             Оформлення та шрифт (PDF / EPUB / HTML)
           </div>
@@ -284,6 +309,79 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
             >
               🖨️ Чорно-білий (для друку)
             </Button>
+          </div>
+
+          <div className="p-2.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] space-y-2">
+            <label className="flex items-start gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={preserveFontSettings}
+                onChange={(e) => setPreserveFontSettings(e.target.checked)}
+                className="mt-0.5 shrink-0"
+              />
+              <span className="flex-prose-safe leading-snug font-semibold">
+                Зберегти налаштування шрифту та розміру тексту ({Math.round(exportFontScale * 100)}%
+                {exportEasyFont ? ' · Andika' : ' · Noto Sans'}
+                {exportTextAiriness === 'relaxed' ? ' · збільшений інтервал' : ''})
+              </span>
+            </label>
+
+            {preserveFontSettings ? (
+              <div className="space-y-2 pt-1 border-t border-[var(--border)]">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-[var(--text-muted)] mr-1">
+                    Розмір літер:
+                  </span>
+                  {EXPORT_FONT_SCALES.map((sc) => (
+                    <button
+                      key={sc.value}
+                      type="button"
+                      onClick={() => setExportFontScale(sc.value)}
+                      aria-pressed={exportFontScale === sc.value}
+                      className={`px-2 py-1 rounded-[var(--radius-sm)] text-[11px] font-bold border transition-colors cursor-pointer ${
+                        exportFontScale === sc.value
+                          ? 'bg-[var(--primary)] text-[var(--accent-text)] border-[var(--primary)]'
+                          : 'bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:border-[var(--primary)]'
+                      }`}
+                    >
+                      {sc.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setExportEasyFont((v) => !v)}
+                    aria-pressed={exportEasyFont}
+                    className={`px-2.5 py-1 rounded-[var(--radius-sm)] text-[11px] font-bold border transition-colors cursor-pointer ${
+                      exportEasyFont
+                        ? 'bg-[var(--hl-bg)] text-[var(--hl-text)] border-[var(--hl-border)]'
+                        : 'bg-[var(--surface)] text-[var(--text-muted)] border-[var(--border)] hover:border-[var(--primary)]'
+                    }`}
+                  >
+                    🔤 Легкочитабельний шрифт (Andika)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExportTextAiriness((v) => (v === 'relaxed' ? 'normal' : 'relaxed'))
+                    }
+                    aria-pressed={exportTextAiriness === 'relaxed'}
+                    className={`px-2.5 py-1 rounded-[var(--radius-sm)] text-[11px] font-bold border transition-colors cursor-pointer ${
+                      exportTextAiriness === 'relaxed'
+                        ? 'bg-[var(--hl-bg)] text-[var(--hl-text)] border-[var(--hl-border)]'
+                        : 'bg-[var(--surface)] text-[var(--text-muted)] border-[var(--border)] hover:border-[var(--primary)]'
+                    }`}
+                  >
+                    ↕️ Ширший міжрядковий інтервал
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p className="text-[11px] text-[var(--text-muted)] leading-snug pl-5">
+                Використовуватиметься компактний шрифт за замовчуванням (Noto Sans · 100%).
+              </p>
+            )}
           </div>
         </div>
 

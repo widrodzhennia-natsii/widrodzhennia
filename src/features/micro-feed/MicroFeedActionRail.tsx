@@ -90,7 +90,7 @@ export const MicroFeedDesktopRail: React.FC<MicroFeedActionRailProps> = ({
     <aside
       id={`desktop_rail_${safeId}`}
       aria-label="Швидкі дії картки"
-      className="hidden sm:flex flex-col items-stretch justify-end gap-1.5 pb-1 w-[76px] shrink-0"
+      className="hidden sm:flex flex-col items-stretch gap-1 lg:gap-1.5 pb-1 w-[74px] lg:w-[76px] min-h-0 max-h-full overflow-y-auto shrink-0"
     >
       <button
         id={`rail_prev_${safeId}`}
@@ -99,7 +99,7 @@ export const MicroFeedDesktopRail: React.FC<MicroFeedActionRailProps> = ({
         disabled={index === 0}
         aria-label="Попередня картка"
         title="Попередня картка (↑)"
-        className="micro-action-tile w-full"
+        className="micro-action-tile w-full mt-auto"
       >
         <ChevronUp className="w-4 h-4 shrink-0" />
         <span>Назад</span>

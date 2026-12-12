@@ -41,7 +41,7 @@ export const CampaignManifestSchema = z.object({
   title: z.string().min(1, 'Назва курсу/кампанії обов’язкова'),
   grade: z.union([z.number(), z.string()]).default(5),
   subject: z.string().default('math'),
-  description: z.string().default('Інтерактивна програма НУШ.'),
+  description: z.string().default('Інтерактивний навчальний курс.'),
   version: z.string().default('1.0.0'),
   author: z.string().default('Учитель/Волонтер'),
   chapters: z.array(ChapterManifestSchema).default([]),

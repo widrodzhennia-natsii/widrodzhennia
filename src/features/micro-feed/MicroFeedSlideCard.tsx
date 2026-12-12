@@ -259,12 +259,12 @@ export const MicroFeedSlideCard: React.FC<MicroFeedSlideCardProps> = ({
       aria-roledescription="картка мікронавчання"
       aria-label={`${frame.headline} (${index + 1} з ${totalSlides})`}
       aria-hidden={!isActive}
-      className="h-full w-full snap-start snap-always flex flex-col justify-between bg-[var(--surface)] text-[var(--text)] px-2.5 pt-1.5 pb-1.5 sm:px-5 sm:pt-3.5 sm:pb-3.5 overflow-hidden"
+      className="h-full w-full flex flex-col justify-between bg-[var(--surface)] text-[var(--text)] px-2.5 pt-1.5 pb-1.5 sm:px-4 sm:pt-2.5 sm:pb-2.5 lg:px-5 lg:pt-3.5 lg:pb-3.5 overflow-hidden"
     >
       {/* Top Progress & Context Line (also swipeable on drag) */}
       <div
         id={`micro_slide_header_${safeSlideId}`}
-        className="space-y-0.5 sm:space-y-1 min-w-0 max-w-full select-none"
+        className="shrink-0 space-y-0.5 sm:space-y-1 min-w-0 max-w-full select-none"
       >
         <MicroFeedPaceBar
           slideKey={frame.id}
@@ -304,7 +304,7 @@ export const MicroFeedSlideCard: React.FC<MicroFeedSlideCardProps> = ({
           ref={bodyScrollRef}
           id={`micro_slide_body_${safeSlideId}`}
           onScroll={checkBodyOverflow}
-          className="flex-1 min-w-0 overflow-y-auto overscroll-y-contain touch-pan-y pr-0.5 pb-3 flex flex-col justify-start gap-1.5 sm:gap-2.5"
+          className="flex-1 min-w-0 overflow-y-auto overscroll-y-auto touch-pan-y pr-0.5 pb-3 flex flex-col justify-start gap-1.5 sm:gap-2.5"
         >
           <div
             className={`text-[11px] sm:text-xs font-semibold text-[var(--text-muted)] ${
@@ -479,7 +479,7 @@ export const MicroFeedSlideCard: React.FC<MicroFeedSlideCardProps> = ({
       </div>
 
       {/* Explicit Swipe / Drag Navigation Handle (sm+) + Labeled Mobile Action Dock */}
-      <div id={`micro_slide_footer_${safeSlideId}`} className="space-y-1 min-w-0 max-w-full">
+      <div id={`micro_slide_footer_${safeSlideId}`} className="shrink-0 space-y-1 min-w-0 max-w-full">
         <div
           id={`micro_swipe_zone_${safeSlideId}`}
           onPointerDown={handleSwipeStart}
@@ -489,7 +489,7 @@ export const MicroFeedSlideCard: React.FC<MicroFeedSlideCardProps> = ({
           }}
           role="region"
           aria-label="Зона свайпу для переходу між картками"
-          className="hidden sm:block rounded-[var(--radius-sm)] border border-dashed border-[var(--border)] bg-[var(--surface-alt)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-muted)] truncate cursor-grab active:cursor-grabbing select-none touch-none"
+          className="hidden sm:block rounded-[var(--radius-sm)] border border-dashed border-[var(--border)] bg-[var(--surface-alt)] px-2.5 py-1 lg:py-1.5 text-xs font-semibold text-[var(--text-muted)] truncate cursor-grab active:cursor-grabbing select-none touch-none"
         >
           {nextTitle
             ? `⇅ Свайп вгору/вниз → далі: «${nextTitle}»`

@@ -31,7 +31,7 @@ export const serializeLessonToYaml = (payload: LessonExportPayload): string => {
     title: payload.title,
     subjectId: payload.subjectId || 'math',
     gradeId: payload.gradeId || 'grade-05',
-    description: payload.description || 'Навчальний урок НУШ.',
+    description: payload.description || 'Інтерактивний навчальний урок.',
   };
 
   if (payload.islandStageName) {
@@ -91,7 +91,7 @@ export const exportCourseToZipDownload = (subjectId: string, gradeId?: string): 
     name: subject.name,
     subjectCategory: subject.subjectCategory || subject.id,
     gradeId: subject.gradeId || gradeId || 'grade-05',
-    description: subject.description || 'Навчальний курс НУШ.',
+    description: subject.description || 'Інтерактивний навчальний курс.',
     iconName: subject.iconName || '📘',
     authorLabel: subject.authorLabel || 'Авторський курс',
     isAvailable: true,
@@ -142,7 +142,7 @@ export const exportCourseToZipDownload = (subjectId: string, gradeId?: string): 
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${slugifyFilePart(subject.name || subject.id, 'nush-course')}.zip`;
+  a.download = `${slugifyFilePart(subject.name || subject.id, 'course-export')}.zip`;
   a.click();
   URL.revokeObjectURL(url);
   return true;

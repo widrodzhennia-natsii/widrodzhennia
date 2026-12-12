@@ -21,12 +21,19 @@ import {
   renderExportRichMarkdown,
 } from './exportRichTextUnroller';
 import {
+  BW_PRINT_PALETTE,
   ExportColorTheme,
+  ExportTextAiriness,
   ExportThemePalette,
+  ExportTypographyOptions,
   buildExportDocumentCss,
   resolveExportThemePalette,
 } from './exportThemeStyles';
-import { StepVisualSnapshot } from './exportSvgSnapshotters';
+import {
+  StepVisualSnapshot,
+  buildStandaloneBlueprintSvg,
+  buildStandaloneEngineSchematicSvg,
+} from './exportSvgSnapshotters';
 
 export interface ExportLessonEntry {
   lessonId: string;
@@ -59,6 +66,31 @@ export interface LessonBookExportOptions {
   includeWidgetStoryboards?: boolean;
   colorTheme?: ExportColorTheme;
   paletteOverride?: Partial<ExportThemePalette>;
+  preserveFontSettings?: boolean;
+  fontScale?: number;
+  easyReadingFont?: boolean;
+  textAiriness?: ExportTextAiriness;
+}
+
+export function extractExportTypographyOptions(
+  options?: Partial<LessonBookExportOptions>
+): ExportTypographyOptions {
+  return {
+    preserveFontSettings: options?.preserveFontSettings,
+    fontScale: options?.fontScale,
+    easyReadingFont: options?.easyReadingFont,
+    textAiriness: options?.textAiriness,
+  };
+}
+
+export function resolvePaletteFromExportOptions(
+  options?: Partial<LessonBookExportOptions>
+): ExportThemePalette {
+  return resolveExportThemePalette(
+    options?.colorTheme ?? 'bw',
+    options?.paletteOverride,
+    extractExportTypographyOptions(options)
+  );
 }
 
 export interface ExportAnswerKeyEntry {
@@ -155,13 +187,14 @@ function resolveExportStep(rawStep: StoryBlock, lessonId: string, stepIdx: numbe
   return Object.keys(scope).length > 0 ? applyVarsToValue(rawStep, scope) : rawStep;
 }
 
-function buildBlueprintHtml(bp: any): string {
+function buildBlueprintHtml(bp: any, palette: ExportThemePalette = BW_PRINT_PALETTE): string {
   if (!bp || typeof bp !== 'object') return '';
+  const bpSvg = buildStandaloneBlueprintSvg(bp, palette);
   const specs =
     bp.specs && typeof bp.specs === 'object'
       ? Object.entries(bp.specs).filter(([k]) => !isInternalBlueprintMetaKey(k))
       : [];
-  if (!bp.title && specs.length === 0) return '';
+  if (!bp.title && specs.length === 0 && !bpSvg) return '';
   const items = specs
     .map(([k, v]) => {
       const formatted = formatBlueprintSpec(k, v);
@@ -171,6 +204,7 @@ function buildBlueprintHtml(bp: any): string {
   return `
     <div class="export-layer-window">
       <div class="export-layer-badge">📐 Креслення${bp.title ? `: ${escapeHtml(bp.title)}` : ''}</div>
+      ${bpSvg ? `<div class="export-svg-box">${bpSvg}</div>` : ''}
       ${items ? `<ul>${items}</ul>` : ''}
     </div>`;
 }
@@ -279,7 +313,7 @@ function renderStepHtml(
           includeWidgetStoryboards
         )}</div>
         ${s.formulaText ? renderFormulaBlockHtml(String(s.formulaText), palette, includeWidgetStoryboards) : ''}
-        ${buildBlueprintHtml(s.blueprint || s.geometry)}
+        ${buildBlueprintHtml(s.blueprint || s.geometry, palette)}
         ${stepsList}
         ${visualHtml}
       </section>`;
@@ -307,13 +341,21 @@ function renderStepHtml(
           includeWidgetStoryboards
         )}</div>
         ${s.formulaText ? renderFormulaBlockHtml(String(s.formulaText), palette, includeWidgetStoryboards) : ''}
-        ${buildBlueprintHtml(s.blueprint || s.geometry)}
+        ${buildBlueprintHtml(s.blueprint || s.geometry, palette)}
         ${stepsList}
         ${visualHtml}
       </section>`;
   }
 
   if (t === 'block_interactive_sandbox' || t === 'sandbox') {
+    const fallbackEngineSvg = !visualHtml
+      ? buildStandaloneEngineSchematicSvg(
+          s.engineId,
+          s.engineConfig || s.config,
+          s.title,
+          palette
+        )
+      : '';
     return `
       <section class="export-step export-step--task">
         <div class="export-step-tag">🧪 Інтерактивна модель${s.title ? `: ${escapeHtml(s.title)}` : ''}</div>
@@ -327,6 +369,7 @@ function renderStepHtml(
         ${
           visualHtml ||
           `<div class="export-layer-window">
+            ${fallbackEngineSvg ? `<div class="export-svg-box">${fallbackEngineSvg}</div>` : ''}
             ${formatEnginePreviewList(s)}
             <div class="export-interactive-note">${INTERACTIVE_APP_NOTE}</div>
           </div>`
@@ -416,7 +459,7 @@ function renderStepHtml(
         ${s.title ? `<h3>${escapeHtml(s.title)}</h3>` : ''}
         ${s.contextStory && s.contextStory !== prompt ? `<div class="export-meta-line">${renderExportRichHtml(s.contextStory, undefined, undefined, palette)}</div>` : ''}
         <div class="export-step-body">${renderExportRichHtml(prompt, s.codeSnippet, s.codeLanguage, palette)}</div>
-        ${buildBlueprintHtml(s.blueprint || s.geometry)}
+        ${buildBlueprintHtml(s.blueprint || s.geometry, palette)}
         ${calcHtml}
         ${s.scaffoldTemplate ? `<div class="export-layer-window"><strong>Шаблон запису:</strong> ${renderExportRichHtml(s.scaffoldTemplate, undefined, undefined, palette)}</div>` : ''}
         ${visualHtml}
@@ -557,7 +600,7 @@ function renderStepHtml(
       <section class="export-step export-step--task">
         <div class="export-step-tag">🧠 Критична перевірка даних (Крок ${stepIdx + 1})</div>
         ${s.title ? `<h3>${escapeHtml(s.title)}</h3>` : ''}
-        ${buildBlueprintHtml(s.blueprint || s.geometry)}
+        ${buildBlueprintHtml(s.blueprint || s.geometry, palette)}
         <div class="export-step-body">${renderExportRichHtml(s.scenarioPrompt || s.claimText || '', undefined, undefined, palette)}</div>
       </section>`;
   }
@@ -766,12 +809,12 @@ function renderStudentAppendixMarkdown(lesson: ExportLessonEntry): string {
 function wrapStandaloneHtmlDocument(
   title: string,
   bodyHtml: string,
-  options?: Pick<LessonBookExportOptions, 'colorTheme' | 'paletteOverride'>
+  options?: Partial<LessonBookExportOptions>
 ): string {
-  const palette = resolveExportThemePalette(options?.colorTheme ?? 'bw', options?.paletteOverride);
+  const palette = resolvePaletteFromExportOptions(options);
   const css = buildExportDocumentCss(palette, false);
   return `<!DOCTYPE html>
-<html lang="uk" data-export-theme="${escapeHtml(palette.mode)}" data-export-theme-id="${escapeHtml(palette.themeId)}">
+<html lang="uk" data-export-theme="${escapeHtml(palette.mode)}" data-export-theme-id="${escapeHtml(palette.themeId)}" data-export-font-scale="${escapeHtml(palette.fontScale)}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -801,7 +844,7 @@ export function buildLessonBodyFragment(
   answersHtml: string;
   collectedAnswers: ExportAnswerKeyEntry[];
 } {
-  const palette = resolveExportThemePalette(options.colorTheme ?? 'bw', options.paletteOverride);
+  const palette = resolvePaletteFromExportOptions(options);
   const includeStoryboards = Boolean(options.includeWidgetStoryboards);
   const dateText = escapeHtml(new Date().toLocaleString('uk-UA'));
   const collectedAnswers: ExportAnswerKeyEntry[] = [];
@@ -832,7 +875,7 @@ export function buildLessonBodyFragment(
       <div class="export-chip-list">
         ${headerChips.map((chip) => `<span class="export-chip-item">${escapeHtml(chip)}</span>`).join('')}
       </div>
-      ${lesson.description ? `<p>${renderExportRichHtml(lesson.description, undefined, undefined, palette, includeStoryboards)}</p>` : ''}
+      ${lesson.description ? `<div class="export-meta-line">${renderExportRichHtml(lesson.description, undefined, undefined, palette, includeStoryboards)}</div>` : ''}
       ${lesson.storyText ? `<div class="export-callout">${renderExportRichHtml(lesson.storyText, undefined, undefined, palette, includeStoryboards)}</div>` : ''}
     </header>`;
 
@@ -876,7 +919,7 @@ export function buildBookChapterFragments(
   chapters: ExportRenderedChapterFragment[];
   answersHtml: string;
 } {
-  const palette = resolveExportThemePalette(options.colorTheme ?? 'bw', options.paletteOverride);
+  const palette = resolvePaletteFromExportOptions(options);
   const includeStoryboards = Boolean(options.includeWidgetStoryboards);
   const dateText = escapeHtml(new Date().toLocaleString('uk-UA'));
   const rawMetaParts = [
@@ -896,7 +939,7 @@ export function buildBookChapterFragments(
       <div class="export-chip-list">${metaParts
         .map((part) => `<span class="export-chip-item">${escapeHtml(part)}</span>`)
         .join('')}</div>
-      ${book.description ? `<p>${renderExportRichHtml(book.description, undefined, undefined, palette, includeStoryboards)}</p>` : ''}
+      ${book.description ? `<div class="export-meta-line">${renderExportRichHtml(book.description, undefined, undefined, palette, includeStoryboards)}</div>` : ''}
     </header>`;
 
   const bookAnswers: Array<{ title: string; answers: ExportAnswerKeyEntry[] }> = [];
@@ -920,7 +963,7 @@ export function buildBookChapterFragments(
     const bodyHtml = `
       <article id="chapter-${idx + 1}" class="export-chapter ${idx > 0 ? 'export-chapter--break' : ''}">
         <h2>${escapeHtml(chapterTitle)}</h2>
-        ${lesson.description ? `<p class="export-meta-line">${renderExportRichHtml(lesson.description, undefined, undefined, palette, includeStoryboards)}</p>` : ''}
+        ${lesson.description ? `<div class="export-meta-line">${renderExportRichHtml(lesson.description, undefined, undefined, palette, includeStoryboards)}</div>` : ''}
         ${lesson.storyText ? `<div class="export-callout">${renderExportRichHtml(lesson.storyText, undefined, undefined, palette, includeStoryboards)}</div>` : ''}
         ${stepsHtml || '<p class="export-meta-line">Матеріали цього розділу ще готуються.</p>'}
         ${options.includeStudentNotes ? renderStudentAppendixHtml(lesson) : ''}

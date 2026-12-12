@@ -2,7 +2,7 @@
 name = "react-example"
 version = "0.1.9"
 description = "Інтерактивна освітня платформа"
-authors = ["NUSH Platform Contributors"]
+authors = ["Study Space Platform Contributors"]
 license = "MPL-2.0"
 repository = ""
 edition = "2024"

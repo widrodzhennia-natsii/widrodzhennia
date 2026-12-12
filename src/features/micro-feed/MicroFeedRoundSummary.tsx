@@ -59,7 +59,7 @@ export const MicroFeedRoundSummary: React.FC<MicroFeedRoundSummaryProps> = ({
           </Button>
           {onExportSession && framesCount > 0 && (
             <Button type="button" variant="outline" onClick={onExportSession} className="min-h-[44px]">
-              🎬 Експортувати серію ({framesCount} карток) у відео/GIF
+              🎬 Експортувати серію ({framesCount} карток) у PNG/відео/GIF
             </Button>
           )}
           <Button type="button" variant="outline" onClick={onOpenSettings} className="min-h-[44px]">

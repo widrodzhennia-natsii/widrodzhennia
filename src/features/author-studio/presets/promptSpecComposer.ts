@@ -249,7 +249,7 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
 
   // LAYER 1: Core Envelope (~300-350 tokens)
   const layer1Lines: string[] = [
-    `# СПЕЦИФІКАЦІЯ УРОКУ НУШ (${gradeMeta.label} · ${subjectMeta.label})`,
+    `# СПЕЦИФІКАЦІЯ УРОКУ (${gradeMeta.label} · ${subjectMeta.label})`,
     `Правила ланки (${gradeMeta.id}): ${gradeMeta.pedagogicalNotes}`,
     '',
     '## Шар 1. Обов’язкова структура та правила валідності (ContentValidator)',

@@ -31,6 +31,13 @@ import {
 import { MicroFeedSlideCard } from './MicroFeedSlideCard';
 import { MicroFeedRoundSummary } from './MicroFeedRoundSummary';
 import { ExportScopeMode, MicroFeedExportModal } from './MicroFeedExportModal';
+import {
+  clampSlideIndex,
+  ProgrammaticScrollGuard,
+  resolveSlideIndexFromScroll,
+  resolveSnapSettleIndex,
+  shouldDeferScrollSync,
+} from './microFeedScrollUtils';
 
 export const MicroFeedModal: React.FC = () => {
   const {
@@ -81,11 +88,20 @@ export const MicroFeedModal: React.FC = () => {
 
   const selectedGradeId = useSessionStore((s) => s.selectedGradeId);
   const comfortPresetActive = useComfortStore((s) => s.comfortPresetActive);
+  const calmMode = useComfortStore((s) => s.calmMode);
+  const reduceMotion = comfortPresetActive || calmMode;
   const volume = useSettingsStore((s) => s.volume);
   const addNotebookNote = useNotebookStore((s) => s.addNote);
 
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const frameShownAtRef = useRef<number>(Date.now());
+  const programmaticGuardRef = useRef<ProgrammaticScrollGuard | null>(null);
+  const programmaticTimerRef = useRef<number | null>(null);
+  const settleTimerRef = useRef<number | null>(null);
+  const isTouchingRef = useRef<boolean>(false);
+  const dragStartIndexRef = useRef<number | null>(null);
+  const currentIndexRef = useRef<number>(currentIndex);
+  currentIndexRef.current = currentIndex;
   const [variantNonce, setVariantNonce] = useState(0);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [ratedById, setRatedById] = useState<Record<string, FsrsRating>>({});
@@ -177,19 +193,93 @@ export const MicroFeedModal: React.FC = () => {
     }
   }, [isFeedOpen, currentIndex, activeFrames.length]);
 
-  const scrollToSlide = (idx: number) => {
-    const clamped = Math.max(0, Math.min(totalSlides - 1, idx));
-    const el = scrollerRef.current;
-    if (el) {
-      el.scrollTo({
-        top: clamped * el.clientHeight,
-        behavior: comfortPresetActive ? 'auto' : 'smooth',
-      });
+  const getSlideTop = (el: HTMLDivElement, idx: number): number => {
+    const slot = el.querySelector<HTMLElement>(`[data-slide-index="${idx}"]`);
+    return slot ? slot.offsetTop : idx * el.clientHeight;
+  };
+
+  const clearScrollTimers = () => {
+    if (programmaticTimerRef.current !== null) {
+      window.clearTimeout(programmaticTimerRef.current);
+      programmaticTimerRef.current = null;
     }
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+  };
+
+  const scrollToSlide = (idx: number, instantOverride = false) => {
+    const clamped = clampSlideIndex(idx, totalSlides);
+    const el = scrollerRef.current;
+    clearScrollTimers();
+    dragStartIndexRef.current = null;
+
     setCurrentIndex(clamped);
+
+    if (el && el.clientHeight > 0) {
+      const targetTop = getSlideTop(el, clamped);
+      const instant = instantOverride || reduceMotion;
+      const durationGuardMs = instant ? 80 : 620;
+      programmaticGuardRef.current = {
+        targetIndex: clamped,
+        targetTop,
+        untilMs: Date.now() + durationGuardMs,
+      };
+      // Suspend native snap momentarily during smooth programmatic scroll so
+      // snap-mandatory does not fight or cancel the animation mid-transition.
+      el.style.scrollSnapType = 'none';
+      el.scrollTo({
+        top: targetTop,
+        behavior: instant ? 'auto' : 'smooth',
+      });
+
+      programmaticTimerRef.current = window.setTimeout(() => {
+        programmaticTimerRef.current = null;
+        const scroller = scrollerRef.current;
+        if (!scroller) return;
+        const exactTop = getSlideTop(scroller, clamped);
+        if (Math.abs(scroller.scrollTop - exactTop) > 3) {
+          scroller.scrollTo({ top: exactTop, behavior: 'auto' });
+        }
+        scroller.style.scrollSnapType = '';
+        programmaticGuardRef.current = null;
+      }, durationGuardMs);
+    }
+  };
+
+  const settleManualScroll = () => {
+    const el = scrollerRef.current;
+    if (!el || el.clientHeight <= 0 || isTouchingRef.current || programmaticGuardRef.current) return;
+    const targetIdx = resolveSnapSettleIndex({
+      scrollTop: el.scrollTop,
+      clientHeight: el.clientHeight,
+      totalSlides,
+      dragStartIndex: dragStartIndexRef.current,
+    });
+    dragStartIndexRef.current = null;
+    const targetTop = getSlideTop(el, targetIdx);
+    if (targetIdx !== currentIndexRef.current) {
+      setCurrentIndex(targetIdx);
+    }
+    if (Math.abs(el.scrollTop - targetTop) > 3) {
+      scrollToSlide(targetIdx);
+    }
+  };
+
+  const scheduleSettleCheck = (delayMs = 140) => {
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+    }
+    settleTimerRef.current = window.setTimeout(() => {
+      settleTimerRef.current = null;
+      settleManualScroll();
+    }, delayMs);
   };
 
   const handleClose = () => {
+    clearScrollTimers();
+    programmaticGuardRef.current = null;
     systemSpeechService.stop();
     void logMicroFeedDiarySummary({
       gradeLabel: resolveDisplayGradeLabel(targetGrades[0], activeFrames[0]?.gradeLabel),
@@ -224,7 +314,51 @@ export const MicroFeedModal: React.FC = () => {
       window.removeEventListener('keydown', handleKey);
       systemSpeechService.stop();
     };
-  }, [isFeedOpen, currentIndex, totalSlides, comfortPresetActive, exportTargetFrame]);
+  }, [isFeedOpen, currentIndex, totalSlides, reduceMotion, exportTargetFrame]);
+
+  useEffect(() => {
+    return () => {
+      clearScrollTimers();
+    };
+  }, []);
+
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!isFeedOpen || !el) return;
+
+    const handleScrollEnd = () => {
+      const guard = programmaticGuardRef.current;
+      if (guard) {
+        const exactTop = getSlideTop(el, guard.targetIndex);
+        if (Math.abs(el.scrollTop - exactTop) > 3) {
+          el.scrollTo({ top: exactTop, behavior: 'auto' });
+        }
+        el.style.scrollSnapType = '';
+        programmaticGuardRef.current = null;
+        if (programmaticTimerRef.current !== null) {
+          window.clearTimeout(programmaticTimerRef.current);
+          programmaticTimerRef.current = null;
+        }
+        return;
+      }
+      settleManualScroll();
+    };
+
+    const handleResize = () => {
+      if (isTouchingRef.current || programmaticGuardRef.current || el.clientHeight <= 0) return;
+      const exactTop = getSlideTop(el, currentIndexRef.current);
+      if (Math.abs(el.scrollTop - exactTop) > 2) {
+        el.scrollTo({ top: exactTop, behavior: 'auto' });
+      }
+    };
+
+    el.addEventListener('scrollend', handleScrollEnd);
+    window.addEventListener('resize', handleResize);
+    return () => {
+      el.removeEventListener('scrollend', handleScrollEnd);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [isFeedOpen, isLoadingDeck, totalSlides, reduceMotion]);
 
   useEffect(() => {
     if (!toastMsg) return;
@@ -237,9 +371,28 @@ export const MicroFeedModal: React.FC = () => {
   const handleScroll = () => {
     const el = scrollerRef.current;
     if (!el || el.clientHeight === 0) return;
-    const idx = Math.round(el.scrollTop / el.clientHeight);
-    if (idx !== currentIndex && idx >= 0 && idx < totalSlides) {
+
+    const { defer, arrived } = shouldDeferScrollSync(
+      programmaticGuardRef.current,
+      el.scrollTop,
+      Date.now()
+    );
+    if (arrived) {
+      if (programmaticTimerRef.current !== null) {
+        window.clearTimeout(programmaticTimerRef.current);
+        programmaticTimerRef.current = null;
+      }
+      programmaticGuardRef.current = null;
+      el.style.scrollSnapType = '';
+    }
+    if (defer) return;
+
+    const idx = resolveSlideIndexFromScroll(el.scrollTop, el.clientHeight, totalSlides);
+    if (idx !== currentIndexRef.current) {
       setCurrentIndex(idx);
+    }
+    if (!isTouchingRef.current) {
+      scheduleSettleCheck(150);
     }
   };
 
@@ -379,10 +532,10 @@ export const MicroFeedModal: React.FC = () => {
       {/* Top Bar */}
       <div
         id="micro_feed_topbar"
-        className="flex items-center justify-between gap-2 px-2.5 py-1.5 sm:px-3 sm:py-2 border-b border-[var(--border)] bg-[var(--surface)] min-w-0 max-w-full"
+        className="shrink-0 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 px-2 py-1 sm:px-3 sm:py-1.5 border-b border-[var(--border)] bg-[var(--surface)] min-w-0 max-w-full"
       >
         <div className="min-w-0">
-          <div className="text-sm sm:text-base font-extrabold text-[var(--primary-dark)] truncate">
+          <div className="text-xs sm:text-sm lg:text-base font-extrabold text-[var(--primary-dark)] truncate">
             {paceSecondsPerSlide > 0
               ? `⚡ Мікрострічка (${paceSecondsPerSlide} с)`
               : '⚡ Мікрострічка'}
@@ -394,7 +547,7 @@ export const MicroFeedModal: React.FC = () => {
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 lg:gap-2 min-w-0">
           {!activeOverrides?.customFrames && (
             <select
               value={activePresetId}
@@ -402,7 +555,7 @@ export const MicroFeedModal: React.FC = () => {
                 if (e.target.value) applyPreset(e.target.value);
               }}
               aria-label="Швидкий вибір режиму стрічки"
-              className="hidden sm:block max-w-[170px] px-2 py-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold text-[var(--primary-dark)] truncate"
+              className="hidden md:block max-w-[136px] lg:max-w-[175px] px-2 py-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold text-[var(--primary-dark)] truncate"
             >
               {!activePresetId && <option value="">Власний фільтр</option>}
               {[...BUILTIN_MICRO_FEED_PRESETS, ...customPresets].map((preset) => (
@@ -418,6 +571,7 @@ export const MicroFeedModal: React.FC = () => {
                 type="button"
                 variant={isRecordingActions ? 'accent' : 'outline'}
                 size="sm"
+                className="!px-2 sm:!px-3"
                 onClick={() => {
                   setIsRecordingActions((prev) => {
                     const next = !prev;
@@ -436,16 +590,27 @@ export const MicroFeedModal: React.FC = () => {
                     : 'Запис дій призупинено'
                 }
               >
-                {isRecordingActions
-                  ? currentCardRecordedCount > 0
-                    ? `🔴 Запис (${currentCardRecordedCount})`
-                    : '🔴 Запис дій'
-                  : '⚪ Запис пауза'}
+                {isRecordingActions ? (
+                  currentCardRecordedCount > 0 ? (
+                    <>🔴 {currentCardRecordedCount}</>
+                  ) : (
+                    <>
+                      🔴 <span className="hidden lg:inline">Запис дій</span>
+                      <span className="lg:hidden">Запис</span>
+                    </>
+                  )
+                ) : (
+                  <>
+                    ⚪ <span className="hidden lg:inline">Запис пауза</span>
+                    <span className="lg:hidden">Пауза</span>
+                  </>
+                )}
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
+                className="!px-2 sm:!px-3"
                 onClick={() => {
                   const el = scrollerRef.current;
                   const liveIdx =
@@ -463,9 +628,9 @@ export const MicroFeedModal: React.FC = () => {
                     activeFrames[liveIdx] || activeFrames[currentIndex] || activeFrames[0]
                   );
                 }}
-                aria-label="Експортувати поточну картку у відео або GIF"
+                aria-label="Експортувати поточну картку у PNG, відео або GIF"
               >
-                🎬 Експорт
+                🎬 <span className="hidden sm:inline">Експорт</span>
               </Button>
             </>
           )}
@@ -473,27 +638,29 @@ export const MicroFeedModal: React.FC = () => {
             type="button"
             variant="outline"
             size="sm"
+            className="!px-2 sm:!px-3"
             onClick={() => setSettingsOpen(true)}
             aria-label="Налаштування стрічки"
           >
-            ⚙️ Опції
+            ⚙️ <span className="hidden sm:inline">Опції</span>
           </Button>
           <Button
             type="button"
             variant="outline"
             size="sm"
+            className="!px-2 sm:!px-3"
             onClick={handleClose}
             aria-label="Закрити стрічку"
           >
-            <X className="w-4 h-4 mr-1" />
-            Закрити
+            <X className="w-4 h-4 lg:mr-1" />
+            <span className="hidden lg:inline">Закрити</span>
           </Button>
         </div>
       </div>
 
       {/* Main Viewport Container */}
-      <div className="flex-1 min-h-0 flex items-center justify-center p-0 sm:p-3 overflow-hidden">
-        <div className="relative h-full w-full sm:max-w-[700px] lg:max-w-[780px] sm:h-[min(880px,calc(100dvh-76px))] sm:rounded-[var(--radius-lg)] sm:border border-[var(--border)] bg-[var(--surface)] shadow-md overflow-hidden">
+      <div className="flex-1 min-h-0 w-full flex items-center justify-center p-0 sm:p-1.5 lg:p-3 overflow-hidden">
+        <div className="micro-feed-card-shell relative w-full sm:max-w-[700px] lg:max-w-[780px] sm:rounded-[var(--radius-lg)] sm:border border-[var(--border)] bg-[var(--surface)] shadow-md overflow-hidden">
           {isLoadingDeck ? (
             <div className="h-full flex items-center justify-center p-6 text-center text-[15px] font-bold text-[var(--text-muted)]">
               Готуємо стрічку мікронавчання…
@@ -539,101 +706,125 @@ export const MicroFeedModal: React.FC = () => {
               id="micro_feed_scroller"
               ref={scrollerRef}
               onScroll={handleScroll}
-              className={`h-full w-full overflow-y-auto ${
-                comfortPresetActive ? '' : 'snap-y snap-mandatory scroll-smooth'
-              }`}
-            >
-              {activeFrames.map((frame, idx) => {
-                // Windowed DOM rendering: only mount [active-1 .. active+1] for Android speed
-                const isNearActive = Math.abs(idx - currentIndex) <= 1;
-                if (!isNearActive) {
-                  return (
-                    <div
-                      key={frame.id}
-                      id={`micro_slide_placeholder_${frame.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`}
-                      className="h-full w-full snap-start snap-always bg-[var(--surface)]"
-                      aria-hidden="true"
-                    />
+              onTouchStart={() => {
+                isTouchingRef.current = true;
+                if (settleTimerRef.current !== null) {
+                  window.clearTimeout(settleTimerRef.current);
+                  settleTimerRef.current = null;
+                }
+                const el = scrollerRef.current;
+                if (el && el.clientHeight > 0) {
+                  dragStartIndexRef.current = resolveSlideIndexFromScroll(
+                    el.scrollTop,
+                    el.clientHeight,
+                    totalSlides
                   );
                 }
+              }}
+              onTouchEnd={() => {
+                isTouchingRef.current = false;
+                scheduleSettleCheck(120);
+              }}
+              onTouchCancel={() => {
+                isTouchingRef.current = false;
+                scheduleSettleCheck(120);
+              }}
+              className="h-full w-full overflow-y-auto overscroll-y-contain touch-pan-y snap-y snap-mandatory"
+            >
+              {activeFrames.map((frame, idx) => {
+                // Windowed DOM rendering inside permanent snap-slot wrappers so CSS scroll-snap targets never churn
+                const isNearActive = Math.abs(idx - currentIndex) <= 1;
                 return (
-                  <MicroFeedSlideCard
+                  <div
                     key={frame.id}
-                    frame={frame}
-                    index={idx}
-                    totalSlides={totalSlides}
-                    nextTitle={activeFrames[idx + 1]?.headline}
-                    isActive={idx === currentIndex && !exportTargetFrame}
-                    isSavedToNote={savedIds.includes(frame.id)}
-                    ratedFsrs={ratedById[frame.id]}
-                    showPaceTimer={showPaceTimer}
-                    isMuted={volume === 0}
-                    onGoPrev={() => scrollToSlide(idx - 1)}
-                    onGoNext={() => scrollToSlide(idx + 1)}
-                    onAnchorSaved={(f) => {
-                      recordAnchorSavedMetric();
-                      void recordMicroFeedFrameOutcome(f, 'anchor_saved');
-                    }}
-                    onCheckResult={(f, ok, firstTry, details) => {
-                      recordCheckOutcomeMetric(ok && firstTry);
-                      const responseMs = Math.max(500, Date.now() - frameShownAtRef.current);
-                      void recordMicroFeedInteractiveAttempt({
-                        frame: f,
-                        passed: ok,
-                        firstTry,
-                        details: { ...details, responseMs },
-                      });
-                    }}
-                    onRateFsrs={(f, rating) => {
-                      setRatedById((prev) => ({ ...prev, [f.id]: rating }));
-                      recordAnchorSavedMetric();
-                      void saveMicroFeedFsrsReview(f, rating).then(({ intervalLabel }) => {
-                        setToastMsg(`Заплановано в FSRS через ${intervalLabel}`);
-                      });
-                    }}
-                    onSaveToNote={(f) => {
-                      if (savedIds.includes(f.id)) return;
-                      setSavedIds((prev) => [...prev, f.id]);
-                      recordAnchorSavedMetric();
-                      void addNotebookNote({
-                        text: `${f.headline}: ${f.associativeHook}`,
-                        noteType: 'rule',
-                        contextRef: {
-                          gradeId: f.gradeId,
-                          subjectId: f.subjectId,
-                          subjectTitle: resolveDisplaySubjectTitle(f.subjectId, f.subjectTitle),
-                          chapterId: f.chapterId,
-                          lessonTitle: resolveDisplayChapterTitle(f.chapterId, f.chapterTitle),
-                          stepIndex: f.stepIndex,
-                        },
-                      });
-                      setToastMsg('Якір збережено в записнику!');
-                    }}
-                    onJumpToLesson={(f) => {
-                      recordLessonJumpMetric();
-                      void jumpFromMicroFrameToLesson(f).then((ok) => {
-                        if (ok) {
-                          closeFeed();
-                        } else {
-                          setToastMsg('Повний урок цього предмета наразі ще формується.');
-                        }
-                      });
-                    }}
-                    onOpenSettings={() => setSettingsOpen(true)}
-                    onOpenExport={(f) => {
-                      setExportInitialScope('single');
-                      setExportTargetFrame(f);
-                    }}
-                    onRecordAction={handleRecordAction}
-                    onRegenerateFrame={handleRegenerateFrame}
-                    onToast={setToastMsg}
-                  />
+                    data-slide-index={idx}
+                    id={
+                      isNearActive
+                        ? undefined
+                        : `micro_slide_placeholder_${frame.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`
+                    }
+                    className="h-full w-full shrink-0 snap-start snap-always overflow-hidden bg-[var(--surface)]"
+                  >
+                    {isNearActive ? (
+                      <MicroFeedSlideCard
+                        frame={frame}
+                        index={idx}
+                        totalSlides={totalSlides}
+                        nextTitle={activeFrames[idx + 1]?.headline}
+                        isActive={idx === currentIndex && !exportTargetFrame}
+                        isSavedToNote={savedIds.includes(frame.id)}
+                        ratedFsrs={ratedById[frame.id]}
+                        showPaceTimer={showPaceTimer}
+                        isMuted={volume === 0}
+                        onGoPrev={() => scrollToSlide(idx - 1)}
+                        onGoNext={() => scrollToSlide(idx + 1)}
+                        onAnchorSaved={(f) => {
+                          recordAnchorSavedMetric();
+                          void recordMicroFeedFrameOutcome(f, 'anchor_saved');
+                        }}
+                        onCheckResult={(f, ok, firstTry, details) => {
+                          recordCheckOutcomeMetric(ok && firstTry);
+                          const responseMs = Math.max(500, Date.now() - frameShownAtRef.current);
+                          void recordMicroFeedInteractiveAttempt({
+                            frame: f,
+                            passed: ok,
+                            firstTry,
+                            details: { ...details, responseMs },
+                          });
+                        }}
+                        onRateFsrs={(f, rating) => {
+                          setRatedById((prev) => ({ ...prev, [f.id]: rating }));
+                          recordAnchorSavedMetric();
+                          void saveMicroFeedFsrsReview(f, rating).then(({ intervalLabel }) => {
+                            setToastMsg(`Заплановано в FSRS через ${intervalLabel}`);
+                          });
+                        }}
+                        onSaveToNote={(f) => {
+                          if (savedIds.includes(f.id)) return;
+                          setSavedIds((prev) => [...prev, f.id]);
+                          recordAnchorSavedMetric();
+                          void addNotebookNote({
+                            text: `${f.headline}: ${f.associativeHook}`,
+                            noteType: 'rule',
+                            contextRef: {
+                              gradeId: f.gradeId,
+                              subjectId: f.subjectId,
+                              subjectTitle: resolveDisplaySubjectTitle(f.subjectId, f.subjectTitle),
+                              chapterId: f.chapterId,
+                              lessonTitle: resolveDisplayChapterTitle(f.chapterId, f.chapterTitle),
+                              stepIndex: f.stepIndex,
+                            },
+                          });
+                          setToastMsg('Якір збережено в записнику!');
+                        }}
+                        onJumpToLesson={(f) => {
+                          recordLessonJumpMetric();
+                          void jumpFromMicroFrameToLesson(f).then((ok) => {
+                            if (ok) {
+                              closeFeed();
+                            } else {
+                              setToastMsg('Повний урок цього предмета наразі ще формується.');
+                            }
+                          });
+                        }}
+                        onOpenSettings={() => setSettingsOpen(true)}
+                        onOpenExport={(f) => {
+                          setExportInitialScope('single');
+                          setExportTargetFrame(f);
+                        }}
+                        onRecordAction={handleRecordAction}
+                        onRegenerateFrame={handleRegenerateFrame}
+                        onToast={setToastMsg}
+                      />
+                    ) : null}
+                  </div>
                 );
               })}
 
               {activeFrames.length > 0 && (
                 <div
-                  className="h-full w-full snap-start snap-always"
+                  data-slide-index={activeFrames.length}
+                  className="h-full w-full shrink-0 snap-start snap-always overflow-hidden bg-[var(--surface)]"
                   aria-hidden={currentIndex !== activeFrames.length || Boolean(exportTargetFrame)}
                   ref={(el) => {
                     if (el) {

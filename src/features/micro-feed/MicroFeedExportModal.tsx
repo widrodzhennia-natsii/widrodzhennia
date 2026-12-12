@@ -29,6 +29,7 @@ import {
   computeExportMurmurCadenceMs,
   drawBatchMicroCardSceneFrame,
   drawMicroCardSceneFrame,
+  drawMicroCardStaticSnapshot,
   ExportAspectRatio,
   MicroExportPresentationMode,
   resolveActiveCanvasTheme,
@@ -310,6 +311,17 @@ export const MicroFeedExportModal: React.FC<MicroFeedExportModalProps> = ({
       }
     };
 
+    if (format === 'image') {
+      drawMicroCardStaticSnapshot(
+        ctx,
+        singleTimeline,
+        dims,
+        theme,
+        isCombined ? `1/${batchTimeline?.frameCount}` : undefined
+      );
+      return;
+    }
+
     if (!previewPlaying || comfortPresetActive) {
       drawAt(
         isCombined
@@ -336,6 +348,7 @@ export const MicroFeedExportModal: React.FC<MicroFeedExportModalProps> = ({
     singleTimeline,
     batchTimeline,
     scopeMode,
+    format,
     aspectRatio,
     resolutionScale,
     previewPlaying,
@@ -387,7 +400,13 @@ export const MicroFeedExportModal: React.FC<MicroFeedExportModalProps> = ({
     setErrorMsg(null);
     setResults([]);
     setProgressPct(2);
-    setStatusLabel(format === 'gif' ? 'Готуємо кадри GIF…' : 'Запускаємо запис відео…');
+    setStatusLabel(
+      format === 'image'
+        ? 'Готуємо зображення PNG…'
+        : format === 'gif'
+        ? 'Готуємо кадри GIF…'
+        : 'Запускаємо запис відео…'
+    );
 
     try {
       if (
@@ -469,7 +488,7 @@ export const MicroFeedExportModal: React.FC<MicroFeedExportModalProps> = ({
     <Modal
       isOpen={Boolean(effectiveTargetFrame)}
       onClose={handleClose}
-      title="🎬 Експорт у відео або GIF"
+      title="🖼️ Експорт картки (PNG / Відео / GIF)"
       maxWidthClass="max-w-lg"
     >
       <div className="space-y-3 text-sm text-[var(--text)] min-w-0 max-w-full">
@@ -477,28 +496,35 @@ export const MicroFeedExportModal: React.FC<MicroFeedExportModalProps> = ({
         <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] p-3 flex flex-col items-center gap-2 min-w-0">
           <div className="w-full flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
             <span className="font-bold tabular-nums">
-              {dims.width}×{dims.height} · ~{durationSec} с
+              {dims.width}×{dims.height}
+              {format === 'image' ? ' · PNG знімок' : ` · ~${durationSec} с`}
               {scopeMode === 'combined' && selectedBatchFrames.length > 1
                 ? ` (${selectedBatchFrames.length} карток)`
                 : ''}
             </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setPreviewPlaying((v) => !v)}
-              className="!min-h-[32px] !py-1 !px-2.5 text-xs"
-            >
-              {previewPlaying ? (
-                <>
-                  <Pause className="w-3.5 h-3.5 mr-1" /> Пауза прев’ю
-                </>
-              ) : (
-                <>
-                  <Play className="w-3.5 h-3.5 mr-1" /> Відтворити прев’ю
-                </>
-              )}
-            </Button>
+            {format === 'image' ? (
+              <span className="text-[11px] font-bold text-[var(--primary-dark)]">
+                ✓ Підсумковий стан картки
+              </span>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setPreviewPlaying((v) => !v)}
+                className="!min-h-[32px] !py-1 !px-2.5 text-xs"
+              >
+                {previewPlaying ? (
+                  <>
+                    <Pause className="w-3.5 h-3.5 mr-1" /> Пауза прев’ю
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-3.5 h-3.5 mr-1" /> Відтворити прев’ю
+                  </>
+                )}
+              </Button>
+            )}
           </div>
 
           <div className="w-full flex items-center justify-center overflow-hidden">
@@ -548,7 +574,8 @@ export const MicroFeedExportModal: React.FC<MicroFeedExportModalProps> = ({
                     setResults([]);
                   }}
                 >
-                  Уся серія ({selectedBatchFrames.length}) одним відео
+                  Уся серія ({selectedBatchFrames.length}){' '}
+                  {format === 'image' ? 'одним зображенням' : 'одним відео'}
                 </Button>
                 <Button
                   type="button"
@@ -768,7 +795,7 @@ export const MicroFeedExportModal: React.FC<MicroFeedExportModalProps> = ({
         {scopeMode !== 'custom_text' && (
           <div className="space-y-1.5 min-w-0">
             <div className="text-xs font-extrabold text-[var(--primary-dark)]">
-              Подача картки у відео:
+              Подача картки при експорті:
             </div>
             <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
               <Button
@@ -804,8 +831,9 @@ export const MicroFeedExportModal: React.FC<MicroFeedExportModalProps> = ({
           </div>
         )}
 
-        {/* Coupled Typing Speed & Murmur Cadence Control */}
-        <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] px-3 py-2.5 space-y-2">
+        {/* Coupled Typing Speed & Murmur Cadence Control (only for animated video / GIF) */}
+        {format !== 'image' && (
+          <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] px-3 py-2.5 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-xs font-extrabold text-[var(--primary-dark)]">
@@ -867,6 +895,7 @@ export const MicroFeedExportModal: React.FC<MicroFeedExportModalProps> = ({
             ))}
           </div>
         </div>
+        )}
 
         {/* Recorded Action Telemetry Replay Toggle + Step List + Pause Compression + Reset */}
         {scopeMode !== 'custom_text' && (
@@ -924,19 +953,21 @@ export const MicroFeedExportModal: React.FC<MicroFeedExportModalProps> = ({
                         ))}
                       </ol>
                     )}
-                    <label className="flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer pl-6">
-                      <input
-                        type="checkbox"
-                        checked={compressLongPauses}
-                        disabled={isExporting}
-                        onChange={(e) => {
-                          setCompressLongPauses(e.target.checked);
-                          setResults([]);
-                        }}
-                        className="w-3.5 h-3.5 accent-[var(--accent)]"
-                      />
-                      <span>Автоматично стискати довгі паузи (&gt;2,5 с)</span>
-                    </label>
+                    {format !== 'image' && (
+                      <label className="flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer pl-6">
+                        <input
+                          type="checkbox"
+                          checked={compressLongPauses}
+                          disabled={isExporting}
+                          onChange={(e) => {
+                            setCompressLongPauses(e.target.checked);
+                            setResults([]);
+                          }}
+                          className="w-3.5 h-3.5 accent-[var(--accent)]"
+                        />
+                        <span>Автоматично стискати довгі паузи (&gt;2,5 с)</span>
+                      </label>
+                    )}
                   </>
                 )}
               </>
@@ -944,8 +975,8 @@ export const MicroFeedExportModal: React.FC<MicroFeedExportModalProps> = ({
               <div className="text-xs text-[var(--text-muted)] leading-snug">
                 <strong className="text-[var(--primary-dark)]">🎞️ Запис дій (0 кроків):</strong>{' '}
                 поки що на картці не натиснуто варіант чи нотатку. Якщо у верхній панелі стрічки
-                увімкнено «🔴 Запис дій», усі твої вибори на картці збережуться й відтворяться у
-                відео.
+                увімкнено «🔴 Запис дій», усі твої вибори на картці збережуться й відобразяться під
+                час експорту.
               </div>
             )}
           </div>
@@ -1014,6 +1045,20 @@ export const MicroFeedExportModal: React.FC<MicroFeedExportModalProps> = ({
           <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
             <Button
               type="button"
+              variant={format === 'image' ? 'primary' : 'outline'}
+              size="sm"
+              disabled={isExporting}
+              onClick={() => {
+                setFormat('image');
+                setResolutionScale(storeResolutionScale);
+                setResults([]);
+              }}
+            >
+              <ImageIcon className="w-4 h-4 mr-1" />
+              Зображення (PNG)
+            </Button>
+            <Button
+              type="button"
               variant={format === 'video' ? 'primary' : 'outline'}
               size="sm"
               disabled={!videoSupported || isExporting}
@@ -1045,7 +1090,7 @@ export const MicroFeedExportModal: React.FC<MicroFeedExportModalProps> = ({
           </div>
           {!videoSupported && (
             <p className="text-xs text-[var(--text-muted)]">
-              Цей браузер не підтримує потоковий відеозапис полотна — доступний миттєвий офлайн-GIF.
+              Цей браузер не підтримує потоковий відеозапис полотна — доступні миттєве зображення PNG та офлайн-GIF.
             </p>
           )}
         </div>
@@ -1133,6 +1178,8 @@ export const MicroFeedExportModal: React.FC<MicroFeedExportModalProps> = ({
             <Download className="w-4 h-4 mr-1" />
             {isExporting
               ? 'Створюємо файл…'
+              : format === 'image'
+              ? 'Зберегти зображення (PNG)'
               : format === 'gif'
               ? 'Зберегти GIF'
               : 'Записати й зберегти відео'}

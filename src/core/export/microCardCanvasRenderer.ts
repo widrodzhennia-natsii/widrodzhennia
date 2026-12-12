@@ -648,6 +648,29 @@ export function evaluateExportTimelineAt(
   };
 }
 
+export function resolveStaticSnapshotTimeMs(timeline: MicroCardExportTimeline): number {
+  return Math.max(0, timeline.outroStartMs - 1);
+}
+
+export function evaluateStaticSnapshotState(
+  timeline: MicroCardExportTimeline
+): EvaluatedTimelineState {
+  const lastSeg = timeline.segments[timeline.segments.length - 1];
+  const baseEval = evaluateExportTimelineAt(timeline, resolveStaticSnapshotTimeMs(timeline));
+  return {
+    ...baseEval,
+    progress: 1,
+    activeSegment: lastSeg,
+    segmentProgress: 1,
+    interpolatedParam: lastSeg.keyframe.paramValue,
+    visibleBubbleText: lastSeg.keyframe.bubbleText || '',
+    isSpeakingCharBoundary: false,
+    inOutro: false,
+    outroProgress: 0,
+  };
+}
+
+
 export function buildBatchMicroCardTimeline(
   items: Array<{ frame: MicroFrame; recordedActions?: MicroRecordedAction[] }>,
   options?: BuildTimelineOptions
@@ -1740,13 +1763,18 @@ function drawComicVisualStage(
   ctx.restore();
 }
 
+export interface DrawSceneFrameOptions {
+  staticSnapshot?: boolean;
+}
+
 export function drawMicroCardSceneFrame(
   ctx: CanvasRenderingContext2D,
   timeline: MicroCardExportTimeline,
   timeMs: number,
   dims: ExportCanvasDimensions,
   theme: CanvasThemePalette,
-  batchBadge?: string
+  batchBadge?: string,
+  options?: DrawSceneFrameOptions
 ): void {
   const baseDims = EXPORT_ASPECT_DIMENSIONS[dims.aspectRatio];
   const scaleX = dims.width / baseDims.width;
@@ -1759,7 +1787,10 @@ export function drawMicroCardSceneFrame(
 
   const { width, height } = baseDims;
   const { frame } = timeline;
-  const state = evaluateExportTimelineAt(timeline, timeMs);
+  const isStaticSnapshot = Boolean(options?.staticSnapshot);
+  const state = isStaticSnapshot
+    ? evaluateStaticSnapshotState(timeline)
+    : evaluateExportTimelineAt(timeline, timeMs);
   const isLandscape = baseDims.aspectRatio === '16:9';
   const isPortrait = baseDims.aspectRatio === '9:16';
 
@@ -1911,13 +1942,37 @@ export function drawMicroCardSceneFrame(
   const latestActionText = state.activeSegment.recordedAction?.label;
   const footerSub =
     timeline.recordedActionCount > 0
-      ? latestActionText
+      ? isStaticSnapshot
+        ? `✓ Виконано дій: ${timeline.recordedActionCount}${
+            latestActionText ? ` · ${latestActionText}` : ''
+          }`.slice(0, 58)
+        : latestActionText
         ? `${frame.gradeLabel} · Дія: ${latestActionText}`.slice(0, 56)
         : `${frame.gradeLabel} · Записано дій: ${timeline.recordedActionCount}`
+      : isStaticSnapshot
+      ? `${frame.gradeLabel} · Картка уроку`
       : `${frame.gradeLabel} · Мікрокартка уроку`;
   ctx.fillText(footerSub, contentX + 16, footerY + Math.round(footerH * 0.78));
 
   ctx.restore();
+}
+
+export function drawMicroCardStaticSnapshot(
+  ctx: CanvasRenderingContext2D,
+  timeline: MicroCardExportTimeline,
+  dims: ExportCanvasDimensions,
+  theme: CanvasThemePalette,
+  batchBadge?: string
+): void {
+  drawMicroCardSceneFrame(
+    ctx,
+    timeline,
+    resolveStaticSnapshotTimeMs(timeline),
+    dims,
+    theme,
+    batchBadge,
+    { staticSnapshot: true }
+  );
 }
 
 function getCumulativeRecordedActions(

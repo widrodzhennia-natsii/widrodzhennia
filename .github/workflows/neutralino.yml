@@ -18,16 +18,44 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 24
+          cache: 'npm'
+
+      - name: Get Neutralino binary & client versions
+        id: neu-versions
+        shell: bash
+        run: |
+          BIN_VER=$(node -p "require('./neutralino-build/neutralino.config.json').cli.binaryVersion || 'latest'")
+          CLIENT_VER=$(node -p "require('./neutralino-build/neutralino.config.json').cli.clientVersion || 'latest'")
+          echo "binary_version=$BIN_VER" >> $GITHUB_OUTPUT
+          echo "client_version=$CLIENT_VER" >> $GITHUB_OUTPUT
+
+      - name: Cache Neutralino binaries
+        id: cache-neu-binaries
+        uses: actions/cache@v5
+        with:
+          path: |
+            neutralino-build/bin
+            neutralino-build/resources/js/neutralino.js
+          key: neutralino-bin-${{ runner.os }}-v${{ steps.neu-versions.outputs.binary_version }}-c${{ steps.neu-versions.outputs.client_version }}
 
       - name: Install dependencies and system utilities
         run: |
           sudo apt-get update && sudo apt-get install -y zip unzip
           npm install --legacy-peer-deps
 
-      - name: Wait for binaries
+      - name: Restore or download Neutralino binaries
         run: |
-          cd neutralino-build
-          npx --yes @neutralinojs/neu update
+          if [ "${{ steps.cache-neu-binaries.outputs.cache-hit }}" = "true" ] && [ -d "neutralino-build/bin" ] && [ -n "$(ls -A neutralino-build/bin 2>/dev/null)" ] && [ -f "neutralino-build/resources/js/neutralino.js" ]; then
+            echo "Using cached Neutralino binaries (bin v${{ steps.neu-versions.outputs.binary_version }}, client v${{ steps.neu-versions.outputs.client_version }})"
+            find neutralino-build/bin -maxdepth 1 -type f -exec chmod +x {} + || true
+            ls -lh neutralino-build/bin
+          else
+            echo "Cache miss — downloading Neutralino binaries via neu update..."
+            cd neutralino-build
+            npx --yes @neutralinojs/neu update
+            find bin -maxdepth 1 -type f -exec chmod +x {} + || true
+            ls -lh bin
+          fi
 
       - name: Build Neutralino App
         run: npm run build:neu

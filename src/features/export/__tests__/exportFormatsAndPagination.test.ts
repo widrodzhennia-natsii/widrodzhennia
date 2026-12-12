@@ -190,7 +190,7 @@ describe('Export themes, balanced quiz grid, math formatting, PDF pagination, an
     const book: ExportBookInput = {
       bookTitle: 'Геометрія · Книга',
       gradeLabel: '8 клас',
-      authorLabel: 'НУШ',
+      authorLabel: 'Авторська редакція',
       lessons: [lesson],
     };
 
@@ -419,4 +419,245 @@ describe('Export themes, balanced quiz grid, math formatting, PDF pagination, an
     expect(realBook7.suggestedFilenameBase).toBe('knyga_фізика_7_клас');
     expect(realBook7.courseTraits?.some((t) => /\d+\s+тем/.test(t))).toBe(true);
   });
+
+  it('exports inline SVG schematics for diagram widgets, technical blueprints, and offline sandboxes in Book HTML and EPUB without НУШ labels', () => {
+    const diagramBook: ExportBookInput = {
+      bookTitle: 'Наочні схеми та моделі',
+      gradeLabel: '6 клас',
+      lessons: [
+        {
+          lessonId: 'all_diagrams_lesson',
+          title: 'Схеми та конструкції',
+          steps: [
+            {
+              id: 'th_schemes',
+              type: 'block_theory_rule',
+              title: 'Набір схем',
+              summary: [
+                'Перспектива: {{perspective_guide:horizon=42;vanishing=55}}',
+                'Хронологія: {{timeline:events="988:Хрещення|1556:Січ|1991:Незалежність"}}',
+                'Ієрархія: {{tree:root="Фігури";children="Коло|Квадрат|Трикутник"}}',
+                'Блок-схема: {{flow_diagram:spec="Умова -> Пошук формули -> Відповідь"}}',
+                'Цикл: {{cycle_diagram:title="Кругообіг";nodes="Випаровування|Хмари|Опади|Стік"}}',
+                'Аргументи: {{arg_map:thesis="Читання розвиває";evidence="Словник|Уява";conclusion="Висновок"}}',
+                'Мітки: {{hotspot_diagram:kind="cell";points="105,72,Ядро:Керує клітиною|176,84,Мітохондрія:Енергія"}}',
+                'Вісь і сітка: {{axis:min=0;max=10;start=2;jump=4}} {{grid:rows=3;cols=4}}',
+                'Годинник і стрічка: {{clock_face:hour=10;minute=15}} {{tape:parts=2|3;total=5}}',
+                'Машина, коло, графік: {{machine:in=5;op="× 3";out=15}} {{circle_theorem:deg=80}} {{express_graph:k=2;b=-1}}',
+                'Ритм і біти: {{music_rhythm:pattern="2|1|3|0";bpm=100}} {{binary_bits:value=13}}',
+              ].join('\n\n'),
+              blueprint: {
+                kind: 'gate',
+                title: 'Брама замку',
+                specs: { totalWidthCm: 480, archHeightCm: 540 },
+              },
+            } as any,
+            {
+              id: 'sb_offline_1',
+              type: 'block_interactive_sandbox',
+              title: 'Координатна площина',
+              instruction: 'Позначте точку A.',
+              engineId: 'coordinate-plane',
+              engineConfig: { targetPoint: { x: 3, y: 2 } },
+            } as any,
+            {
+              id: 'sb_offline_2',
+              type: 'block_interactive_sandbox',
+              title: 'Збиральна лінза',
+              instruction: 'Перевірте хід променів.',
+              engineId: 'optics-lens-lab',
+              engineConfig: { focalLengthCm: 15, objectDistanceCm: 30 },
+            } as any,
+          ],
+        },
+      ],
+    };
+
+    const bookHtml = buildBookExportHtml(diagramBook, {
+      includeStudentNotes: false,
+      includeAnswerKeys: false,
+      colorTheme: 'bw',
+    });
+
+    const svgMatches = bookHtml.match(/<svg\b[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g) || [];
+    expect(svgMatches.length).toBeGreaterThanOrEqual(17);
+    expect(bookHtml).toContain('Точка сходу F');
+    expect(bookHtml).toContain('Хрещення');
+    expect(bookHtml).toContain('Ширина: 480 см');
+    expect(bookHtml).toContain('(3; 2)');
+    expect(bookHtml).toContain('Збиральна лінза');
+    expect(bookHtml).not.toMatch(/НУШ/);
+
+    const epubFiles = unzipSync(
+      buildBookEpubBytes(diagramBook, {
+        includeStudentNotes: false,
+        includeAnswerKeys: false,
+        colorTheme: 'bw',
+      })
+    );
+    const opf = strFromU8(epubFiles['OEBPS/content.opf']);
+    const ch1 = strFromU8(epubFiles['OEBPS/chapters/chapter_1.xhtml']);
+    expect(opf).not.toMatch(/НУШ/);
+    expect(ch1).not.toMatch(/НУШ/);
+    expect((ch1.match(/<svg\b/g) || []).length).toBeGreaterThanOrEqual(17);
+    expect(ch1).not.toContain('rgba(');
+  });
+
+  it('preserves user typography settings (large font scale, Andika, relaxed spacing) when enabled and falls back cleanly when disabled', () => {
+    const lesson = makeFixtureLesson();
+
+    const largeHtml = buildLessonExportHtml(lesson, {
+      includeStudentNotes: false,
+      includeAnswerKeys: false,
+      colorTheme: 'active',
+      preserveFontSettings: true,
+      fontScale: 1.5,
+      easyReadingFont: true,
+      textAiriness: 'relaxed',
+    });
+
+    expect(largeHtml).toContain('data-export-font-scale="1.5"');
+    expect(largeHtml).toContain("font-family: 'Andika'");
+    expect(largeHtml).toContain('font-size: 21px;');
+    expect(largeHtml).toContain('line-height: 1.76;');
+    expect(largeHtml).toContain('letter-spacing: 0.035em;');
+    expect(largeHtml).toContain('word-spacing: 0.12em;');
+    expect(largeHtml).toContain('font-size: 16.5pt;');
+
+    const compactHtml = buildLessonExportHtml(lesson, {
+      includeStudentNotes: false,
+      includeAnswerKeys: false,
+      colorTheme: 'bw',
+      preserveFontSettings: false,
+      fontScale: 1.5,
+      easyReadingFont: true,
+      textAiriness: 'relaxed',
+    });
+
+    expect(compactHtml).toContain('data-export-font-scale="1"');
+    expect(compactHtml).toContain("font-family: 'Noto Sans'");
+    expect(compactHtml).toContain('font-size: 14px;');
+    expect(compactHtml).toContain('line-height: 1.62;');
+    expect(compactHtml).toContain('font-size: 11pt;');
+
+    const largeEpubFiles = unzipSync(
+      buildLessonEpubBytes(lesson, {
+        includeStudentNotes: false,
+        includeAnswerKeys: false,
+        colorTheme: 'active',
+        preserveFontSettings: true,
+        fontScale: 1.5,
+        easyReadingFont: true,
+        textAiriness: 'relaxed',
+      })
+    );
+    const epubCss = strFromU8(largeEpubFiles['OEBPS/styles/book.css']);
+    expect(epubCss).toContain("font-family: 'Andika'");
+    expect(epubCss).toContain('font-size: 1.50em;');
+    expect(epubCss).toContain('line-height: 1.76;');
+  });
+
+  it('exports all curriculum books to HTML and strict well-formed EPUB XHTML without XML or runtime errors', async () => {
+    const { ContentLoaderService } = await import('../../../services/contentLoaderService');
+    const grades = ContentLoaderService.getGrades();
+    expect(grades.length).toBeGreaterThan(0);
+
+    const issues: string[] = [];
+    let auditedBooks = 0;
+
+    for (const g of grades) {
+      await ContentLoaderService.loadGradeContent(g.id);
+      const reloaded = ContentLoaderService.getGrades().find((gr) => gr.id === g.id) || g;
+      const subjects = reloaded.subjects || [];
+      for (const s of subjects) {
+        auditedBooks += 1;
+        try {
+          const bookInput = await buildSubjectBookExportInput({
+            gradeId: g.id,
+            subjectId: s.id,
+            includeStudentNotes: false,
+          });
+          const html = buildBookExportHtml(bookInput, {
+            includeStudentNotes: false,
+            includeAnswerKeys: true,
+            includeWidgetStoryboards: true,
+            preserveFontSettings: true,
+          });
+          expect(html.length).toBeGreaterThan(200);
+
+          const epub = buildBookEpubBytes(bookInput, {
+            includeStudentNotes: false,
+            includeAnswerKeys: true,
+            includeWidgetStoryboards: true,
+            preserveFontSettings: true,
+          });
+          const files = unzipSync(epub);
+          for (const [fname, bytes] of Object.entries(files)) {
+            if (
+              !fname.endsWith('.xhtml') &&
+              !fname.endsWith('.opf') &&
+              !fname.endsWith('.ncx') &&
+              !fname.endsWith('.xml')
+            ) {
+              continue;
+            }
+            const xml = strFromU8(bytes);
+            const stripped = xml
+              .replace(/<!DOCTYPE[^>]*>/g, '')
+              .replace(/<\?[\s\S]*?\?>/g, '')
+              .replace(/<!--[\s\S]*?-->/g, '');
+
+            const badAmp = stripped.match(
+              /&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)[a-zA-Z0-9_#]*/g
+            );
+            if (badAmp && badAmp.length > 0) {
+              issues.push(`${g.id}/${s.id} ${fname}: invalid XML entity ${badAmp.slice(0, 3).join(', ')}`);
+            }
+
+            const tagRegex = /<\/?([a-zA-Z][a-zA-Z0-9:-]*)(?:\s[^>]*?)?>/g;
+            const stack: string[] = [];
+            let m: RegExpExecArray | null;
+            let lastIdx = 0;
+            while ((m = tagRegex.exec(stripped)) !== null) {
+              const textBetween = stripped.slice(lastIdx, m.index);
+              if (textBetween.includes('<') || textBetween.includes('>')) {
+                issues.push(
+                  `${g.id}/${s.id} ${fname}: unescaped < or > in text node near "${textBetween.trim().slice(0, 60)}"`
+                );
+              }
+              lastIdx = tagRegex.lastIndex;
+              const full = m[0];
+              const tag = m[1];
+              const selfClose = full.endsWith('/>');
+              if (full.startsWith('</')) {
+                const top = stack.pop();
+                if (top !== tag) {
+                  issues.push(
+                    `${g.id}/${s.id} ${fname}: XML tag mismatch expected </${top}> got </${tag}>`
+                  );
+                  break;
+                }
+              } else if (!selfClose) {
+                if ((tag === 'div' || tag === 'p') && stack[stack.length - 1] === 'p') {
+                  issues.push(
+                    `${g.id}/${s.id} ${fname}: invalid <${tag}> nested inside <p>`
+                  );
+                }
+                stack.push(tag);
+              }
+            }
+            if (stack.length > 0) {
+              issues.push(`${g.id}/${s.id} ${fname}: unclosed XML tags ${stack.join(',')}`);
+            }
+          }
+        } catch (err) {
+          issues.push(`${g.id}/${s.id}: runtime error ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+    }
+
+    expect(auditedBooks).toBeGreaterThan(0);
+    expect(issues).toEqual([]);
+  });
 });
+

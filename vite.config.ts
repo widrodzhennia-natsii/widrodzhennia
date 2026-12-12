@@ -25,8 +25,8 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
           id: './',
-          name: 'НУШ Навчальний Простір (1–12+ класи)',
-          short_name: 'НУШ Простір',
+          name: 'Навчальний Простір (1–12+ класи)',
+          short_name: 'Навчальний Простір',
           description:
             'Офлайн-перша інтерактивна освітня платформа: сюжетні уроки, STEM-симулятори, формули KaTeX та портфоліо компетентностей.',
           theme_color: '#1e40af',

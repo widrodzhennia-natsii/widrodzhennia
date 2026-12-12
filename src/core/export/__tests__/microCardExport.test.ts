@@ -7,7 +7,9 @@ import {
   computeExportMurmurCadenceMs,
   cssColorToRgbTuple,
   drawMicroCardSceneFrame,
+  drawMicroCardStaticSnapshot,
   evaluateExportTimelineAt,
+  evaluateStaticSnapshotState,
   EXPORT_ASPECT_DIMENSIONS,
   resolveExportDimensions,
 } from '../microCardCanvasRenderer';
@@ -514,5 +516,83 @@ describe('Stage 4: Multi-aspect Canvas timeline & Offline GIF89a encoder', () =>
     const comicMid = evaluateExportTimelineAt(comicRecorded, comicRecorded.segments[1].startMs + 180);
     expect(comicMid.interpolatedParam).toBeGreaterThan(35);
     expect(comicMid.interpolatedParam).toBeLessThan(135);
+  });
+
+  it('evaluates and draws static PNG card snapshot at final completed action state without typing cursor', () => {
+    const widgetFrame: MicroFrame = {
+      ...makeAnimatedComicFrame(),
+      id: 'static_snapshot_quiz_and_widget',
+      comicScene: undefined,
+      inlineWidgetMarkup: '{{perspective_guide horizonY=45 depth=30}}',
+      interaction: {
+        kind: 'quick_check',
+        question: 'Як змінюється лінія горизонту?',
+        options: ['Підіймається разом із поглядом', 'Зникає назавжди'],
+        correctIndex: 0,
+        explanation: 'Горизонт відповідає рівню очей спостерігача.',
+      },
+    };
+
+    const recordedActions = [
+      {
+        offsetMs: 800,
+        actionType: 'widget_param' as const,
+        paramKey: 'horizonY',
+        label: 'Горизонт: 72%',
+        value: 72,
+        paramSnapshot: { horizonY: 72, depth: 55 },
+      },
+      {
+        offsetMs: 1600,
+        actionType: 'quiz_pick' as const,
+        paramKey: 'selectedOptionIndex',
+        label: 'Варіант 1 (Вірно)',
+        value: 0,
+        passed: true,
+        paramSnapshot: { horizonY: 72, depth: 55 },
+      },
+      {
+        offsetMs: 2400,
+        actionType: 'fsrs_rate' as const,
+        paramKey: 'fsrsRating',
+        label: 'Оцінка: Добре',
+        value: 'Добре',
+        passed: true,
+        paramSnapshot: { horizonY: 72, depth: 55 },
+      },
+    ];
+
+    const timeline = buildMicroCardExportTimeline(widgetFrame, recordedActions);
+    const snapshot = evaluateStaticSnapshotState(timeline);
+
+    expect(snapshot.progress).toBe(1);
+    expect(snapshot.segmentProgress).toBe(1);
+    expect(snapshot.isSpeakingCharBoundary).toBe(false);
+    expect(snapshot.inOutro).toBe(false);
+    expect(snapshot.animatedWidgetParams.horizonY).toBe(72);
+    expect(snapshot.animatedWidgetParams.depth).toBe(55);
+
+    const dims = resolveExportDimensions('9:16', 'standard');
+    const theme = {
+      bg: '#f5f2eb',
+      surface: '#ffffff',
+      surfaceAlt: '#f9f6f0',
+      border: '#d6cfc2',
+      text: '#1f2937',
+      textMuted: '#5b6472',
+      primaryDark: '#1d4d3e',
+      accent: '#d97706',
+      accentText: '#ffffff',
+      okBorder: '#15803d',
+      hlBg: '#fef3c7',
+      fontFamily: 'sans-serif',
+    };
+    const { ctx, drawnTexts } = createMockCanvasCtx();
+    drawMicroCardStaticSnapshot(ctx, timeline, dims, theme, '1/3');
+
+    const joined = drawnTexts.join(' ');
+    expect(joined).toContain('✓ Виконано дій: 3');
+    expect(joined).toContain('1/3');
+    expect(joined).not.toMatch(/\|$/);
   });
 });

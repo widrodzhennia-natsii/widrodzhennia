@@ -6,9 +6,10 @@ import {
   LessonBookExportOptions,
   buildBookChapterFragments,
   buildLessonBodyFragment,
+  resolvePaletteFromExportOptions,
 } from './lessonBookExporter';
 import { escapeHtml } from './exportRichTextUnroller';
-import { buildExportDocumentCss, resolveExportThemePalette } from './exportThemeStyles';
+import { buildExportDocumentCss } from './exportThemeStyles';
 
 interface ExtractedEpubImage {
   id: string;
@@ -49,8 +50,11 @@ function sanitizeFragmentForXhtml(
   extractedImages: ExtractedEpubImage[],
   imageCounterRef: { count: number }
 ): string {
+  // 0. Strip XML-disallowed ASCII control characters
+  let html = rawHtml.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+
   // 1. Replace embedded base64 images with relative OEBPS/images/fig_N.* references
-  let html = rawHtml.replace(
+  html = html.replace(
     /src=(["'])data:image\/(png|jpeg|jpg|webp|gif);base64,([^"']+)\1/gi,
     (_m, _q, rawExt: string, b64: string) => {
       imageCounterRef.count += 1;
@@ -71,7 +75,7 @@ function sanitizeFragmentForXhtml(
   html = html.replace(/<svg\b(?![^>]*xmlns=)/gi, '<svg xmlns="http://www.w3.org/2000/svg"');
 
   // 3. Self-close HTML void elements so strict XML/EPUB readers never fail
-  html = html.replace(/<(br|hr|img|meta|link)(\b[^>]*?)(?<!\/)>/gi, '<$1$2 />');
+  html = html.replace(/<(br|hr|img|meta|link|wbr|col|source|input)(\b[^>]*?)(?<!\/)>/gi, '<$1$2 />');
 
   // 4. Normalize HTML named entities not predefined in XML
   const entityMap: Record<string, string> = {
@@ -81,14 +85,47 @@ function sanitizeFragmentForXhtml(
     '&laquo;': '&#171;',
     '&raquo;': '&#187;',
     '&copy;': '&#169;',
+    '&reg;': '&#174;',
+    '&trade;': '&#8482;',
     '&deg;': '&#176;',
     '&middot;': '&#183;',
     '&times;': '&#215;',
+    '&divide;': '&#247;',
+    '&plusmn;': '&#177;',
+    '&minus;': '&#8722;',
     '&hellip;': '&#8230;',
+    '&bull;': '&#8226;',
+    '&lsquo;': '&#8216;',
+    '&rsquo;': '&#8217;',
+    '&ldquo;': '&#8220;',
+    '&rdquo;': '&#8221;',
+    '&rarr;': '&#8594;',
+    '&larr;': '&#8592;',
+    '&harr;': '&#8596;',
+    '&uarr;': '&#8593;',
+    '&darr;': '&#8595;',
+    '&le;': '&#8804;',
+    '&ge;': '&#8805;',
+    '&ne;': '&#8800;',
+    '&approx;': '&#8776;',
+    '&sect;': '&#167;',
+    '&para;': '&#182;',
+    '&alpha;': '&#945;',
+    '&beta;': '&#946;',
+    '&gamma;': '&#947;',
+    '&delta;': '&#948;',
+    '&pi;': '&#960;',
+    '&omega;': '&#969;',
+    '&Omega;': '&#937;',
+    '&sum;': '&#8721;',
+    '&infin;': '&#8734;',
   };
   for (const [ent, num] of Object.entries(entityMap)) {
     html = html.split(ent).join(num);
   }
+
+  // 5. Escape any stray bare `&` that is not a valid XML entity reference
+  html = html.replace(/&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)/g, '&amp;');
 
   return html;
 }
@@ -241,7 +278,7 @@ export function buildLessonEpubBytes(
   lesson: ExportLessonEntry,
   options: LessonBookExportOptions
 ): Uint8Array {
-  const palette = resolveExportThemePalette(options.colorTheme ?? 'bw', options.paletteOverride);
+  const palette = resolvePaletteFromExportOptions(options);
   const css = buildExportDocumentCss(palette, true);
   const { headerHtml, stepsHtml, studentAppendixHtml, answersHtml } = buildLessonBodyFragment(
     lesson,
@@ -276,9 +313,9 @@ export function buildLessonEpubBytes(
   }
 
   return packEpubArchive({
-    uid: `urn:nush:lesson:${lesson.lessonId}`,
+    uid: `urn:study-space:lesson:${lesson.lessonId}`,
     title: lesson.title,
-    author: 'НУШ · Інтерактивний підручник',
+    author: 'Навчальний простір · Інтерактивний підручник',
     description: lesson.description,
     css,
     chapters,
@@ -290,7 +327,7 @@ export function buildBookEpubBytes(
   book: ExportBookInput,
   options: LessonBookExportOptions
 ): Uint8Array {
-  const palette = resolveExportThemePalette(options.colorTheme ?? 'bw', options.paletteOverride);
+  const palette = resolvePaletteFromExportOptions(options);
   const css = buildExportDocumentCss(palette, true);
   const { coverHeaderHtml, chapters: renderedChapters, answersHtml } = buildBookChapterFragments(
     book,
@@ -323,9 +360,9 @@ export function buildBookEpubBytes(
   }
 
   return packEpubArchive({
-    uid: `urn:nush:book:${Date.now()}`,
+    uid: `urn:study-space:book:${Date.now()}`,
     title: book.bookTitle,
-    author: book.authorLabel || 'НУШ · Навчальний курс',
+    author: book.authorLabel || 'Навчальний простір · Навчальний курс',
     description: book.description,
     css,
     chapters: epubChapters,
