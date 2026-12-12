@@ -15,6 +15,8 @@ interface RawTextPasteTabProps {
   onSuccessDevelopmental?: (rawText: string, title: string, itemCount: number) => void;
   selectedGradeId?: string;
   selectedSubjectCategory?: string;
+  rawText?: string;
+  onChangeRawText?: (nextText: string) => void;
 }
 
 const getHumanBlockTypeLabel = (type: string): string => {
@@ -48,8 +50,19 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
   onSuccessDevelopmental,
   selectedGradeId,
   selectedSubjectCategory,
+  rawText: controlledRawText,
+  onChangeRawText,
 }) => {
-  const [rawText, setRawText] = useState('');
+  const [uncontrolledRawText, setUncontrolledRawText] = useState('');
+  const rawText = controlledRawText !== undefined ? controlledRawText : uncontrolledRawText;
+  const setRawText = (next: string) => {
+    if (onChangeRawText) {
+      onChangeRawText(next);
+    } else {
+      setUncontrolledRawText(next);
+    }
+  };
+
   const [parsedBlocks, setParsedBlocks] = useState<StoryBlockZod[]>([]);
   const [parsedTitle, setParsedTitle] = useState('');
   const [parsedDesc, setParsedDesc] = useState('');
@@ -223,6 +236,19 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
             >
               📋 Вставити приклад чернетки
             </button>
+            {rawText.trim().length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setRawText('');
+                  setIsCompiled(false);
+                  setIssues([]);
+                }}
+                className="text-[11px] text-[var(--color-danger-text)] hover:underline font-bold cursor-pointer"
+              >
+                🗑️ Очистити
+              </button>
+            )}
           </div>
         </div>
 

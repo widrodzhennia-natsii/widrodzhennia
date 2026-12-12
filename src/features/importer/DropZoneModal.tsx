@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { RawTextPasteTab } from './RawTextPasteTab';
@@ -13,6 +13,16 @@ import { useProfileStore } from '../../core/state/useProfileStore';
 import { useFeedbackStore } from '../../core/state/useFeedbackStore';
 import { StoryBlockZod } from '../../core/contracts/blocks.schema';
 import { ScenarioContractValidator } from '../../core/ingestion/scenario-contract-validator';
+import {
+  clearImporterDraft,
+  formatDraftTime,
+  hasImporterWorkInProgress,
+  ImporterDraft,
+  ImporterMode,
+  ImporterTabMode,
+  loadImporterDraft,
+  saveImporterDraft,
+} from '../../core/storage/workshopDraftCache';
 import { AiYamlPromptGuide } from './AiYamlPromptGuide';
 import { ImportDestinationForm } from './ImportDestinationForm';
 import { ImportQueuePanel } from './ImportQueuePanel';
@@ -24,20 +34,58 @@ interface DropZoneModalProps {
 }
 
 export const DropZoneModal: React.FC<DropZoneModalProps> = ({ isOpen, onClose }) => {
-  const [activeTab, setActiveTab] = useState<'upload' | 'paste'>('upload');
+  const initialDraft = useMemo(() => loadImporterDraft(), []);
+  const availableGrades = ContentLoaderService.getGrades();
+
+  const [activeTab, setActiveTab] = useState<ImporterTabMode>(initialDraft?.activeTab || 'upload');
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [fileQueue, setFileQueue] = useState<ExtractedLessonItem[]>([]);
+  const [fileQueue, setFileQueue] = useState<ExtractedLessonItem[]>(
+    () => initialDraft?.fileQueue || []
+  );
+  const [rawPasteText, setRawPasteText] = useState<string>(
+    () => initialDraft?.rawPasteText || ''
+  );
+  const [restoredDraftAt, setRestoredDraftAt] = useState<number | null>(() =>
+    hasImporterWorkInProgress(initialDraft) ? initialDraft?.updatedAt || Date.now() : null
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [selectedGrade, setSelectedGrade] = useState('grade_5');
-  const [selectedSubjectCategory, setSelectedSubjectCategory] = useState('math');
-  const [bookTitle, setBookTitle] = useState('Авторський навчальний курс');
-  const [authorLabel, setAuthorLabel] = useState('Авторський курс вчителя');
-  const [importMode, setImportMode] = useState<'create_new_book' | 'append' | 'extend_lesson'>('create_new_book');
-  const [targetSubjectId, setTargetSubjectId] = useState('');
-  const [targetChapterId, setTargetChapterId] = useState('');
+  const [selectedGrade, setSelectedGrade] = useState(initialDraft?.selectedGrade || 'grade_5');
+  const [selectedSubjectCategory, setSelectedSubjectCategory] = useState(
+    initialDraft?.selectedSubjectCategory || 'math'
+  );
+  const [bookTitle, setBookTitle] = useState(
+    initialDraft?.bookTitle || 'Авторський навчальний курс'
+  );
+  const [authorLabel, setAuthorLabel] = useState(
+    initialDraft?.authorLabel || 'Авторський курс вчителя'
+  );
+  const [importMode, setImportMode] = useState<ImporterMode>(
+    initialDraft?.importMode || 'create_new_book'
+  );
+
+  const currentGrade =
+    availableGrades.find((g) => g.id === selectedGrade) || availableGrades[4] || availableGrades[0];
+
+  const [targetSubjectId, setTargetSubjectId] = useState(() => {
+    const draftSubj = initialDraft?.targetSubjectId;
+    if (draftSubj && currentGrade.subjects.some((s) => s.id === draftSubj)) {
+      return draftSubj;
+    }
+    return currentGrade.subjects[0]?.id || '';
+  });
+  const [targetChapterId, setTargetChapterId] = useState(() => {
+    const subj =
+      currentGrade.subjects.find((s) => s.id === (initialDraft?.targetSubjectId || '')) ||
+      currentGrade.subjects[0];
+    const draftChapter = initialDraft?.targetChapterId;
+    if (draftChapter && subj?.chapters.some((c) => c.id === draftChapter)) {
+      return draftChapter;
+    }
+    return subj?.chapters[0]?.id || '';
+  });
 
   const { setQuest, setSelectedGradeId, setSelectedSubjectId, setActiveView } = useSessionStore();
   const { notify } = useFeedbackStore();
@@ -45,24 +93,149 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({ isOpen, onClose })
   const customDevPacks = DevelopmentalContentService.getCustomPacksSummary();
   void devPacksTick;
 
-  const availableGrades = ContentLoaderService.getGrades();
-  const currentGrade =
-    availableGrades.find((g) => g.id === selectedGrade) || availableGrades[4] || availableGrades[0];
   const currentSubject =
     currentGrade.subjects.find((s) => s.id === targetSubjectId) || currentGrade.subjects[0];
   const availableChapters = currentSubject ? currentSubject.chapters : [];
 
+  const latestDraftSnapshotRef = useRef<Omit<ImporterDraft, 'version' | 'updatedAt'>>({
+    activeTab,
+    selectedGrade,
+    selectedSubjectCategory,
+    bookTitle,
+    authorLabel,
+    importMode,
+    targetSubjectId,
+    targetChapterId,
+    fileQueue,
+    rawPasteText,
+  });
+
+  latestDraftSnapshotRef.current = {
+    activeTab,
+    selectedGrade,
+    selectedSubjectCategory,
+    bookTitle,
+    authorLabel,
+    importMode,
+    targetSubjectId,
+    targetChapterId,
+    fileQueue,
+    rawPasteText,
+  };
+
+  const flushImporterDraftNow = useCallback(() => {
+    const snap = latestDraftSnapshotRef.current;
+    if (hasImporterWorkInProgress(snap)) {
+      saveImporterDraft(snap);
+    }
+  }, []);
+
+  // Ensure targetSubjectId / targetChapterId stay valid if current grade subjects change
   useEffect(() => {
     const gradeSubjects = currentGrade.subjects || [];
-    if (gradeSubjects.length > 0) {
+    if (gradeSubjects.length === 0) {
+      if (targetSubjectId !== '') setTargetSubjectId('');
+      if (targetChapterId !== '') setTargetChapterId('');
+      return;
+    }
+    const matchedSubj = gradeSubjects.find((s) => s.id === targetSubjectId);
+    if (!matchedSubj) {
       const nextSubj = gradeSubjects[0];
       setTargetSubjectId(nextSubj.id);
       setTargetChapterId(nextSubj.chapters[0]?.id || '');
-    } else {
-      setTargetSubjectId('');
-      setTargetChapterId('');
+      return;
     }
-  }, [selectedGrade]);
+    if (
+      matchedSubj.chapters.length > 0 &&
+      targetChapterId &&
+      !matchedSubj.chapters.some((c) => c.id === targetChapterId)
+    ) {
+      setTargetChapterId(matchedSubj.chapters[0].id);
+    }
+  }, [currentGrade, targetSubjectId, targetChapterId]);
+
+  // Debounced autosave while unfinished import work exists, or clear when emptied
+  useEffect(() => {
+    const snapshot = latestDraftSnapshotRef.current;
+    if (!hasImporterWorkInProgress(snapshot)) {
+      clearImporterDraft();
+      setRestoredDraftAt(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      saveImporterDraft(snapshot);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [
+    activeTab,
+    selectedGrade,
+    selectedSubjectCategory,
+    bookTitle,
+    authorLabel,
+    importMode,
+    targetSubjectId,
+    targetChapterId,
+    fileQueue,
+    rawPasteText,
+  ]);
+
+  useEffect(() => {
+    const onBeforeUnload = () => flushImporterDraftNow();
+    const onPageHide = () => flushImporterDraftNow();
+    window.addEventListener('beforeunload', onBeforeUnload);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      flushImporterDraftNow();
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [flushImporterDraftNow]);
+
+  const clearQueueDraftAfterCommit = () => {
+    const remaining = latestDraftSnapshotRef.current.rawPasteText.trim();
+    const nextSnap: Omit<ImporterDraft, 'version' | 'updatedAt'> = {
+      ...latestDraftSnapshotRef.current,
+      fileQueue: [],
+    };
+    latestDraftSnapshotRef.current = nextSnap;
+    setFileQueue([]);
+    setRestoredDraftAt(null);
+    if (remaining) {
+      saveImporterDraft(nextSnap);
+    } else {
+      clearImporterDraft();
+    }
+  };
+
+  const clearPasteDraftAfterCommit = () => {
+    const hasRemainingQueue = latestDraftSnapshotRef.current.fileQueue.length > 0;
+    const nextSnap: Omit<ImporterDraft, 'version' | 'updatedAt'> = {
+      ...latestDraftSnapshotRef.current,
+      rawPasteText: '',
+    };
+    latestDraftSnapshotRef.current = nextSnap;
+    setRawPasteText('');
+    setRestoredDraftAt(null);
+    if (hasRemainingQueue) {
+      saveImporterDraft(nextSnap);
+    } else {
+      clearImporterDraft();
+    }
+  };
+
+  const handleClearAllImporterDrafts = () => {
+    latestDraftSnapshotRef.current = {
+      ...latestDraftSnapshotRef.current,
+      fileQueue: [],
+      rawPasteText: '',
+    };
+    clearImporterDraft();
+    setFileQueue([]);
+    setRawPasteText('');
+    setRestoredDraftAt(null);
+    setErrorMessage(null);
+    notify('Чернетку імпорту очищено.', 'info');
+  };
 
   const processFiles = async (files: File[]) => {
     setIsProcessing(true);
@@ -162,7 +335,7 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({ isOpen, onClose })
 
     if (result.developmentalCount > 0 && !result.volumeId) {
       setDevPacksTick((t) => t + 1);
-      setFileQueue([]);
+      clearQueueDraftAfterCommit();
       notify(
         `Розвивальні пакети (${result.developmentalCount}) збережено у контур пауз, мовлення та картриджів (поза предметами).`,
         'success'
@@ -196,6 +369,7 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({ isOpen, onClose })
       notify(`Імпортовано уроків: ${result.lessonCount}.${devSuffix}`, 'success');
     }
 
+    clearQueueDraftAfterCommit();
     setActiveView('subject_hub');
     onClose();
   };
@@ -248,6 +422,7 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({ isOpen, onClose })
       useProfileStore.getState().setSubjectChapterIndex(res.volumeId, 0, 0);
     }
     setQuest(res.questId, blocks as any);
+    clearPasteDraftAfterCommit();
     notify(`Урок «${title}» інтегровано!`, 'success');
     setActiveView('subject_hub');
     onClose();
@@ -256,11 +431,32 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({ isOpen, onClose })
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={() => {
+        flushImporterDraftNow();
+        onClose();
+      }}
       title="Імпорт навчальних матеріалів (YAML / ZIP / Текст)"
       maxWidthClass="max-w-3xl"
     >
       <div className="space-y-4 text-xs">
+        {restoredDraftAt && (fileQueue.length > 0 || rawPasteText.trim().length > 0) && (
+          <div className="status-panel status-panel--success flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-bold">
+              💾 Відновлено незавершений імпорт ({formatDraftTime(restoredDraftAt)})
+              {fileQueue.length > 0 ? ` · файлів у черзі: ${fileQueue.length}` : ''}
+              {rawPasteText.trim().length > 0 ? ' · вставлений текст' : ''}.
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={handleClearAllImporterDrafts}
+            >
+              🗑️ Очистити чернетку
+            </Button>
+          </div>
+        )}
+
         <AiYamlPromptGuide
           initialGradeId={selectedGrade}
           initialSubjectCategory={selectedSubjectCategory}
@@ -278,7 +474,13 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({ isOpen, onClose })
           importMode={importMode}
           targetSubjectId={targetSubjectId}
           targetChapterId={targetChapterId}
-          onChangeGrade={setSelectedGrade}
+          onChangeGrade={(nextGradeId) => {
+            setSelectedGrade(nextGradeId);
+            const nextGrade = availableGrades.find((g) => g.id === nextGradeId);
+            const firstSubj = nextGrade?.subjects[0];
+            setTargetSubjectId(firstSubj?.id || '');
+            setTargetChapterId(firstSubj?.chapters[0]?.id || '');
+          }}
           onChangeSubjectCategory={setSelectedSubjectCategory}
           onChangeBookTitle={setBookTitle}
           onChangeAuthorLabel={setAuthorLabel}
@@ -421,12 +623,15 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({ isOpen, onClose })
           <RawTextPasteTab
             selectedGradeId={selectedGrade}
             selectedSubjectCategory={selectedSubjectCategory}
+            rawText={rawPasteText}
+            onChangeRawText={setRawPasteText}
             onSuccess={(blocks, title, desc, customQuestId) => {
               registerFromRawText(blocks, title, desc, customQuestId);
             }}
             onSuccessDevelopmental={(rawText, title, itemCount) => {
               DevelopmentalContentService.registerCustomPack(rawText, 'pasted_developmental.yaml');
               setDevPacksTick((t) => t + 1);
+              clearPasteDraftAfterCommit();
               notify(
                 `Розвивальний пакет «${title}» (${itemCount} вправ/кейсів) збережено поза предметами!`,
                 'success'

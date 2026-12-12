@@ -30,7 +30,7 @@ export function saveLessonDraft(params: {
   onRefresh: () => void;
   onSelectVolumeAndChapter: (volumeId: string, questId: string) => void;
   notify: NotifyFn;
-}) {
+}): boolean {
   const {
     activeGrade,
     activeSubject,
@@ -47,7 +47,7 @@ export function saveLessonDraft(params: {
     onSelectVolumeAndChapter,
     notify,
   } = params;
-  if (!activeSubject || !activeGrade) return;
+  if (!activeSubject || !activeGrade) return false;
 
   if (activeSubject.isCustom) {
     const ok = ContentLoaderService.upsertChapterInVolume(
@@ -67,8 +67,9 @@ export function saveLessonDraft(params: {
     if (ok) {
       onRefresh();
       notify(`Урок «${lessonTitle}» збережено в курсі «${activeSubject.name}»!`, 'success');
+      return true;
     }
-    return;
+    return false;
   }
 
   const newCourseTitle = `${activeSubject.name} (Авторська версія)`;
@@ -95,6 +96,7 @@ export function saveLessonDraft(params: {
   onRefresh();
   onSelectVolumeAndChapter(res.volumeId, res.questId);
   notify(`Створено авторську копію курсу «${newCourseTitle}» зі змінами.`, 'success');
+  return true;
 }
 
 export function createAuthorCourse(params: {

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEndEvent } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
 import { ContentLoaderService } from '../../../services/contentLoaderService';
@@ -11,6 +11,13 @@ import { useProfileStore } from '../../../core/state/useProfileStore';
 import { useFeedbackStore } from '../../../core/state/useFeedbackStore';
 import { serializeLessonToYaml } from '../../../core/export/course-exporter';
 import { MicroAnchorSpec } from '../../../core/contracts/microFeed.contract';
+import {
+  AuthorEditorMode,
+  AuthorLessonDraft,
+  clearAuthorStudioDraft,
+  loadAuthorStudioDraft,
+  saveAuthorStudioDraft,
+} from '../../../core/storage/workshopDraftCache';
 import { BLOCK_TYPE_TEMPLATES, getUniqueBlockSortIds } from '../presets/blockTemplates';
 import {
   confirmDeleteCourse,
@@ -27,13 +34,13 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
 
   const [refreshTick, setRefreshTick] = useState(0);
   const grades = useMemo(() => ContentLoaderService.getGrades(), [refreshTick]);
-  const [selectedGradeId, setSelectedGradeId] = useState(initialGradeId || 'grade_5');
+  const [selectedGradeId, setSelectedGradeIdState] = useState(initialGradeId || 'grade_5');
   const activeGrade = useMemo(
     () => grades.find((g) => g.id === selectedGradeId) || grades[4] || grades[0],
     [grades, selectedGradeId]
   );
 
-  const [selectedSubjectId, setSelectedSubjectId] = useState(
+  const [selectedSubjectId, setSelectedSubjectIdState] = useState(
     () => initialSubjectId || activeGrade?.subjects[0]?.id || ''
   );
   const activeSubject = useMemo(
@@ -48,11 +55,13 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
         : [],
     [activeSubject, activeGrade, refreshTick]
   );
-  const [selectedChapterId, setSelectedChapterId] = useState<string>(() => chapters[0]?.id || '');
+  const [selectedChapterId, setSelectedChapterIdState] = useState<string>(
+    () => chapters[0]?.id || ''
+  );
 
   useEffect(() => {
     if (chapters.length > 0 && !chapters.some((c) => c.id === selectedChapterId)) {
-      setSelectedChapterId(chapters[0].id);
+      setSelectedChapterIdState(chapters[0].id);
     }
   }, [chapters, selectedChapterId]);
 
@@ -62,7 +71,7 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
   );
 
   const [studioTab, setStudioTab] = useState<'editor' | 'guide' | 'micro_feed'>('editor');
-  const [editorMode, setEditorMode] = useState<'form' | 'diagram' | 'graph' | 'yaml'>('form');
+  const [editorMode, setEditorMode] = useState<AuthorEditorMode>('form');
   const [showGateSettings, setShowGateSettings] = useState(false);
   const [showNewCourseForm, setShowNewCourseForm] = useState(false);
   const [newCourseName, setNewCourseName] = useState('Новий авторський курс');
@@ -70,17 +79,29 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
   const [draftPin, setDraftPin] = useState(pinCode);
 
   const [lessonId, setLessonId] = useState('');
-  const [lessonTitle, setLessonTitle] = useState('');
-  const [lessonDesc, setLessonDesc] = useState('');
+  const [lessonTitle, setLessonTitleState] = useState('');
+  const [lessonDesc, setLessonDescState] = useState('');
   const [lessonStage, setLessonStage] = useState('');
-  const [lessonEstimatedMinutes, setLessonEstimatedMinutes] = useState<number | undefined>(undefined);
-  const [lessonTeacherHook, setLessonTeacherHook] = useState('');
-  const [lessonFamilyMission, setLessonFamilyMission] = useState('');
-  const [lessonMicroAnchors, setLessonMicroAnchors] = useState<MicroAnchorSpec[]>([]);
-  const [draftBlocks, setDraftBlocks] = useState<any[]>([]);
+  const [lessonEstimatedMinutes, setLessonEstimatedMinutesState] = useState<number | undefined>(
+    undefined
+  );
+  const [lessonTeacherHook, setLessonTeacherHookState] = useState('');
+  const [lessonFamilyMission, setLessonFamilyMissionState] = useState('');
+  const [lessonMicroAnchors, setLessonMicroAnchorsState] = useState<MicroAnchorSpec[]>([]);
+  const [draftBlocks, setDraftBlocksState] = useState<any[]>([]);
   const [selectedBlockIdx, setSelectedBlockIdx] = useState(0);
   const [yamlCodeText, setYamlCodeText] = useState('');
   const [yamlParseError, setYamlParseError] = useState<string | null>(null);
+
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [restoredDraftAt, setRestoredDraftAt] = useState<number | null>(null);
+  const [pendingOtherDraft, setPendingOtherDraft] = useState<AuthorLessonDraft | null>(null);
+  const isDirtyRef = useRef(false);
+  const pendingRestoreTargetRef = useRef<AuthorLessonDraft | null>(null);
+  const hydratedContextRef = useRef<string>('');
+  const latestDraftSnapshotRef = useRef<Omit<AuthorLessonDraft, 'version' | 'updatedAt'> | null>(
+    null
+  );
 
   const [previewWidth, setPreviewWidth] = useState<'desktop' | 'mobile'>('desktop');
   const [previewTheme, setPreviewTheme] = useState<ThemeMode>('cream');
@@ -93,19 +114,84 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
     apply: (nextVal: string) => void;
   } | null>(null);
 
-  useEffect(() => {
+  const buildCurrentDraftSnapshot = useCallback(
+    (): Omit<AuthorLessonDraft, 'version' | 'updatedAt'> => ({
+      gradeId: activeGrade?.id || selectedGradeId,
+      subjectId: activeSubject?.id || selectedSubjectId,
+      chapterId: activeChapter?.id || '',
+      lessonId,
+      lessonTitle,
+      lessonDesc,
+      lessonStage,
+      lessonEstimatedMinutes,
+      lessonTeacherHook,
+      lessonFamilyMission,
+      lessonMicroAnchors,
+      draftBlocks,
+      selectedBlockIdx,
+      editorMode,
+      yamlCodeText,
+    }),
+    [
+      activeGrade?.id,
+      selectedGradeId,
+      activeSubject?.id,
+      selectedSubjectId,
+      activeChapter?.id,
+      lessonId,
+      lessonTitle,
+      lessonDesc,
+      lessonStage,
+      lessonEstimatedMinutes,
+      lessonTeacherHook,
+      lessonFamilyMission,
+      lessonMicroAnchors,
+      draftBlocks,
+      selectedBlockIdx,
+      editorMode,
+      yamlCodeText,
+    ]
+  );
+
+  latestDraftSnapshotRef.current = buildCurrentDraftSnapshot();
+
+  const flushDraftNow = useCallback(() => {
+    if (!isDirtyRef.current || !latestDraftSnapshotRef.current) return;
+    saveAuthorStudioDraft(latestDraftSnapshotRef.current);
+  }, []);
+
+  const markDirty = useCallback(() => {
+    isDirtyRef.current = true;
+    setHasUnsavedChanges(true);
+  }, []);
+
+  const hydrateCleanFromChapter = useCallback(() => {
     if (!activeChapter) {
+      const nextBlocks = [BLOCK_TYPE_TEMPLATES[0].create(1)];
       setLessonId(`lesson_${Date.now()}`);
-      setLessonTitle('Новий урок');
-      setLessonDesc('Опис уроку');
+      setLessonTitleState('Новий урок');
+      setLessonDescState('Опис уроку');
       setLessonStage('');
-      setLessonEstimatedMinutes(20);
-      setLessonTeacherHook('');
-      setLessonFamilyMission('');
-      setLessonMicroAnchors([]);
-      setDraftBlocks([BLOCK_TYPE_TEMPLATES[0].create(1)]);
+      setLessonEstimatedMinutesState(20);
+      setLessonTeacherHookState('');
+      setLessonFamilyMissionState('');
+      setLessonMicroAnchorsState([]);
+      setDraftBlocksState(nextBlocks);
       setSelectedBlockIdx(0);
       setPreviewStepIdx(0);
+      setPreviewSomaticModalOpen(false);
+      setYamlParseError(null);
+      setYamlCodeText(
+        serializeLessonToYaml({
+          id: 'new_lesson',
+          title: 'Новий урок',
+          subjectId: activeSubject?.subjectCategory || activeSubject?.id || 'math',
+          gradeId: activeGrade?.id || 'grade_5',
+          description: 'Опис уроку',
+          estimatedMinutes: 20,
+          blocks: nextBlocks,
+        })
+      );
       return;
     }
 
@@ -115,14 +201,14 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
       ? JSON.parse(JSON.stringify(activeChapter.microAnchors))
       : [];
     setLessonId(activeChapter.id);
-    setLessonTitle(activeChapter.title);
-    setLessonDesc(activeChapter.description || '');
+    setLessonTitleState(activeChapter.title);
+    setLessonDescState(activeChapter.description || '');
     setLessonStage(activeChapter.islandStageName || '');
-    setLessonEstimatedMinutes(activeChapter.estimatedMinutes);
-    setLessonTeacherHook(activeChapter.teacherHook || '');
-    setLessonFamilyMission(activeChapter.familyMission || '');
-    setLessonMicroAnchors(clonedAnchors);
-    setDraftBlocks(cloned);
+    setLessonEstimatedMinutesState(activeChapter.estimatedMinutes);
+    setLessonTeacherHookState(activeChapter.teacherHook || '');
+    setLessonFamilyMissionState(activeChapter.familyMission || '');
+    setLessonMicroAnchorsState(clonedAnchors);
+    setDraftBlocksState(cloned);
     setSelectedBlockIdx(0);
     setPreviewStepIdx(0);
     setPreviewSomaticModalOpen(false);
@@ -142,13 +228,207 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
         blocks: cloned,
       })
     );
-  }, [activeChapter?.id]);
+  }, [activeChapter, activeSubject?.subjectCategory, activeSubject?.id, activeGrade?.id]);
+
+  const applyDraftToState = useCallback(
+    (draft: AuthorLessonDraft) => {
+      const safeBlocks =
+        Array.isArray(draft.draftBlocks) && draft.draftBlocks.length > 0
+          ? draft.draftBlocks
+          : [BLOCK_TYPE_TEMPLATES[0].create(1)];
+      const clampedIdx = Math.min(Math.max(0, draft.selectedBlockIdx || 0), safeBlocks.length - 1);
+
+      setLessonId(draft.lessonId || activeChapter?.id || `lesson_${Date.now()}`);
+      setLessonTitleState(draft.lessonTitle);
+      setLessonDescState(draft.lessonDesc);
+      setLessonStage(draft.lessonStage);
+      setLessonEstimatedMinutesState(draft.lessonEstimatedMinutes);
+      setLessonTeacherHookState(draft.lessonTeacherHook);
+      setLessonFamilyMissionState(draft.lessonFamilyMission);
+      setLessonMicroAnchorsState(
+        Array.isArray(draft.lessonMicroAnchors) ? draft.lessonMicroAnchors : []
+      );
+      setDraftBlocksState(safeBlocks);
+      setSelectedBlockIdx(clampedIdx);
+      setPreviewStepIdx(clampedIdx);
+      setPreviewSomaticModalOpen(false);
+      setEditorMode(draft.editorMode || 'form');
+
+      if (draft.yamlCodeText) {
+        setYamlCodeText(draft.yamlCodeText);
+        if (draft.editorMode === 'yaml') {
+          try {
+            YamlCurriculumParser.parseQuestYaml(
+              draft.yamlCodeText,
+              `${draft.lessonId || 'lesson'}.yaml`
+            );
+            setYamlParseError(null);
+          } catch (err) {
+            setYamlParseError((err as Error).message || 'Помилка розбору YAML.');
+          }
+        } else {
+          setYamlParseError(null);
+        }
+      } else {
+        setYamlParseError(null);
+        setYamlCodeText(
+          serializeLessonToYaml({
+            id: draft.lessonId || activeChapter?.id || 'lesson',
+            title: draft.lessonTitle,
+            subjectId: activeSubject?.subjectCategory || activeSubject?.id || 'math',
+            gradeId: activeGrade?.id || 'grade_5',
+            description: draft.lessonDesc,
+            islandStageName: draft.lessonStage,
+            estimatedMinutes: draft.lessonEstimatedMinutes,
+            teacherHook: draft.lessonTeacherHook,
+            familyMission: draft.lessonFamilyMission,
+            microAnchors: draft.lessonMicroAnchors.length > 0 ? draft.lessonMicroAnchors : undefined,
+            blocks: safeBlocks,
+          })
+        );
+      }
+
+      isDirtyRef.current = true;
+      setHasUnsavedChanges(true);
+      setRestoredDraftAt(draft.updatedAt);
+      setPendingOtherDraft(null);
+    },
+    [activeChapter?.id, activeSubject?.subjectCategory, activeSubject?.id, activeGrade?.id]
+  );
+
+  useEffect(() => {
+    const contextKey = `${activeGrade?.id || ''}::${activeSubject?.id || ''}::${activeChapter?.id || '__empty__'}`;
+    const pendingTarget = pendingRestoreTargetRef.current;
+
+    if (
+      pendingTarget &&
+      ((activeChapter && pendingTarget.chapterId === activeChapter.id) ||
+        (!activeChapter &&
+          pendingTarget.chapterId === '' &&
+          pendingTarget.gradeId === activeGrade?.id &&
+          pendingTarget.subjectId === activeSubject?.id))
+    ) {
+      pendingRestoreTargetRef.current = null;
+      hydratedContextRef.current = contextKey;
+      applyDraftToState(pendingTarget);
+      return;
+    }
+
+    if (hydratedContextRef.current === contextKey) {
+      return;
+    }
+    hydratedContextRef.current = contextKey;
+
+    const savedDraft = loadAuthorStudioDraft();
+    const matchesCurrentChapter =
+      savedDraft &&
+      ((activeChapter && savedDraft.chapterId === activeChapter.id) ||
+        (!activeChapter &&
+          savedDraft.chapterId === '' &&
+          savedDraft.gradeId === activeGrade?.id &&
+          savedDraft.subjectId === activeSubject?.id));
+
+    if (matchesCurrentChapter && savedDraft) {
+      applyDraftToState(savedDraft);
+      return;
+    }
+
+    hydrateCleanFromChapter();
+    isDirtyRef.current = false;
+    setHasUnsavedChanges(false);
+    setRestoredDraftAt(null);
+    setPendingOtherDraft(savedDraft);
+  }, [activeChapter?.id, activeSubject?.id, activeGrade?.id, activeChapter, applyDraftToState, hydrateCleanFromChapter]);
+
+  // Debounced autosave whenever dirty state updates
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const snapshot = buildCurrentDraftSnapshot();
+    const timer = window.setTimeout(() => {
+      if (isDirtyRef.current) {
+        saveAuthorStudioDraft(snapshot);
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [hasUnsavedChanges, buildCurrentDraftSnapshot]);
+
+  // Immediate flush on tab hide / reload / unmount
+  useEffect(() => {
+    const onBeforeUnload = () => flushDraftNow();
+    const onPageHide = () => flushDraftNow();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushDraftNow();
+      }
+    };
+
+    window.addEventListener('beforeunload', onBeforeUnload);
+    window.addEventListener('pagehide', onPageHide);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      flushDraftNow();
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      window.removeEventListener('pagehide', onPageHide);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [flushDraftNow]);
 
   useEffect(() => {
     const onStorage = () => setRefreshTick((t) => t + 1);
     window.addEventListener('nush_storage_change', onStorage);
     return () => window.removeEventListener('nush_storage_change', onStorage);
   }, []);
+
+  const setSelectedGradeId = (gradeId: string) => {
+    flushDraftNow();
+    setSelectedGradeIdState(gradeId);
+  };
+
+  const setSelectedSubjectId = (subjectId: string) => {
+    flushDraftNow();
+    setSelectedSubjectIdState(subjectId);
+  };
+
+  const setSelectedChapterId = (chapterId: string) => {
+    flushDraftNow();
+    setSelectedChapterIdState(chapterId);
+  };
+
+  const setLessonTitle = (val: React.SetStateAction<string>) => {
+    markDirty();
+    setLessonTitleState(val);
+  };
+
+  const setLessonDesc = (val: React.SetStateAction<string>) => {
+    markDirty();
+    setLessonDescState(val);
+  };
+
+  const setLessonEstimatedMinutes = (val: React.SetStateAction<number | undefined>) => {
+    markDirty();
+    setLessonEstimatedMinutesState(val);
+  };
+
+  const setLessonTeacherHook = (val: React.SetStateAction<string>) => {
+    markDirty();
+    setLessonTeacherHookState(val);
+  };
+
+  const setLessonFamilyMission = (val: React.SetStateAction<string>) => {
+    markDirty();
+    setLessonFamilyMissionState(val);
+  };
+
+  const setLessonMicroAnchors = (val: React.SetStateAction<MicroAnchorSpec[]>) => {
+    markDirty();
+    setLessonMicroAnchorsState(val);
+  };
+
+  const setDraftBlocks = (val: React.SetStateAction<any[]>) => {
+    markDirty();
+    setDraftBlocksState(val);
+  };
 
   const validation = useMemo(
     () =>
@@ -181,7 +461,8 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
   const blockSortIds = useMemo(() => getUniqueBlockSortIds(draftBlocks), [draftBlocks]);
 
   const updateBlockAt = (idx: number, patch: Record<string, any>) => {
-    setDraftBlocks((prev) => {
+    markDirty();
+    setDraftBlocksState((prev) => {
       const next = [...prev];
       next[idx] = { ...next[idx], ...patch };
       return next;
@@ -197,7 +478,8 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
 
     const selectedSortId = blockSortIds[selectedBlockIdx];
     const reordered = arrayMove(draftBlocks, oldIndex, newIndex);
-    setDraftBlocks(reordered);
+    markDirty();
+    setDraftBlocksState(reordered);
 
     const nextIds = getUniqueBlockSortIds(reordered);
     const nextIdx = selectedSortId ? nextIds.indexOf(selectedSortId) : newIndex;
@@ -206,7 +488,7 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
     setPreviewStepIdx(resolvedIdx);
   };
 
-  const handleSwitchEditorMode = (nextMode: 'form' | 'diagram' | 'graph' | 'yaml') => {
+  const handleSwitchEditorMode = (nextMode: AuthorEditorMode) => {
     if (nextMode === 'yaml') {
       setYamlCodeText(
         serializeLessonToYaml({
@@ -229,17 +511,19 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
   };
 
   const handleYamlChange = (rawText: string) => {
+    markDirty();
     setYamlCodeText(rawText);
     try {
       const parsed = YamlCurriculumParser.parseQuestYaml(rawText, `${lessonId || 'lesson'}.yaml`);
-      if (parsed.title) setLessonTitle(parsed.title);
-      if (parsed.description) setLessonDesc(parsed.description);
-      if (parsed.estimatedMinutes !== undefined) setLessonEstimatedMinutes(parsed.estimatedMinutes);
-      if (parsed.teacherHook !== undefined) setLessonTeacherHook(parsed.teacherHook);
-      if (parsed.familyMission !== undefined) setLessonFamilyMission(parsed.familyMission);
-      if (Array.isArray(parsed.microAnchors)) setLessonMicroAnchors(parsed.microAnchors);
+      if (parsed.title) setLessonTitleState(parsed.title);
+      if (parsed.description) setLessonDescState(parsed.description);
+      if (parsed.estimatedMinutes !== undefined)
+        setLessonEstimatedMinutesState(parsed.estimatedMinutes);
+      if (parsed.teacherHook !== undefined) setLessonTeacherHookState(parsed.teacherHook);
+      if (parsed.familyMission !== undefined) setLessonFamilyMissionState(parsed.familyMission);
+      if (Array.isArray(parsed.microAnchors)) setLessonMicroAnchorsState(parsed.microAnchors);
       if (Array.isArray(parsed.pipeline) && parsed.pipeline.length > 0) {
-        setDraftBlocks(parsed.pipeline);
+        setDraftBlocksState(parsed.pipeline);
       }
       setYamlParseError(null);
     } catch (err) {
@@ -248,6 +532,7 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
   };
 
   const handleInsertSnippet = (snippet: string) => {
+    markDirty();
     if (editorMode === 'yaml') {
       const ta = activeFieldRef.current?.element;
       if (ta && ta.tagName === 'TEXTAREA') {
@@ -288,8 +573,8 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
     notify('Конструкцію додано в текст активного блоку.', 'info');
   };
 
-  const handleSaveLesson = () =>
-    saveLessonDraft({
+  const handleSaveLesson = () => {
+    const saved = saveLessonDraft({
       activeGrade,
       activeSubject,
       lessonId,
@@ -303,22 +588,71 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
       draftBlocks,
       onRefresh: () => setRefreshTick((t) => t + 1),
       onSelectVolumeAndChapter: (vId, qId) => {
-        setSelectedSubjectId(vId);
-        setSelectedChapterId(qId);
+        setSelectedSubjectIdState(vId);
+        setSelectedChapterIdState(qId);
       },
       notify,
     });
+    if (saved) {
+      clearAuthorStudioDraft();
+      isDirtyRef.current = false;
+      setHasUnsavedChanges(false);
+      setRestoredDraftAt(null);
+      setPendingOtherDraft(null);
+    }
+  };
+
+  const handleRestoreOtherDraft = () => {
+    const draft = pendingOtherDraft || loadAuthorStudioDraft();
+    if (!draft) return;
+
+    const alreadyAtChapter =
+      (activeChapter && draft.chapterId === activeChapter.id) ||
+      (!activeChapter &&
+        draft.chapterId === '' &&
+        draft.gradeId === activeGrade?.id &&
+        draft.subjectId === activeSubject?.id);
+
+    if (alreadyAtChapter) {
+      applyDraftToState(draft);
+      notify(`Чернетку уроку «${draft.lessonTitle || 'Урок'}» відновлено.`, 'info');
+      return;
+    }
+
+    pendingRestoreTargetRef.current = draft;
+    setSelectedGradeIdState(draft.gradeId);
+    setSelectedSubjectIdState(draft.subjectId);
+    setSelectedChapterIdState(draft.chapterId);
+    notify(`Перехід до чернетки уроку «${draft.lessonTitle || 'Урок'}»...`, 'info');
+  };
+
+  const handleDiscardCurrentDraft = () => {
+    clearAuthorStudioDraft();
+    isDirtyRef.current = false;
+    setHasUnsavedChanges(false);
+    setRestoredDraftAt(null);
+    setPendingOtherDraft(null);
+    hydrateCleanFromChapter();
+    notify('Незбережену чернетку очищено, повернуто збережену версію.', 'info');
+  };
+
+  const handleDismissOtherDraft = () => {
+    clearAuthorStudioDraft();
+    setPendingOtherDraft(null);
+    notify('Відкладену чернетку видалено.', 'info');
+  };
 
   const handleCreateCourse = (e: React.FormEvent) => {
     e.preventDefault();
+    flushDraftNow();
     createAuthorCourse({
       activeGrade,
       newCourseName,
       newCourseCategory,
       onCreated: (vId, qId) => {
         setRefreshTick((t) => t + 1);
-        setSelectedSubjectId(vId);
-        setSelectedChapterId(qId);
+        setSelectedSubjectIdState(vId);
+        setSelectedChapterIdState(qId);
         setShowNewCourseForm(false);
       },
       notify,
@@ -330,6 +664,7 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
       notify('Оберіть власний авторський курс або створіть «+ Новий курс», щоб додавати уроки.', 'info');
       return;
     }
+    flushDraftNow();
     const newId = `lesson_${Date.now()}`;
     ContentLoaderService.upsertChapterInVolume(
       activeSubject.id,
@@ -337,7 +672,7 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
       [BLOCK_TYPE_TEMPLATES[0].create(1), BLOCK_TYPE_TEMPLATES[2].create(2)]
     );
     setRefreshTick((t) => t + 1);
-    setSelectedChapterId(newId);
+    setSelectedChapterIdState(newId);
     notify('Додано новий урок до курсу.', 'success');
   };
 
@@ -356,7 +691,17 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
       activeSubject,
       activeChapter,
       confirm,
-      onDeleted: () => setRefreshTick((t) => t + 1),
+      onDeleted: () => {
+        const draft = loadAuthorStudioDraft();
+        if (draft && activeChapter && draft.chapterId === activeChapter.id) {
+          clearAuthorStudioDraft();
+          isDirtyRef.current = false;
+          setHasUnsavedChanges(false);
+          setRestoredDraftAt(null);
+          setPendingOtherDraft(null);
+        }
+        setRefreshTick((t) => t + 1);
+      },
       notify,
     });
 
@@ -365,7 +710,17 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
       activeSubject,
       chaptersCount: chapters.length,
       confirm,
-      onDeleted: () => setRefreshTick((t) => t + 1),
+      onDeleted: () => {
+        const draft = loadAuthorStudioDraft();
+        if (draft && activeSubject && draft.subjectId === activeSubject.id) {
+          clearAuthorStudioDraft();
+          isDirtyRef.current = false;
+          setHasUnsavedChanges(false);
+          setRestoredDraftAt(null);
+          setPendingOtherDraft(null);
+        }
+        setRefreshTick((t) => t + 1);
+      },
       notify,
     });
 
@@ -427,6 +782,9 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
     setSelectedBlockIdx,
     yamlCodeText,
     yamlParseError,
+    hasUnsavedChanges,
+    restoredDraftAt,
+    pendingOtherDraft,
     validation,
     currentEditBlock,
     resolvedPreviewVars,
@@ -448,6 +806,9 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
     handleYamlChange,
     handleInsertSnippet,
     handleSaveLesson,
+    handleRestoreOtherDraft,
+    handleDiscardCurrentDraft,
+    handleDismissOtherDraft,
     handleCreateCourse,
     handleCreateLesson,
     handleMoveChapter,

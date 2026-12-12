@@ -26,6 +26,7 @@ import { AuthorPreviewPane } from './components/AuthorPreviewPane';
 import { AuthorTopBar } from './components/AuthorTopBar';
 import { BlockPropertyEditorSwitch } from './editors/BlockPropertyEditorSwitch';
 import { useAuthorStudioState } from './hooks/useAuthorStudioState';
+import { formatDraftTime } from '../../core/storage/workshopDraftCache';
 
 const QuestGraphLazy = React.lazy(() => import('./QuestGraphLazy'));
 
@@ -78,6 +79,40 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
           onClose={() => st.setShowGateSettings(false)}
           onNotify={st.notify}
         />
+      )}
+
+      {st.pendingOtherDraft && (
+        <div className="status-panel status-panel--warning flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-bold">
+            💾 Знайдено незбережену чернетку уроку «{st.pendingOtherDraft.lessonTitle || 'Урок без назви'}»
+            {st.pendingOtherDraft.updatedAt ? ` (${formatDraftTime(st.pendingOtherDraft.updatedAt)})` : ''}.
+          </span>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" variant="primary" onClick={st.handleRestoreOtherDraft}>
+              📂 Відновити чернетку
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={st.handleDismissOtherDraft}>
+              🗑️ Видалити
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {st.restoredDraftAt && (
+        <div className="status-panel status-panel--success flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-bold">
+            💾 Відновлено незбережені зміни чернетки
+            {st.restoredDraftAt ? ` (${formatDraftTime(st.restoredDraftAt)})` : ''}.
+          </span>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" variant="accent" onClick={st.handleSaveLesson}>
+              💾 Зберегти в курс
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={st.handleDiscardCurrentDraft}>
+              ↺ Скинути до збереженого
+            </Button>
+          </div>
+        </div>
       )}
 
       {st.studioTab === 'guide' ? (
@@ -173,9 +208,21 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
                     </Button>
                   </div>
 
-                  <Button type="button" variant="accent" size="sm" onClick={st.handleSaveLesson}>
-                    💾 Зберегти зміни
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {st.hasUnsavedChanges && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={st.handleDiscardCurrentDraft}
+                      >
+                        ↺ Скинути чернетку
+                      </Button>
+                    )}
+                    <Button type="button" variant="accent" size="sm" onClick={st.handleSaveLesson}>
+                      💾 Зберегти зміни
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
