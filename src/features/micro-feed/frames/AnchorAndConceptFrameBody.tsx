@@ -11,6 +11,7 @@ import { useComfortStore } from '../../../core/state/useComfortStore';
 import { useMicroFeedStore } from '../../../core/state/useMicroFeedStore';
 import { MicroFeedIllustration, MicroIllustrationKind } from '../MicroFeedIllustrations';
 import { MicroFeedComicScene } from '../MicroFeedComicScene';
+import { toVisiblePlainText } from '../../../core/pedagogy/microFeedRichText';
 
 interface AnchorAndConceptFrameBodyProps {
   frame: MicroFrame;
@@ -84,6 +85,8 @@ export const AnchorAndConceptFrameBody: React.FC<AnchorAndConceptFrameBodyProps>
   const [isRevealed, setIsRevealed] = useState(false);
   const [isFullExpanded, setIsFullExpanded] = useState(false);
   const comfortPresetActive = useComfortStore((s) => s.comfortPresetActive);
+  const calmMode = useComfortStore((s) => s.calmMode);
+  const calmMotion = comfortPresetActive || calmMode;
   const showLongPreparedTexts = useMicroFeedStore((s) => s.showLongPreparedTexts);
   const enableAnimatedComicCards = useMicroFeedStore((s) => s.enableAnimatedComicCards);
 
@@ -104,25 +107,32 @@ export const AnchorAndConceptFrameBody: React.FC<AnchorAndConceptFrameBodyProps>
   const normFull = norm(frame.fullBodyText);
 
   const hasLongFullText = Boolean(normFull) && normFull !== normBody;
-  // Auto-show modest prepared texts (<= 420 chars) so important context isn't clipped mid-thought;
-  // for longer essays (> 420 chars), respect global showLongPreparedTexts or explicit card expand toggle.
+  const visFullLen = toVisiblePlainText(normFull).length;
+  // Auto-show modest prepared texts (<= 420 visible chars) so rich markup doesn't falsely hide short explanations;
+  // for longer essays (> 420 visible chars), respect global showLongPreparedTexts or explicit card expand toggle.
   const shouldDisplayFullText =
-    hasLongFullText && (showLongPreparedTexts || isFullExpanded || normFull.length <= 420);
-  const canToggleFullText = hasLongFullText && !showLongPreparedTexts && normFull.length > 420;
+    hasLongFullText && (showLongPreparedTexts || isFullExpanded || visFullLen <= 420);
+  const canToggleFullText = hasLongFullText && !showLongPreparedTexts && visFullLen > 420;
 
   const mainText = shouldDisplayFullText ? frame.fullBodyText! : frame.bodyText;
   const normMain = norm(mainText);
-  const hookPrefix = normHook.replace(/[….]+$/, '').trim();
+  const visHook = norm(toVisiblePlainText(normHook));
+  const visMain = norm(toVisiblePlainText(normMain));
+  const hookPrefix = visHook.replace(/[….]+$/, '').trim();
+  const mainPrefix = visMain.replace(/[….]+$/, '').trim();
   const hookDuplicatesMain =
-    Boolean(normHook) &&
-    Boolean(normMain) &&
-    (normMain === normHook ||
-      (hookPrefix.length >= 20 && normMain.startsWith(hookPrefix)) ||
-      (normMain.replace(/[….]+$/, '').trim().length >= 20 &&
-        normHook.startsWith(normMain.replace(/[….]+$/, '').trim())));
+    Boolean(visHook) &&
+    Boolean(visMain) &&
+    (visMain === visHook ||
+      (hookPrefix.length >= 20 && visMain.startsWith(hookPrefix)) ||
+      (mainPrefix.length >= 20 && visHook.startsWith(mainPrefix)));
 
   const showPrimaryText = Boolean(normMain) && (hookDuplicatesMain || normMain !== normHook);
   const showSeparateHook = Boolean(normHook) && !hookDuplicatesMain;
+
+  const activeWidgetMarkup = shouldDisplayFullText
+    ? frame.fullInlineWidgetMarkup || frame.inlineWidgetMarkup
+    : frame.inlineWidgetMarkup;
 
   const hasSteps = Boolean(frame.stepHighlights && frame.stepHighlights.length > 0);
   const showStepsInline = hasSteps && !isNoteRecall;
@@ -150,7 +160,7 @@ export const AnchorAndConceptFrameBody: React.FC<AnchorAndConceptFrameBodyProps>
           isActive={isActive}
           isPaused={isPaused}
           isMuted={isMuted}
-          calmMotion={comfortPresetActive}
+          calmMotion={calmMotion}
           onUserInteract={onInteract}
           onStepSelect={(kf) => {
             onRecordAction?.(frame, {
@@ -168,7 +178,7 @@ export const AnchorAndConceptFrameBody: React.FC<AnchorAndConceptFrameBodyProps>
       {/* 1. Logical Anchor Hook / Answer immediately beneath Headline */}
       {showSeparateHook && (
         <div className="text-[15px] sm:text-base leading-snug sm:leading-relaxed text-[var(--text)] font-semibold">
-          <RichBlockText text={frame.associativeHook} />
+          <RichBlockText text={frame.associativeHook} interactiveWidgets={true} />
         </div>
       )}
 
@@ -182,10 +192,10 @@ export const AnchorAndConceptFrameBody: React.FC<AnchorAndConceptFrameBodyProps>
                   ? 'rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] px-3 py-2.5 text-[var(--text)] font-medium'
                   : hookDuplicatesMain
                   ? 'text-[var(--text)] font-medium'
-                  : 'text-[var(--text-muted)]'
+                  : 'text-[var(--text)]'
               }`}
             >
-              <RichBlockText text={mainText} />
+              <RichBlockText text={mainText} interactiveWidgets={true} />
             </div>
           )}
 
@@ -210,15 +220,16 @@ export const AnchorAndConceptFrameBody: React.FC<AnchorAndConceptFrameBodyProps>
         <MicroFeedIllustration
           kind={seedIllust}
           uniqueKey={frame.id}
-          calmMotion={comfortPresetActive}
+          isActive={isActive}
+          calmMotion={calmMotion}
         />
       )}
 
-      {frame.inlineWidgetMarkup && (
+      {activeWidgetMarkup && (
         <RichBlockText
-          text={frame.inlineWidgetMarkup}
+          text={activeWidgetMarkup}
           interactiveWidgets={true}
-          hideWidgetSliders={true}
+          hideWidgetSliders={false}
           onWidgetParamChange={(ev) => {
             onInteract();
             onRecordAction?.(frame, {
@@ -264,7 +275,7 @@ export const AnchorAndConceptFrameBody: React.FC<AnchorAndConceptFrameBodyProps>
                 {i + 1}
               </span>
               <span className="flex-1 min-w-0 leading-snug">
-                <RichBlockText text={step} />
+                <RichBlockText text={step} interactiveWidgets={true} />
               </span>
             </li>
           ))}
@@ -310,13 +321,15 @@ export const AnchorAndConceptFrameBody: React.FC<AnchorAndConceptFrameBodyProps>
                     <div className="font-bold mb-1">
                       {isNoteRecall ? 'Твоя нотатка / пояснення:' : 'Опорне пояснення:'}
                     </div>
-                    <RichBlockText text={selfRecall.revealText} />
+                    <RichBlockText text={selfRecall.revealText} interactiveWidgets={true} />
                   </>
                 )}
               {!showStepsInline && frame.stepHighlights && frame.stepHighlights.length > 0 && (
                 <ul className="list-disc pl-5 mt-1.5 space-y-1 text-sm">
                   {frame.stepHighlights.map((step, i) => (
-                    <li key={i}>{step}</li>
+                    <li key={i}>
+                      <RichBlockText text={step} interactiveWidgets={true} />
+                    </li>
                   ))}
                 </ul>
               )}

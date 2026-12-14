@@ -24,8 +24,23 @@ export function stripInlineMarkup(rawText: string): string {
 
   // 1. Remove widget tags `{{type:...}}` (with balanced braces up to 2 levels)
   text = text.replace(/\{\{(?:[^{}]|\{\{[^{}]*\}\})*\}\}/g, (match) => {
+    const lower = match.toLowerCase();
+    const labelMatch = match.match(/label\s*=\s*["']([^"']+)["']/i);
+    const unitMatch = match.match(/unit\s*=\s*["']([^"']+)["']/i);
+    const valMatch = match.match(/(?:value|val|default)\s*=\s*([^;}\s"']+)/i);
+    if (lower.startsWith('{{tangle') || lower.startsWith('{{scope_var')) {
+      const val = valMatch?.[1] || '';
+      const unit = unitMatch?.[1] || '';
+      const valStr = [val, unit].filter(Boolean).join(' ').trim();
+      if (labelMatch?.[1] && valStr) return `${labelMatch[1]} = ${valStr}`;
+      return labelMatch?.[1] || valStr || '';
+    }
+    if (lower.startsWith('{{scope_expr') || lower.startsWith('{{calc')) {
+      if (labelMatch?.[1] && unitMatch?.[1]) return `${labelMatch[1]} (${unitMatch[1]})`;
+      return labelMatch?.[1] || '';
+    }
     const bodyMatch = match.match(/(?:title|body|text)\s*=\s*["']([^"']+)["']/i);
-    if (match.toLowerCase().startsWith('{{deep_dive') && bodyMatch) {
+    if (lower.startsWith('{{deep_dive') && bodyMatch) {
       return `(${bodyMatch[1]})`;
     }
     return '';

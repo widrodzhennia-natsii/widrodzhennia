@@ -124,7 +124,7 @@ export const TouchMicroFrameBody: React.FC<TouchMicroFrameBodyProps> = ({
       onPointerDown={(e) => e.stopPropagation()}
     >
       <div className="text-[15px] sm:text-base font-bold leading-snug text-[var(--text)]">
-        <RichBlockText text={touch.prompt} />
+        <RichBlockText text={touch.prompt} interactiveWidgets={true} />
       </div>
 
       {/* Mode 1: Наголос (tap vowel inside the word) */}
@@ -761,7 +761,7 @@ export const TouchMicroFrameBody: React.FC<TouchMicroFrameBodyProps> = ({
           <div className="font-extrabold mb-1">
             {checkedResult.passed ? '✓ Влучно!' : '◐ Спробуй ще раз:'}
           </div>
-          <div>{checkedResult.msg || touch.explanation}</div>
+          <RichBlockText text={checkedResult.msg || touch.explanation} interactiveWidgets={true} />
         </div>
       )}
     </div>

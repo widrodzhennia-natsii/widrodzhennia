@@ -393,6 +393,7 @@ export interface MicroFrame {
   illustrationKind?: MicroIllustrationId;
   comicScene?: MicroComicSceneSpec;
   inlineWidgetMarkup?: string;
+  fullInlineWidgetMarkup?: string;
   stepHighlights?: string[];
   srsTermId?: string;
   blockRoleTag?: BlockRoleTag;

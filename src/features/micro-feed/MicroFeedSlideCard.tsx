@@ -32,6 +32,7 @@ interface MicroFeedSlideCardProps {
   totalSlides: number;
   nextTitle?: string;
   isActive: boolean;
+  isSuspended?: boolean;
   isSavedToNote: boolean;
   ratedFsrs?: FsrsRating;
   showPaceTimer: boolean;
@@ -74,6 +75,7 @@ export const MicroFeedSlideCard: React.FC<MicroFeedSlideCardProps> = ({
   totalSlides,
   nextTitle,
   isActive,
+  isSuspended = false,
   isSavedToNote,
   ratedFsrs,
   showPaceTimer,
@@ -95,6 +97,8 @@ export const MicroFeedSlideCard: React.FC<MicroFeedSlideCardProps> = ({
   const safeSlideId = `${frame.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(-24)}_${reactUid}`;
   const speakSourceId = `micro_slide_speak_${frame.id}`;
   const comfortPresetActive = useComfortStore((s) => s.comfortPresetActive);
+  const calmMode = useComfortStore((s) => s.calmMode);
+  const calmMotion = comfortPresetActive || calmMode;
   const autoAdvanceOnTimer = useMicroFeedStore((s) => s.autoAdvanceOnTimer);
   const paceSecondsPerSlide = useMicroFeedStore((s) => s.paceSecondsPerSlide);
   const setAutoAdvanceOnTimer = useMicroFeedStore((s) => s.setAutoAdvanceOnTimer);
@@ -122,8 +126,8 @@ export const MicroFeedSlideCard: React.FC<MicroFeedSlideCardProps> = ({
   useEffect(() => {
     const sec = sectionRef.current;
     if (!sec) return;
-    (sec as HTMLElement & { inert: boolean }).inert = !isActive;
-  }, [isActive]);
+    (sec as HTMLElement & { inert: boolean }).inert = !isActive || isSuspended;
+  }, [isActive, isSuspended]);
 
   useEffect(() => {
     setHasNextPulse(false);
@@ -145,6 +149,10 @@ export const MicroFeedSlideCard: React.FC<MicroFeedSlideCardProps> = ({
   }, []);
 
   useEffect(() => {
+    if (!isActive) {
+      setHasBottomOverflow(false);
+      return;
+    }
     checkBodyOverflow();
     const el = bodyScrollRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -188,7 +196,12 @@ export const MicroFeedSlideCard: React.FC<MicroFeedSlideCardProps> = ({
     !isVocabFrame &&
     (frame.kind === 'associative_anchor' ||
       frame.kind === 'express_concept' ||
-      Boolean(frame.illustrationKind || frame.inlineWidgetMarkup || frame.formulaText));
+      Boolean(
+        frame.illustrationKind ||
+          frame.inlineWidgetMarkup ||
+          frame.fullInlineWidgetMarkup ||
+          frame.formulaText
+      ));
   const hasInteractiveCheck =
     !isVocabFrame &&
     (frame.interaction.kind === 'quick_check' ||
@@ -258,7 +271,7 @@ export const MicroFeedSlideCard: React.FC<MicroFeedSlideCardProps> = ({
       role="region"
       aria-roledescription="картка мікронавчання"
       aria-label={`${frame.headline} (${index + 1} з ${totalSlides})`}
-      aria-hidden={!isActive}
+      aria-hidden={!isActive || isSuspended}
       className="h-full w-full flex flex-col justify-between bg-[var(--surface)] text-[var(--text)] px-2.5 pt-1.5 pb-1.5 sm:px-4 sm:pt-2.5 sm:pb-2.5 lg:px-5 lg:pt-3.5 lg:pb-3.5 overflow-hidden"
     >
       {/* Top Progress & Context Line (also swipeable on drag) */}
@@ -272,15 +285,15 @@ export const MicroFeedSlideCard: React.FC<MicroFeedSlideCardProps> = ({
           totalSlides={totalSlides}
           estimatedSec={effectiveSec}
           isActive={isActive}
-          isPaused={isPaused}
+          isPaused={isPaused || isSuspended}
           showPaceTimer={showPaceTimer}
           autoAdvanceOnTimer={autoAdvanceOnTimer}
-          calmMotion={comfortPresetActive}
+          calmMotion={calmMotion}
           onTogglePause={() => setIsPaused((p) => !p)}
           onToggleAutoAdvance={() => setAutoAdvanceOnTimer(!autoAdvanceOnTimer)}
           onPaceElapsed={() => {
             setHasNextPulse(true);
-            if (autoAdvanceOnTimer && !isPaused && isActive && index < totalSlides - 1) {
+            if (autoAdvanceOnTimer && !isPaused && !isSuspended && isActive && index < totalSlides - 1) {
               onGoNext();
             }
           }}
@@ -303,6 +316,7 @@ export const MicroFeedSlideCard: React.FC<MicroFeedSlideCardProps> = ({
         <div
           ref={bodyScrollRef}
           id={`micro_slide_body_${safeSlideId}`}
+          data-micro-body-scroll="true"
           onScroll={checkBodyOverflow}
           className="flex-1 min-w-0 overflow-y-auto overscroll-y-auto touch-pan-y pr-0.5 pb-3 flex flex-col justify-start gap-1.5 sm:gap-2.5"
         >
@@ -353,7 +367,7 @@ export const MicroFeedSlideCard: React.FC<MicroFeedSlideCardProps> = ({
               <AnchorAndConceptFrameBody
                 frame={frame}
                 isActive={isActive}
-                isPaused={isPaused}
+                isPaused={isPaused || isSuspended}
                 isMuted={isMuted}
                 onInteract={() => setIsPaused(true)}
                 onAnchorSaved={(f) => {
@@ -385,7 +399,7 @@ export const MicroFeedSlideCard: React.FC<MicroFeedSlideCardProps> = ({
                 <AnchorAndConceptFrameBody
                   frame={frame}
                   isActive={isActive}
-                  isPaused={isPaused}
+                  isPaused={isPaused || isSuspended}
                   isMuted={isMuted}
                   onInteract={() => setIsPaused(true)}
                   onAnchorSaved={(f) => {
@@ -413,8 +427,8 @@ export const MicroFeedSlideCard: React.FC<MicroFeedSlideCardProps> = ({
               )}
 
               {showStandaloneHookForTask && (
-                <div className="text-sm leading-snug text-[var(--text-muted)] font-medium">
-                  <RichBlockText text={frame.associativeHook} />
+                <div className="text-sm leading-snug text-[var(--text)] font-medium">
+                  <RichBlockText text={frame.associativeHook} interactiveWidgets={true} />
                 </div>
               )}
 

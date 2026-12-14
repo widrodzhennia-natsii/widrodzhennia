@@ -1,6 +1,7 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useCallback, useEffect, useId, useRef } from 'react';
 import { Button } from '../../components/ui/Button';
 import { MicroFeedPaceTrack } from './MicroFeedPaceTrack';
+import { useMicroFeedPaceTimer } from './useMicroFeedPaceTimer';
 
 interface MicroFeedPaceBarProps {
   slideKey: string;
@@ -40,13 +41,22 @@ export const MicroFeedPaceBar: React.FC<MicroFeedPaceBarProps> = ({
 
   useEffect(() => {
     signaledRef.current = false;
-  }, [slideKey, currentIndex, isActive]);
+  }, [slideKey, currentIndex, isActive, clampedDurationSec]);
 
-  const handleTrackComplete = () => {
+  const handleTrackComplete = useCallback(() => {
     if (signaledRef.current || !isActive || isPaused) return;
     signaledRef.current = true;
     onPaceElapsedRef.current();
-  };
+  }, [isActive, isPaused]);
+
+  useMicroFeedPaceTimer({
+    slideKey,
+    durationSec: clampedDurationSec,
+    enabled: showPaceTimer,
+    isActive,
+    isPaused,
+    onElapsed: handleTrackComplete,
+  });
 
   return (
     <div id={`pace_bar_${safeSlideId}`} className="space-y-1 sm:space-y-1.5 min-w-0 max-w-full">
@@ -60,10 +70,9 @@ export const MicroFeedPaceBar: React.FC<MicroFeedPaceBarProps> = ({
         isPaused={isPaused}
         showPaceTimer={showPaceTimer}
         calmMotion={calmMotion}
-        onAnimationEnd={handleTrackComplete}
       />
 
-      {showPaceTimer && !calmMotion && (
+      {showPaceTimer && (
         <div
           id={`pace_controls_${safeSlideId}`}
           className="flex flex-wrap items-center justify-between gap-1 text-[11px] sm:text-xs text-[var(--text-muted)] min-w-0 max-w-full"

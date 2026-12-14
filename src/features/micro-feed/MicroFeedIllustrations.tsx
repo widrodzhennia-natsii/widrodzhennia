@@ -11,6 +11,7 @@ export type MicroIllustrationKind =
 interface MicroFeedIllustrationProps {
   kind: MicroIllustrationKind;
   uniqueKey?: string;
+  isActive?: boolean;
   calmMotion?: boolean;
   fractionNumerator?: number;
   fractionDenominator?: number;
@@ -19,12 +20,13 @@ interface MicroFeedIllustrationProps {
 export const MicroFeedIllustration: React.FC<MicroFeedIllustrationProps> = ({
   kind,
   uniqueKey,
+  isActive = true,
   calmMotion = false,
   fractionNumerator = 3,
   fractionDenominator = 4,
 }) => {
   const hatch = useWidgetHatchIds(uniqueKey ? `${kind}_${uniqueKey}` : kind);
-  const pulseClass = calmMotion ? '' : 'micro-illust-settle';
+  const pulseClass = calmMotion || !isActive ? '' : 'micro-illust-settle';
 
   if (kind === 'bird_cafe') {
     return (

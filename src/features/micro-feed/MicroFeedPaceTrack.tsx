@@ -10,7 +10,6 @@ interface MicroFeedPaceTrackProps {
   isPaused: boolean;
   showPaceTimer: boolean;
   calmMotion: boolean;
-  onAnimationEnd: () => void;
 }
 
 export const MicroFeedPaceTrack: React.FC<MicroFeedPaceTrackProps> = ({
@@ -23,10 +22,7 @@ export const MicroFeedPaceTrack: React.FC<MicroFeedPaceTrackProps> = ({
   isPaused,
   showPaceTimer,
   calmMotion,
-  onAnimationEnd,
 }) => {
-  const effectivePaused = isPaused || !isActive;
-
   return (
     <div
       id={`pace_tracks_${safeSlideId}`}
@@ -64,6 +60,22 @@ export const MicroFeedPaceTrack: React.FC<MicroFeedPaceTrackProps> = ({
           );
         }
 
+        // Keep non-settled offscreen/sliding cards completely static without running CSS animations
+        if (!isActive) {
+          return (
+            <div
+              key={`seg_${safeSlideId}_${idx}`}
+              id={`pace_seg_${safeSlideId}_${idx}`}
+              className="micro-pace-track"
+            >
+              <div
+                id={`pace_fill_${safeSlideId}_${idx}`}
+                className="micro-pace-fill micro-pace-fill--upcoming"
+              />
+            </div>
+          );
+        }
+
         if (!showPaceTimer || calmMotion) {
           return (
             <div
@@ -79,7 +91,7 @@ export const MicroFeedPaceTrack: React.FC<MicroFeedPaceTrackProps> = ({
           );
         }
 
-        const fillStateClass = effectivePaused
+        const fillStateClass = isPaused
           ? 'micro-pace-fill--paused'
           : 'micro-pace-fill--running';
 
@@ -90,15 +102,10 @@ export const MicroFeedPaceTrack: React.FC<MicroFeedPaceTrackProps> = ({
             className="micro-pace-track"
           >
             <div
-              key={`anim_${slideKey}_${idx}_${isActive ? '1' : '0'}`}
+              key={`anim_${slideKey}_${idx}`}
               id={`pace_fill_${safeSlideId}_${idx}`}
               className={`micro-pace-fill ${fillStateClass}`}
               style={{ animationDuration: `${durationSec}s` }}
-              onAnimationEnd={() => {
-                if (isActive && !effectivePaused) {
-                  onAnimationEnd();
-                }
-              }}
             />
           </div>
         );

@@ -6,6 +6,7 @@ import {
   MicroRecordedAction,
 } from '../contracts/microFeed.contract';
 import { sanitizeMicroFrameDisplayLabels } from '../pedagogy/microFeedDisplayLabels';
+import { stripInlineMarkup } from '../utils/stripInlineMarkup';
 
 export type ExportAspectRatio = '9:16' | '1:1' | '16:9';
 
@@ -744,7 +745,7 @@ function wrapTextLines(
   maxWidth: number,
   maxLines: number
 ): string[] {
-  const words = String(text || '')
+  const words = stripInlineMarkup(String(text || ''))
     .trim()
     .split(/\s+/)
     .filter(Boolean);

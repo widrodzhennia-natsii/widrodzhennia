@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   clampSlideIndex,
+  isSlideInRenderWindow,
   resolveSlideIndexFromScroll,
   resolveSnapSettleIndex,
   shouldDeferScrollSync,
 } from '../microFeedScrollUtils';
+import {
+  createInitialPaceSnapshot,
+  pausePaceSnapshot,
+  resumePaceSnapshot,
+} from '../useMicroFeedPaceTimer';
 
 describe('microFeedScrollUtils', () => {
   it('clamps slide index and computes index from scrollTop', () => {
@@ -96,4 +102,31 @@ describe('microFeedScrollUtils', () => {
       arrived: false,
     });
   });
+
+  it('keeps +-2 static window around settled slide and pre-mounts long-jump targets', () => {
+    expect(isSlideInRenderWindow(0, 2)).toBe(true);
+    expect(isSlideInRenderWindow(4, 2)).toBe(true);
+    expect(isSlideInRenderWindow(5, 2)).toBe(false);
+    expect(isSlideInRenderWindow(8, 1, 8)).toBe(true);
+    expect(isSlideInRenderWindow(7, 1, 8)).toBe(true);
+    expect(isSlideInRenderWindow(5, 1, 8)).toBe(false);
+  });
+
+  it('tracks pause/resume remaining milliseconds cleanly for auto-advance timer', () => {
+    const init = createInitialPaceSnapshot(15);
+    expect(init.remainingMs).toBe(15000);
+    expect(init.lastResumedAtMs).toBeNull();
+
+    const running = resumePaceSnapshot(init, 1000);
+    expect(running.lastResumedAtMs).toBe(1000);
+
+    const paused = pausePaceSnapshot(running, 6200);
+    expect(paused.remainingMs).toBe(9800);
+    expect(paused.lastResumedAtMs).toBeNull();
+
+    const resumed = resumePaceSnapshot(paused, 9000);
+    expect(resumed.remainingMs).toBe(9800);
+    expect(resumed.lastResumedAtMs).toBe(9000);
+  });
 });
+

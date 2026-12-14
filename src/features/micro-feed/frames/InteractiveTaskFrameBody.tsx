@@ -60,7 +60,7 @@ export const InteractiveTaskFrameBody: React.FC<InteractiveTaskFrameBodyProps> =
     return (
       <div className="space-y-2 sm:space-y-2.5 min-w-0 max-w-full">
         <div className="text-[15px] sm:text-base font-bold leading-snug sm:leading-relaxed text-[var(--text)]">
-          <RichBlockText text={qc.question} />
+          <RichBlockText text={qc.question} interactiveWidgets={true} />
         </div>
 
         <div className="flex flex-col gap-1.5 sm:gap-2 min-w-0 max-w-full">
@@ -94,10 +94,13 @@ export const InteractiveTaskFrameBody: React.FC<InteractiveTaskFrameBodyProps> =
                     passed,
                   });
                 }}
-                className="min-h-[40px] sm:min-h-[44px] justify-start text-left text-[15px] leading-snug px-3 py-2"
+                className="min-h-[40px] sm:min-h-[44px] items-start justify-start text-left text-[15px] leading-snug px-3 py-2"
               >
-                <span className="font-extrabold mr-2">{idx + 1}.</span>
-                <span>{opt}</span>
+                <span className="font-extrabold mr-2 shrink-0">{idx + 1}.</span>
+                <RichBlockText
+                  text={opt}
+                  className="flex-1 min-w-0 !space-y-0 [&>div]:!space-y-0"
+                />
               </Button>
             );
           })}
@@ -114,7 +117,7 @@ export const InteractiveTaskFrameBody: React.FC<InteractiveTaskFrameBodyProps> =
             <div className="font-extrabold mb-1">
               {isCorrect ? '✓ Правильно!' : '◐ Перевірмо логіку:'}
             </div>
-            <div>{trap?.feedback || qc.explanation}</div>
+            <RichBlockText text={trap?.feedback || qc.explanation} interactiveWidgets={true} />
           </div>
         )}
 
@@ -147,7 +150,7 @@ export const InteractiveTaskFrameBody: React.FC<InteractiveTaskFrameBodyProps> =
     return (
       <div className="space-y-2 sm:space-y-2.5 min-w-0 max-w-full">
         <div className="text-[15px] sm:text-base font-bold leading-snug sm:leading-relaxed text-[var(--text)]">
-          <RichBlockText text={cloze.templateText} />
+          <RichBlockText text={cloze.templateText} interactiveWidgets={true} />
         </div>
 
         {cloze.chips.length > 0 && (
@@ -235,8 +238,14 @@ export const InteractiveTaskFrameBody: React.FC<InteractiveTaskFrameBodyProps> =
               isCorrect ? 'status-panel--success' : 'status-panel--warning'
             }`}
           >
-            <span className="font-extrabold mr-1.5">{isCorrect ? '✓' : '◐'}</span>
-            {isCorrect ? cloze.explanation : `Підказка: ${cloze.explanation}`}
+            <div className="flex items-start gap-1.5 min-w-0">
+              <span className="font-extrabold shrink-0">{isCorrect ? '✓' : '◐'}</span>
+              <RichBlockText
+                text={isCorrect ? cloze.explanation : `Підказка: ${cloze.explanation}`}
+                interactiveWidgets={true}
+                className="flex-1 min-w-0 !space-y-0 [&>div]:!space-y-0"
+              />
+            </div>
           </div>
         )}
       </div>
@@ -260,7 +269,7 @@ export const InteractiveTaskFrameBody: React.FC<InteractiveTaskFrameBodyProps> =
   return (
     <div className="space-y-3 min-w-0 max-w-full">
       <div className="text-[15px] sm:text-base leading-relaxed text-[var(--text)]">
-        <RichBlockText text={sandbox?.instruction || frame.bodyText} />
+        <RichBlockText text={sandbox?.instruction || frame.bodyText} interactiveWidgets={true} />
       </div>
       <div className="flex flex-wrap gap-2 min-w-0 max-w-full">
         <Button

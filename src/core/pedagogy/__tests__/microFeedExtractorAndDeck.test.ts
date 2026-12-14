@@ -86,7 +86,7 @@ describe('microFeedExtractor & AnchorChainBuilder', () => {
     expect(frames[3].chainOrder).toBe(4);
   });
 
-  it('strips inline bracket tags cleanly and interpolates var-engine placeholders without leaking raw syntax', () => {
+  it('preserves rich inline markup for RichBlockText while interpolating var-engine placeholders and hiding technical block IDs', () => {
     const frames = extractMicroFramesFromChapter({
       chapter: makeMockChapter(),
       pipeline: makeSamplePipeline(),
@@ -98,11 +98,17 @@ describe('microFeedExtractor & AnchorChainBuilder', () => {
       variantNonce: 2,
     });
 
+    const rule = frames.find((f) => f.kind === 'express_concept');
+    const anchor = frames.find((f) => f.kind === 'associative_anchor');
+    expect(rule?.bodyText).toContain('[[ortho:с]]');
+    expect(anchor?.bodyText).toContain('[[ortho:КаФе]]');
+    expect(anchor?.bodyText).toContain('[[thesis:Сизий ПТаХ]]');
+
     for (const f of frames) {
-      expect(f.bodyText).not.toContain('[[ortho:');
-      expect(f.bodyText).not.toContain('[[thesis:');
       expect(f.bodyText).not.toContain('{{n}}');
       expect(f.headline).not.toContain('block_');
+      expect(f.headline).not.toContain('[[ortho:');
+      expect(f.headline).not.toContain('[[thesis:');
     }
   });
 
@@ -759,9 +765,8 @@ describe('microFeedDeckBuilder: Cold-Start, FSRS priority & Interleaving', () =>
     expect(factFrame).toBeDefined();
     expect(factFrame.associativeHook).not.toContain('дерев’яна колода');
     expect(factFrame.associativeHook).toContain('Їхня маса однакова');
-    expect(factFrame.fullBodyText).toContain('1 г/см³');
-    expect(factFrame.fullBodyText).not.toContain('**');
-    expect(factFrame.fullBodyText).not.toContain('[[thesis:');
+    expect(factFrame.fullBodyText).toContain('**1 г/см³**');
+    expect(factFrame.fullBodyText).toContain('[[thesis:');
     expect(factFrame.fullBodyText).not.toContain('{{compare:');
     expect(factFrame.inlineWidgetMarkup).toContain('{{compare:');
 

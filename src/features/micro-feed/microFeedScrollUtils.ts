@@ -72,3 +72,22 @@ export function shouldDeferScrollSync(
   if (nowMs <= guard.untilMs) return { defer: true, arrived: false };
   return { defer: false, arrived: false };
 }
+
+/**
+ * Determines whether a slide index should be mounted in the DOM window.
+ * Keeps a ±radius buffer around the settled index plus any long-jump target
+ * so vertical transitions always animate pre-rendered static card layers.
+ */
+export function isSlideInRenderWindow(
+  index: number,
+  settledIndex: number,
+  premountTargetIndex: number | null = null,
+  radius = 2
+): boolean {
+  if (Math.abs(index - settledIndex) <= radius) return true;
+  if (premountTargetIndex !== null && Math.abs(index - premountTargetIndex) <= 1) {
+    return true;
+  }
+  return false;
+}
+

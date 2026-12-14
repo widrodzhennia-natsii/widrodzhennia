@@ -16,119 +16,24 @@ import {
   sanitizeMicroFrameDisplayLabels,
 } from './microFeedDisplayLabels';
 import { resolveBlockRoleTag } from '../../features/story-player/blocks/blockCapabilities';
+import {
+  cleanPlainTextForHeadline,
+  countVisualWidgets,
+  extractAllVisualWidgets,
+  extractFirstCompletedRichSentence,
+  limitToRichThesisBudget,
+  preserveRichTextForCard,
+  splitRichSentences,
+  toVisiblePlainText,
+  truncateRichTextSafely,
+} from './microFeedRichText';
 
-const WIDGET_TOKEN_RE = /\{\{[^{}]+\}\}/;
-const WIDGET_TOKEN_GLOBAL_RE = /\{\{[^{}]+\}\}/g;
 const BRACKET_MARKER_RE =
-  /\[\[(?:ortho|morpheme|thesis|term|rule|quote|warn|fact|cause|evidence|key_term):([^\]]+)\]\]/gi;
-
-function cleanFullTextForStudent(raw: unknown): string {
-  if (typeof raw !== 'string') return '';
-  let text = raw.replace(WIDGET_TOKEN_GLOBAL_RE, ' ');
-
-  // Preserve $...$ / $$...$$ spans while stripping markdown ** and *
-  const mathTokens: string[] = [];
-  text = text.replace(/\$\$[\s\S]+?\$\$|\$[^$\n]+?\$/g, (m) => {
-    const idx = mathTokens.push(m) - 1;
-    return `__MATH_TOK_${idx}__`;
-  });
-
-  text = text
-    .replace(/\[\[([a-zA-Z_][a-zA-Z0-9_]*):((?:(?!\]\]).)+)\]\]/g, (_m, tag: string, body: string) => {
-      if (tag.toLowerCase() === 'morpheme' && body.includes('|')) {
-        return body
-          .split('|')
-          .map((part) => {
-            const idx = part.indexOf(':');
-            return idx > 0 ? part.slice(idx + 1) : part;
-          })
-          .join('');
-      }
-      return body.trim();
-    })
-    .replace(/\[\[((?:(?!\]\]).)+)\]\]/g, '$1')
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/\*([^*\n]+)\*/g, '$1')
-    .replace(/`([^`]+)`/g, '$1');
-
-  text = text.replace(/__MATH_TOK_(\d+)__/g, (_m, idxStr: string) => mathTokens[Number(idxStr)] || '');
-
-  return text.replace(/\s+/g, ' ').trim();
-}
-
-function cleanTextForStudent(raw: unknown, maxLen: number = 150): string {
-  const cleaned = cleanFullTextForStudent(raw);
-  if (!cleaned) return '';
-  if (cleaned.length <= maxLen) return cleaned;
-
-  let cut = cleaned.slice(0, maxLen - 1);
-  // Prevent truncating inside an inline/display math delimiter ($...$ or $$...$$)
-  const dollarMatches = cut.match(/\$\$/g);
-  const withoutDouble = cut.replace(/\$\$/g, '');
-  const singleDollarCount = (withoutDouble.match(/\$/g) || []).length;
-  if ((dollarMatches && dollarMatches.length % 2 === 1) || singleDollarCount % 2 === 1) {
-    const lastDollar = cut.lastIndexOf('$');
-    if (lastDollar > 12) {
-      cut = cut.slice(0, lastDollar);
-    } else {
-      cut = cut.replace(/\$/g, '');
-    }
-  }
-  return `${cut.trimEnd()}…`;
-}
-
-function extractInlineWidget(raw: string | undefined): string | undefined {
-  if (!raw) return undefined;
-  const match = raw.match(WIDGET_TOKEN_RE);
-  return match ? match[0] : undefined;
-}
-
-function countInlineWidgets(raw: unknown): number {
-  if (typeof raw !== 'string' || !raw) return 0;
-  const matches = raw.match(WIDGET_TOKEN_GLOBAL_RE);
-  return matches ? matches.length : 0;
-}
-
-function splitSentences(text: string): string[] {
-  if (!text) return [];
-  return text
-    .split(/(?<=[.!?…])\s+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
-function extractFirstCompletedSentence(raw: unknown, maxLen: number = 140): string {
-  const cleaned = cleanFullTextForStudent(raw);
-  if (!cleaned) return '';
-  const sentences = splitSentences(cleaned);
-  if (sentences.length === 0) return cleanTextForStudent(cleaned, maxLen);
-  const first = sentences[0];
-  if (first.length <= maxLen) return first;
-  return cleanTextForStudent(first, maxLen);
-}
-
-function limitToThesisBudget(raw: unknown, maxLen: number = 150, maxSentences: number = 2): string {
-  const cleaned = cleanFullTextForStudent(raw);
-  if (!cleaned) return '';
-  const sentences = splitSentences(cleaned);
-  if (sentences.length <= maxSentences && cleaned.length <= maxLen) {
-    return cleaned;
-  }
-  const picked: string[] = [];
-  for (const s of sentences.slice(0, maxSentences)) {
-    const candidate = [...picked, s].join(' ').trim();
-    if (candidate.length <= maxLen || picked.length === 0) {
-      picked.push(s);
-    } else {
-      break;
-    }
-  }
-  return cleanTextForStudent(picked.join(' ') || cleaned, maxLen);
-}
+  /\[\[(?:ortho|morpheme|thesis|term|rule|quote|warn|fact|cause|evidence|key_term|subj|pred|attr|obj|adv):(?:(?!\]\]).)+\]\]/i;
 
 /**
  * Checks whether an untagged theory/anchor block exceeds the clean auto-micro density budget
- * (max 1 focused thought: <= 250 chars raw, <= 1 inline widget, <= 2 breakdown steps with formula, <= 3 sentences).
+ * (max 1 focused thought: <= 250 chars raw, <= 1 visual widget, <= 2 breakdown steps with formula, <= 3 sentences).
  */
 export function isBlockOverloadedForAutoMicro(
   block: Record<string, any> | null | undefined
@@ -142,12 +47,12 @@ export function isBlockOverloadedForAutoMicro(
 
   const rawBody = String(block.ruleSummary || block.contentSummary || block.factText || '');
   const rawVisual = String(block.anchorVisualHint || '');
-  const cleanFull = cleanFullTextForStudent(rawBody);
-  const widgetCount = countInlineWidgets(rawBody) + countInlineWidgets(rawVisual);
+  const cleanVisible = toVisiblePlainText(rawBody);
+  const widgetCount = countVisualWidgets(rawBody) + countVisualWidgets(rawVisual);
   const stepsCount = Array.isArray(block.stepByStepBreakdown) ? block.stepByStepBreakdown.length : 0;
-  const sentencesCount = splitSentences(cleanFull).length;
+  const sentencesCount = splitRichSentences(preserveRichTextForCard(rawBody)).length;
 
-  if (cleanFull.length > 250) return true;
+  if (cleanVisible.length > 250) return true;
   if (widgetCount > 1) return true;
   if (block.formulaText && stepsCount > 2) return true;
   if (stepsCount > 3) return true;
@@ -211,18 +116,22 @@ function fromManualAnchor(
       blockRoleTag: 'theory' as const,
       chainId,
       estimatedSec: spec.estimatedSec || 20,
-      headline: spec.title,
-      associativeHook: spec.associativeHook,
-      bodyText: spec.explanation || input.chapter.description || spec.associativeHook,
-      fullBodyText: cleanFullTextForStudent(
+      headline: cleanPlainTextForHeadline(spec.title, 76),
+      associativeHook: preserveRichTextForCard(spec.associativeHook),
+      bodyText: preserveRichTextForCard(spec.explanation || input.chapter.description || spec.associativeHook),
+      fullBodyText: preserveRichTextForCard(
         spec.explanation || input.chapter.lesson?.storyText || input.chapter.description || spec.associativeHook
       ),
       illustrationKind: spec.illustrationKind,
-      inlineWidgetMarkup: extractInlineWidget(spec.anchorVisualHint),
+      inlineWidgetMarkup: extractAllVisualWidgets(
+        spec.anchorVisualHint,
+        spec.explanation,
+        input.chapter.lesson?.storyText
+      ),
       interaction: {
         kind: 'self_recall',
         prompt: `Ключовий образ теми «${safeChapterTitle}»:`,
-        revealText: spec.explanation || spec.associativeHook,
+        revealText: preserveRichTextForCard(spec.explanation || spec.associativeHook),
         actionLabel: 'Зрозумів, закріпити образ',
       },
     })
@@ -234,17 +143,21 @@ function fromManualAnchor(
           seedContext: { lessonId: input.chapter.id, variantNonce: input.variantNonce || 0 },
         })
       : {};
-    const qText = interpolateVarTemplate(spec.miniCheck.question, vars);
+    const qText = preserveRichTextForCard(interpolateVarTemplate(spec.miniCheck.question, vars));
     const hasOptions = Array.isArray(spec.miniCheck.options) && spec.miniCheck.options.length >= 2;
     const interaction: MicroFrameInteraction = hasOptions
       ? {
           kind: 'quick_check',
           question: qText,
-          options: spec.miniCheck.options!.map((o) => interpolateVarTemplate(o, vars)),
+          options: spec.miniCheck.options!.map((o) =>
+            preserveRichTextForCard(interpolateVarTemplate(o, vars))
+          ),
           correctIndex: spec.miniCheck.correctIndex ?? 0,
-          explanation: interpolateVarTemplate(
-            spec.miniCheck.explanation || spec.explanation || spec.associativeHook,
-            vars
+          explanation: preserveRichTextForCard(
+            interpolateVarTemplate(
+              spec.miniCheck.explanation || spec.explanation || spec.associativeHook,
+              vars
+            )
           ),
           vars: spec.miniCheck.vars,
           hasVarRegen: Boolean(spec.miniCheck.vars),
@@ -257,9 +170,8 @@ function fromManualAnchor(
           chips: spec.miniCheck.expectedAnswer
             ? [interpolateVarTemplate(spec.miniCheck.expectedAnswer, vars)]
             : [],
-          explanation: interpolateVarTemplate(
-            spec.miniCheck.explanation || spec.associativeHook,
-            vars
+          explanation: preserveRichTextForCard(
+            interpolateVarTemplate(spec.miniCheck.explanation || spec.associativeHook, vars)
           ),
           vars: spec.miniCheck.vars,
           hasVarRegen: Boolean(spec.miniCheck.vars),
@@ -282,8 +194,8 @@ function fromManualAnchor(
       blockRoleTag: 'practice_task' as const,
       chainId,
       estimatedSec: 25,
-      headline: `Перевірка: ${spec.title}`,
-      associativeHook: spec.associativeHook,
+      headline: cleanPlainTextForHeadline(`Перевірка: ${spec.title}`, 76),
+      associativeHook: preserveRichTextForCard(spec.associativeHook),
       bodyText: qText,
       interaction,
     });
@@ -348,7 +260,7 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
         Boolean(block.microSummary && String(block.microSummary).trim()) ||
         (block.microEligible === true && Boolean(block.associativeHook));
       const overloaded = isBlockOverloadedForAutoMicro(block);
-      const headline = cleanTextForStudent(
+      const headline = cleanPlainTextForHeadline(
         interpolateVarTemplate(block.headline || input.chapter.title, vars),
         76
       );
@@ -356,37 +268,50 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
         block.microSummary || block.contentSummary || block.factText || '',
         vars
       );
+      const fullSource = interpolateVarTemplate(
+        block.contentSummary || block.factText || block.microSummary || '',
+        vars
+      );
       const summary = hasExplicitMicro
-        ? cleanTextForStudent(rawSource, 150)
+        ? truncateRichTextSafely(rawSource, 150)
         : overloaded
-        ? extractFirstCompletedSentence(rawSource, 140)
-        : limitToThesisBudget(rawSource, 150, 2);
+        ? extractFirstCompletedRichSentence(rawSource, 140)
+        : limitToRichThesisBudget(rawSource, 150, 2);
+      const summaryVisibleLen = toVisiblePlainText(summary).length;
 
-      const widgetCount = countInlineWidgets(rawSource) + countInlineWidgets(block.anchorVisualHint);
+      const visualWidgetCount =
+        countVisualWidgets(rawSource) + countVisualWidgets(block.anchorVisualHint);
+      const allWidgets = extractAllVisualWidgets(block.anchorVisualHint, fullSource, rawSource);
+      const summaryWidgets = extractAllVisualWidgets(block.anchorVisualHint, summary);
+      const fullVisibleLen = toVisiblePlainText(fullSource).length;
+      const stepsCount = Array.isArray(block.stepByStepBreakdown)
+        ? block.stepByStepBreakdown.length
+        : 0;
+      const sentencesCount = splitRichSentences(preserveRichTextForCard(fullSource)).length;
+      const isHeavyProseOrSteps =
+        fullVisibleLen > 250 ||
+        stepsCount > 3 ||
+        (Boolean(block.formulaText) && stepsCount > 2) ||
+        sentencesCount > 3;
+
       const widget =
-        overloaded && !hasExplicitMicro && widgetCount > 1
-          ? undefined
-          : extractInlineWidget(block.anchorVisualHint) || extractInlineWidget(rawSource);
-      const formula = block.formulaText ? interpolateVarTemplate(block.formulaText, vars) : undefined;
-      if (!summary || (summary.length < 24 && !widget && !formula)) return;
-      if (overloaded && !hasExplicitMicro && summary.length < 24) return;
+        overloaded && !hasExplicitMicro && visualWidgetCount > 1 && isHeavyProseOrSteps
+          ? summaryWidgets
+          : allWidgets;
+      const fullWidgets = allWidgets && allWidgets !== widget ? allWidgets : undefined;
 
-      const hook = cleanTextForStudent(
-        block.associativeHook || summary,
-        150
-      );
-      const rawFull = cleanFullTextForStudent(
-        interpolateVarTemplate(
-          block.contentSummary || block.factText || block.microSummary || '',
-          vars
-        )
-      );
+      const formula = block.formulaText ? interpolateVarTemplate(block.formulaText, vars) : undefined;
+      if (!summary || (summaryVisibleLen < 24 && !widget && !formula)) return;
+      if (overloaded && !hasExplicitMicro && summaryVisibleLen < 24) return;
+
+      const hook = truncateRichTextSafely(block.associativeHook || summary, 150);
+      const rawFull = preserveRichTextForCard(fullSource);
       const stepHighlights =
         overloaded && !hasExplicitMicro
           ? undefined
           : block.stepByStepBreakdown
               ?.slice(0, 3)
-              .map((s: string) => cleanTextForStudent(interpolateVarTemplate(s, vars), 120))
+              .map((s: string) => truncateRichTextSafely(interpolateVarTemplate(s, vars), 120))
               .filter(Boolean);
 
       autoFrames.push({
@@ -399,6 +324,7 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
         fullBodyText: rawFull && rawFull !== summary ? rawFull : undefined,
         formulaText: formula,
         inlineWidgetMarkup: widget,
+        fullInlineWidgetMarkup: fullWidgets,
         stepHighlights: stepHighlights?.length ? stepHighlights : undefined,
         interaction: {
           kind: 'self_recall',
@@ -416,45 +342,66 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
         (block.microEligible === true && Boolean(block.associativeHook));
       const overloaded = isBlockOverloadedForAutoMicro(block);
       const rawRule = interpolateVarTemplate(block.microSummary || block.ruleSummary, vars);
-      const summary = hasExplicitMicro
-        ? cleanTextForStudent(rawRule, 150)
-        : overloaded
-        ? extractFirstCompletedSentence(rawRule, 140)
-        : limitToThesisBudget(rawRule, 150, 2);
-
-      const widgetCount = countInlineWidgets(rawRule) + countInlineWidgets(block.anchorVisualHint);
-      const widget =
-        overloaded && !hasExplicitMicro && widgetCount > 1
-          ? undefined
-          : extractInlineWidget(block.anchorVisualHint) || extractInlineWidget(rawRule);
-      const formula = block.formulaText ? interpolateVarTemplate(block.formulaText, vars) : undefined;
-      if (!summary || (summary.length < 24 && !widget && !formula)) return;
-      if (overloaded && !hasExplicitMicro && summary.length < 24) return;
-
-      const rawFullRule = cleanFullTextForStudent(
-        interpolateVarTemplate(block.ruleSummary || block.microSummary || '', vars)
+      const fullRuleSource = interpolateVarTemplate(
+        block.ruleSummary || block.microSummary || '',
+        vars
       );
+      const summary = hasExplicitMicro
+        ? truncateRichTextSafely(rawRule, 150)
+        : overloaded
+        ? extractFirstCompletedRichSentence(rawRule, 140)
+        : limitToRichThesisBudget(rawRule, 150, 2);
+      const summaryVisibleLen = toVisiblePlainText(summary).length;
+
+      const visualWidgetCount =
+        countVisualWidgets(rawRule) + countVisualWidgets(block.anchorVisualHint);
+      const allWidgets = extractAllVisualWidgets(
+        block.anchorVisualHint,
+        fullRuleSource,
+        rawRule
+      );
+      const summaryWidgets = extractAllVisualWidgets(block.anchorVisualHint, summary);
+      const fullVisibleLen = toVisiblePlainText(fullRuleSource).length;
+      const stepsCount = Array.isArray(block.stepByStepBreakdown)
+        ? block.stepByStepBreakdown.length
+        : 0;
+      const sentencesCount = splitRichSentences(preserveRichTextForCard(fullRuleSource)).length;
+      const isHeavyProseOrSteps =
+        fullVisibleLen > 250 ||
+        stepsCount > 3 ||
+        (Boolean(block.formulaText) && stepsCount > 2) ||
+        sentencesCount > 3;
+
+      const widget =
+        overloaded && !hasExplicitMicro && visualWidgetCount > 1 && isHeavyProseOrSteps
+          ? summaryWidgets
+          : allWidgets;
+      const fullWidgets = allWidgets && allWidgets !== widget ? allWidgets : undefined;
+
+      const formula = block.formulaText ? interpolateVarTemplate(block.formulaText, vars) : undefined;
+      if (!summary || (summaryVisibleLen < 24 && !widget && !formula)) return;
+      if (overloaded && !hasExplicitMicro && summaryVisibleLen < 24) return;
+
+      const rawFullRule = preserveRichTextForCard(fullRuleSource);
       const stepHighlights =
         overloaded && !hasExplicitMicro
           ? undefined
           : block.stepByStepBreakdown
               ?.slice(0, 3)
-              .map((s: string) => cleanTextForStudent(interpolateVarTemplate(s, vars), 120))
+              .map((s: string) => truncateRichTextSafely(interpolateVarTemplate(s, vars), 120))
               .filter(Boolean);
 
       autoFrames.push({
         ...baseMeta,
         kind: 'express_concept',
         estimatedSec: 20,
-        headline: cleanTextForStudent(interpolateVarTemplate(block.title, vars), 76),
-        associativeHook: cleanTextForStudent(
-          block.associativeHook || summary,
-          150
-        ),
+        headline: cleanPlainTextForHeadline(interpolateVarTemplate(block.title, vars), 76),
+        associativeHook: truncateRichTextSafely(block.associativeHook || summary, 150),
         bodyText: summary,
         fullBodyText: rawFullRule && rawFullRule !== summary ? rawFullRule : undefined,
         formulaText: formula,
         inlineWidgetMarkup: widget,
+        fullInlineWidgetMarkup: fullWidgets,
         stepHighlights: stepHighlights?.length ? stepHighlights : undefined,
         interaction: {
           kind: 'self_recall',
@@ -473,22 +420,25 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
         block.microSummary ||
         BRACKET_MARKER_RE.test(block.text || ''))
     ) {
-      BRACKET_MARKER_RE.lastIndex = 0;
-      const body = block.microSummary
-        ? cleanTextForStudent(interpolateVarTemplate(block.microSummary, vars), 145)
-        : limitToThesisBudget(interpolateVarTemplate(block.text, vars), 145, 2);
-      const rawFullDialogue = cleanFullTextForStudent(
-        interpolateVarTemplate(block.text || block.microSummary || '', vars)
+      const fullDialogueSource = interpolateVarTemplate(
+        block.text || block.microSummary || '',
+        vars
       );
-      if (!body || body.length < 20) return;
+      const body = block.microSummary
+        ? truncateRichTextSafely(interpolateVarTemplate(block.microSummary, vars), 145)
+        : limitToRichThesisBudget(interpolateVarTemplate(block.text, vars), 145, 2);
+      const rawFullDialogue = preserveRichTextForCard(fullDialogueSource);
+      const dialogueWidgets = extractAllVisualWidgets(block.anchorVisualHint, fullDialogueSource);
+      if (!body || toVisiblePlainText(body).length < 20) return;
       autoFrames.push({
         ...baseMeta,
         kind: 'associative_anchor',
         estimatedSec: 15,
-        headline: cleanTextForStudent(`${block.speaker}: ключова думка`, 70),
-        associativeHook: cleanTextForStudent(block.associativeHook || body, 120),
+        headline: cleanPlainTextForHeadline(`${block.speaker}: ключова думка`, 70),
+        associativeHook: truncateRichTextSafely(block.associativeHook || body, 120),
         bodyText: body,
         fullBodyText: rawFullDialogue.length > body.length ? rawFullDialogue : undefined,
+        inlineWidgetMarkup: dialogueWidgets,
         interaction: {
           kind: 'self_recall',
           prompt: `Опорна думка до теми «${input.chapter.title}»:`,
@@ -501,7 +451,7 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
 
     if (block.type === 'block_recognition_quiz') {
       const qRaw = block.question || block.prompt || '';
-      const qText = cleanTextForStudent(interpolateVarTemplate(qRaw, vars), 135);
+      const qText = truncateRichTextSafely(interpolateVarTemplate(qRaw, vars), 135);
       if (!qText || !Array.isArray(block.options) || block.options.length < 2) return;
       const built = buildQuizOptionsWithAntiGuessing({
         rawOptions: block.options,
@@ -514,7 +464,9 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
         defaultTheoryRefId: block.theoryRefId,
         maxWrongOptions: variability.maxWrongOptions,
       });
-      const options = built.options.slice(0, 5).map((o) => cleanTextForStudent(o.text, 70));
+      const options = built.options
+        .slice(0, 5)
+        .map((o) => truncateRichTextSafely(o.text, 70));
       const safeCorrect =
         built.correctIndex >= 0 && built.correctIndex < options.length ? built.correctIndex : 0;
 
@@ -522,8 +474,8 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
         ...baseMeta,
         kind: 'quick_check',
         estimatedSec: 25,
-        headline: cleanTextForStudent(input.chapter.title, 68),
-        associativeHook: cleanTextForStudent(
+        headline: cleanPlainTextForHeadline(input.chapter.title, 68),
+        associativeHook: truncateRichTextSafely(
           block.associativeHook || 'Швидка перевірка без тиску:',
           110
         ),
@@ -533,7 +485,7 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
           question: qText,
           options,
           correctIndex: safeCorrect,
-          explanation: cleanTextForStudent(
+          explanation: truncateRichTextSafely(
             interpolateVarTemplate(
               block.explanation || block.feedbackSuccess || 'Чудово! Рухаємось далі.',
               vars
@@ -544,7 +496,7 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
             optionIndex: t.optionIndex,
             matchAnswer: t.matchAnswer,
             misconceptionTag: t.misconceptionTag,
-            feedback: cleanTextForStudent(interpolateVarTemplate(t.diagnosticFeedback, vars), 140),
+            feedback: truncateRichTextSafely(interpolateVarTemplate(t.diagnosticFeedback, vars), 140),
           })),
           vars: block.vars,
           hasVarRegen: variability.hasVariability,
@@ -556,9 +508,9 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
     if (block.type === 'block_cloze_fill') {
       const template = interpolateVarTemplate(block.templateText || '', vars);
       const tokenMatch = template.match(/\[\[(?:gap:)?([^\]]+)\]\]/);
-      if (!tokenMatch || template.length > 175) return;
+      if (!tokenMatch || toVisiblePlainText(template).length > 175) return;
       const expected = tokenMatch[1].split('|')[0].trim();
-      const masked = cleanTextForStudent(template.replace(tokenMatch[0], '___'), 160);
+      const masked = truncateRichTextSafely(template.replace(tokenMatch[0], '___'), 160);
       const rawBank = [...(block.wordBank || []), ...(block.distractors || [])].filter(
         (w: string) => w && w.trim().toLowerCase() !== expected.toLowerCase()
       );
@@ -570,19 +522,19 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
         ...baseMeta,
         kind: 'micro_cloze_input',
         estimatedSec: 25,
-        headline: cleanTextForStudent(block.title || input.chapter.title, 68),
-        associativeHook: cleanTextForStudent(
+        headline: cleanPlainTextForHeadline(block.title || input.chapter.title, 68),
+        associativeHook: truncateRichTextSafely(
           block.associativeHook || block.prompt || 'Доповни пропуск у правилі:',
           110
         ),
         bodyText: masked,
         interaction: {
           kind: 'micro_cloze_input',
-          prompt: cleanTextForStudent(block.prompt || 'Обери або впиши пропуск:', 95),
+          prompt: truncateRichTextSafely(block.prompt || 'Обери або впиши пропуск:', 95),
           templateText: masked,
           expectedAnswer: expected,
           chips,
-          explanation: cleanTextForStudent(
+          explanation: truncateRichTextSafely(
             interpolateVarTemplate(block.explanation || `Правильно: ${expected}`, vars),
             145
           ),
@@ -598,17 +550,17 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
       (block.type === 'block_interactive_sandbox' || block.type === 'sandbox') &&
       block.engineId
     ) {
-      const instruction = cleanTextForStudent(
+      const instruction = truncateRichTextSafely(
         interpolateVarTemplate(block.instruction || block.title || 'Міні-дія у лабораторії', vars),
         160
       );
-      if (!instruction || instruction.length < 20) return;
+      if (!instruction || toVisiblePlainText(instruction).length < 20) return;
       autoFrames.push({
         ...baseMeta,
         kind: 'micro_sandbox',
         estimatedSec: 30,
-        headline: cleanTextForStudent(block.title || `Практика: ${input.chapter.title}`, 70),
-        associativeHook: cleanTextForStudent(
+        headline: cleanPlainTextForHeadline(block.title || `Практика: ${input.chapter.title}`, 70),
+        associativeHook: truncateRichTextSafely(
           block.associativeHook || 'Інтерактивна модель: відчуй правило на практиці.',
           120
         ),
@@ -634,11 +586,11 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
       const toolIds = rawTools.slice(0, 5);
       if (toolIds.length === 0) return;
       const tools = toolIds.map((id: string) => resolveMicroToolMeta(id));
-      const prompt = cleanTextForStudent(
+      const prompt = truncateRichTextSafely(
         interpolateVarTemplate(block.prompt || 'Торкнись слів і познач потрібні елементи:', vars),
         125
       );
-      const explanation = cleanTextForStudent(
+      const explanation = truncateRichTextSafely(
         interpolateVarTemplate(block.explanation || 'Перевір підказки й зв’язок між словами.', vars),
         150
       );
@@ -647,8 +599,8 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
         ...baseMeta,
         kind: 'touch_micro',
         estimatedSec: 30,
-        headline: cleanTextForStudent(block.title || input.chapter.title, 70),
-        associativeHook: cleanTextForStudent(
+        headline: cleanPlainTextForHeadline(block.title || input.chapter.title, 70),
+        associativeHook: truncateRichTextSafely(
           block.associativeHook || 'Сенсорний розбір у 2 дотики:',
           110
         ),

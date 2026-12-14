@@ -325,11 +325,17 @@ export const MicroFeedComicScene: React.FC<MicroFeedComicSceneProps> = ({
             )}
           </div>
 
-          <div className="flex-1 min-w-0 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs sm:text-sm font-semibold leading-snug text-[var(--text)]">
+          <div className="flex-1 min-w-0 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs sm:text-sm font-semibold leading-snug text-[var(--text)] grid">
             <span className="sr-only-summary">
               {scene.speaker} ({currentKf.label}): {currentKf.bubbleText}
             </span>
-            <span aria-hidden="true">
+            <span
+              className="col-start-1 row-start-1 invisible pointer-events-none select-none"
+              aria-hidden="true"
+            >
+              {currentKf.bubbleText}
+            </span>
+            <span className="col-start-1 row-start-1" aria-hidden="true">
               {typedBubble}
               {isSpeaking && <span className="font-bold text-[var(--accent)]">|</span>}
             </span>
