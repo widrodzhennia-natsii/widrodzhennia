@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { EngineProps } from '../adapter';
 import { useVisualThemeKey } from '../../hooks/useVisualThemeKey';
 import { useSurfacePointerDrag } from '../../hooks/useSurfacePointerDrag';
 import { createCanvasHatchPattern, drawDualCodedMarker, readThemeColors } from '../../utils/themeColors';
 import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
+import { SafeCanvasStage } from '../../components/canvas/SafeCanvasStage';
 
 export interface ProtractorAngleConfig {
   targetAngle?: number;
@@ -24,6 +25,16 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
 
   const [angle, setAngle] = useState<number>(30);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [isPortraitStage, setIsPortraitStage] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 520 : false
+  );
+
+  const canvasWidth = 480;
+  const canvasHeight = isPortraitStage ? 310 : 200;
+  const originX = 240;
+  const originY = canvasHeight - (isPortraitStage ? 42 : 30);
+  const arcRadius = isPortraitStage ? 185 : 130;
+  const rayLength = isPortraitStage ? 205 : 160;
 
   useEffect(() => {
     setAngle(30);
@@ -31,12 +42,10 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
   }, [config]);
 
   const { surfaceRef: canvasRef, bindPointerDrag } = useSurfacePointerDrag<HTMLCanvasElement>({
-    viewWidth: 480,
-    viewHeight: 200,
+    viewWidth: canvasWidth,
+    viewHeight: canvasHeight,
     disabled: isReadOnly,
     onPoint: ({ x, y }) => {
-      const originX = 240;
-      const originY = 170;
       const raw = 180 - (Math.atan2(originY - y, x - originX) * 180) / Math.PI;
       const nextAngle = Math.round(Math.max(0, Math.min(180, y > originY ? (x >= originX ? 180 : 0) : raw)));
       setAngle(nextAngle);
@@ -44,7 +53,7 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
     },
   });
 
-  const drawScene = () => {
+  const drawScene = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -55,18 +64,13 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
     const height = canvas.height;
 
     ctx.clearRect(0, 0, width, height);
-
     ctx.fillStyle = palette.surface;
     ctx.fillRect(0, 0, width, height);
-
-    const originX = width / 2;
-    const originY = height - 30;
-    const rayLength = 160;
 
     // 1. Protractor Arc
     ctx.save();
     ctx.beginPath();
-    ctx.arc(originX, originY, 130, Math.PI, 0);
+    ctx.arc(originX, originY, arcRadius, Math.PI, 0);
     ctx.fillStyle = palette.surfaceAlt;
     ctx.fill();
     ctx.strokeStyle = palette.borderHover;
@@ -76,10 +80,11 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
     // Ticks every 10 deg
     for (let deg = 0; deg <= 180; deg += 10) {
       const rad = ((180 - deg) * Math.PI) / 180;
-      const x1 = originX + Math.cos(rad) * 120;
-      const y1 = originY - Math.sin(rad) * 120;
-      const x2 = originX + Math.cos(rad) * 130;
-      const y2 = originY - Math.sin(rad) * 130;
+      const innerR = arcRadius - 12;
+      const x1 = originX + Math.cos(rad) * innerR;
+      const y1 = originY - Math.sin(rad) * innerR;
+      const x2 = originX + Math.cos(rad) * arcRadius;
+      const y2 = originY - Math.sin(rad) * arcRadius;
 
       ctx.beginPath();
       ctx.moveTo(x1, y1);
@@ -89,12 +94,13 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
       ctx.stroke();
 
       if (deg % 30 === 0) {
-        const textX = originX + Math.cos(rad) * 105;
-        const textY = originY - Math.sin(rad) * 105;
+        const textR = arcRadius - 28;
+        const textX = originX + Math.cos(rad) * textR;
+        const textY = originY - Math.sin(rad) * textR;
         ctx.fillStyle = palette.text;
-        ctx.font = 'bold 9px sans-serif';
+        ctx.font = 'bold 12px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`${deg}°`, textX, textY + 3);
+        ctx.fillText(`${deg}°`, textX, textY + 4);
       }
     }
     ctx.restore();
@@ -103,7 +109,7 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(originX, originY);
-    ctx.arc(originX, originY, 120, Math.PI, Math.PI - (angle * Math.PI) / 180, true);
+    ctx.arc(originX, originY, arcRadius - 12, Math.PI, Math.PI - (angle * Math.PI) / 180, true);
     ctx.closePath();
     ctx.fillStyle = createCanvasHatchPattern(ctx, palette.okBorder, palette.okBg, 8, 1.5);
     ctx.fill();
@@ -123,27 +129,47 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
     ctx.stroke();
 
     ctx.fillStyle = palette.text;
-    ctx.font = 'bold 12px sans-serif';
-    ctx.fillText('A', originX + rayLength + 10, originY + 4);
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('A', originX + rayLength + 8, originY + 4);
 
-    // 4. Rotated Ray OB
+    // 4. Rotated Ray OB with generous touch grip halo
     const radB = Math.PI - (angle * Math.PI) / 180;
     const endX = originX + Math.cos(radB) * rayLength;
     const endY = originY - Math.sin(radB) * rayLength;
 
     ctx.strokeStyle = palette.accent;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.moveTo(originX, originY);
     ctx.lineTo(endX, endY);
     ctx.stroke();
 
-    if (palette.useDualCoding) {
-      drawDualCodedMarker(ctx, 'diamond', endX, endY, 5, palette.accent, palette.surface, 1.5);
+    if (!isReadOnly) {
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = palette.accent;
+      ctx.beginPath();
+      ctx.arc(endX, endY, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
+    drawDualCodedMarker(
+      ctx,
+      palette.useDualCoding ? 'diamond' : 'circle',
+      endX,
+      endY,
+      7,
+      palette.accent,
+      palette.surface,
+      2
+    );
+
     ctx.fillStyle = palette.accent;
-    ctx.fillText('B', endX + Math.cos(radB) * 14, endY - Math.sin(radB) * 14);
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('B', endX + Math.cos(radB) * 16, endY - Math.sin(radB) * 16);
 
     // Vertex O
     drawDualCodedMarker(
@@ -151,18 +177,20 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
       palette.useDualCoding ? 'square' : 'circle',
       originX,
       originY,
-      5,
+      5.5,
       palette.errText,
       palette.useDualCoding ? palette.surface : undefined,
       1.5
     );
     ctx.fillStyle = palette.text;
-    ctx.fillText('O (Вершина)', originX - 30, originY + 18);
-  };
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('O (Вершина)', originX, originY + 20);
+  }, [angle, arcRadius, canvasRef, isReadOnly, originX, originY, rayLength]);
 
   useEffect(() => {
     drawScene();
-  }, [angle, visualThemeKey]);
+  }, [drawScene, visualThemeKey, canvasHeight]);
 
   const getAngleTypeLabel = (a: number) => {
     if (a < 90) return 'Гострий кут (<90°)';
@@ -200,15 +228,36 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
         </p>
       </div>
 
-      <canvas
-        ref={canvasRef}
-        width={480}
-        height={200}
-        className={`w-full max-w-full h-auto block bg-[var(--bg)] rounded-[var(--radius-sm)] border border-[var(--border)] select-none ${
-          isReadOnly ? '' : 'cursor-crosshair touch-none'
-        }`}
-        {...bindPointerDrag}
-      />
+      <SafeCanvasStage
+        expandTitle="Інтерактивний транспортир"
+        onNarrowChange={setIsPortraitStage}
+        mobileHint={`Кут ∠AOB: ${angle}° · ${getAngleTypeLabel(angle)}`}
+        liveDescription={`Інтерактивний транспортир: промінь OB повернуто на ${angle} градусів (${getAngleTypeLabel(angle)}). Цільовий кут: ${targetAngle} градусів.`}
+        mobileFullHelp={
+          config.instruction ||
+          `Перетягуйте ручку на кінці променя OB прямо по шкалі транспортира або підлаштуйте точний градус повзунком.`
+        }
+        reserveOverlaySpace
+        overlaySlot={
+          feedback ? (
+            <div className={`status-panel ${isSuccess ? 'status-panel--success' : 'status-panel--warning'}`}>
+              {feedback}
+            </div>
+          ) : null
+        }
+      >
+        <canvas
+          ref={canvasRef}
+          width={canvasWidth}
+          height={canvasHeight}
+          style={{ aspectRatio: `${canvasWidth} / ${canvasHeight}` }}
+          className={`w-full max-w-full h-auto block bg-[var(--bg)] select-none ${
+            isReadOnly ? '' : 'cursor-crosshair touch-none'
+          }`}
+          aria-label="Інтерактивний транспортир"
+          {...bindPointerDrag}
+        />
+      </SafeCanvasStage>
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 bg-[var(--surface-alt)] rounded-[var(--radius-sm)] border border-[var(--border)] text-xs font-bold font-mono">
         <span>Поточний кут ∠AOB: <strong className="text-[var(--primary-dark)] text-sm">{angle}°</strong></span>
@@ -226,7 +275,7 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
               − 5°
             </button>
 
-            <div className="flex-1 min-w-[200px]">
+            <div className="flex-1 min-w-[min(200px,100%)]">
               <PrecisionRangeControl
                 ariaLabel="Кут ∠AOB"
                 value={angle}
@@ -252,12 +301,6 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
               + 5°
             </button>
           </div>
-
-          {feedback && (
-            <div className={`status-panel ${isSuccess ? 'status-panel--success' : 'status-panel--warning'}`}>
-              {feedback}
-            </div>
-          )}
 
           <button
             type="button"

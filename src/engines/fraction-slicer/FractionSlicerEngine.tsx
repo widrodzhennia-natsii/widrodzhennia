@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { EngineProps } from '../adapter';
 import { useVisualThemeKey } from '../../hooks/useVisualThemeKey';
 import { createCanvasHatchPattern, readThemeColors } from '../../utils/themeColors';
+import { SafeCanvasStage } from '../../components/canvas/SafeCanvasStage';
 
 export interface FractionSlicerConfig {
   targetNumerator?: number;
@@ -9,6 +10,14 @@ export interface FractionSlicerConfig {
   itemType?: 'wooden_beam' | 'bread_loaf' | 'bar';
   instruction?: string;
   customSuccessText?: string;
+}
+
+function getWorkingBeamRect(width: number, isPortrait: boolean) {
+  const beamX = isPortrait ? 24 : 40;
+  const beamWidth = width - beamX * 2;
+  const beamY = isPortrait ? 132 : 36;
+  const beamHeight = isPortrait ? 104 : 88;
+  return { beamX, beamY, beamWidth, beamHeight };
 }
 
 export const FractionSlicerEngine: React.FC<EngineProps<FractionSlicerConfig>> = ({
@@ -23,7 +32,12 @@ export const FractionSlicerEngine: React.FC<EngineProps<FractionSlicerConfig>> =
   const [denominator, setDenominator] = useState<number>(targetDen);
   const [selectedSlices, setSelectedSlices] = useState<number[]>([]);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [isPortraitStage, setIsPortraitStage] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 520 : false
+  );
 
+  const canvasWidth = 480;
+  const canvasHeight = isPortraitStage ? 268 : 160;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -32,7 +46,7 @@ export const FractionSlicerEngine: React.FC<EngineProps<FractionSlicerConfig>> =
     setFeedback(null);
   }, [config, targetDen]);
 
-  const drawScene = () => {
+  const drawScene = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -43,14 +57,49 @@ export const FractionSlicerEngine: React.FC<EngineProps<FractionSlicerConfig>> =
     const height = canvas.height;
 
     ctx.clearRect(0, 0, width, height);
-
     ctx.fillStyle = palette.surface;
     ctx.fillRect(0, 0, width, height);
 
-    const beamX = 40;
-    const beamY = 40;
-    const beamWidth = width - 80;
-    const beamHeight = 80;
+    const { beamX, beamY, beamWidth, beamHeight } = getWorkingBeamRect(width, isPortraitStage);
+
+    // Portrait stacked reference bar above working bar for 1:1 visual comparison without cramped row
+    if (isPortraitStage) {
+      const refY = 34;
+      const refH = 54;
+      ctx.fillStyle = palette.textMuted;
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`Еталон (${targetNum}/${targetDen}):`, beamX, 22);
+
+      ctx.fillStyle = palette.surfaceAlt;
+      ctx.fillRect(beamX, refY, beamWidth, refH);
+      ctx.strokeStyle = palette.borderHover;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(beamX, refY, beamWidth, refH);
+
+      const refSliceW = beamWidth / targetDen;
+      const refFill = createCanvasHatchPattern(ctx, palette.borderHover, palette.hlBg, 10, 1.5);
+      for (let i = 0; i < targetDen; i++) {
+        const sx = beamX + i * refSliceW;
+        if (i < targetNum) {
+          ctx.fillStyle = refFill;
+          ctx.fillRect(sx + 2, refY + 2, refSliceW - 4, refH - 4);
+        }
+        if (i > 0) {
+          ctx.strokeStyle = palette.borderHover;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(sx, refY);
+          ctx.lineTo(sx, refY + refH);
+          ctx.stroke();
+        }
+      }
+
+      ctx.fillStyle = palette.primaryDark;
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`Робоча смуга (торкніться часток):`, beamX, 118);
+    }
 
     ctx.fillStyle = palette.surfaceAlt;
     ctx.fillRect(beamX, beamY, beamWidth, beamHeight);
@@ -99,28 +148,28 @@ export const FractionSlicerEngine: React.FC<EngineProps<FractionSlicerConfig>> =
       }
 
       if (isSelected && (palette.isMono || palette.useDualCoding)) {
-        const pillW = Math.min(sliceWidth - 6, 44);
+        const pillW = Math.min(sliceWidth - 6, 48);
         ctx.fillStyle = palette.isMono ? palette.accent : palette.okText;
-        ctx.fillRect(sliceX + sliceWidth / 2 - pillW / 2, beamY + beamHeight / 2 - 10, pillW, 20);
+        ctx.fillRect(sliceX + sliceWidth / 2 - pillW / 2, beamY + beamHeight / 2 - 11, pillW, 22);
         ctx.fillStyle = palette.isMono ? palette.accentText : palette.surface;
       } else {
         ctx.fillStyle = isSelected ? palette.okText : palette.text;
       }
-      ctx.font = 'bold 12px sans-serif';
+      ctx.font = isPortraitStage ? 'bold 13px sans-serif' : 'bold 12px sans-serif';
       ctx.textAlign = 'center';
       const label =
         isSelected && palette.useDualCoding && sliceWidth >= 50
           ? `✓ 1/${denominator}`
           : `1/${denominator}`;
-      ctx.fillText(label, sliceX + sliceWidth / 2, beamY + beamHeight / 2 + 4);
+      ctx.fillText(label, sliceX + sliceWidth / 2, beamY + beamHeight / 2 + 5);
     }
-  };
+  }, [denominator, isPortraitStage, selectedSlices, targetDen, targetNum]);
 
   useEffect(() => {
     drawScene();
-  }, [denominator, selectedSlices, visualThemeKey]);
+  }, [drawScene, visualThemeKey]);
 
-  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (isReadOnly) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -131,12 +180,17 @@ export const FractionSlicerEngine: React.FC<EngineProps<FractionSlicerConfig>> =
     const clickX = (e.clientX - rect.left) * scaleX;
     const clickY = (e.clientY - rect.top) * scaleY;
 
-    const beamX = 40;
-    const beamY = 40;
-    const beamWidth = canvas.width - 80;
-    const beamHeight = 80;
+    const { beamX, beamY, beamWidth, beamHeight } = getWorkingBeamRect(
+      canvas.width,
+      isPortraitStage
+    );
 
-    if (clickX >= beamX && clickX <= beamX + beamWidth && clickY >= beamY && clickY <= beamY + beamHeight) {
+    if (
+      clickX >= beamX &&
+      clickX <= beamX + beamWidth &&
+      clickY >= beamY &&
+      clickY <= beamY + beamHeight
+    ) {
       const sliceWidth = beamWidth / denominator;
       const sliceIdx = Math.floor((clickX - beamX) / sliceWidth);
 
@@ -178,13 +232,34 @@ export const FractionSlicerEngine: React.FC<EngineProps<FractionSlicerConfig>> =
         </p>
       </div>
 
-      <canvas
-        ref={canvasRef}
-        width={480}
-        height={160}
-        onClick={handleCanvasClick}
-        className="w-full max-w-full h-auto block aspect-[3/1] bg-[var(--bg)] rounded-[var(--radius-sm)] border border-[var(--border)] cursor-pointer"
-      />
+      <SafeCanvasStage
+        expandTitle="Тренажер звичайних дробів"
+        onNarrowChange={setIsPortraitStage}
+        mobileHint={`Дріб: ${currentNum}/${denominator} · Ціль: ${targetNum}/${targetDen}`}
+        liveDescription={`Складено дріб ${currentNum} з ${denominator} рівних часток. Цільове значення: ${targetNum}/${targetDen}.`}
+        mobileFullHelp={
+          config.instruction ||
+          `Змінюйте знаменник (кількість часток) кнопками +/− і торкайтеся часток смуги, щоб утворити дріб ${targetNum}/${targetDen}.`
+        }
+        reserveOverlaySpace
+        overlaySlot={
+          feedback ? (
+            <div className={`status-panel ${isCorrect ? 'status-panel--success' : 'status-panel--warning'}`}>
+              {feedback}
+            </div>
+          ) : null
+        }
+      >
+        <canvas
+          ref={canvasRef}
+          width={canvasWidth}
+          height={canvasHeight}
+          style={{ aspectRatio: `${canvasWidth} / ${canvasHeight}` }}
+          onPointerDown={handleCanvasPointerDown}
+          className="w-full max-w-full h-auto block bg-[var(--bg)] cursor-pointer touch-none"
+          aria-label="Полотно дробів"
+        />
+      </SafeCanvasStage>
 
       {!isReadOnly && (
         <div className="space-y-2.5">
@@ -194,7 +269,8 @@ export const FractionSlicerEngine: React.FC<EngineProps<FractionSlicerConfig>> =
               <button
                 type="button"
                 onClick={() => { setDenominator((prev) => Math.max(2, prev - 1)); setSelectedSlices([]); setFeedback(null); }}
-                className="btn btn-outline w-7 h-7 p-0 text-xs font-bold"
+                className="btn btn-outline w-9 h-9 sm:w-8 sm:h-8 p-0 text-sm font-bold"
+                aria-label="Зменшити знаменник"
               >
                 -
               </button>
@@ -202,7 +278,8 @@ export const FractionSlicerEngine: React.FC<EngineProps<FractionSlicerConfig>> =
               <button
                 type="button"
                 onClick={() => { setDenominator((prev) => Math.min(12, prev + 1)); setSelectedSlices([]); setFeedback(null); }}
-                className="btn btn-outline w-7 h-7 p-0 text-xs font-bold"
+                className="btn btn-outline w-9 h-9 sm:w-8 sm:h-8 p-0 text-sm font-bold"
+                aria-label="Збільшити знаменник"
               >
                 +
               </button>
@@ -222,12 +299,6 @@ export const FractionSlicerEngine: React.FC<EngineProps<FractionSlicerConfig>> =
               </span>
             )}
           </div>
-
-          {feedback && (
-            <div className={`status-panel ${isCorrect ? 'status-panel--success' : 'status-panel--warning'}`}>
-              {feedback}
-            </div>
-          )}
 
           <button
             type="button"

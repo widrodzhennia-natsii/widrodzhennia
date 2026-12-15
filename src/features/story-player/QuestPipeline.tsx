@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { DifficultyTier, StoryBlock } from '../../core/contracts/campaign.contract';
+import type { MicroAnchorSpec } from '../../core/contracts/microFeed.contract';
 import { CopilotBar } from './CopilotBar';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { useProfileStore } from '../../core/state/useProfileStore';
@@ -37,6 +38,7 @@ import { useDocumentScrollTracker } from './hooks/useDocumentScrollTracker';
 import { usePracticeTaskFilter } from './hooks/usePracticeTaskFilter';
 import { DensityToolbar } from './components/DensityToolbar';
 import { DocumentNavigationStrips } from './components/DocumentNavigationStrips';
+import { DualPurposeTopicMapBar } from './components/DualPurposeTopicMapBar';
 import { QuestCompletionSummary } from './components/QuestCompletionSummary';
 import { SomaticPauseModal } from './SomaticPauseModal';
 import { DevelopmentalContentService } from '../../services/developmentalContentService';
@@ -57,6 +59,7 @@ interface QuestPipelineProps {
   subjectId?: string;
   gradeId?: string;
   steps: StoryBlock[];
+  microAnchors?: MicroAnchorSpec[];
   hasNextChapter?: boolean;
   nextChapterTitle?: string;
   onNextChapter?: () => void;
@@ -74,6 +77,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
   subjectId = '',
   gradeId,
   steps,
+  microAnchors,
   hasNextChapter = false,
   nextChapterTitle,
   onNextChapter,
@@ -550,6 +554,21 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
         onOpenExport={() => setIsExportModalOpen(true)}
       />
 
+      {!(bookPageMode && effectiveDensity === 'document') && (
+        <DualPurposeTopicMapBar
+          questId={questId}
+          questTitle={questTitle}
+          questDescription={questDescription}
+          questStoryText={questStoryText}
+          subjectId={subjectId}
+          gradeId={gradeId || String(profile.currentGrade || 'grade_5')}
+          steps={activePipelineSteps}
+          microAnchors={microAnchors}
+          safeIndex={safeIndex}
+          onJumpToStep={goToStep}
+        />
+      )}
+
       {/* ZPD High-Mastery Fast-Track Banner */}
       {zpd.fastTrackOffer && !dismissedFastTrack && (
         <div
@@ -689,6 +708,11 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
               (stepItem.regenerateOnRetry && (byBlock[bId]?.totalErrors ?? 0) >= 1)) &&
               !completedBlockIds.includes(bId)
           );
+          const matchedMicroAnchor = microAnchors?.find(
+            (a) =>
+              (a.sourceStepId && a.sourceStepId === bId) ||
+              (a.targetConceptId && (stepItem as any).conceptId === a.targetConceptId)
+          );
           return (
             <StoryBlockRenderer
               key={`${questId}_${bId}_${idx}`}
@@ -719,6 +743,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
               }
               needsFreshRetest={needsFresh}
               isFreshRetestActive={Boolean(freshRetestBlocks[bId])}
+              matchedMicroAnchor={matchedMicroAnchor}
               onSetInputDraft={setInputDraft}
               onUpdateSandboxState={updateSandboxState}
               onSetStepFeedback={setStepFeedback}

@@ -238,7 +238,7 @@ export const PlaceValueAbacusEngine: React.FC<EngineProps<PlaceValueAbacusConfig
             type="button"
             variant="primary"
             onClick={handleVerify}
-            className="flex-1 min-w-[200px]"
+            className="flex-1 min-w-[min(200px,100%)]"
           >
             Підтвердити значення ({formattedCurrent})
           </Button>

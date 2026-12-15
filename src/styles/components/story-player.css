@@ -382,8 +382,10 @@
   gap: 10px;
 }
 
-.safe-canvas-stage--expanded .safe-canvas-frame canvas {
+.safe-canvas-stage--expanded .safe-canvas-frame canvas,
+.safe-canvas-stage--expanded .safe-canvas-frame svg {
   max-height: 68dvh;
   width: 100%;
+  height: auto;
   object-fit: contain;
 }

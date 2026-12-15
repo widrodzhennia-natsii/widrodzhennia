@@ -1,0 +1,188 @@
+import React, { useMemo } from 'react';
+import { StoryBlock } from '../../../core/contracts/campaign.contract';
+import { MicroAnchorSpec } from '../../../core/contracts/microFeed.contract';
+import { extractMicroFramesFromChapter } from '../../../core/pedagogy/microFeedExtractor';
+import { useMicroFeedStore } from '../../../core/state/useMicroFeedStore';
+import { Button } from '../../../components/ui/Button';
+import { extractStepLabel } from '../blocks/blockCapabilities';
+
+export interface DualPurposeTopicNode {
+  id: string;
+  title: string;
+  hookText: string;
+  stepIndex: number | null;
+  conceptId?: string;
+  origin: 'anchor' | 'step';
+}
+
+export function buildDualPurposeTopicNodes(
+  steps: StoryBlock[],
+  microAnchors?: MicroAnchorSpec[]
+): DualPurposeTopicNode[] {
+  const nodes: DualPurposeTopicNode[] = [];
+  const coveredStepIndices = new Set<number>();
+
+  if (Array.isArray(microAnchors)) {
+    microAnchors.forEach((anchor, idx) => {
+      let stepIndex: number | null = null;
+      if (anchor.sourceStepId) {
+        const foundById = steps.findIndex((s) => s.id === anchor.sourceStepId);
+        if (foundById >= 0) stepIndex = foundById;
+      }
+      if (stepIndex === null && anchor.targetConceptId) {
+        const foundByConcept = steps.findIndex(
+          (s) => (s as any).conceptId === anchor.targetConceptId
+        );
+        if (foundByConcept >= 0) stepIndex = foundByConcept;
+      }
+      if (stepIndex !== null) {
+        coveredStepIndices.add(stepIndex);
+      }
+      nodes.push({
+        id: anchor.id || `anchor_${idx}`,
+        title: String(anchor.title || `Вузол ${idx + 1}`).trim(),
+        hookText: String(anchor.associativeHook || anchor.explanation || '').trim(),
+        stepIndex,
+        conceptId: anchor.targetConceptId,
+        origin: 'anchor',
+      });
+    });
+  }
+
+  steps.forEach((step, idx) => {
+    if (coveredStepIndices.has(idx)) return;
+    const s = step as any;
+    const hook = typeof s.associativeHook === 'string' ? s.associativeHook.trim() : '';
+    const summary = typeof s.microSummary === 'string' ? s.microSummary.trim() : '';
+    if (!hook && !summary) return;
+
+    const label = extractStepLabel(step).trim();
+    nodes.push({
+      id: step.id || `step_node_${idx}`,
+      title: label || `Крок ${idx + 1}`,
+      hookText: hook || summary,
+      stepIndex: idx,
+      conceptId: s.conceptId,
+      origin: 'step',
+    });
+  });
+
+  return nodes;
+}
+
+interface DualPurposeTopicMapBarProps {
+  questId: string;
+  questTitle?: string;
+  questDescription?: string;
+  questStoryText?: string;
+  subjectId?: string;
+  gradeId?: string;
+  steps: StoryBlock[];
+  microAnchors?: MicroAnchorSpec[];
+  safeIndex: number;
+  onJumpToStep: (idx: number) => void;
+}
+
+export const DualPurposeTopicMapBar: React.FC<DualPurposeTopicMapBarProps> = ({
+  questId,
+  questTitle,
+  questDescription,
+  questStoryText,
+  subjectId = 'custom',
+  gradeId = 'grade_5',
+  steps,
+  microAnchors,
+  safeIndex,
+  onJumpToStep,
+}) => {
+  const requestOpenFeed = useMicroFeedStore((s) => s.requestOpenFeed);
+
+  const nodes = useMemo(
+    () => buildDualPurposeTopicNodes(steps, microAnchors),
+    [steps, microAnchors]
+  );
+
+  // Show only when chapter defines explicit microAnchors OR >= 2 blocks form an associative tree
+  const hasExplicitAnchors = Array.isArray(microAnchors) && microAnchors.length > 0;
+  if (nodes.length === 0 || (!hasExplicitAnchors && nodes.length < 2)) {
+    return null;
+  }
+
+  const handleOpenChapterMicroFeed = () => {
+    const extracted = extractMicroFramesFromChapter({
+      chapter: {
+        id: questId,
+        title: questTitle || 'Поточний урок',
+        description: questDescription || '',
+        microAnchors,
+        lesson: {
+          storyText: questStoryText || '',
+        } as any,
+      },
+      pipeline: steps,
+      gradeId,
+      gradeLabel: '',
+      subjectId,
+      subjectTitle: '',
+      chapterIndex: 0,
+    });
+    if (extracted.length === 0) return;
+    requestOpenFeed({
+      customFrames: extracted,
+      previewLabel: questTitle ? `Мікроповторення: ${questTitle}` : 'Мікроповторення уроку',
+    });
+  };
+
+  return (
+    <section
+      aria-label="Асоціативна карта підтем уроку"
+      className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] px-3.5 py-2.5 space-y-2 min-w-0 max-w-full comfort-no-print"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 max-w-full">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs font-extrabold text-[var(--primary-dark)] min-w-0 flex-prose-safe">
+          <span>🧭 Асоціативна карта підтем</span>
+          <span className="font-semibold text-[var(--text-muted)]">
+            · {nodes.length} {nodes.length === 1 ? 'вузол' : nodes.length < 5 ? 'вузли' : 'вузлів'} (урок ↔ стрічка)
+          </span>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handleOpenChapterMicroFeed}
+        >
+          ⚡ Повторити в мікрострічці
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
+        {nodes.map((node, idx) => {
+          const isCurrent = node.stepIndex !== null && node.stepIndex === safeIndex;
+          const isJumpable = node.stepIndex !== null;
+          return (
+            <Button
+              key={node.id}
+              type="button"
+              variant={isCurrent ? 'primary' : 'outline'}
+              size="sm"
+              disabled={!isJumpable}
+              title={node.hookText || node.title}
+              onClick={() => {
+                if (node.stepIndex !== null) {
+                  onJumpToStep(node.stepIndex);
+                }
+              }}
+              className="text-left min-w-0 max-w-full"
+            >
+              <span className="truncate max-w-[240px] sm:max-w-[300px]">
+                {idx + 1}. {node.title}
+                {node.stepIndex !== null ? ` · кр. ${node.stepIndex + 1}` : ''}
+              </span>
+            </Button>
+          );
+        })}
+      </div>
+    </section>
+  );
+};

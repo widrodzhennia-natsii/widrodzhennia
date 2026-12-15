@@ -1,12 +1,15 @@
 import React, { useEffect, useRef } from 'react';
 import { SafeCanvasStage } from './SafeCanvasStage';
 import { useVisualThemeKey } from '../../hooks/useVisualThemeKey';
+import { usePortraitEngineLayout } from '../../hooks/usePortraitEngineLayout';
 import { LiveThemePalette, readThemeColors } from '../../utils/themeColors';
 import { Button } from '../ui/Button';
 
 export interface CanvasStageShellProps {
   logicalWidth?: number;
   logicalHeight?: number;
+  /** Taller logical height automatically used in portrait/narrow containers (< 520px) without stretching */
+  portraitLogicalHeight?: number;
   onDraw: (
     ctx: CanvasRenderingContext2D,
     width: number,
@@ -39,6 +42,7 @@ export interface CanvasStageShellProps {
 export const CanvasStageShell: React.FC<CanvasStageShellProps> = ({
   logicalWidth = 560,
   logicalHeight = 260,
+  portraitLogicalHeight,
   onDraw,
   onStageClick,
   onStagePointerDown,
@@ -62,15 +66,21 @@ export const CanvasStageShell: React.FC<CanvasStageShellProps> = ({
   ariaLabel = 'Інтерактивна канвас-сцена',
   className = '',
 }) => {
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const visualThemeKey = useVisualThemeKey();
+  const { isPortrait } = usePortraitEngineLayout(wrapperRef, 520);
+  const effectiveHeight =
+    isPortrait && portraitLogicalHeight && portraitLogicalHeight > logicalHeight
+      ? portraitLogicalHeight
+      : logicalHeight;
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const dpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
     const targetW = Math.round(logicalWidth * dpr);
-    const targetH = Math.round(logicalHeight * dpr);
+    const targetH = Math.round(effectiveHeight * dpr);
     if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
       canvas.height = targetH;
@@ -81,21 +91,21 @@ export const CanvasStageShell: React.FC<CanvasStageShellProps> = ({
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const palette = readThemeColors();
-    onDraw(ctx, logicalWidth, logicalHeight, palette);
+    onDraw(ctx, logicalWidth, effectiveHeight, palette);
     ctx.restore();
-  }, [logicalWidth, logicalHeight, onDraw, visualThemeKey]);
+  }, [logicalWidth, effectiveHeight, onDraw, visualThemeKey]);
 
   const toLogicalCoords = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
     const x = rect.width > 0 ? ((clientX - rect.left) / rect.width) * logicalWidth : 0;
-    const y = rect.height > 0 ? ((clientY - rect.top) / rect.height) * logicalHeight : 0;
+    const y = rect.height > 0 ? ((clientY - rect.top) / rect.height) * effectiveHeight : 0;
     return { x, y };
   };
 
   return (
-    <div className={`space-y-2 ${className}`}>
+    <div ref={wrapperRef} className={`space-y-2 ${className}`}>
       {toolbarSlot && (
         <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 max-w-full">
           {toolbarSlot}
@@ -114,7 +124,7 @@ export const CanvasStageShell: React.FC<CanvasStageShellProps> = ({
       >
         <canvas
           ref={canvasRef}
-          style={{ aspectRatio: `${logicalWidth} / ${logicalHeight}` }}
+          style={{ aspectRatio: `${logicalWidth} / ${effectiveHeight}` }}
           className={`w-full max-w-full h-auto block bg-[var(--surface)] touch-none ${canvasCursorClass}`}
           aria-label={ariaLabel}
           onClick={(e) => {

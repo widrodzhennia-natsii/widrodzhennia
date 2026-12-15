@@ -454,7 +454,7 @@ export const BlockPropertyEditorSwitch: React.FC<BlockPropertyEditorSwitchProps>
             <div>
               <div className="flex items-center justify-between gap-1 mb-1">
                 <label className="font-bold text-[var(--text-muted)]">
-                  Короткий текст картки (microSummary)
+                  Теза подвійного призначення (microSummary)
                 </label>
                 <span
                   className={`font-mono text-[10px] ${
@@ -471,14 +471,14 @@ export const BlockPropertyEditorSwitch: React.FC<BlockPropertyEditorSwitchProps>
                   onUpdateBlock({ microSummary: e.target.value || undefined })
                 }
                 {...registerFocus((v) => onUpdateBlock({ microSummary: v || undefined }))}
-                placeholder="1–2 чіткі тези без перевантаження..."
+                placeholder="В уроці — згортка підтеми; у стрічці — картка повторення..."
                 className="input-field py-1.5 text-xs w-full"
               />
             </div>
 
             <div>
               <label className="block font-bold text-[var(--text-muted)] mb-1">
-                Асоціативний гачок (associativeHook)
+                Асоціативний гачок підтеми (associativeHook)
               </label>
               <input
                 type="text"
@@ -487,7 +487,7 @@ export const BlockPropertyEditorSwitch: React.FC<BlockPropertyEditorSwitchProps>
                   onUpdateBlock({ associativeHook: e.target.value || undefined })
                 }
                 {...registerFocus((v) => onUpdateBlock({ associativeHook: v || undefined }))}
-                placeholder="Яскрава аналогія або гачок пам’яті..."
+                placeholder="Образ входу в підтему й якір для асоціативного дерева..."
                 className="input-field py-1.5 text-xs w-full"
               />
             </div>

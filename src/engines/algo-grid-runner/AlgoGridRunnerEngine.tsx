@@ -348,6 +348,7 @@ export const AlgoGridRunnerEngine: React.FC<EngineProps<AlgoGridRunnerConfig>> =
       <CanvasStageShell
         logicalWidth={540}
         logicalHeight={245}
+        portraitLogicalHeight={320}
         onDraw={drawGrid}
         mobileHint={`Блоків: ${program.length}/${maxCommands}`}
         liveDescription={`Лабіринт ${cols} на ${rows}. Позиція виконавця: (${currentBot.x}, ${currentBot.y}).`}

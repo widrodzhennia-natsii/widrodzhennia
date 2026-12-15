@@ -1,4 +1,5 @@
 import { StoryBlock } from '../../../core/contracts/campaign.contract';
+import { MicroAnchorSpec } from '../../../core/contracts/microFeed.contract';
 import { VarMap } from '../../../core/vars/var-engine';
 import { ResolvedDensityMode } from '../../../core/state/useLayoutPrefsStore';
 import { TextLensMode } from '../TextLensSwitch';
@@ -35,6 +36,7 @@ export interface StepBlockCardProps {
   needsFreshRetest?: boolean;
   isFreshRetestActive?: boolean;
   previewMode?: boolean;
+  matchedMicroAnchor?: MicroAnchorSpec;
   onSetInputDraft: (blockId: string, val: string | number) => void;
   onUpdateSandboxState?: (key: string, value: any) => void;
   onSetStepFeedback: (fb: StepFeedbackState | null) => void;

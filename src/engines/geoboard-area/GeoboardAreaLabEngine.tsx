@@ -100,6 +100,7 @@ export const GeoboardAreaLabEngine: React.FC<EngineProps<GeoboardAreaLabConfig>>
   const [cursorY, setCursorY] = useState(1);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [isPortraitStage, setIsPortraitStage] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -211,7 +212,7 @@ export const GeoboardAreaLabEngine: React.FC<EngineProps<GeoboardAreaLabConfig>>
         }
       }
     }
-  }, [vertices, cols, rows, visualThemeKey]);
+  }, [vertices, cols, rows, visualThemeKey, isPortraitStage]);
 
   const addVertex = (pt: GeoboardPoint) => {
     if (isReadOnly) return;
@@ -279,7 +280,7 @@ export const GeoboardAreaLabEngine: React.FC<EngineProps<GeoboardAreaLabConfig>>
 
   return (
     <div className="space-y-2.5 sm:space-y-3">
-      <div className="border-l-2 border-[var(--accent)] pl-2.5 py-0.5 text-xs font-bold text-[var(--text)]">
+      <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold text-[var(--text)]">
         {config.instruction ||
           `📐 Клацайте на кілочки геоборда, щоб натягнути «гумку» і побудувати фігуру площею S = ${targetArea} ${unitLabel}²${
             targetPerimeter !== undefined ? ` та периметром P = ${targetPerimeter} ${unitLabel}` : ''
@@ -287,6 +288,7 @@ export const GeoboardAreaLabEngine: React.FC<EngineProps<GeoboardAreaLabConfig>>
       </div>
 
       <SafeCanvasStage
+        onNarrowChange={setIsPortraitStage}
         mobileHint={`S = ${area} ${unitLabel}² · P ≈ ${Number(perimeter.toFixed(2))} ${unitLabel}`}
         liveDescription={`Геоборд: побудовано багатокутник із ${vertices.length} вершин. Площа S = ${area} ${unitLabel}² (ціль ${targetArea}), периметр P ≈ ${Number(perimeter.toFixed(2))} ${unitLabel}.`}
         mobileFullHelp="Натискайте на сітку кілочків або використовуйте координатні кнопки нижче, щоб побудувати замкнений багатокутник. Площа обчислюється автоматично за кількістю одиничних квадратів і формулою площі."
@@ -294,9 +296,9 @@ export const GeoboardAreaLabEngine: React.FC<EngineProps<GeoboardAreaLabConfig>>
         <canvas
           ref={canvasRef}
           width={480}
-          height={270}
+          height={isPortraitStage ? 330 : 270}
           onClick={handleCanvasClick}
-          className="w-full max-w-full h-auto block cursor-crosshair bg-[var(--surface)]"
+          className="w-full max-w-full h-auto block cursor-crosshair touch-none bg-[var(--surface)]"
           aria-label="Інтерактивна дошка-геоборд"
         />
       </SafeCanvasStage>

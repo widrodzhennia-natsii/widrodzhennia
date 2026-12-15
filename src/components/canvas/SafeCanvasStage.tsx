@@ -19,6 +19,9 @@ interface SafeCanvasStageProps {
   isIdleSleeping?: boolean;
   /** Accessible aria-live textual twin describing the current <canvas> state */
   liveDescription?: string;
+  /** Notifies parent engine when stage width crosses portrait threshold (< 520px) */
+  onNarrowChange?: (isNarrow: boolean) => void;
+  frameClassName?: string;
   className?: string;
 }
 
@@ -32,6 +35,8 @@ export const SafeCanvasStage: React.FC<SafeCanvasStageProps> = ({
   onVisibilityChange,
   isIdleSleeping = true,
   liveDescription,
+  onNarrowChange,
+  frameClassName = '',
   className = '',
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -101,6 +106,10 @@ export const SafeCanvasStage: React.FC<SafeCanvasStageProps> = ({
   const isNarrow = stageWidth < 520;
   const shouldRenderOverlayZone = Boolean(overlaySlot) || reserveOverlaySpace;
 
+  useEffect(() => {
+    onNarrowChange?.(isNarrow);
+  }, [isNarrow, onNarrowChange]);
+
   return (
     <div
       ref={stageRef}
@@ -132,7 +141,9 @@ export const SafeCanvasStage: React.FC<SafeCanvasStageProps> = ({
         )}
 
         {/* Pure Canvas Viewport Box */}
-        <div className="safe-canvas-frame relative rounded-[var(--radius-sm)] sm:rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)] bg-[var(--surface)]">
+        <div
+          className={`safe-canvas-frame relative rounded-[var(--radius-sm)] sm:rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)] bg-[var(--surface)] ${frameClassName}`}
+        >
           {children}
 
           {isIdleSleeping && (

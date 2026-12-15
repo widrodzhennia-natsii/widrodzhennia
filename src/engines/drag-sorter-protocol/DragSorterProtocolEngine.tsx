@@ -546,7 +546,7 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
           <Button type="button" variant="outline" size="sm" onClick={handleReset}>
             ↺ Скинути
           </Button>
-          <Button type="button" variant="primary" onClick={handleVerify} className="flex-1 min-w-[200px]">
+          <Button type="button" variant="primary" onClick={handleVerify} className="flex-1 min-w-[min(200px,100%)]">
             {resolvedMode === 'baskets' ? 'Перевірити розподіл' : 'Перевірити порядок кроків'}
           </Button>
         </div>

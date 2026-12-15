@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
 import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
+import { SafeCanvasStage } from '../../components/canvas/SafeCanvasStage';
 import {
   buildScaleTicks,
   clampScaleNumeric,
@@ -53,6 +54,7 @@ export const NumberLineScalesEngine: React.FC<EngineProps<NumberLineScalesConfig
   const [minute, setMinute] = useState<number>(initM);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isSuccessState, setIsSuccessState] = useState(false);
+  const [isPortraitStage, setIsPortraitStage] = useState(false);
 
   useEffect(() => {
     setValue(initialNumeric);
@@ -152,31 +154,53 @@ export const NumberLineScalesEngine: React.FC<EngineProps<NumberLineScalesConfig
         </p>
       </div>
 
-      <ScaleInstrumentSvg
-        scaleType={scaleType}
-        value={value}
-        unit={unit}
-        fillRatio={fillRatio}
-        ticks={ticks}
-        hour={hour}
-        minute={minute}
-        isReadOnly={isReadOnly}
-        onDragRatio={(ratio) => {
-          const raw = min + ratio * (safeMax - min);
-          handleSetValue(raw);
-        }}
-        onDragClockMinute={(nextMin) => {
-          if (isReadOnly) return;
-          if (minute > 45 && nextMin < 15) {
-            setHour((h) => normalizeHour(h + 1));
-          } else if (minute < 15 && nextMin > 45) {
-            setHour((h) => normalizeHour(h - 1));
-          }
-          setMinute(normalizeMinute(nextMin));
-          setFeedback(null);
-          setIsSuccessState(false);
-        }}
-      />
+      <SafeCanvasStage
+        onNarrowChange={setIsPortraitStage}
+        expandTitle={SCALE_TITLE_BY_TYPE[scaleType] || 'Шкала приладу'}
+        mobileHint={isClock ? 'Обертайте стрілку або налаштуйте час нижче' : 'Проведіть пальцем по шкалі приладу'}
+        liveDescription={
+          isClock
+            ? `Поточний час ${pad2(hour)}:${pad2(minute)}`
+            : `Поточне показання ${value} ${unit}`
+        }
+        reserveOverlaySpace
+        overlaySlot={
+          feedback ? (
+            <div className={`status-panel ${isSuccessState ? 'status-panel--success' : 'status-panel--warning'}`}>
+              {feedback}
+            </div>
+          ) : undefined
+        }
+      >
+        <div className="p-2 bg-[var(--surface)]">
+          <ScaleInstrumentSvg
+            scaleType={scaleType}
+            value={value}
+            unit={unit}
+            fillRatio={fillRatio}
+            ticks={ticks}
+            hour={hour}
+            minute={minute}
+            isReadOnly={isReadOnly}
+            isPortraitStage={isPortraitStage}
+            onDragRatio={(ratio) => {
+              const raw = min + ratio * (safeMax - min);
+              handleSetValue(raw);
+            }}
+            onDragClockMinute={(nextMin) => {
+              if (isReadOnly) return;
+              if (minute > 45 && nextMin < 15) {
+                setHour((h) => normalizeHour(h + 1));
+              } else if (minute < 15 && nextMin > 45) {
+                setHour((h) => normalizeHour(h - 1));
+              }
+              setMinute(normalizeMinute(nextMin));
+              setFeedback(null);
+              setIsSuccessState(false);
+            }}
+          />
+        </div>
+      </SafeCanvasStage>
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)] text-xs font-bold tabular-nums min-h-[2.25rem]">
         {isClock ? (
@@ -284,16 +308,10 @@ export const NumberLineScalesEngine: React.FC<EngineProps<NumberLineScalesConfig
         </div>
       )}
 
-      {feedback && (
-        <div className={`status-panel ${isSuccessState ? 'status-panel--success' : 'status-panel--warning'}`}>
-          {feedback}
-        </div>
-      )}
-
       {!isReadOnly && (
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" onClick={handleReset}>↺ Скинути</Button>
-          <Button type="button" variant="primary" onClick={handleConfirm} className="flex-1 min-w-[200px]">
+          <Button type="button" variant="primary" onClick={handleConfirm} className="flex-1 min-w-[min(200px,100%)]">
             {isClock
               ? config.hideDigital ? 'Перевірити положення стрілок' : `Підтвердити час (${pad2(hour)}:${pad2(minute)})`
               : `Підтвердити (${value} ${unit})`}

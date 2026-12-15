@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
+import { SafeCanvasStage } from '../../components/canvas/SafeCanvasStage';
 import { SvgHatchDefs, useWidgetHatchIds } from '../../components/widgets/SvgHatchDefs';
 import { clampAndRoundPrecision, parsePrecisionDraft } from '../../components/ui/precisionRangeUtils';
 
@@ -84,6 +85,7 @@ export const HistoricalAtlasBcAdEngine: React.FC<EngineProps<HistoricalAtlasConf
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [isPortraitStage, setIsPortraitStage] = useState(false);
 
   useEffect(() => {
     setActiveTab(showAtlas ? 'atlas' : 'bc_ad');
@@ -210,66 +212,81 @@ export const HistoricalAtlasBcAdEngine: React.FC<EngineProps<HistoricalAtlasConf
             </Button>
           </div>
 
-          <svg viewBox="0 0 340 205" className="w-full max-w-[480px] mx-auto h-auto rounded border border-[var(--border)] bg-[var(--bg)]" role="img" aria-label="Контурна карта">
-            <SvgHatchDefs ids={hatchIds} />
-            {/* Natural Zones */}
-            {layers.zones && (
-              <>
-                <path d="M22,42 Q160,26 308,48 L302,112 Q160,104 34,116 Z" fill={`url(#${hatchIds.diagB})`} stroke="var(--border)" />
-                <path d="M34,116 Q160,104 302,112 L286,168 Q180,174 88,164 Z" fill={`url(#${hatchIds.dots})`} stroke="var(--border)" />
-              </>
-            )}
-            {/* Contour border */}
-            {layers.borders && (
-              <path
-                d="M28,58 Q110,32 195,36 T310,62 L292,152 Q210,180 120,170 L40,124 Z"
-                fill="none"
-                stroke="var(--text)"
-                strokeWidth="2"
-                strokeDasharray="6 3"
-              />
-            )}
-            {/* Black Sea & Dnipro/Dnister */}
-            {layers.rivers && (
-              <>
-                <path d="M90,176 Q190,162 292,182 L338,204 L65,204 Z" fill={`url(#${hatchIds.diagA})`} stroke="var(--accent)" strokeWidth="1.5" />
-                <path d="M180,26 Q196,74 226,110 T198,176" fill="none" stroke="var(--accent)" strokeWidth="3" />
-                <path d="M58,86 Q116,120 162,172" fill="none" stroke="var(--accent)" strokeWidth="2" strokeDasharray="3 2" />
-              </>
-            )}
-            {/* Scale ruler line between selected points */}
-            <line x1={cityA.x} y1={cityA.y} x2={cityB.x} y2={cityB.y} stroke="var(--primary-dark)" strokeWidth="2.5" strokeDasharray="5 3" />
-            {ATLAS_CITIES.map((city) => {
-              const isSelected = city.id === pointA || city.id === pointB;
-              return (
-                <g
-                  key={city.id}
-                  onClick={() => {
-                    if (isReadOnly) return;
-                    if (city.id !== pointA) setPointB(city.id);
-                  }}
-                  className="cursor-pointer"
-                >
-                  <circle
-                    cx={city.x}
-                    cy={city.y}
-                    r={isSelected ? 6.5 : 4.5}
-                    fill={isSelected ? 'var(--ok-border)' : 'var(--surface)'}
+          <SafeCanvasStage
+            onNarrowChange={setIsPortraitStage}
+            expandTitle="Контурна карта і масштаб"
+            mobileHint="Торкніться міста на карті або розгорніть на весь екран"
+            liveDescription={`Маршрут ${cityA.name} — ${cityB.name}: ${mapCm} см, приблизно ${realKm} км`}
+          >
+            <svg
+              viewBox={isPortraitStage ? '0 0 340 245' : '0 0 340 205'}
+              className="w-full max-w-[480px] mx-auto h-auto bg-[var(--bg)] block"
+              role="img"
+              aria-label="Контурна карта"
+            >
+              <SvgHatchDefs ids={hatchIds} />
+              <g transform={isPortraitStage ? 'translate(0, 20)' : undefined}>
+                {/* Natural Zones */}
+                {layers.zones && (
+                  <>
+                    <path d="M22,42 Q160,26 308,48 L302,112 Q160,104 34,116 Z" fill={`url(#${hatchIds.diagB})`} stroke="var(--border)" />
+                    <path d="M34,116 Q160,104 302,112 L286,168 Q180,174 88,164 Z" fill={`url(#${hatchIds.dots})`} stroke="var(--border)" />
+                  </>
+                )}
+                {/* Contour border */}
+                {layers.borders && (
+                  <path
+                    d="M28,58 Q110,32 195,36 T310,62 L292,152 Q210,180 120,170 L40,124 Z"
+                    fill="none"
                     stroke="var(--text)"
                     strokeWidth="2"
+                    strokeDasharray="6 3"
                   />
-                  <text x={city.x + 8} y={city.y + 3} fontSize="10" fontWeight="800" fill="var(--text)">
-                    {city.name}
-                  </text>
-                </g>
-              );
-            })}
-            {/* Scale Legend */}
-            <rect x="10" y="10" width="128" height="22" rx="4" fill="var(--surface)" stroke="var(--border)" />
-            <text x="16" y="24" fontSize="9.5" fontWeight="800" fill="var(--text)">
-              Масштаб: 1 см = {kmPerGridUnit * 3} км
-            </text>
-          </svg>
+                )}
+                {/* Black Sea & Dnipro/Dnister */}
+                {layers.rivers && (
+                  <>
+                    <path d="M90,176 Q190,162 292,182 L338,204 L65,204 Z" fill={`url(#${hatchIds.diagA})`} stroke="var(--accent)" strokeWidth="1.5" />
+                    <path d="M180,26 Q196,74 226,110 T198,176" fill="none" stroke="var(--accent)" strokeWidth="3" />
+                    <path d="M58,86 Q116,120 162,172" fill="none" stroke="var(--accent)" strokeWidth="2" strokeDasharray="3 2" />
+                  </>
+                )}
+                {/* Scale ruler line between selected points */}
+                <line x1={cityA.x} y1={cityA.y} x2={cityB.x} y2={cityB.y} stroke="var(--primary-dark)" strokeWidth="2.5" strokeDasharray="5 3" />
+                {ATLAS_CITIES.map((city) => {
+                  const isSelected = city.id === pointA || city.id === pointB;
+                  return (
+                    <g
+                      key={city.id}
+                      onClick={() => {
+                        if (isReadOnly) return;
+                        if (city.id !== pointA) setPointB(city.id);
+                      }}
+                      className="cursor-pointer"
+                    >
+                      <circle cx={city.x} cy={city.y} r="18" fill="transparent" />
+                      <circle
+                        cx={city.x}
+                        cy={city.y}
+                        r={isSelected ? 7 : 5}
+                        fill={isSelected ? 'var(--ok-border)' : 'var(--surface)'}
+                        stroke="var(--text)"
+                        strokeWidth="2"
+                      />
+                      <text x={city.x + 10} y={city.y + 4} fontSize="12" fontWeight="800" fill="var(--text)">
+                        {city.name}
+                      </text>
+                    </g>
+                  );
+                })}
+                {/* Scale Legend */}
+                <rect x="10" y="8" width="174" height="24" rx="4" fill="var(--surface)" stroke="var(--border)" />
+                <text x="16" y="24" fontSize="12" fontWeight="800" fill="var(--text)">
+                  Масштаб: 1 см = {kmPerGridUnit * 3} км
+                </text>
+              </g>
+            </svg>
+          </SafeCanvasStage>
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold min-w-0 max-w-full">
             <div className="flex flex-wrap items-center gap-1.5 min-w-0">

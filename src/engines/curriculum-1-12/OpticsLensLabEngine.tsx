@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
 import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
+import { SafeCanvasStage } from '../../components/canvas/SafeCanvasStage';
 
 export interface OpticsLensConfig {
   focalLengthCm?: number;
@@ -22,6 +23,7 @@ export const OpticsLensLabEngine: React.FC<EngineProps<OpticsLensConfig>> = ({
   const [objectDistCm, setObjectDistCm] = useState(config.objectDistanceCm ?? 40);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isCorrect, setIsCorrect] = useState(false);
+  const [isPortraitStage, setIsPortraitStage] = useState(false);
 
   useEffect(() => {
     setLensType(config.lensType ?? 'converging');
@@ -60,11 +62,12 @@ export const OpticsLensLabEngine: React.FC<EngineProps<OpticsLensConfig>> = ({
     }
   };
 
-  // Map optical coordinates to SVG (center lens x=180, optical axis y=90)
+  // Map optical coordinates to SVG (center lens x=180, optical axis dynamic for portrait)
   const scale = 2.0; // 1 cm -> 2 px
+  const svgH = isPortraitStage ? 230 : 180;
   const lensX = 180;
-  const axisY = 90;
-  const objX = Math.max(22, Math.min(lensX - 10, lensX - objectDistCm * scale));
+  const axisY = Math.round(svgH / 2);
+  const objX = Math.max(24, Math.min(lensX - 10, lensX - objectDistCm * scale));
   const objH = 26;
   const fLeftX = Math.max(18, lensX - focalCm * scale);
   const fRightX = Math.min(342, lensX + focalCm * scale);
@@ -72,7 +75,7 @@ export const OpticsLensLabEngine: React.FC<EngineProps<OpticsLensConfig>> = ({
     ? Math.max(20, Math.min(340, lensX + imageDistCm * scale))
     : 340;
   const imgH = Number.isFinite(imageDistCm)
-    ? Math.min(48, objH * magnification) * (imageDistCm > 0 ? 1 : -1)
+    ? Math.min(svgH * 0.34, objH * magnification) * (imageDistCm > 0 ? 1 : -1)
     : objH;
 
   return (
@@ -108,52 +111,73 @@ export const OpticsLensLabEngine: React.FC<EngineProps<OpticsLensConfig>> = ({
         </span>
       </div>
 
-      <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-3 flex justify-center">
-        <svg viewBox="0 0 360 180" className="w-full max-w-[460px] h-auto" role="img" aria-label="Побудова променів у лінзі">
-          {/* Optical axis */}
-          <line x1="12" y1={axisY} x2="348" y2={axisY} stroke="var(--border)" strokeWidth="1.5" strokeDasharray="4 4" />
+      <SafeCanvasStage
+        onNarrowChange={setIsPortraitStage}
+        expandTitle="Оптика тонкої лінзи"
+        mobileHint="Змінюйте фокус F та відстань d"
+        liveDescription={`Лінза ${lensType === 'converging' ? 'збиральна' : 'розсіювальна'}, F=${focalCm} см, d=${objectDistCm} см, зображення f=${Number.isFinite(imageDistCm) ? `${imageDistCm.toFixed(1)} см` : 'нескінченність'}`}
+        reserveOverlaySpace
+        overlaySlot={
+          feedback ? (
+            <div
+              className={`p-3 rounded-[var(--radius-md)] border text-xs font-bold ${
+                isCorrect
+                  ? 'bg-[var(--ok-bg)] border-[var(--ok-border)] text-[var(--ok-text)]'
+                  : 'bg-[var(--hl-bg)] border-[var(--hl-border)] text-[var(--hl-text)]'
+              }`}
+            >
+              {feedback}
+            </div>
+          ) : undefined
+        }
+      >
+        <div className="p-2 sm:p-3 flex justify-center bg-[var(--surface)]">
+          <svg viewBox={`0 0 360 ${svgH}`} className="w-full max-w-[460px] h-auto" role="img" aria-label="Побудова променів у лінзі">
+            {/* Optical axis */}
+            <line x1="12" y1={axisY} x2="348" y2={axisY} stroke="var(--border)" strokeWidth="1.5" strokeDasharray="4 4" />
 
-          {/* Focal points */}
-          <circle cx={fLeftX} cy={axisY} r="3.5" fill="var(--text)" />
-          <text x={fLeftX} y={axisY + 14} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="var(--text-muted)">F</text>
-          <circle cx={fRightX} cy={axisY} r="3.5" fill="var(--text)" />
-          <text x={fRightX} y={axisY + 14} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="var(--text-muted)">F</text>
+            {/* Focal points */}
+            <circle cx={fLeftX} cy={axisY} r="3.5" fill="var(--text)" />
+            <text x={fLeftX} y={axisY + 16} textAnchor="middle" fontSize="12" fontWeight="800" fill="var(--text-muted)">F</text>
+            <circle cx={fRightX} cy={axisY} r="3.5" fill="var(--text)" />
+            <text x={fRightX} y={axisY + 16} textAnchor="middle" fontSize="12" fontWeight="800" fill="var(--text-muted)">F</text>
 
-          {/* Lens */}
-          <line x1={lensX} y1="22" x2={lensX} y2="158" stroke="var(--primary-dark)" strokeWidth="3.5" />
-          <text x={lensX} y="16" textAnchor="middle" fontSize="10" fontWeight="900" fill="var(--primary-dark)">
-            {lensType === 'converging' ? '▲▼' : '▼▲'}
-          </text>
+            {/* Lens */}
+            <line x1={lensX} y1="26" x2={lensX} y2={svgH - 22} stroke="var(--primary-dark)" strokeWidth="3.5" />
+            <text x={lensX} y="18" textAnchor="middle" fontSize="12" fontWeight="900" fill="var(--primary-dark)">
+              {lensType === 'converging' ? '▲▼' : '▼▲'}
+            </text>
 
-          {/* Object arrow */}
-          <line x1={objX} y1={axisY} x2={objX} y2={axisY - objH} stroke="var(--text)" strokeWidth="3" />
-          <circle cx={objX} cy={axisY - objH} r="3.5" fill="var(--text)" />
-          <text x={objX} y={axisY + 15} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="var(--text)">d={objectDistCm}</text>
+            {/* Object arrow */}
+            <line x1={objX} y1={axisY} x2={objX} y2={axisY - objH} stroke="var(--text)" strokeWidth="3" />
+            <circle cx={objX} cy={axisY - objH} r="3.5" fill="var(--text)" />
+            <text x={objX} y={axisY + 17} textAnchor="middle" fontSize="12" fontWeight="800" fill="var(--text)">d={objectDistCm}</text>
 
-          {/* Principal rays */}
-          <line x1={objX} y1={axisY - objH} x2={lensX} y2={axisY - objH} stroke="var(--accent)" strokeWidth="2" />
-          <line x1={lensX} y1={axisY - objH} x2={imgX} y2={axisY + imgH} stroke="var(--accent)" strokeWidth="2" />
-          <line x1={objX} y1={axisY - objH} x2={imgX} y2={axisY + imgH} stroke="var(--ok-border)" strokeWidth="1.5" strokeDasharray="3 2" />
+            {/* Principal rays */}
+            <line x1={objX} y1={axisY - objH} x2={lensX} y2={axisY - objH} stroke="var(--accent)" strokeWidth="2" />
+            <line x1={lensX} y1={axisY - objH} x2={imgX} y2={axisY + imgH} stroke="var(--accent)" strokeWidth="2" />
+            <line x1={objX} y1={axisY - objH} x2={imgX} y2={axisY + imgH} stroke="var(--ok-border)" strokeWidth="1.5" strokeDasharray="3 2" />
 
-          {/* Image arrow */}
-          {Number.isFinite(imageDistCm) && (
-            <>
-              <line
-                x1={imgX}
-                y1={axisY}
-                x2={imgX}
-                y2={axisY + imgH}
-                stroke="var(--accent)"
-                strokeWidth="3"
-                strokeDasharray={imageDistCm < 0 ? '4 2' : undefined}
-              />
-              <circle cx={imgX} cy={axisY + imgH} r="3.5" fill="var(--accent)" />
-            </>
-          )}
-        </svg>
-      </div>
+            {/* Image arrow */}
+            {Number.isFinite(imageDistCm) && (
+              <>
+                <line
+                  x1={imgX}
+                  y1={axisY}
+                  x2={imgX}
+                  y2={axisY + imgH}
+                  stroke="var(--accent)"
+                  strokeWidth="3"
+                  strokeDasharray={imageDistCm < 0 ? '4 2' : undefined}
+                />
+                <circle cx={imgX} cy={axisY + imgH} r="3.5" fill="var(--accent)" />
+              </>
+            )}
+          </svg>
+        </div>
+      </SafeCanvasStage>
 
-      <div className="grid sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <PrecisionRangeControl
           label="Фокусна відстань (|F|)"
           value={focalCm}
@@ -186,18 +210,6 @@ export const OpticsLensLabEngine: React.FC<EngineProps<OpticsLensConfig>> = ({
           ✓ Зафіксувати фокус
         </Button>
       </div>
-
-      {feedback && (
-        <div
-          className={`p-3 rounded-[var(--radius-md)] border text-xs font-bold ${
-            isCorrect
-              ? 'bg-[var(--ok-bg)] border-[var(--ok-border)] text-[var(--ok-text)]'
-              : 'bg-[var(--hl-bg)] border-[var(--hl-border)] text-[var(--hl-text)]'
-          }`}
-        >
-          {feedback}
-        </div>
-      )}
     </div>
   );
 };

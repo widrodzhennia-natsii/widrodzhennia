@@ -164,9 +164,50 @@ for (const file of walk(SRC_DIR)) {
   });
 }
 
+// 3. Engine Portrait Mode Guardrails (src/engines/**/*.tsx)
+const ENGINES_DIR = path.join(SRC_DIR, 'engines');
+const ENGINE_SVG_SUBCOMPONENT_ALLOWLIST = new Set([
+  'src/engines/number-line-scales/ScaleInstrumentSvg.tsx',
+]);
+
+for (const file of walk(ENGINES_DIR)) {
+  if (!file.endsWith('.tsx') || file.includes('__tests__') || file.endsWith('.test.tsx')) continue;
+  const rel = path.relative(ROOT, file).replace(/\\/g, '/');
+  const src = fs.readFileSync(file, 'utf8');
+  const lines = src.split('\n');
+
+  const rendersCanvas = /<canvas\b/.test(src);
+  const rendersSvg = /<svg\b/.test(src);
+  if ((rendersCanvas || rendersSvg) && !ENGINE_SVG_SUBCOMPONENT_ALLOWLIST.has(rel)) {
+    const usesStage = /\b(SafeCanvasStage|CanvasStageShell)\b/.test(src);
+    if (!usesStage) {
+      errors.push(
+        `${rel}: Engines rendering <canvas> or diagram <svg> must wrap scenes in <SafeCanvasStage> or <CanvasStageShell> for mobile portrait expandability.`
+      );
+    }
+  }
+
+  lines.forEach((line, idx) => {
+    const ln = idx + 1;
+    const panMatch = line.match(/(?<![a-z]:)aspect-\[(?:20\/7|26\/9|3\/1|23\/13)\]/);
+    if (panMatch) {
+      errors.push(
+        `${rel}:${ln}: Unprefixed panoramic \`${panMatch[0]}\` compresses portrait viewport; use \`sm:\` prefix or dynamic portrait logicalHeight.`
+      );
+    }
+
+    const minWMatch = line.match(/\bmin-w-\[(1[89]\d|2\d\d)px\]/);
+    if (minWMatch) {
+      errors.push(
+        `${rel}:${ln}: Fixed \`${minWMatch[0]}\` risks narrow-screen overflow; use \`min-w-[min(${minWMatch[1]}px,100%)]\`.`
+      );
+    }
+  });
+}
+
 if (errors.length > 0) {
   console.error('UI bounds audit failed:\n' + errors.map((e) => ` - ${e}`).join('\n'));
   process.exit(1);
 }
 
-console.log('UI bounds audit passed: zero button-group shrink-0, narrow-strip prose, modal, or popover viewport overflow risks detected.');
+console.log('UI bounds audit passed: zero button-group shrink-0, narrow-strip prose, portrait engine, modal, or popover viewport overflow risks detected.');

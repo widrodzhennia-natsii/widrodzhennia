@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
 import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
+import { SafeCanvasStage } from '../../components/canvas/SafeCanvasStage';
 import type { TimelineCompassEvent } from './timelineCompass.types';
 
 export interface TimelineCompassMapConfig {
@@ -149,26 +150,32 @@ export const TimelineCompassMapEngine: React.FC<EngineProps<TimelineCompassMapCo
               <span className="font-mono tabular-nums">{azimuthDeg}°</span>
             </div>
 
-            <div className="flex justify-center">
-              <svg viewBox="0 0 180 180" className="w-40 h-40" role="img" aria-label="Компас азимуту">
-                <circle cx="90" cy="90" r="72" fill="var(--surface-alt)" stroke="var(--border)" strokeWidth="2.5" />
-                <circle cx="90" cy="90" r="56" fill="none" stroke="var(--border)" strokeDasharray="3 3" />
-                <text x="90" y="30" textAnchor="middle" fontSize="11" fontWeight="900" fill="var(--primary-dark)">Пн</text>
-                <text x="155" y="94" textAnchor="middle" fontSize="11" fontWeight="800" fill="var(--text-muted)">Сх</text>
-                <text x="90" y="158" textAnchor="middle" fontSize="11" fontWeight="800" fill="var(--text-muted)">Пд</text>
-                <text x="25" y="94" textAnchor="middle" fontSize="11" fontWeight="800" fill="var(--text-muted)">Зх</text>
-                <line
-                  x1="90"
-                  y1="90"
-                  x2={tipX}
-                  y2={tipY}
-                  stroke="var(--accent)"
-                  strokeWidth="4"
-                  strokeLinecap="round"
-                />
-                <circle cx="90" cy="90" r="5" fill="var(--text)" />
-              </svg>
-            </div>
+            <SafeCanvasStage
+              expandTitle="Компас азимуту"
+              mobileHint="Оберіть напрям або налаштуйте азимут повзунком"
+              liveDescription={`Поточний азимут ${azimuthDeg}°`}
+            >
+              <div className="p-2 flex justify-center bg-[var(--surface)]">
+                <svg viewBox="0 0 180 180" className="w-full max-w-[240px] h-auto" role="img" aria-label="Компас азимуту">
+                  <circle cx="90" cy="90" r="72" fill="var(--surface-alt)" stroke="var(--border)" strokeWidth="2.5" />
+                  <circle cx="90" cy="90" r="56" fill="none" stroke="var(--border)" strokeDasharray="3 3" />
+                  <text x="90" y="31" textAnchor="middle" fontSize="12" fontWeight="900" fill="var(--primary-dark)">Пн</text>
+                  <text x="154" y="94" textAnchor="middle" fontSize="12" fontWeight="800" fill="var(--text-muted)">Сх</text>
+                  <text x="90" y="157" textAnchor="middle" fontSize="12" fontWeight="800" fill="var(--text-muted)">Пд</text>
+                  <text x="26" y="94" textAnchor="middle" fontSize="12" fontWeight="800" fill="var(--text-muted)">Зх</text>
+                  <line
+                    x1="90"
+                    y1="90"
+                    x2={tipX}
+                    y2={tipY}
+                    stroke="var(--accent)"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                  />
+                  <circle cx="90" cy="90" r="5" fill="var(--text)" />
+                </svg>
+              </div>
+            </SafeCanvasStage>
 
             <PrecisionRangeControl
               ariaLabel="Кут азимуту"
@@ -186,7 +193,7 @@ export const TimelineCompassMapEngine: React.FC<EngineProps<TimelineCompassMapCo
               }}
             />
 
-            <div className="grid grid-cols-4 gap-1">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
               {CARDINALS.map((c) => (
                 <Button
                   key={c.deg}
@@ -198,7 +205,7 @@ export const TimelineCompassMapEngine: React.FC<EngineProps<TimelineCompassMapCo
                     setAzimuthDeg(c.deg);
                     setFeedback(null);
                   }}
-                  className="text-[10px] px-1 py-1"
+                  className="text-xs px-1.5 py-1.5"
                 >
                   {c.label.split(' ')[0]}
                 </Button>
@@ -222,7 +229,7 @@ export const TimelineCompassMapEngine: React.FC<EngineProps<TimelineCompassMapCo
                     <span className="font-mono text-xs font-black text-[var(--accent)] mr-2">{ev.year}</span>
                     <span className="text-xs font-bold text-[var(--text)]">{ev.label}</span>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1 min-w-0 max-w-full">
                     <Button
                       type="button"
                       size="sm"

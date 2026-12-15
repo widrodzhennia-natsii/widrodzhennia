@@ -245,7 +245,7 @@ export const SpreadsheetFormulaLabEngine: React.FC<EngineProps> = ({
               : 'Введіть число, текст або формулу (=SUM(B2:B5))...'
           }
           aria-label={`Рядок формул для клітинки ${selectedCoord}`}
-          className="input-field py-1.5 text-xs font-mono flex-1 min-w-[180px]"
+          className="input-field py-1.5 text-xs font-mono flex-1 min-w-[min(180px,100%)]"
         />
         <div className="flex flex-wrap gap-1">
           {['=SUM(B2:B5)', '=AVERAGE(B2:B4)', '=IF(B2>1000, "Так", "Ні")'].map((fn) => (
@@ -263,7 +263,10 @@ export const SpreadsheetFormulaLabEngine: React.FC<EngineProps> = ({
       </div>
 
       {/* A1:E6 Grid */}
-      <div className="overflow-x-auto border border-[var(--border)] rounded-[var(--radius-sm)]">
+      <div className="sm:hidden text-[11px] font-semibold text-[var(--text-muted)]">
+        ↔ Гортайте таблицю ліворуч/праворуч, якщо не всі стовпці помістились
+      </div>
+      <div className="overflow-x-auto max-w-full border border-[var(--border)] rounded-[var(--radius-sm)]">
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="bg-[var(--surface-alt)] text-[var(--text-muted)]">

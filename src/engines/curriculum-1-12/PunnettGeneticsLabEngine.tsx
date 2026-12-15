@@ -68,9 +68,9 @@ export const PunnettGeneticsLabEngine: React.FC<EngineProps<PunnettGeneticsConfi
       </div>
 
       <div className="grid sm:grid-cols-2 gap-3">
-        <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-2">
+        <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-2 min-w-0">
           <div className="text-xs font-extrabold text-[var(--primary-dark)]">Батько / Мати 1: {parent1}</div>
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
             {(['AA', 'Aa', 'aa'] as AllelePair[]).map((g) => (
               <Button
                 key={`p1_${g}`}
@@ -89,9 +89,9 @@ export const PunnettGeneticsLabEngine: React.FC<EngineProps<PunnettGeneticsConfi
           </div>
         </div>
 
-        <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-2">
+        <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-2 min-w-0">
           <div className="text-xs font-extrabold text-[var(--primary-dark)]">Батько / Мати 2: {parent2}</div>
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
             {(['AA', 'Aa', 'aa'] as AllelePair[]).map((g) => (
               <Button
                 key={`p2_${g}`}
@@ -113,8 +113,8 @@ export const PunnettGeneticsLabEngine: React.FC<EngineProps<PunnettGeneticsConfi
 
       <div className="grid sm:grid-cols-2 gap-4 items-center">
         {/* 2x2 Punnett grid */}
-        <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)]">
-          <div className="grid grid-cols-3 gap-1.5 font-mono text-sm font-black text-center max-w-[230px] mx-auto">
+        <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] min-w-0">
+          <div className="grid grid-cols-3 gap-1.5 font-mono text-sm font-black text-center w-full max-w-[230px] mx-auto min-w-0">
             <div className="p-2 text-[var(--text-muted)]">×</div>
             <div className="p-2 rounded bg-[var(--surface-alt)] border border-[var(--border)]">{p2[0]}</div>
             <div className="p-2 rounded bg-[var(--surface-alt)] border border-[var(--border)]">{p2[1]}</div>

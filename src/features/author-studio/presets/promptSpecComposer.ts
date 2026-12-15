@@ -338,7 +338,7 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   }
   if (options.includeMicroAnchors) {
     layer4Lines.push(
-      '- Мікрострічка (1 картка = 1–2 тези): додай у корінь microAnchors[] АБО на блоках microEligible: true/false, microSummary (<=150 симв.) та associativeHook — без перевантаження в одній картці.'
+      '- Подвійне призначення (1 картка = 1–2 тези): проєктуй microAnchors[] (id, title, sourceStepId, targetConceptId, associativeHook, explanation) і теги на блоках (microEligible, microSummary <=150 симв., associativeHook) — в уроці як вхід у підтему/карта, у стрічці як асоціативне повторення.'
     );
   }
   if (layer4Lines.length > 0) {

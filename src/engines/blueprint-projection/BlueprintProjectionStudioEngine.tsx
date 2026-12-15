@@ -160,6 +160,7 @@ export const BlueprintProjectionStudioEngine: React.FC<EngineProps<BlueprintProj
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [isPortraitStage, setIsPortraitStage] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -371,7 +372,7 @@ export const BlueprintProjectionStudioEngine: React.FC<EngineProps<BlueprintProj
 
     // Axis projection crosslines
     const axisX = 278;
-    const axisY = 160;
+    const axisY = Math.round(ch * 0.516);
     ctx.setLineDash([6, 4]);
     ctx.strokeStyle = palette.textMuted;
     ctx.lineWidth = 1;
@@ -384,7 +385,11 @@ export const BlueprintProjectionStudioEngine: React.FC<EngineProps<BlueprintProj
     ctx.setLineDash([]);
 
     // Compute uniform engineering scale across all 3 views
-    const pxScale = Math.min(130 / Math.max(lengthMm, 60), 92 / Math.max(heightMm, 50), 92 / Math.max(depthMm, 45));
+    const pxScale = Math.min(
+      130 / Math.max(lengthMm, 60),
+      Math.max(80, axisY - 58) / Math.max(heightMm, 50),
+      Math.max(80, ch - axisY - 58) / Math.max(depthMm, 45)
+    );
     const L = lengthMm * pxScale;
     const W = depthMm * pxScale;
     const H = heightMm * pxScale;
@@ -682,6 +687,7 @@ export const BlueprintProjectionStudioEngine: React.FC<EngineProps<BlueprintProj
     allowanceMm,
     cuttingResult,
     visualThemeKey,
+    isPortraitStage,
   ]);
 
   const handleVerify = () => {
@@ -783,7 +789,7 @@ export const BlueprintProjectionStudioEngine: React.FC<EngineProps<BlueprintProj
 
   return (
     <div className="space-y-2.5 sm:space-y-3">
-      <div className="border-l-2 border-[var(--accent)] pl-2.5 py-0.5 text-xs font-bold text-[var(--text)]">
+      <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold text-[var(--text)]">
         {config.instruction ||
           (activeMode === 'cutting_layout'
             ? '✂️ Розрахуйте економний розкрій листа з урахуванням припуску на обробку та орієнтації деталей.'
@@ -818,6 +824,7 @@ export const BlueprintProjectionStudioEngine: React.FC<EngineProps<BlueprintProj
       )}
 
       <SafeCanvasStage
+        onNarrowChange={setIsPortraitStage}
         mobileHint={
           activeMode === 'cutting_layout'
             ? `${cuttingResult.count} шт. · ККД ${cuttingResult.netEfficiencyPct}%`
@@ -833,8 +840,8 @@ export const BlueprintProjectionStudioEngine: React.FC<EngineProps<BlueprintProj
         <canvas
           ref={canvasRef}
           width={520}
-          height={310}
-          className="w-full max-w-full h-auto block bg-[var(--surface)]"
+          height={isPortraitStage ? 360 : 310}
+          className="w-full max-w-full h-auto block bg-[var(--surface)] touch-none"
           aria-label="Технічне креслення у трьох проєкціях та карта розкрою"
         />
       </SafeCanvasStage>

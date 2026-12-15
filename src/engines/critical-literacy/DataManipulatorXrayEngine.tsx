@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
 import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
+import { SafeCanvasStage } from '../../components/canvas/SafeCanvasStage';
 
 export interface XrayCaseSpec {
   id: string;
@@ -139,6 +140,7 @@ export const DataManipulatorXrayEngine: React.FC<EngineProps> = ({
   const [yBase, setYBase] = useState<number>(activeCase.truncatedMin);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [isPortraitStage, setIsPortraitStage] = useState(false);
 
   useEffect(() => {
     setYBase(activeCase.truncatedMin);
@@ -253,68 +255,82 @@ export const DataManipulatorXrayEngine: React.FC<EngineProps> = ({
           </span>
         </div>
 
-        <svg
-          viewBox="0 0 420 170"
-          className="w-full h-40 bg-[var(--surface)] rounded-[var(--radius-sm)] border border-[var(--border)]"
-          role="img"
-          aria-label={`Стовпчикова діаграма з початком осі Y на рівні ${yBase}`}
+        <SafeCanvasStage
+          onNarrowChange={setIsPortraitStage}
+          expandTitle={activeCase.label}
+          mobileHint="Порівняйте висоту стовпчиків після відновлення чесного нуля"
+          liveDescription={`Початок осі Y: ${yBase} ${activeCase.unit}, вибірка n = ${activeCase.sampleSize}`}
         >
-          <line x1="48" y1="16" x2="48" y2="136" stroke="var(--text-muted)" strokeWidth="1.5" />
-          <line x1="48" y1="136" x2="400" y2="136" stroke="var(--text-muted)" strokeWidth="1.5" />
-          <text x="8" y="24" fontSize="10" fill="var(--text-muted)" fontWeight="bold">
-            {activeCase.maxVal}
-          </text>
-          <text x="8" y="136" fontSize="10" fill="var(--text-muted)" fontWeight="bold">
-            {yBase}
-          </text>
-
-          {activeCase.values.map((val, idx) => {
-            const count = activeCase.values.length;
-            const slotW = 330 / Math.max(1, count);
-            const barW = Math.min(54, slotW * 0.56);
-            const cx = 62 + slotW * idx + slotW / 2;
-            const ratio = Math.max(0.03, Math.min(1, (val - yBase) / span));
-            const barH = Math.round(ratio * 114);
-            const yPos = 136 - barH;
+          {(() => {
+            const chartH = isPortraitStage ? 235 : 175;
+            const axisBottom = chartH - 34;
+            const maxBarH = axisBottom - 26;
             return (
-              <g key={idx}>
-                <rect
-                  x={cx - barW / 2}
-                  y={yPos}
-                  width={barW}
-                  height={barH}
-                  rx="4"
-                  fill={idx === 0 ? 'var(--accent)' : 'var(--primary)'}
-                  opacity={idx === 0 ? 0.95 : 0.72}
-                />
-                <text
-                  x={cx}
-                  y={Math.max(12, yPos - 4)}
-                  textAnchor="middle"
-                  fontSize="11"
-                  fontWeight="bold"
-                  fill="var(--text)"
-                >
-                  {val} {activeCase.unit}
+              <svg
+                viewBox={`0 0 420 ${chartH}`}
+                className="w-full h-auto bg-[var(--surface)] block"
+                role="img"
+                aria-label={`Стовпчикова діаграма з початком осі Y на рівні ${yBase}`}
+              >
+                <line x1="52" y1="18" x2="52" y2={axisBottom} stroke="var(--text-muted)" strokeWidth="1.5" />
+                <line x1="52" y1={axisBottom} x2="404" y2={axisBottom} stroke="var(--text-muted)" strokeWidth="1.5" />
+                <text x="6" y="26" fontSize="12" fill="var(--text-muted)" fontWeight="bold">
+                  {activeCase.maxVal}
                 </text>
-                <text
-                  x={cx}
-                  y="154"
-                  textAnchor="middle"
-                  fontSize="10"
-                  fontWeight="bold"
-                  fill="var(--text-muted)"
-                >
-                  {activeCase.seriesLabels[idx] || `#${idx + 1}`}
+                <text x="6" y={axisBottom} fontSize="12" fill="var(--text-muted)" fontWeight="bold">
+                  {yBase}
                 </text>
-              </g>
+
+                {activeCase.values.map((val, idx) => {
+                  const count = activeCase.values.length;
+                  const slotW = 330 / Math.max(1, count);
+                  const barW = Math.min(54, slotW * 0.56);
+                  const cx = 66 + slotW * idx + slotW / 2;
+                  const ratio = Math.max(0.03, Math.min(1, (val - yBase) / span));
+                  const barH = Math.round(ratio * maxBarH);
+                  const yPos = axisBottom - barH;
+                  return (
+                    <g key={idx}>
+                      <rect
+                        x={cx - barW / 2}
+                        y={yPos}
+                        width={barW}
+                        height={barH}
+                        rx="4"
+                        fill={idx === 0 ? 'var(--accent)' : 'var(--primary)'}
+                        opacity={idx === 0 ? 0.95 : 0.72}
+                      />
+                      <text
+                        x={cx}
+                        y={Math.max(14, yPos - 5)}
+                        textAnchor="middle"
+                        fontSize="12"
+                        fontWeight="bold"
+                        fill="var(--text)"
+                      >
+                        {val} {activeCase.unit}
+                      </text>
+                      <text
+                        x={cx}
+                        y={chartH - 12}
+                        textAnchor="middle"
+                        fontSize="12"
+                        fontWeight="bold"
+                        fill="var(--text-muted)"
+                      >
+                        {activeCase.seriesLabels[idx] || `#${idx + 1}`}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
             );
-          })}
-        </svg>
+          })()}
+        </SafeCanvasStage>
 
         {activeCase.truncatedMin > activeCase.honestMin && (
           <div className="flex flex-wrap items-end gap-3 pt-1 min-w-0 max-w-full">
-            <div className="flex-1 min-w-[220px]">
+            <div className="flex-1 min-w-[min(220px,100%)]">
               <PrecisionRangeControl
                 label="Масштаб осі Y (початок шкали)"
                 value={yBase}

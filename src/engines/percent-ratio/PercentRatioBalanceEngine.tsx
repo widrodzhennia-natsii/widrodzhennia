@@ -128,7 +128,7 @@ export const PercentRatioBalanceEngine: React.FC<EngineProps<PercentRatioConfig>
 
   return (
     <div className="space-y-3">
-      <div className="border-l-2 border-[var(--accent)] pl-2.5 py-0.5 text-xs font-bold text-[var(--text)]">
+      <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold text-[var(--text)]">
         {config.instruction ||
           (activeMode === 'percent_bar'
             ? `💯 Встановіть ${targetPercent}% на сітці сотих та простежте зв’язок: відсотки ↔ дріб ↔ частина від ${wholeValue}.`
@@ -168,10 +168,9 @@ export const PercentRatioBalanceEngine: React.FC<EngineProps<PercentRatioConfig>
 
       {activeMode === 'percent_bar' ? (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] items-center">
-          <div className="md:col-span-6 flex flex-col items-center gap-2">
+          <div className="md:col-span-6 flex flex-col items-center gap-2 min-w-0">
             <div
-              className="grid gap-0.5 p-1.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)]"
-              style={{ gridTemplateColumns: 'repeat(10, minmax(14px, 20px))' }}
+              className="grid grid-cols-10 gap-0.5 sm:gap-1 p-1.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] w-full max-w-[290px]"
               role="img"
               aria-label={`Сітка 10 на 10: зафарбовано ${percent} із 100 клітинок`}
             >
@@ -188,7 +187,8 @@ export const PercentRatioBalanceEngine: React.FC<EngineProps<PercentRatioConfig>
                       setIsSuccess(false);
                     }}
                     title={`${idx + 1}%`}
-                    className={`w-4 h-4 sm:w-5 sm:h-5 rounded-[2px] border transition-colors cursor-pointer ${
+                    aria-label={`${idx + 1}%`}
+                    className={`w-full aspect-square min-h-[22px] rounded-[2px] border transition-colors cursor-pointer touch-manipulation ${
                       filled
                         ? 'bg-[var(--accent)] border-[var(--primary-dark)]'
                         : 'bg-[var(--surface-alt)] border-[var(--border)] hover:border-[var(--accent)]'
@@ -197,7 +197,7 @@ export const PercentRatioBalanceEngine: React.FC<EngineProps<PercentRatioConfig>
                 );
               })}
             </div>
-            <span className="text-[11px] font-semibold text-[var(--text-muted)]">
+            <span className="text-[11px] font-semibold text-[var(--text-muted)] text-center">
               Натисніть на клітинку або тягніть повзунок
             </span>
           </div>

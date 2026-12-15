@@ -68,6 +68,7 @@ export const SolarOrbitPhasesEngine: React.FC<EngineProps<SolarOrbitPhasesConfig
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [isPortraitStage, setIsPortraitStage] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -117,13 +118,13 @@ export const SolarOrbitPhasesEngine: React.FC<EngineProps<SolarOrbitPhasesConfig
       const sunY = h / 2;
       drawDualCodedMarker(ctx, 'target', sunX, sunY, 22, palette.hlBorder, palette.hlBg, 3);
       ctx.fillStyle = palette.text;
-      ctx.font = 'bold 10px sans-serif';
+      ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('☀️ Сонце', sunX, sunY + 34);
+      ctx.fillText('☀️ Сонце', sunX, sunY + 36);
 
       // Orbit ellipse
       const rx = 148;
-      const ry = 74;
+      const ry = isPortraitStage ? 105 : 74;
       ctx.strokeStyle = palette.borderHover;
       ctx.setLineDash([5, 4]);
       ctx.beginPath();
@@ -190,12 +191,12 @@ export const SolarOrbitPhasesEngine: React.FC<EngineProps<SolarOrbitPhasesConfig
         ctx.stroke();
       }
       ctx.fillStyle = palette.hlText;
-      ctx.font = 'bold 10px sans-serif';
+      ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'left';
       ctx.fillText('☀️ Промені Сонця →', 12, 22);
 
       // Moon orbit circle
-      const orbitR = 76;
+      const orbitR = isPortraitStage ? 90 : 76;
       ctx.strokeStyle = palette.borderHover;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
@@ -210,9 +211,9 @@ export const SolarOrbitPhasesEngine: React.FC<EngineProps<SolarOrbitPhasesConfig
       }
       drawDualCodedMarker(ctx, 'target', earthX, earthY, 18, palette.okBorder, palette.surface, 2.5);
       ctx.fillStyle = palette.text;
-      ctx.font = 'bold 10px sans-serif';
+      ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('🌍 Земля', earthX, earthY + 32);
+      ctx.fillText('🌍 Земля', earthX, earthY + 34);
 
       // Moon position (0° = between Sun and Earth on left)
       const mRad = ((180 - moonAngleDeg) * Math.PI) / 180;
@@ -244,7 +245,7 @@ export const SolarOrbitPhasesEngine: React.FC<EngineProps<SolarOrbitPhasesConfig
       ctx.arc(previewX, previewY + 6, 26, 0, Math.PI * 2);
       ctx.stroke();
     }
-  }, [activeTab, orbitDeg, axialTiltDeg, rotationHour, moonAngleDeg, eclipsePlaneAligned, moonPhaseInfo.key, visualThemeKey]);
+  }, [activeTab, orbitDeg, axialTiltDeg, rotationHour, moonAngleDeg, eclipsePlaneAligned, moonPhaseInfo.key, visualThemeKey, isPortraitStage]);
 
   const handleVerify = () => {
     if (activeTab === 'seasons' && config.targetSeason) {
@@ -281,7 +282,7 @@ export const SolarOrbitPhasesEngine: React.FC<EngineProps<SolarOrbitPhasesConfig
 
   return (
     <div className="space-y-2.5 sm:space-y-3">
-      <div className="border-l-2 border-[var(--accent)] pl-2.5 py-0.5 text-xs font-bold text-[var(--text)]">
+      <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold text-[var(--text)]">
         {config.instruction ||
           '🪐 Досліджуйте зміну дня і ночі, пори року через нахил осі Землі (23,5°), а також фази Місяця і затемнення.'}
       </div>
@@ -298,6 +299,7 @@ export const SolarOrbitPhasesEngine: React.FC<EngineProps<SolarOrbitPhasesConfig
       )}
 
       <SafeCanvasStage
+        onNarrowChange={setIsPortraitStage}
         mobileHint={activeTab === 'seasons' ? `${currentSeason.label} · ${isUkraineDay ? 'День' : 'Ніч'}` : moonPhaseInfo.name}
         liveDescription={
           activeTab === 'seasons'
@@ -309,8 +311,8 @@ export const SolarOrbitPhasesEngine: React.FC<EngineProps<SolarOrbitPhasesConfig
         <canvas
           ref={canvasRef}
           width={480}
-          height={230}
-          className="w-full max-w-full h-auto block bg-[var(--surface)]"
+          height={isPortraitStage ? 310 : 230}
+          className="w-full max-w-full h-auto block bg-[var(--surface)] touch-none"
           aria-label="Астрономічний симулятор Сонце-Земля-Місяць"
         />
       </SafeCanvasStage>

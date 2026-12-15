@@ -12,6 +12,7 @@ interface ScaleInstrumentSvgProps {
   hour: number;
   minute: number;
   isReadOnly?: boolean;
+  isPortraitStage?: boolean;
   onDragRatio?: (ratio: number) => void;
   onDragClockMinute?: (minute: number) => void;
 }
@@ -25,6 +26,7 @@ export const ScaleInstrumentSvg: React.FC<ScaleInstrumentSvgProps> = ({
   hour,
   minute,
   isReadOnly = false,
+  isPortraitStage = false,
   onDragRatio,
   onDragClockMinute,
 }) => {
@@ -33,7 +35,15 @@ export const ScaleInstrumentSvg: React.FC<ScaleInstrumentSvgProps> = ({
   const viewW =
     scaleType === 'clock' ? 260 : scaleType === 'beaker' ? 300 : scaleType === 'ruler' ? 320 : 280;
   const viewH =
-    scaleType === 'clock' ? 230 : scaleType === 'beaker' ? 232 : scaleType === 'ruler' ? 120 : 238;
+    scaleType === 'clock'
+      ? 230
+      : scaleType === 'beaker'
+      ? 232
+      : scaleType === 'ruler'
+      ? isPortraitStage
+        ? 170
+        : 120
+      : 238;
 
   const dragEnabled =
     !isReadOnly && (scaleType === 'clock' ? Boolean(onDragClockMinute) : Boolean(onDragRatio));
@@ -167,8 +177,8 @@ export const ScaleInstrumentSvg: React.FC<ScaleInstrumentSvgProps> = ({
               <line x1={t.isMajor ? 156 : 170} y1={y} x2="191" y2={y} stroke="var(--text)" strokeWidth={t.isMajor ? 1.8 : 1} />
               {t.isMajor && (
                 <>
-                  <rect x="197" y={y - 8} width="54" height="15" rx="3" fill="var(--surface)" fillOpacity="0.92" />
-                  <text x="200" y={y + 3.5} fontSize="10.5" fontWeight="800" fill="var(--text)" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                  <rect x="197" y={y - 9} width="68" height="17" rx="3" fill="var(--surface)" fillOpacity="0.92" />
+                  <text x="200" y={y + 4} fontSize="12" fontWeight="800" fill="var(--text)" style={{ fontVariantNumeric: 'tabular-nums' }}>
                     {t.val} {unit}
                   </text>
                 </>
@@ -177,9 +187,9 @@ export const ScaleInstrumentSvg: React.FC<ScaleInstrumentSvgProps> = ({
           );
         })}
 
-        <rect x="16" y="88" width="62" height="44" rx="8" fill="var(--surface)" stroke="var(--accent)" strokeWidth="1.8" />
-        <text x="47" y="106" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--text-muted)">РІВЕНЬ</text>
-        <text x="47" y="123" textAnchor="middle" fontSize="12" fontWeight="800" fill="var(--primary-dark)" style={{ fontVariantNumeric: 'tabular-nums' }}>
+        <rect x="10" y="88" width="70" height="46" rx="8" fill="var(--surface)" stroke="var(--accent)" strokeWidth="1.8" />
+        <text x="45" y="106" textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--text-muted)">РІВЕНЬ</text>
+        <text x="45" y="124" textAnchor="middle" fontSize="12" fontWeight="800" fill="var(--primary-dark)" style={{ fontVariantNumeric: 'tabular-nums' }}>
           {value} {unit}
         </text>
       </svg>
@@ -191,11 +201,12 @@ export const ScaleInstrumentSvg: React.FC<ScaleInstrumentSvgProps> = ({
     const endX = 292;
     const spanW = endX - startX;
     const pointerX = startX + fillRatio * spanW;
+    const rulerYShift = isPortraitStage ? 24 : 0;
 
     return (
       <svg
         ref={surfaceRef}
-        viewBox="0 0 320 120"
+        viewBox={`0 0 320 ${viewH}`}
         className={`block mx-auto w-full max-w-[440px] h-auto select-none ${
           dragEnabled ? 'cursor-ew-resize touch-none' : ''
         }`}
@@ -204,28 +215,30 @@ export const ScaleInstrumentSvg: React.FC<ScaleInstrumentSvgProps> = ({
         {...bindPointerDrag}
       >
         <SvgHatchDefs ids={hatchIds} />
-        <rect x={startX} y="22" width={Math.max(4, pointerX - startX)} height="18" rx="4" fill={`url(#${hatchIds.diagA})`} stroke="var(--accent)" strokeWidth="1.6" />
-        <rect x="16" y="48" width="288" height="54" rx="6" fill="var(--surface-alt)" stroke="var(--border-hover)" strokeWidth="2" />
+        <g transform={rulerYShift ? `translate(0, ${rulerYShift})` : undefined}>
+          <rect x={startX} y="22" width={Math.max(4, pointerX - startX)} height="18" rx="4" fill={`url(#${hatchIds.diagA})`} stroke="var(--accent)" strokeWidth="1.6" />
+          <rect x="16" y="48" width="288" height="58" rx="6" fill="var(--surface-alt)" stroke="var(--border-hover)" strokeWidth="2" />
 
-        {ticks.map((t, idx) => {
-          const x = startX + t.ratio * spanW;
-          return (
-            <g key={idx}>
-              <line x1={x} y1="48" x2={x} y2={t.isMajor ? 72 : 62} stroke="var(--text)" strokeWidth={t.isMajor ? 1.8 : 1} />
-              {t.isMajor && (
-                <text x={x} y="87" textAnchor="middle" fontSize="10" fontWeight="800" fill="var(--text)" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                  {t.val}
-                </text>
-              )}
-            </g>
-          );
-        })}
+          {ticks.map((t, idx) => {
+            const x = startX + t.ratio * spanW;
+            return (
+              <g key={idx}>
+                <line x1={x} y1="48" x2={x} y2={t.isMajor ? 72 : 62} stroke="var(--text)" strokeWidth={t.isMajor ? 1.8 : 1} />
+                {t.isMajor && (
+                  <text x={x} y="91" textAnchor="middle" fontSize="12" fontWeight="800" fill="var(--text)" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    {t.val}
+                  </text>
+                )}
+              </g>
+            );
+          })}
 
-        <polygon points={`${pointerX},48 ${pointerX - 7},37 ${pointerX + 7},37`} fill="var(--accent)" stroke="var(--surface)" strokeWidth="1.2" />
-        <rect x="236" y="10" width="76" height="22" rx="6" fill="var(--surface)" stroke="var(--accent)" strokeWidth="1.5" />
-        <text x="274" y="25" textAnchor="middle" fontSize="11.5" fontWeight="800" fill="var(--primary-dark)" style={{ fontVariantNumeric: 'tabular-nums' }}>
-          {value} {unit}
-        </text>
+          <polygon points={`${pointerX},48 ${pointerX - 7},37 ${pointerX + 7},37`} fill="var(--accent)" stroke="var(--surface)" strokeWidth="1.2" />
+          <rect x="232" y="8" width="82" height="24" rx="6" fill="var(--surface)" stroke="var(--accent)" strokeWidth="1.5" />
+          <text x="273" y="25" textAnchor="middle" fontSize="12" fontWeight="800" fill="var(--primary-dark)" style={{ fontVariantNumeric: 'tabular-nums' }}>
+            {value} {unit}
+          </text>
+        </g>
       </svg>
     );
   }
@@ -259,7 +272,7 @@ export const ScaleInstrumentSvg: React.FC<ScaleInstrumentSvgProps> = ({
           <g key={idx}>
             <line x1="134" y1={y} x2={t.isMajor ? 150 : 143} y2={y} stroke="var(--text)" strokeWidth={t.isMajor ? 1.8 : 1} />
             {t.isMajor && (
-              <text x="155" y={y + 3.5} fontSize="10.5" fontWeight="800" fill="var(--text)" style={{ fontVariantNumeric: 'tabular-nums' }}>
+              <text x="155" y={y + 4} fontSize="12" fontWeight="800" fill="var(--text)" style={{ fontVariantNumeric: 'tabular-nums' }}>
                 {t.val}{unit}
               </text>
             )}

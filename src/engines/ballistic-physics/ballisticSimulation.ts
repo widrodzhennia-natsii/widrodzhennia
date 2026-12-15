@@ -73,20 +73,34 @@ export const isWaterBallisticPreset = (preset?: string): boolean =>
 export const isSpaceBallisticPreset = (preset?: string): boolean =>
   preset === 'space' || preset === 'night_sky';
 
+export function getBallisticVerticalMetrics(canvasHeight: number = BALLISTIC_BOUNDS.CANVAS_HEIGHT) {
+  const groundY = Math.max(160, canvasHeight - 16);
+  const cannonY = groundY - 48;
+  const barrelPivotY = groundY - 58;
+  return { canvasHeight, groundY, cannonY, barrelPivotY };
+}
+
 export const computePxPerMeter = (maxTargetDist: number): number =>
   (BALLISTIC_BOUNDS.CANVAS_WIDTH - BALLISTIC_BOUNDS.CANNON_X - 55) / maxTargetDist;
 
 export const metersToCanvasX = (meters: number, pxPerMeter: number): number =>
   BALLISTIC_BOUNDS.CANNON_X + meters * pxPerMeter;
 
-export const metersToCanvasY = (meters: number, pxPerMeter: number): number =>
-  BALLISTIC_BOUNDS.GROUND_Y - meters * pxPerMeter;
+export const metersToCanvasY = (
+  meters: number,
+  pxPerMeter: number,
+  canvasHeight: number = BALLISTIC_BOUNDS.CANVAS_HEIGHT
+): number => getBallisticVerticalMetrics(canvasHeight).groundY - meters * pxPerMeter;
 
-export const getMuzzleCanvasPos = (deg: number) => {
+export const getMuzzleCanvasPos = (
+  deg: number,
+  canvasHeight: number = BALLISTIC_BOUNDS.CANVAS_HEIGHT
+) => {
   const rad = (deg * Math.PI) / 180;
+  const { barrelPivotY } = getBallisticVerticalMetrics(canvasHeight);
   return {
     x: BALLISTIC_BOUNDS.BARREL_PIVOT_X + Math.cos(rad) * BALLISTIC_BOUNDS.BARREL_LENGTH,
-    y: BALLISTIC_BOUNDS.BARREL_PIVOT_Y - Math.sin(rad) * BALLISTIC_BOUNDS.BARREL_LENGTH,
+    y: barrelPivotY - Math.sin(rad) * BALLISTIC_BOUNDS.BARREL_LENGTH,
   };
 };
 
@@ -110,6 +124,7 @@ export interface KinematicsStepParams {
   targetSymbol?: string;
   searchTargets: BallisticTarget[];
   trailMeters: Array<{ x: number; y: number }>;
+  canvasHeight?: number;
 }
 
 export function checkDirectTargetTouch(
@@ -119,32 +134,34 @@ export function checkDirectTargetTouch(
   toleranceMeters: number,
   isWater: boolean,
   targetSymbol: string | undefined,
-  searchTargets: BallisticTarget[]
+  searchTargets: BallisticTarget[],
+  canvasHeight: number = BALLISTIC_BOUNDS.CANVAS_HEIGHT
 ): BallisticTarget | undefined {
+  const { groundY } = getBallisticVerticalMetrics(canvasHeight);
   const px = metersToCanvasX(curX, pxPerMeter);
-  const py = metersToCanvasY(Math.max(0, curY), pxPerMeter);
+  const py = metersToCanvasY(Math.max(0, curY), pxPerMeter, canvasHeight);
   return searchTargets.find((t) => {
     if (toleranceMeters <= 12 && Math.abs(curX - t.distanceMeters) > toleranceMeters) {
       return false;
     }
     const tX = metersToCanvasX(t.distanceMeters, pxPerMeter);
     if (targetSymbol) {
-      return Math.hypot(px - tX, py - (BALLISTIC_BOUNDS.GROUND_Y - 20)) <= 16;
+      return Math.hypot(px - tX, py - (groundY - 20)) <= 16;
     }
     if (isWater) {
       const hitsHull =
         px >= tX - 22 &&
         px <= tX + 28 &&
-        py >= BALLISTIC_BOUNDS.GROUND_Y - 9 &&
-        py <= BALLISTIC_BOUNDS.GROUND_Y + 6;
+        py >= groundY - 9 &&
+        py <= groundY + 6;
       const hitsSail =
         px >= tX - 6 &&
         px <= tX + 14 &&
-        py >= BALLISTIC_BOUNDS.GROUND_Y - 42 &&
-        py <= BALLISTIC_BOUNDS.GROUND_Y - 8;
+        py >= groundY - 42 &&
+        py <= groundY - 8;
       return hitsHull || hitsSail;
     }
-    return Math.hypot(px - tX, py - (BALLISTIC_BOUNDS.GROUND_Y - 15)) <= 16;
+    return Math.hypot(px - tX, py - (groundY - 15)) <= 16;
   });
 }
 
@@ -161,6 +178,7 @@ export function stepBallisticSubsteps({
   targetSymbol,
   searchTargets,
   trailMeters,
+  canvasHeight = BALLISTIC_BOUNDS.CANVAS_HEIGHT,
 }: KinematicsStepParams): {
   touchedTarget?: BallisticTarget;
   groundReached: boolean;
@@ -191,7 +209,8 @@ export function stepBallisticSubsteps({
         toleranceMeters,
         isWater,
         targetSymbol,
-        searchTargets
+        searchTargets,
+        canvasHeight
       );
       if (touchedTarget) {
         trailMeters.push({ x: state.xMeters, y: Math.max(0, state.yMeters) });

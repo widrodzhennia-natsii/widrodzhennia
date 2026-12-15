@@ -343,7 +343,7 @@ export const BalancePhysicsEngine: React.FC<EngineProps<BalancePhysicsConfig>> =
           >
             ↺ Скинути
           </Button>
-          <Button type="button" variant="primary" onClick={handleCheck} className="flex-1 min-w-[200px]">
+          <Button type="button" variant="primary" onClick={handleCheck} className="flex-1 min-w-[min(200px,100%)]">
             {isEquationMode
               ? `Перевірити рівновагу (X = ${studentWeight})`
               : `Підтвердити зрівноваження (${studentWeight} ${unit})`}

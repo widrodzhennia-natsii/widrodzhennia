@@ -1,12 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Button } from '../../components/ui/Button';
-import {
-  MicroAnchorSpec,
-  MicroIllustrationId,
-} from '../../core/contracts/microFeed.contract';
+import { MicroAnchorSpec } from '../../core/contracts/microFeed.contract';
 import { Chapter, GradeConfig, SubjectConfig } from '../../curriculum/types';
 import { extractMicroFramesFromChapter } from '../../core/pedagogy/microFeedExtractor';
 import { useMicroFeedStore } from '../../core/state/useMicroFeedStore';
+import { MicroAnchorEditorCard } from './MicroAnchorEditorCard';
 
 interface MicroFeedAuthorTabProps {
   activeGrade?: GradeConfig;
@@ -63,14 +61,20 @@ export const MicroFeedAuthorTab: React.FC<MicroFeedAuthorTabProps> = ({
       chapterIndex: 0,
     });
 
-    const mapped: MicroAnchorSpec[] = extracted.slice(0, 5).map((f, i) => ({
-      id: `anchor_${i + 1}`,
-      title: f.headline,
-      estimatedSec: f.estimatedSec,
-      associativeHook: f.associativeHook,
-      explanation: f.bodyText,
-      anchorVisualHint: f.inlineWidgetMarkup,
-    }));
+    const mapped: MicroAnchorSpec[] = extracted.slice(0, 5).map((f, i) => {
+      const linkedBlock =
+        typeof f.stepIndex === 'number' ? draftBlocks[f.stepIndex] : undefined;
+      return {
+        id: `anchor_${i + 1}`,
+        title: f.headline,
+        estimatedSec: f.estimatedSec,
+        associativeHook: f.associativeHook,
+        explanation: f.bodyText,
+        anchorVisualHint: f.inlineWidgetMarkup,
+        sourceStepId: linkedBlock?.id || undefined,
+        targetConceptId: f.conceptId || linkedBlock?.conceptId || undefined,
+      };
+    });
 
     if (mapped.length === 0) {
       mapped.push({
@@ -124,6 +128,19 @@ export const MicroFeedAuthorTab: React.FC<MicroFeedAuthorTabProps> = ({
     });
   };
 
+  const blockOptions = useMemo(
+    () =>
+      draftBlocks
+        .map((b, idx) => {
+          const id = String(b?.id || '').trim();
+          if (!id) return null;
+          const label = String(b?.title || b?.headline || b?.question || b?.type || id).trim();
+          return { id, label: `Крок ${idx + 1} (${id}) · ${label}` };
+        })
+        .filter((item): item is { id: string; label: string } => Boolean(item)),
+    [draftBlocks]
+  );
+
   const buildYamlSnippet = () => {
     const lines = ['microAnchors:'];
     anchors.forEach((a, idx) => {
@@ -131,6 +148,12 @@ export const MicroFeedAuthorTab: React.FC<MicroFeedAuthorTabProps> = ({
       lines.push(`    title: "${a.title.replace(/"/g, '\\"')}"`);
       lines.push(`    estimatedSec: ${a.estimatedSec || 20}`);
       lines.push(`    associativeHook: "${a.associativeHook.replace(/"/g, '\\"')}"`);
+      if (a.sourceStepId) {
+        lines.push(`    sourceStepId: "${a.sourceStepId}"`);
+      }
+      if (a.targetConceptId) {
+        lines.push(`    targetConceptId: "${a.targetConceptId.replace(/"/g, '\\"')}"`);
+      }
       if (a.illustrationKind) {
         lines.push(`    illustrationKind: "${a.illustrationKind}"`);
       }
@@ -149,11 +172,11 @@ export const MicroFeedAuthorTab: React.FC<MicroFeedAuthorTabProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex-prose-safe space-y-1">
           <h2 className="text-lg font-extrabold text-[var(--primary-dark)]">
-            ⚡ Конструктор системних мікроуроків (5–60 сек)
+            ⚡ Асоціативні вузли подвійного призначення (урок ↔ мікрострічка)
           </h2>
           <p className="text-xs text-[var(--text-muted)]">
-            Збирайте короткі асоціативні якорі вручну або витягуйте каркас із кроків поточного
-            уроку для вертикальної стрічки.
+            В уроці ці якорі працюють як карта підтем і вхідні гачки, а у вертикальній стрічці — як
+            картки швидкого повторення й початкові асоціативні дерева.
           </p>
         </div>
 
@@ -210,83 +233,18 @@ export const MicroFeedAuthorTab: React.FC<MicroFeedAuthorTabProps> = ({
       ) : (
         <div className="space-y-3">
           {anchors.map((a, idx) => (
-            <div key={idx} className="surface-subtle rounded-[var(--radius-sm)] p-3 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-[var(--accent)]">
-                  Крок ланцюжка #{idx + 1}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setAnchors((prev) => prev.filter((_, i) => i !== idx))}
-                >
-                  Видалити
-                </Button>
-              </div>
-              <input
-                type="text"
-                value={a.title}
-                onChange={(e) =>
-                  setAnchors((prev) =>
-                    prev.map((item, i) => (i === idx ? { ...item, title: e.target.value } : item))
-                  )
-                }
-                placeholder="Назва фрейма"
-                className="w-full px-3 py-1.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-sm font-bold"
-              />
-              <textarea
-                rows={2}
-                value={a.associativeHook}
-                onChange={(e) =>
-                  setAnchors((prev) =>
-                    prev.map((item, i) =>
-                      i === idx ? { ...item, associativeHook: e.target.value } : item
-                    )
-                  )
-                }
-                placeholder="Асоціативний гачок (метафора / образ)"
-                className="w-full px-3 py-1.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-sm"
-              />
-              <input
-                type="text"
-                value={a.explanation || ''}
-                onChange={(e) =>
-                  setAnchors((prev) =>
-                    prev.map((item, i) =>
-                      i === idx ? { ...item, explanation: e.target.value } : item
-                    )
-                  )
-                }
-                placeholder="Коротке пояснення або перевірка"
-                className="w-full px-3 py-1.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-sm"
-              />
-              <select
-                value={a.illustrationKind || ''}
-                onChange={(e) =>
-                  setAnchors((prev) =>
-                    prev.map((item, i) =>
-                      i === idx
-                        ? {
-                            ...item,
-                            illustrationKind: (e.target.value || undefined) as
-                              | MicroIllustrationId
-                              | undefined,
-                          }
-                        : item
-                    )
-                  )
-                }
-                className="w-full px-3 py-1.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-sm"
-              >
-                <option value="">Ілюстрація: немає</option>
-                <option value="bird_cafe">Сизий ПТаХ у КаФе</option>
-                <option value="fraction_pie">Кругова діаграма дробу</option>
-                <option value="olga_scroll">Історичні блоки (Ольга)</option>
-                <option value="leaf_sun">Сонце і листок</option>
-                <option value="ski_pressure">Площа і тиск</option>
-              </select>
-            </div>
+            <MicroAnchorEditorCard
+              key={a.id || idx}
+              anchor={a}
+              index={idx}
+              blockOptions={blockOptions}
+              onChange={(patch) =>
+                setAnchors((prev) =>
+                  prev.map((item, i) => (i === idx ? { ...item, ...patch } : item))
+                )
+              }
+              onRemove={() => setAnchors((prev) => prev.filter((_, i) => i !== idx))}
+            />
           ))}
         </div>
       )}

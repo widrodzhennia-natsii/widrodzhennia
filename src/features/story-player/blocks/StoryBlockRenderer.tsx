@@ -5,6 +5,7 @@ import { Button } from '../../../components/ui/Button';
 import { RichBlockText } from '../../../components/ui/RichBlockText';
 import { TextMarkingBlock } from '../TextMarkingBlock';
 import { BookPageReaderToolsBar } from '../../notebook/BookPageReaderToolsBar';
+import { DualPurposeAnchorBanner } from '../components/DualPurposeAnchorBanner';
 import {
   extractFallbackBodyText,
   extractStepLabel,
@@ -51,6 +52,7 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
   needsFreshRetest = false,
   isFreshRetestActive = false,
   previewMode = false,
+  matchedMicroAnchor,
   onSetInputDraft,
   onUpdateSandboxState = () => {},
   onSetStepFeedback,
@@ -272,6 +274,16 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
             )}
           </div>
         </div>
+      )}
+
+      {!isBookPageFlow && (
+        <DualPurposeAnchorBanner
+          step={currentStep}
+          matchedAnchor={matchedMicroAnchor}
+          vars={resolvedVars}
+          activeLens={activeLens}
+          previewMode={previewMode}
+        />
       )}
 
       {(blockType === 'block_dialogue' || blockType === 'dialogue') && (

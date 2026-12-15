@@ -84,7 +84,13 @@ export const AnchorFactBlock: React.FC<TheoryFactProps> = ({ step, ctx }) => {
         </span>
         <ReadAloudBar
           sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
-          text={[s.headline, summaryText, s.formulaText, ...(s.stepByStepBreakdown || [])]
+          text={[
+            s.associativeHook,
+            s.headline,
+            summaryText,
+            s.formulaText,
+            ...(s.stepByStepBreakdown || []),
+          ]
             .filter(Boolean)
             .join('. ')}
         />
@@ -164,7 +170,13 @@ export const TheoryRuleBlock: React.FC<TheoryFactProps> = ({ step, ctx }) => {
           </div>
           <ReadAloudBar
             sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
-            text={[s.title, summaryText, s.formulaText, ...(s.stepByStepBreakdown || [])]
+            text={[
+              s.associativeHook,
+              s.title,
+              summaryText,
+              s.formulaText,
+              ...(s.stepByStepBreakdown || []),
+            ]
               .filter(Boolean)
               .join('. ')}
           />

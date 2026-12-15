@@ -540,10 +540,10 @@ export const ClockCalendarMoneyEngine: React.FC<EngineProps<ClockCalendarMoneyCo
               ))}
             </div>
 
-            <div className="grid grid-cols-7 gap-1">
+            <div className="grid grid-cols-7 gap-1 min-w-0">
               {calendarCells.map((cell, idx) => {
                 if (cell.day === null) {
-                  return <div key={`empty_${idx}`} className="h-9" />;
+                  return <div key={`empty_${idx}`} className="min-h-[42px]" />;
                 }
                 const d = cell.day;
                 const isStart = d === startDay;
@@ -562,7 +562,7 @@ export const ClockCalendarMoneyEngine: React.FC<EngineProps<ClockCalendarMoneyCo
                       setFeedback(null);
                       setIsSuccess(false);
                     }}
-                    className={`h-9 rounded-[var(--radius-sm)] border text-xs font-extrabold cursor-pointer transition-colors flex flex-col items-center justify-center ${
+                    className={`min-h-[42px] py-0.5 rounded-[var(--radius-sm)] border text-xs font-extrabold cursor-pointer transition-colors flex flex-col items-center justify-center ${
                       isEnd
                         ? 'bg-[var(--accent)] text-[var(--accent-text)] border-[var(--primary-dark)] ring-2 ring-[var(--accent)]'
                         : isStart
@@ -575,7 +575,7 @@ export const ClockCalendarMoneyEngine: React.FC<EngineProps<ClockCalendarMoneyCo
                   >
                     <span>{d}</span>
                     {(isStart || isEnd) && (
-                      <span className="text-[8px] leading-none">
+                      <span className="text-[10px] leading-none">
                         {isStart && isEnd ? '●◆' : isStart ? '● старт' : '◆ фініш'}
                       </span>
                     )}

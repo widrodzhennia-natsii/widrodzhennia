@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
 import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
+import { SafeCanvasStage } from '../../components/canvas/SafeCanvasStage';
 
 export interface PolyhedronNetConfig {
   mode?: 'euler' | 'volume' | 'all';
@@ -189,34 +190,43 @@ export const PolyhedronNet3DEngine: React.FC<EngineProps<PolyhedronNetConfig>> =
       )}
 
       {activeMode === 'volume' ? (
-        <div className="grid md:grid-cols-2 gap-4 items-center p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)]">
-          <div className="flex flex-col items-center space-y-2">
-            <svg viewBox="0 0 260 190" className="w-full max-w-[290px] h-auto" role="img" aria-label="Прямокутний паралелепіпед">
-              {(() => {
-                const scale = 14;
-                const w = dimA * scale;
-                const h = dimC * scale;
-                const dx = dimB * 8;
-                const dy = dimB * 6;
-                const x0 = Math.max(24, 120 - w / 2 - dx / 2);
-                const y0 = Math.max(40, 145 - h);
-                return (
-                  <g>
-                    {/* Back edges */}
-                    <rect x={x0 + dx} y={y0 - dy} width={w} height={h} fill="var(--surface-alt)" stroke="var(--text-muted)" strokeWidth="1.5" strokeDasharray="4 3" />
-                    {/* Top face */}
-                    <polygon points={`${x0},${y0} ${x0 + dx},${y0 - dy} ${x0 + w + dx},${y0 - dy} ${x0 + w},${y0}`} fill="var(--hl-bg)" stroke="var(--text)" strokeWidth="2" />
-                    {/* Right face */}
-                    <polygon points={`${x0 + w},${y0} ${x0 + w + dx},${y0 - dy} ${x0 + w + dx},${y0 + h - dy} ${x0 + w},${y0 + h}`} fill="var(--accent)" fillOpacity="0.28" stroke="var(--text)" strokeWidth="2" />
-                    {/* Front face */}
-                    <rect x={x0} y={y0} width={w} height={h} fill="var(--surface)" stroke="var(--primary-dark)" strokeWidth="2.2" />
-                    <text x={x0 + w / 2} y={y0 + h + 16} textAnchor="middle" fontSize="11" fontWeight="900" fill="var(--primary-dark)">a = {dimA} см</text>
-                    <text x={x0 + w + dx / 2 + 12} y={y0 + h - dy / 2 + 10} fontSize="11" fontWeight="900" fill="var(--text)">b = {dimB}</text>
-                    <text x={x0 - 10} y={y0 + h / 2} textAnchor="end" fontSize="11" fontWeight="900" fill="var(--text)">c = {dimC}</text>
-                  </g>
-                );
-              })()}
-            </svg>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)]">
+          <div className="flex flex-col items-center space-y-2 w-full">
+            <SafeCanvasStage
+              expandTitle="Прямокутний паралелепіпед"
+              mobileHint="Регулюйте ребра a, b, c нижче"
+              liveDescription={`Паралелепіпед з ребрами a=${dimA}, b=${dimB}, c=${dimC} см`}
+              className="w-full"
+            >
+              <div className="p-2 flex justify-center bg-[var(--surface)]">
+                <svg viewBox="0 0 280 200" className="w-full max-w-[320px] h-auto" role="img" aria-label="Прямокутний паралелепіпед">
+                  {(() => {
+                    const scale = 14;
+                    const w = dimA * scale;
+                    const h = dimC * scale;
+                    const dx = dimB * 8;
+                    const dy = dimB * 6;
+                    const x0 = Math.max(32, 130 - w / 2 - dx / 2);
+                    const y0 = Math.max(42, 150 - h);
+                    return (
+                      <g>
+                        {/* Back edges */}
+                        <rect x={x0 + dx} y={y0 - dy} width={w} height={h} fill="var(--surface-alt)" stroke="var(--text-muted)" strokeWidth="1.5" strokeDasharray="4 3" />
+                        {/* Top face */}
+                        <polygon points={`${x0},${y0} ${x0 + dx},${y0 - dy} ${x0 + w + dx},${y0 - dy} ${x0 + w},${y0}`} fill="var(--hl-bg)" stroke="var(--text)" strokeWidth="2" />
+                        {/* Right face */}
+                        <polygon points={`${x0 + w},${y0} ${x0 + w + dx},${y0 - dy} ${x0 + w + dx},${y0 + h - dy} ${x0 + w},${y0 + h}`} fill="var(--accent)" fillOpacity="0.28" stroke="var(--text)" strokeWidth="2" />
+                        {/* Front face */}
+                        <rect x={x0} y={y0} width={w} height={h} fill="var(--surface)" stroke="var(--primary-dark)" strokeWidth="2.2" />
+                        <text x={x0 + w / 2} y={y0 + h + 18} textAnchor="middle" fontSize="12" fontWeight="900" fill="var(--primary-dark)">a = {dimA} см</text>
+                        <text x={x0 + w + dx / 2 + 12} y={y0 + h - dy / 2 + 10} fontSize="12" fontWeight="900" fill="var(--text)">b = {dimB}</text>
+                        <text x={x0 - 8} y={y0 + h / 2} textAnchor="end" fontSize="12" fontWeight="900" fill="var(--text)">c = {dimC}</text>
+                      </g>
+                    );
+                  })()}
+                </svg>
+              </div>
+            </SafeCanvasStage>
             <div className="text-[11px] font-mono text-[var(--text-muted)]">
               V = a · b · c · S = 2(ab + bc + ac)
             </div>
@@ -227,7 +237,7 @@ export const PolyhedronNet3DEngine: React.FC<EngineProps<PolyhedronNetConfig>> =
             <PrecisionRangeControl label="Ширина b" value={dimB} min={1} max={8} step={1} unit="см" disabled={isReadOnly} onChange={setDimB} compact />
             <PrecisionRangeControl label="Висота c" value={dimC} min={1} max={8} step={1} unit="см" disabled={isReadOnly} onChange={setDimC} compact />
 
-            <div className={`grid ${config.requireSurfaceArea ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+            <div className={`grid ${config.requireSurfaceArea ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'} gap-2`}>
               <label className="block space-y-1 text-xs font-bold">
                 <span>Об’єм V (см³)</span>
                 <input
@@ -280,9 +290,16 @@ export const PolyhedronNet3DEngine: React.FC<EngineProps<PolyhedronNetConfig>> =
             ))}
           </div>
 
-          <div className="grid md:grid-cols-2 gap-4 items-center p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)]">
-            <div className="flex flex-col items-center space-y-2">
-              <svg viewBox="0 0 260 210" className="w-full max-w-[280px] h-auto" role="img" aria-label="2D розгортка та 3D модель">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)]">
+            <div className="flex flex-col items-center space-y-2 w-full">
+              <SafeCanvasStage
+                expandTitle={`2D-розгортка: ${spec.name}`}
+                mobileHint="Потягніть повзунок, щоб згорнути розгортку у 3D"
+                liveDescription={`Фігура ${spec.name}, згортання ${foldPct}%`}
+                className="w-full"
+              >
+                <div className="p-2 flex justify-center bg-[var(--surface)]">
+                  <svg viewBox="0 0 260 215" className="w-full max-w-[320px] h-auto" role="img" aria-label="2D розгортка та 3D модель">
                 {(shape === 'cube' || shape === 'cuboid') && (
                   <g>
                     <rect x="108" y="88" width="44" height="44" fill="var(--hl-bg)" stroke="var(--text)" strokeWidth="2" />
@@ -394,10 +411,12 @@ export const PolyhedronNet3DEngine: React.FC<EngineProps<PolyhedronNetConfig>> =
                   </g>
                 )}
 
-                <text x="130" y="200" textAnchor="middle" fontSize="10.5" fontWeight="800" fill="var(--text-muted)">
+                <text x="130" y="203" textAnchor="middle" fontSize="12" fontWeight="800" fill="var(--text-muted)">
                   Згортання: {Math.round(t * 90)}° ({foldPct < 20 ? '2D розгортка' : foldPct > 80 ? '3D фігура' : 'перехід'})
                 </text>
               </svg>
+                </div>
+              </SafeCanvasStage>
 
               <PrecisionRangeControl
                 label="Згортання розгортки"
@@ -411,7 +430,7 @@ export const PolyhedronNet3DEngine: React.FC<EngineProps<PolyhedronNetConfig>> =
                 disabled={isReadOnly}
                 onChange={setFoldPct}
                 compact
-                className="w-full max-w-[280px]"
+                className="w-full max-w-[320px]"
               />
             </div>
 
@@ -420,7 +439,7 @@ export const PolyhedronNet3DEngine: React.FC<EngineProps<PolyhedronNetConfig>> =
                 Порахуйте елементи для «{spec.name}»:
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <label className="block space-y-1 text-xs font-bold">
                   <span>Вершини (V)</span>
                   <input

@@ -1,6 +1,6 @@
 # План впровадження портретного режиму для неоптимізованих інтерактивних рушіїв (`P0–P2`)
 
-> **Статус:** `[ ]` Заплановано · **Аудит кодової бази:** актуально для **45 унікальних зареєстрованих рушіїв** у `src/engines/registry.ts`.  
+> **Статус:** `[x]` Реалізовано (`Stage 0 + P0 + P1 + P2 + автоперевірка audit:ui і Vitest`) · **Аудит кодової бази:** актуально для **45+ унікальних зареєстрованих рушіїв** у `src/engines/registry.ts`.  
 > **Пов’язані документи:** [`MOBILE_PORTRAIT_EXPORT_AND_FIELD_AUDIT_PLAN.md`](./MOBILE_PORTRAIT_EXPORT_AND_FIELD_AUDIT_PLAN.md) · [`MOBILE_CANVAS_AND_LAYOUT_STABILITY_FUTURE_PLAN.md`](./MOBILE_CANVAS_AND_LAYOUT_STABILITY_FUTURE_PLAN.md) · [`AGENT.md`](../../AGENT.md) (Розділ 9).
 
 ---

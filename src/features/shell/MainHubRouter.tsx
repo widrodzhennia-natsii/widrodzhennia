@@ -199,6 +199,7 @@ export const MainHubRouter: React.FC = () => {
                     subjectId={nav.selectedSubjectId}
                     gradeId={nav.selectedGradeId}
                     steps={steps}
+                    microAnchors={nav.currentChapter?.microAnchors}
                     hasNextChapter={hasNextChapter}
                     nextChapterTitle={nextChapter?.title}
                     onNextChapter={() => nav.goToNextChapter()}

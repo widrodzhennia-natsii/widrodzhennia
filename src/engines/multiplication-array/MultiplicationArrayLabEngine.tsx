@@ -47,6 +47,7 @@ export const MultiplicationArrayLabEngine: React.FC<EngineProps<MultiplicationAr
   const [divisor, setDivisor] = useState<number>(() => clamp(config.initialDivisor ?? 5, 2, 10));
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [isPortraitStage, setIsPortraitStage] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -99,7 +100,7 @@ export const MultiplicationArrayLabEngine: React.FC<EngineProps<MultiplicationAr
     const padRight = 24;
     const padBottom = 28;
     const w = 480;
-    const h = 270;
+    const h = isPortraitStage ? 330 : 270;
     const gridCols = activeMode === 'division_remainder' ? Math.max(divisor, 1) : 12;
     const gridRows =
       activeMode === 'division_remainder'
@@ -109,7 +110,7 @@ export const MultiplicationArrayLabEngine: React.FC<EngineProps<MultiplicationAr
       Math.min((w - padLeft - padRight) / gridCols, (h - padTop - padBottom) / gridRows)
     );
     return { w, h, padLeft, padTop, cellSize, gridCols, gridRows };
-  }, [activeMode, divisor, quotient, remainder]);
+  }, [activeMode, divisor, quotient, remainder, isPortraitStage]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -383,7 +384,7 @@ export const MultiplicationArrayLabEngine: React.FC<EngineProps<MultiplicationAr
 
   return (
     <div className="space-y-2.5 sm:space-y-3">
-      <div className="border-l-2 border-[var(--accent)] pl-2.5 py-0.5 text-xs font-bold text-[var(--text)]">
+      <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold text-[var(--text)]">
         {config.instruction ||
           (activeMode === 'division_remainder'
             ? '🧱 Дослідіть ділення з остачею: змінюйте ділене та дільник і дивіться, скільки повних рядів і яка остача утворюється.'
@@ -431,6 +432,7 @@ export const MultiplicationArrayLabEngine: React.FC<EngineProps<MultiplicationAr
       )}
 
       <SafeCanvasStage
+        onNarrowChange={setIsPortraitStage}
         mobileHint={
           activeMode === 'division_remainder'
             ? `${dividend} ÷ ${divisor} = ${quotient} (ост. ${remainder})`
@@ -447,10 +449,10 @@ export const MultiplicationArrayLabEngine: React.FC<EngineProps<MultiplicationAr
       >
         <canvas
           ref={canvasRef}
-          width={480}
-          height={270}
+          width={metrics.w}
+          height={metrics.h}
           onClick={handleCanvasClick}
-          className={`w-full max-w-full h-auto block bg-[var(--surface)] ${
+          className={`w-full max-w-full h-auto block bg-[var(--surface)] touch-none ${
             activeMode === 'division_remainder' ? 'cursor-default' : 'cursor-pointer'
           }`}
           aria-label="Інтерактивний масив множення та ділення з остачею"

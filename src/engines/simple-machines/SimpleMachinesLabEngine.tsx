@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
 import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
+import { SafeCanvasStage } from '../../components/canvas/SafeCanvasStage';
 import { SvgHatchDefs, useWidgetHatchIds } from '../../components/widgets/SvgHatchDefs';
 
 export type MachineTab = 'lever' | 'pulley' | 'inclined_plane';
@@ -44,6 +45,7 @@ export const SimpleMachinesLabEngine: React.FC<EngineProps<SimpleMachinesConfig>
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [isPortraitStage, setIsPortraitStage] = useState(false);
 
   useEffect(() => {
     setActiveTab(mode === 'all' ? 'lever' : mode);
@@ -142,9 +144,13 @@ export const SimpleMachinesLabEngine: React.FC<EngineProps<SimpleMachinesConfig>
     }
   };
 
+  const leverShift = isPortraitStage ? 26 : 0;
+  const pulleyShift = isPortraitStage ? 26 : 0;
+  const rampShift = isPortraitStage ? 26 : 0;
+
   return (
     <div className="space-y-2.5 sm:space-y-3">
-      <div className="border-l-2 border-[var(--accent)] pl-2.5 py-0.5 text-xs font-bold text-[var(--text)]">
+      <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold text-[var(--text)]">
         {config.instruction ||
           '⚙️ Дослідіть «золоте правило» механіки: скільки виграємо в силі — стільки ж програємо у відстані, а робота залишається однаковою.'}
       </div>
@@ -165,26 +171,40 @@ export const SimpleMachinesLabEngine: React.FC<EngineProps<SimpleMachinesConfig>
 
       {activeTab === 'lever' && (
         <div className="p-2.5 sm:p-3.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-2.5">
-          <svg viewBox="0 0 360 155" className="w-full max-w-[460px] mx-auto block h-auto bg-[var(--bg)] rounded-[var(--radius-sm)] border border-[var(--border)]" role="img" aria-label="Симулятор важеля">
-            <SvgHatchDefs ids={hatchIds} />
-            <polygon points="164,132 196,132 180,96" fill={`url(#${hatchIds.diagA})`} stroke="var(--text)" strokeWidth="2" />
-            <g transform={`rotate(${tiltDeg} 180 94)`}>
-              <rect x="44" y="88" width="272" height="10" rx="4" fill={isLeverBalanced ? 'var(--ok-border)' : 'var(--accent)'} />
-              {/* Left load at distance d1 */}
-              <g transform={`translate(${180 - d1 * 32}, 0)`}>
-                <rect x="-18" y="54" width="36" height="32" rx="4" fill="var(--hl-bg)" stroke="var(--hl-border)" strokeWidth="2" />
-                <text x="0" y="74" textAnchor="middle" fontSize="11" fontWeight="900" fill="var(--hl-text)">{f1} Н</text>
+          <SafeCanvasStage
+            onNarrowChange={setIsPortraitStage}
+            expandTitle="Симулятор важеля"
+            mobileHint="Налаштуйте сили F₁, F₂ та плечі d₁, d₂"
+            liveDescription={`Лівий момент ${momentLeft} Н·м, правий ${momentRight} Н·м`}
+          >
+            <svg
+              viewBox={isPortraitStage ? '0 0 360 210' : '0 0 360 155'}
+              className="w-full max-w-[460px] mx-auto block h-auto bg-[var(--bg)]"
+              role="img"
+              aria-label="Симулятор важеля"
+            >
+              <SvgHatchDefs ids={hatchIds} />
+              <g transform={leverShift ? `translate(0, ${leverShift})` : undefined}>
+                <polygon points="164,132 196,132 180,96" fill={`url(#${hatchIds.diagA})`} stroke="var(--text)" strokeWidth="2" />
+                <g transform={`rotate(${tiltDeg} 180 94)`}>
+                  <rect x="44" y="88" width="272" height="10" rx="4" fill={isLeverBalanced ? 'var(--ok-border)' : 'var(--accent)'} />
+                  {/* Left load at distance d1 */}
+                  <g transform={`translate(${180 - d1 * 32}, 0)`}>
+                    <rect x="-22" y="52" width="44" height="34" rx="4" fill="var(--hl-bg)" stroke="var(--hl-border)" strokeWidth="2" />
+                    <text x="0" y="73" textAnchor="middle" fontSize="12" fontWeight="900" fill="var(--hl-text)">{f1} Н</text>
+                  </g>
+                  {/* Right load at distance d2 */}
+                  <g transform={`translate(${180 + d2 * 32}, 0)`}>
+                    <rect x="-22" y="52" width="44" height="34" rx="4" fill="var(--ok-bg)" stroke="var(--ok-border)" strokeWidth="2" />
+                    <text x="0" y="73" textAnchor="middle" fontSize="12" fontWeight="900" fill="var(--ok-text)">{f2} Н</text>
+                  </g>
+                </g>
+                <text x="180" y="22" textAnchor="middle" fontSize="12" fontWeight="900" fill={isLeverBalanced ? 'var(--ok-text)' : 'var(--text)'}>
+                  {isLeverBalanced ? '⚖️ РІВНОВАГА (M₁ = M₂)' : momentLeft > momentRight ? '◀ ПЕРЕВАГА ЛІВОРУЧ' : '▶ ПЕРЕВАГА ПРАВОРУЧ'}
+                </text>
               </g>
-              {/* Right load at distance d2 */}
-              <g transform={`translate(${180 + d2 * 32}, 0)`}>
-                <rect x="-18" y="54" width="36" height="32" rx="4" fill="var(--ok-bg)" stroke="var(--ok-border)" strokeWidth="2" />
-                <text x="0" y="74" textAnchor="middle" fontSize="11" fontWeight="900" fill="var(--ok-text)">{f2} Н</text>
-              </g>
-            </g>
-            <text x="180" y="24" textAnchor="middle" fontSize="11" fontWeight="900" fill={isLeverBalanced ? 'var(--ok-text)' : 'var(--text)'}>
-              {isLeverBalanced ? '⚖️ РІВНОВАГА (M₁ = M₂)' : momentLeft > momentRight ? '◀ ПЕРЕВАГА ЛІВОРУЧ' : '▶ ПЕРЕВАГА ПРАВОРУЧ'}
-            </text>
-          </svg>
+            </svg>
+          </SafeCanvasStage>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-bold">
             <div className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] space-y-2">
@@ -249,7 +269,7 @@ export const SimpleMachinesLabEngine: React.FC<EngineProps<SimpleMachinesConfig>
       )}
 
       {activeTab === 'pulley' && (
-        <div className="p-4 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-3">
+        <div className="p-3 sm:p-4 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-3">
           <div className="flex flex-wrap gap-2 min-w-0 max-w-full">
             <Button type="button" size="sm" variant={pulleyType === 'fixed' ? 'primary' : 'outline'} disabled={isReadOnly} onClick={() => setPulleyType('fixed')}>
               Нерухомий блок (1×)
@@ -258,30 +278,44 @@ export const SimpleMachinesLabEngine: React.FC<EngineProps<SimpleMachinesConfig>
               Рухомий блок (2×)
             </Button>
           </div>
-          <svg viewBox="0 0 340 150" className="w-full max-w-[440px] mx-auto h-auto bg-[var(--bg)] rounded border border-[var(--border)]" role="img" aria-label="Блоки">
-            <SvgHatchDefs ids={hatchIds} />
-            <line x1="60" y1="16" x2="280" y2="16" stroke="var(--text)" strokeWidth="4" />
-            {pulleyType === 'fixed' ? (
-              <>
-                <line x1="160" y1="16" x2="160" y2="52" stroke="var(--text)" strokeWidth="3" />
-                <circle cx="160" cy="52" r="22" fill={`url(#${hatchIds.dots})`} stroke="var(--accent)" strokeWidth="3" />
-                <line x1="138" y1="52" x2="138" y2="102" stroke="var(--text)" strokeWidth="2.5" />
-                <line x1="182" y1="52" x2="182" y2="112" stroke="var(--ok-border)" strokeWidth="2.5" strokeDasharray="4 2" />
-                <rect x="116" y="102" width="44" height="30" rx="4" fill="var(--hl-bg)" stroke="var(--hl-border)" strokeWidth="2" />
-                <text x="138" y="121" textAnchor="middle" fontSize="11" fontWeight="900" fill="var(--hl-text)">{pulleyLoadN} Н</text>
-                <text x="228" y="96" fontSize="11" fontWeight="900" fill="var(--ok-text)">↓ F = {pulleyEffortN} Н</text>
-              </>
-            ) : (
-              <>
-                <line x1="138" y1="16" x2="138" y2="68" stroke="var(--text)" strokeWidth="2.5" />
-                <line x1="182" y1="68" x2="182" y2="24" stroke="var(--ok-border)" strokeWidth="2.5" strokeDasharray="4 2" />
-                <circle cx="160" cy="68" r="22" fill={`url(#${hatchIds.diagB})`} stroke="var(--ok-border)" strokeWidth="3" />
-                <rect x="138" y="98" width="44" height="30" rx="4" fill="var(--hl-bg)" stroke="var(--hl-border)" strokeWidth="2" />
-                <text x="160" y="117" textAnchor="middle" fontSize="11" fontWeight="900" fill="var(--hl-text)">{pulleyLoadN} Н</text>
-                <text x="228" y="42" fontSize="11" fontWeight="900" fill="var(--ok-text)">↑ F = {pulleyEffortN} Н</text>
-              </>
-            )}
-          </svg>
+          <SafeCanvasStage
+            onNarrowChange={setIsPortraitStage}
+            expandTitle="Система блоків"
+            mobileHint="Порівнюйте нерухомий (1×) та рухомий (2×) блоки"
+            liveDescription={`${pulleyType === 'fixed' ? 'Нерухомий' : 'Рухомий'} блок, вантаж ${pulleyLoadN} Н, сила ${pulleyEffortN} Н`}
+          >
+            <svg
+              viewBox={isPortraitStage ? '0 0 340 205' : '0 0 340 155'}
+              className="w-full max-w-[440px] mx-auto block h-auto bg-[var(--bg)]"
+              role="img"
+              aria-label="Блоки"
+            >
+              <SvgHatchDefs ids={hatchIds} />
+              <g transform={pulleyShift ? `translate(0, ${pulleyShift})` : undefined}>
+                <line x1="60" y1="16" x2="280" y2="16" stroke="var(--text)" strokeWidth="4" />
+                {pulleyType === 'fixed' ? (
+                  <>
+                    <line x1="160" y1="16" x2="160" y2="52" stroke="var(--text)" strokeWidth="3" />
+                    <circle cx="160" cy="52" r="22" fill={`url(#${hatchIds.dots})`} stroke="var(--accent)" strokeWidth="3" />
+                    <line x1="138" y1="52" x2="138" y2="102" stroke="var(--text)" strokeWidth="2.5" />
+                    <line x1="182" y1="52" x2="182" y2="112" stroke="var(--ok-border)" strokeWidth="2.5" strokeDasharray="4 2" />
+                    <rect x="111" y="102" width="54" height="32" rx="4" fill="var(--hl-bg)" stroke="var(--hl-border)" strokeWidth="2" />
+                    <text x="138" y="122" textAnchor="middle" fontSize="12" fontWeight="900" fill="var(--hl-text)">{pulleyLoadN} Н</text>
+                    <text x="216" y="96" fontSize="12" fontWeight="900" fill="var(--ok-text)">↓ F = {pulleyEffortN} Н</text>
+                  </>
+                ) : (
+                  <>
+                    <line x1="138" y1="16" x2="138" y2="68" stroke="var(--text)" strokeWidth="2.5" />
+                    <line x1="182" y1="68" x2="182" y2="24" stroke="var(--ok-border)" strokeWidth="2.5" strokeDasharray="4 2" />
+                    <circle cx="160" cy="68" r="22" fill={`url(#${hatchIds.diagB})`} stroke="var(--ok-border)" strokeWidth="3" />
+                    <rect x="133" y="98" width="54" height="32" rx="4" fill="var(--hl-bg)" stroke="var(--hl-border)" strokeWidth="2" />
+                    <text x="160" y="118" textAnchor="middle" fontSize="12" fontWeight="900" fill="var(--hl-text)">{pulleyLoadN} Н</text>
+                    <text x="216" y="42" fontSize="12" fontWeight="900" fill="var(--ok-text)">↑ F = {pulleyEffortN} Н</text>
+                  </>
+                )}
+              </g>
+            </svg>
+          </SafeCanvasStage>
           <PrecisionRangeControl
             label="Вага вантажу P"
             value={pulleyLoadN}
@@ -300,14 +334,28 @@ export const SimpleMachinesLabEngine: React.FC<EngineProps<SimpleMachinesConfig>
       )}
 
       {activeTab === 'inclined_plane' && (
-        <div className="p-4 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-3">
-          <svg viewBox="0 0 360 155" className="w-full max-w-[460px] mx-auto h-auto bg-[var(--bg)] rounded border border-[var(--border)]" role="img" aria-label="Похила площина">
-            <SvgHatchDefs ids={hatchIds} />
-            <polygon points={`40,130 300,130 300,${130 - Math.min(105, rampHeightM * 22)}`} fill={`url(#${hatchIds.cross})`} stroke="var(--text)" strokeWidth="2.5" />
-            <text x="310" y={130 - Math.min(105, rampHeightM * 22) * 0.5} fontSize="10" fontWeight="900" fill="var(--text)">h={rampHeightM}м</text>
-            <text x="160" y="72" fontSize="10.5" fontWeight="900" fill="var(--primary-dark)">L={rampLengthM} м · F={rampEffortN} Н</text>
-            <text x="165" y="146" textAnchor="middle" fontSize="10" fontWeight="800" fill="var(--text-muted)">Вантаж P = {rampLoadN} Н</text>
-          </svg>
+        <div className="p-3 sm:p-4 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-3">
+          <SafeCanvasStage
+            onNarrowChange={setIsPortraitStage}
+            expandTitle="Похила площина"
+            mobileHint="Регулюйте висоту h та довжину схилу L"
+            liveDescription={`Похила площина висотою ${rampHeightM} м, довжиною ${rampLengthM} м, сила тяги ${rampEffortN} Н`}
+          >
+            <svg
+              viewBox={isPortraitStage ? '0 0 360 210' : '0 0 360 155'}
+              className="w-full max-w-[460px] mx-auto block h-auto bg-[var(--bg)]"
+              role="img"
+              aria-label="Похила площина"
+            >
+              <SvgHatchDefs ids={hatchIds} />
+              <g transform={rampShift ? `translate(0, ${rampShift})` : undefined}>
+                <polygon points={`40,130 296,130 296,${130 - Math.min(105, rampHeightM * 22)}`} fill={`url(#${hatchIds.cross})`} stroke="var(--text)" strokeWidth="2.5" />
+                <text x="304" y={130 - Math.min(105, rampHeightM * 22) * 0.5} fontSize="12" fontWeight="900" fill="var(--text)">h={rampHeightM}м</text>
+                <text x="155" y="72" fontSize="12" fontWeight="900" fill="var(--primary-dark)">L={rampLengthM} м · F={rampEffortN} Н</text>
+                <text x="165" y="148" textAnchor="middle" fontSize="12" fontWeight="800" fill="var(--text-muted)">Вантаж P = {rampLoadN} Н</text>
+              </g>
+            </svg>
+          </SafeCanvasStage>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
             <PrecisionRangeControl
               label="Вага P"

@@ -575,6 +575,7 @@ export const HistoricalSourcesLabEngine: React.FC<EngineProps<HistoricalSourcesC
           <CanvasStageShell
             logicalWidth={540}
             logicalHeight={185}
+            portraitLogicalHeight={250}
             onDraw={drawTimeline}
             mobileHint={yearChallenge.eventLabel}
             liveDescription={`Лінія часу: обрано ${toRoman(selectedCentury)} століття, ${selectedMillennium} тисячоліття.`}

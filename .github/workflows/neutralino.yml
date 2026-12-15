@@ -1,7 +1,21 @@
 name: NeutralinoJS Build
 
 on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+    paths:
+      - 'package.json'
+      - 'neutralino-build/neutralino.config.json'
+      - 'src/resources/versionInfo.ts'
   workflow_dispatch:
+
+concurrency:
+  group: neutralino-release
+  cancel-in-progress: false
 
 permissions:
   contents: write

@@ -410,6 +410,7 @@ export const NaturePhenomenaLabEngine: React.FC<EngineProps<NaturePhenomenaConfi
           <CanvasStageShell
             logicalWidth={540}
             logicalHeight={215}
+            portraitLogicalHeight={280}
             onDraw={drawParticles}
             isIdleSleeping={false}
             onVisibilityChange={(vis) => {

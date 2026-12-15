@@ -92,7 +92,7 @@ export const SequencerGridAndStaff: React.FC<SequencerGridAndStaffProps> = ({
                   type="button"
                   disabled={isReadOnly || isSolved}
                   onClick={() => onToggleBeat(idx)}
-                  className={`p-3 rounded-[var(--radius-sm)] border-2 flex flex-col items-center justify-center gap-1 min-h-[104px] cursor-pointer transition-colors tabular-nums ${
+                  className={`p-3 rounded-[var(--radius-sm)] border-2 flex flex-col items-center justify-center gap-1 min-h-[104px] cursor-pointer transition-colors tabular-nums touch-manipulation ${
                     isPlayingBeat
                       ? 'bg-[var(--hl-bg)] border-[var(--hl-border)] text-[var(--hl-text)] ring-2 ring-[var(--accent)]'
                       : beat === 'strong'
@@ -162,7 +162,7 @@ export const SequencerGridAndStaff: React.FC<SequencerGridAndStaffProps> = ({
                   key={`ref_${idx}`}
                   type="button"
                   onClick={() => onAuditionReferenceSlot(idx)}
-                  className={`h-[6.5rem] p-1.5 rounded-[var(--radius-sm)] border-2 flex flex-col justify-between transition-colors cursor-pointer tabular-nums ${
+                  className={`h-[6.5rem] p-1.5 rounded-[var(--radius-sm)] border-2 flex flex-col justify-between transition-colors cursor-pointer tabular-nums touch-manipulation ${
                     isRefPlaying
                       ? 'bg-[var(--hl-bg)] border-[var(--hl-border)] text-[var(--hl-text)] ring-2 ring-[var(--accent)]'
                       : isTargetActive
@@ -331,7 +331,7 @@ export const SequencerGridAndStaff: React.FC<SequencerGridAndStaffProps> = ({
                   type="button"
                   disabled={isReadOnly || isSolved}
                   onClick={() => onAssignNoteToSlot(note)}
-                  className={`min-h-[2.25rem] px-2 text-[11px] font-extrabold border-t border-[var(--border)] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45 tabular-nums whitespace-nowrap ${
+                  className={`min-h-[2.5rem] px-2 text-[11px] font-extrabold border-t border-[var(--border)] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45 tabular-nums touch-manipulation ${
                     currentSlotHasSame && !strictSequential
                       ? 'bg-[var(--hl-bg)] text-[var(--hl-text)]'
                       : 'bg-[var(--surface-alt)] hover:bg-[var(--accent)] hover:text-[var(--accent-text)] text-[var(--primary-dark)]'

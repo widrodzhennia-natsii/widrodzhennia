@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
 import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
+import { SafeCanvasStage } from '../../components/canvas/SafeCanvasStage';
 
 /* -------------------------------------------------------------------------- */
 /* 1. THESIS OUTLINE BUILDER (Структурний конструктор текстів-опор)           */
@@ -116,7 +117,7 @@ export const ThesisOutlineBuilderEngine: React.FC<EngineProps<ThesisOutlineConfi
               </span>
               <p className="text-xs font-semibold text-[var(--text)]">{card.text}</p>
             </div>
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex flex-wrap items-center gap-1 min-w-0 max-w-full">
               <Button
                 type="button"
                 size="sm"
@@ -233,39 +234,45 @@ export const DensityMassLabEngine: React.FC<EngineProps<DensityMassConfig>> = ({
         {config.instruction || `🧪 Доберіть масу (m) і об’єм (V) зразка, щоб густина ρ = m / V дорівнювала ${targetDensity} г/см³.`}
       </div>
 
-      <div className="grid sm:grid-cols-2 gap-3 items-center p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)]">
-        <div className="flex justify-center">
-          <svg viewBox="0 0 180 150" className="w-44 h-36" role="img" aria-label="Мензурка з водою і тілом">
-            <rect x="45" y="18" width="90" height="118" rx="6" fill="var(--surface-alt)" stroke="var(--text)" strokeWidth="2.5" />
-            {/* Water level rises with volume */}
-            <rect
-              x="47"
-              y={Math.max(26, 95 - volumeCm3 * 0.45)}
-              width="86"
-              height={134 - Math.max(26, 95 - volumeCm3 * 0.45)}
-              fill="var(--hl-bg)"
-              stroke="var(--hl-border)"
-              strokeWidth="1"
-            />
-            {/* Submerged / floating block */}
-            <rect
-              x="72"
-              y={sinks ? 105 : Math.max(28, 86 - volumeCm3 * 0.45)}
-              width="36"
-              height="24"
-              rx="4"
-              fill="var(--accent)"
-              stroke="var(--text)"
-              strokeWidth="2"
-            />
-            <text x="90" y={sinks ? 121 : Math.max(44, 102 - volumeCm3 * 0.45)} textAnchor="middle" fontSize="10" fontWeight="900" fill="var(--accent-text)">
-              {rho.toFixed(1)}
-            </text>
-            <text x="90" y="146" textAnchor="middle" fontSize="10" fontWeight="800" fill="var(--text-muted)">
-              {sinks ? 'Тоне у воді (> 1.0)' : 'Плаває (≤ 1.0)'}
-            </text>
-          </svg>
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)]">
+        <SafeCanvasStage
+          expandTitle="Лабораторія густини та маси"
+          mobileHint="Підберіть масу m та об’єм V"
+          liveDescription={`Зразок ${massG} г, об’єм ${volumeCm3} см³, густина ${rho.toFixed(2)} г/см³, ${sinks ? 'тоне у воді' : 'плаває'}`}
+        >
+          <div className="p-2 flex justify-center bg-[var(--surface)]">
+            <svg viewBox="0 0 210 165" className="w-full max-w-[260px] h-auto" role="img" aria-label="Мензурка з водою і тілом">
+              <rect x="55" y="18" width="100" height="120" rx="6" fill="var(--surface-alt)" stroke="var(--text)" strokeWidth="2.5" />
+              {/* Water level rises with volume */}
+              <rect
+                x="57"
+                y={Math.max(26, 97 - volumeCm3 * 0.45)}
+                width="96"
+                height={136 - Math.max(26, 97 - volumeCm3 * 0.45)}
+                fill="var(--hl-bg)"
+                stroke="var(--hl-border)"
+                strokeWidth="1"
+              />
+              {/* Submerged / floating block */}
+              <rect
+                x="84"
+                y={sinks ? 106 : Math.max(28, 86 - volumeCm3 * 0.45)}
+                width="42"
+                height="26"
+                rx="4"
+                fill="var(--accent)"
+                stroke="var(--text)"
+                strokeWidth="2"
+              />
+              <text x="105" y={sinks ? 123 : Math.max(45, 103 - volumeCm3 * 0.45)} textAnchor="middle" fontSize="12" fontWeight="900" fill="var(--accent-text)">
+                {rho.toFixed(1)}
+              </text>
+              <text x="105" y="156" textAnchor="middle" fontSize="12" fontWeight="800" fill="var(--text-muted)">
+                {sinks ? 'Тоне у воді (> 1.0)' : 'Плаває (≤ 1.0)'}
+              </text>
+            </svg>
+          </div>
+        </SafeCanvasStage>
 
         <div className="space-y-3">
           <div className="flex flex-wrap gap-1">
@@ -398,7 +405,7 @@ export const EcoBalanceSimEngine: React.FC<EngineProps<EcoBalanceConfig>> = ({
           `🌿 Досягніть індексу стійкості екосистеми ≥ ${minStability}%, збалансувавши лісонасадження, воду й чисту енергію.`}
       </div>
 
-      <div className="grid sm:grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <div className="p-2.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] text-center">
           <div className="text-[11px] font-bold text-[var(--text-muted)]">Стійкість біому</div>
           <div className="text-xl font-black font-mono text-[var(--primary-dark)]">{stability}%</div>

@@ -327,7 +327,7 @@ export const MotionKinematicsLabEngine: React.FC<EngineProps<MotionKinematicsCon
 
   return (
     <div className="space-y-3">
-      <div className="border-l-2 border-[var(--accent)] pl-2.5 py-0.5 text-xs font-bold text-[var(--text)]">
+      <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs font-bold text-[var(--text)]">
         {config.instruction ||
           '🚆 Дослідіть рух двох тіл: назустріч, у протилежні боки або навздогін за формулою S = v · t.'}
       </div>
@@ -362,6 +362,7 @@ export const MotionKinematicsLabEngine: React.FC<EngineProps<MotionKinematicsCon
       <CanvasStageShell
         logicalWidth={560}
         logicalHeight={210}
+        portraitLogicalHeight={270}
         onDraw={drawTrack}
         isIdleSleeping={!isPlaying}
         onVisibilityChange={(vis) => {

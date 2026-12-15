@@ -7,6 +7,7 @@ import {
   BALLISTIC_BOUNDS,
   BallisticPhysicsConfig,
   BallisticTarget,
+  getBallisticVerticalMetrics,
   isSpaceBallisticPreset,
   isWaterBallisticPreset,
   metersToCanvasX,
@@ -25,6 +26,7 @@ export interface DrawBallisticSceneParams {
   lastImpactMeters: { x: number; y: number } | null;
   ballPos?: { x: number; y: number };
   trail?: Array<{ x: number; y: number }>;
+  canvasHeight?: number;
 }
 
 export function drawBallisticScene({
@@ -39,16 +41,15 @@ export function drawBallisticScene({
   lastImpactMeters,
   ballPos,
   trail = [],
+  canvasHeight = BALLISTIC_BOUNDS.CANVAS_HEIGHT,
 }: DrawBallisticSceneParams): void {
+  const { CANVAS_WIDTH, BARREL_PIVOT_X, BARREL_LENGTH } = BALLISTIC_BOUNDS;
   const {
-    CANVAS_WIDTH,
-    CANVAS_HEIGHT,
-    CANNON_Y,
-    BARREL_PIVOT_X,
-    BARREL_PIVOT_Y,
-    BARREL_LENGTH,
-    GROUND_Y,
-  } = BALLISTIC_BOUNDS;
+    canvasHeight: CANVAS_HEIGHT,
+    groundY: GROUND_Y,
+    cannonY: CANNON_Y,
+    barrelPivotY: BARREL_PIVOT_Y,
+  } = getBallisticVerticalMetrics(canvasHeight);
 
   const theme = readThemeColors();
   const preset = config.themePreset || 'river';
@@ -303,7 +304,7 @@ export function drawBallisticScene({
     ? trail
     : lastTrailMeters.map((pt) => ({
         x: metersToCanvasX(pt.x, pxPerMeter),
-        y: metersToCanvasY(Math.max(0, pt.y), pxPerMeter),
+        y: metersToCanvasY(Math.max(0, pt.y), pxPerMeter, CANVAS_HEIGHT),
       }));
   for (let i = 0; i < activeTrail.length; i++) {
     const pt = activeTrail[i];
@@ -322,7 +323,7 @@ export function drawBallisticScene({
     (lastImpactMeters
       ? {
           x: metersToCanvasX(lastImpactMeters.x, pxPerMeter),
-          y: metersToCanvasY(Math.max(0, lastImpactMeters.y), pxPerMeter),
+          y: metersToCanvasY(Math.max(0, lastImpactMeters.y), pxPerMeter, CANVAS_HEIGHT),
         }
       : null);
   if (activeBall) {

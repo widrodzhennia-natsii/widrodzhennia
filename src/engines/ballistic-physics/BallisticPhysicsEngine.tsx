@@ -14,6 +14,7 @@ import {
   BallisticStageModal,
   BallisticTarget,
   computePxPerMeter,
+  getBallisticVerticalMetrics,
   getMuzzleCanvasPos,
   isWaterBallisticPreset,
   metersToCanvasX,
@@ -55,6 +56,10 @@ export const BallisticPhysicsEngine: React.FC<EngineProps<BallisticPhysicsConfig
   const [activeReaction, setActiveReaction] = useState<ReactionZone | null>(null);
   const [lastImpactMeters, setLastImpactMeters] = useState<{ x: number; y: number } | null>(null);
   const [lastTrailMeters, setLastTrailMeters] = useState<Array<{ x: number; y: number }>>([]);
+  const [isPortraitStage, setIsPortraitStage] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 520 : false
+  );
+  const canvasHeight = isPortraitStage ? 480 : BALLISTIC_BOUNDS.CANVAS_HEIGHT;
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const animationRef = useRef<number | null>(null);
@@ -105,10 +110,21 @@ export const BallisticPhysicsEngine: React.FC<EngineProps<BallisticPhysicsConfig
       const ctx = canvasRef.current?.getContext('2d');
       if (!ctx) return;
       drawBallisticScene({
-        ctx, config, angle, allTargets, hitTargetIds, maxTargetDist, pxPerMeter, lastTrailMeters, lastImpactMeters, ballPos, trail,
+        ctx,
+        config,
+        angle,
+        allTargets,
+        hitTargetIds,
+        maxTargetDist,
+        pxPerMeter,
+        lastTrailMeters,
+        lastImpactMeters,
+        ballPos,
+        trail,
+        canvasHeight,
       });
     },
-    [angle, allTargets, config, hitTargetIds, maxTargetDist, pxPerMeter, lastTrailMeters, lastImpactMeters, visualThemeKey]
+    [angle, allTargets, config, hitTargetIds, maxTargetDist, pxPerMeter, lastTrailMeters, lastImpactMeters, visualThemeKey, canvasHeight]
   );
 
   useLayoutEffect(() => {
@@ -128,10 +144,11 @@ export const BallisticPhysicsEngine: React.FC<EngineProps<BallisticPhysicsConfig
 
     const isWater = isWaterBallisticPreset(config.themePreset || 'river');
     const angleRad = (angle * Math.PI) / 180;
-    const muzzle = getMuzzleCanvasPos(angle);
+    const muzzle = getMuzzleCanvasPos(angle, canvasHeight);
+    const { groundY } = getBallisticVerticalMetrics(canvasHeight);
     const simState = {
       xMeters: (muzzle.x - BALLISTIC_BOUNDS.CANNON_X) / pxPerMeter,
-      yMeters: (BALLISTIC_BOUNDS.GROUND_Y - muzzle.y) / pxPerMeter,
+      yMeters: (groundY - muzzle.y) / pxPerMeter,
       vx: Math.cos(angleRad) * power,
       vy: Math.sin(angleRad) * power,
     };
@@ -200,7 +217,7 @@ export const BallisticPhysicsEngine: React.FC<EngineProps<BallisticPhysicsConfig
         const totalSimDt = realDt * (prolongedAnimations ? 2.8 : 4.5);
         const subSteps = Math.max(1, Math.ceil(totalSimDt / 0.015));
         const { touchedTarget, groundReached } = stepBallisticSubsteps({
-          state: simState, dt: totalSimDt / subSteps, subSteps, gravity, windSpeedMs, airDragCoeff, pxPerMeter, toleranceMeters, isWater, targetSymbol: config.targetSymbol, searchTargets, trailMeters,
+          state: simState, dt: totalSimDt / subSteps, subSteps, gravity, windSpeedMs, airDragCoeff, pxPerMeter, toleranceMeters, isWater, targetSymbol: config.targetSymbol, searchTargets, trailMeters, canvasHeight,
         });
         if (!touchedTarget && !groundReached) trailMeters.push({ x: simState.xMeters, y: Math.max(0, simState.yMeters) });
         if (trailMeters.length > 75) trailMeters.shift();
@@ -213,8 +230,8 @@ export const BallisticPhysicsEngine: React.FC<EngineProps<BallisticPhysicsConfig
         }
         if (simState.xMeters > maxTargetDist + 120 || frameCount > 450) return finalizeMiss('overshoot');
         drawScene(
-          { x: metersToCanvasX(simState.xMeters, pxPerMeter), y: metersToCanvasY(Math.max(0, simState.yMeters), pxPerMeter) },
-          trailMeters.map((pt) => ({ x: metersToCanvasX(pt.x, pxPerMeter), y: metersToCanvasY(Math.max(0, pt.y), pxPerMeter) }))
+          { x: metersToCanvasX(simState.xMeters, pxPerMeter), y: metersToCanvasY(Math.max(0, simState.yMeters), pxPerMeter, canvasHeight) },
+          trailMeters.map((pt) => ({ x: metersToCanvasX(pt.x, pxPerMeter), y: metersToCanvasY(Math.max(0, pt.y), pxPerMeter, canvasHeight) }))
         );
         animationRef.current = requestAnimationFrame(stepPhysics);
       } catch (err) {
@@ -261,6 +278,7 @@ export const BallisticPhysicsEngine: React.FC<EngineProps<BallisticPhysicsConfig
 
       <SafeCanvasStage
         isIdleSleeping={!isFlying}
+        onNarrowChange={setIsPortraitStage}
         onVisibilityChange={(visible) => {
           isStageVisibleRef.current = visible;
           if (!visible && animationRef.current) { cancelAnimationFrame(animationRef.current); animationRef.current = null; setIsFlying(false); }
@@ -272,7 +290,13 @@ export const BallisticPhysicsEngine: React.FC<EngineProps<BallisticPhysicsConfig
         overlaySlot={activeReaction ? <ReactionBubble reaction={activeReaction} /> : null}
       >
         <div className="relative">
-          <canvas ref={canvasRef} width={BALLISTIC_BOUNDS.CANVAS_WIDTH} height={BALLISTIC_BOUNDS.CANVAS_HEIGHT} className="w-full h-auto aspect-[20/7] block" />
+          <canvas
+            ref={canvasRef}
+            width={BALLISTIC_BOUNDS.CANVAS_WIDTH}
+            height={canvasHeight}
+            style={{ aspectRatio: `${BALLISTIC_BOUNDS.CANVAS_WIDTH} / ${canvasHeight}` }}
+            className="w-full h-auto block"
+          />
           {activeStage && <BallisticStageModalOverlay stage={activeStage} onClose={handleCloseStage} />}
         </div>
       </SafeCanvasStage>
