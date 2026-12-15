@@ -229,80 +229,232 @@ jobs:
             echo "Skipping: Android manifest not found at $MANIFEST_PATH (Wait for Tauri to generate it)"
           fi
 
-      # [ОНОВЛЕНО 1] Підпис: релізний ключ (якщо є секрети) або дебаговий (якщо немає)
-      - name: "Configure Release Build Signing (Release Key or Debug Fallback)"
+      # [ОНОВЛЕНО 1] Підпис власним релізним ключем через keystore.properties (сумісно з Gradle Configuration Cache)
+      - name: "Configure Release Build Signing"
         shell: python
         env:
           ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          import os
           import base64
+          import binascii
+          import os
+          import re
+          import subprocess
 
-          path = "src-tauri/gen/android/app/build.gradle.kts"
-          if not os.path.exists(path):
-              print("Error: build.gradle.kts not found!")
-              exit(1)
-
-          with open(path, "r") as f:
-              content = f.read()
+          gradle_path = "src-tauri/gen/android/app/build.gradle.kts"
+          if not os.path.exists(gradle_path):
+              raise SystemExit("Error: build.gradle.kts not found!")
 
           key_b64 = os.environ.get("ANDROID_KEY_BASE64", "").strip()
           key_alias = os.environ.get("ANDROID_KEY_ALIAS", "").strip()
           key_password = os.environ.get("ANDROID_KEY_PASSWORD", "")
+          keystore_password = os.environ.get("ANDROID_KEYSTORE_PASSWORD", "")
 
-          if key_b64 and key_alias and key_password:
-              keystore_path = os.path.join(os.environ["RUNNER_TEMP"], "release.keystore")
-              with open(keystore_path, "wb") as kf:
-                  kf.write(base64.b64decode("".join(key_b64.split())))
-              print(f"Decoded release keystore to {keystore_path}")
+          store_password = keystore_password or key_password
+          effective_key_password = key_password or keystore_password
 
-              if 'create("release")' not in content:
-                  signing_block = (
-                      'signingConfigs {\n'
-                      '        create("release") {\n'
-                      '            keyAlias = System.getenv("ANDROID_KEY_ALIAS")\n'
-                      '            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")\n'
-                      '            storeFile = System.getenv("ANDROID_KEYSTORE_PATH")?.let { file(it) }\n'
-                      '            storePassword = System.getenv("ANDROID_KEY_PASSWORD")\n'
-                      '        }\n'
-                      '    }\n'
-                      '    '
-                  )
-                  content = content.replace('buildTypes {', signing_block + 'buildTypes {', 1)
+          missing = []
+          if not key_b64:
+              missing.append("ANDROID_KEY_BASE64")
+          if not key_alias:
+              missing.append("ANDROID_KEY_ALIAS")
+          if not store_password:
+              missing.append("ANDROID_KEY_PASSWORD (or ANDROID_KEYSTORE_PASSWORD)")
+          if missing:
+              raise SystemExit(
+                  "Error: Missing required GitHub Actions signing secret(s): "
+                  + ", ".join(missing)
+              )
 
-              if 'signingConfig = signingConfigs.getByName("release")' not in content:
-                  content = content.replace(
-                      'getByName("release") {',
-                      'getByName("release") {\n            signingConfig = signingConfigs.getByName("release")'
-                  )
-              print("Successfully patched build.gradle.kts to use release signing key.")
-          else:
-              if 'signingConfig = signingConfigs.getByName("debug")' not in content:
-                  content = content.replace(
-                      'getByName("release") {',
-                      'getByName("release") {\n            signingConfig = signingConfigs.getByName("debug")'
-                  )
-                  print("No release secrets found. Patched build.gradle.kts to use debug signing key.")
-              else:
-                  print("build.gradle.kts was already patched.")
+          # Strip optional PEM armor, quotes, and whitespace; restore missing '=' padding
+          cleaned_lines = [
+              line.strip()
+              for line in key_b64.strip().strip('"').strip("'").splitlines()
+              if line.strip() and not line.strip().startswith("-----")
+          ]
+          cleaned_b64 = re.sub(r"\s+", "", "".join(cleaned_lines))
+          cleaned_b64 += "=" * (-len(cleaned_b64) % 4)
+          try:
+              keystore_bytes = base64.b64decode(cleaned_b64, validate=True)
+          except binascii.Error as exc:
+              raise SystemExit(f"Error: ANDROID_KEY_BASE64 is not valid base64: {exc}")
 
-          with open(path, "w") as f:
+          if len(keystore_bytes) < 32:
+              raise SystemExit("Error: Decoded keystore is empty or unexpectedly small.")
+
+          android_root = "src-tauri/gen/android"
+          keystore_filename = "release.keystore"
+          keystore_path = os.path.join(android_root, keystore_filename)
+          with open(keystore_path, "wb") as kf:
+              kf.write(keystore_bytes)
+          os.chmod(keystore_path, 0o600)
+
+          # Fail fast if keystore, store password, or key alias is invalid
+          check_env = os.environ.copy()
+          check_env["ANDROID_STORE_PASS_CHECK"] = store_password
+          verify = subprocess.run(
+              [
+                  "keytool",
+                  "-list",
+                  "-keystore",
+                  keystore_path,
+                  "-alias",
+                  key_alias,
+                  "-storepass:env",
+                  "ANDROID_STORE_PASS_CHECK",
+              ],
+              env=check_env,
+              capture_output=True,
+              text=True,
+          )
+          if verify.returncode != 0:
+              raise SystemExit(
+                  f"Error: keytool validation failed for alias '{key_alias}':\n"
+                  f"{verify.stderr.strip() or verify.stdout.strip()}"
+              )
+          print(f"Verified keystore at {keystore_path} for alias '{key_alias}'.")
+
+          def escape_prop(val: str) -> str:
+              escaped = (
+                  val.replace("\\", "\\\\")
+                  .replace("\n", "\\n")
+                  .replace("\r", "\\r")
+                  .replace("\t", "\\t")
+                  .replace("=", "\\=")
+                  .replace(":", "\\:")
+              )
+              if escaped.startswith((" ", "#", "!")):
+                  escaped = "\\" + escaped
+              return escaped
+
+          props_path = os.path.join(android_root, "keystore.properties")
+          with open(props_path, "w", encoding="utf-8") as pf:
+              pf.write(f"storeFile={escape_prop(keystore_filename)}\n")
+              pf.write(f"storePassword={escape_prop(store_password)}\n")
+              pf.write(f"keyAlias={escape_prop(key_alias)}\n")
+              pf.write(f"keyPassword={escape_prop(effective_key_password)}\n")
+          os.chmod(props_path, 0o600)
+
+          with open(gradle_path, "r", encoding="utf-8") as f:
+              content = f.read()
+
+          # Ensure release buildType is not bound to debug signing
+          content = re.sub(
+              r'(getByName\("release"\)\s*\{[^}]*?)\n\s*signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
+              r"\1",
+              content,
+              flags=re.DOTALL,
+          )
+
+          if "keystoreProperties" not in content:
+              props_block = (
+                  "val keystoreProperties = Properties().apply {\n"
+                  '    val propFile = rootProject.file("keystore.properties")\n'
+                  "    if (propFile.exists()) {\n"
+                  "        propFile.inputStream().use { load(it) }\n"
+                  "    }\n"
+                  "}\n\n"
+              )
+              if "android {" not in content:
+                  raise SystemExit("Error: Could not find 'android {' block in build.gradle.kts.")
+              content = content.replace("android {", props_block + "android {", 1)
+
+          if 'create("release")' not in content:
+              signing_block = (
+                  "signingConfigs {\n"
+                  '        create("release") {\n'
+                  '            keyAlias = keystoreProperties.getProperty("keyAlias")\n'
+                  '            keyPassword = keystoreProperties.getProperty("keyPassword")\n'
+                  '            storeFile = keystoreProperties.getProperty("storeFile")?.let { rootProject.file(it) }\n'
+                  '            storePassword = keystoreProperties.getProperty("storePassword")\n'
+                  "        }\n"
+                  "    }\n"
+                  "    "
+              )
+              if "buildTypes {" not in content:
+                  raise SystemExit("Error: Could not find 'buildTypes {' block in build.gradle.kts.")
+              content = content.replace("buildTypes {", signing_block + "buildTypes {", 1)
+
+          if 'signingConfig = signingConfigs.getByName("release")' not in content:
+              if 'getByName("release") {' not in content:
+                  raise SystemExit("Error: Could not find 'getByName(\"release\") {' in build.gradle.kts.")
+              content = content.replace(
+                  'getByName("release") {',
+                  'getByName("release") {\n            signingConfig = signingConfigs.getByName("release")',
+                  1,
+              )
+
+          for marker in (
+              "keystoreProperties",
+              'create("release")',
+              'signingConfig = signingConfigs.getByName("release")',
+          ):
+              if marker not in content:
+                  raise SystemExit(f"Error: Failed to inject '{marker}' into build.gradle.kts.")
+
+          with open(gradle_path, "w", encoding="utf-8") as f:
               f.write(content)
+          print("Successfully patched build.gradle.kts to use release keystore.properties signing.")
 
       - name: "Build Frontend"
         run: npm run build
 
       # [ОНОВЛЕНО 2] Збираємо і розділені APK, і універсальний AAB
       - name: "Build Android APK & AAB"
-        env:
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
         run: |
           npx tauri android build --verbose --apk --split-per-abi
           npx tauri android build --verbose --aab
+
+      # [ОНОВЛЕНО 3] Перевіряємо наявність і криптографічний підпис APK та AAB, прибираємо тимчасовий ключ
+      - name: "Verify Signed APK & AAB Outputs"
+        run: |
+          set -euo pipefail
+          mapfile -d '' APKS < <(find src-tauri/gen/android/app/build/outputs/apk -type f -name "*.apk" -print0 2>/dev/null || true)
+          mapfile -d '' AABS < <(find src-tauri/gen/android/app/build/outputs/bundle -type f -name "*.aab" -print0 2>/dev/null || true)
+
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "Error: No APK files were produced." >&2
+            exit 1
+          fi
+          if [ "${#AABS[@]}" -eq 0 ]; then
+            echo "Error: No AAB files were produced." >&2
+            exit 1
+          fi
+
+          APKSIGNER=$(command -v apksigner || ls -1d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+          for apk in "${APKS[@]}"; do
+            echo "Verifying APK signature: $apk"
+            if [ -n "$APKSIGNER" ]; then
+              OUT=$("$APKSIGNER" verify --print-certs "$apk")
+              echo "$OUT"
+              if echo "$OUT" | grep -q "CN=Android Debug"; then
+                echo "Error: APK is signed with Android Debug key instead of release key: $apk" >&2
+                exit 1
+              fi
+            else
+              JOUT=$(jarsigner -verify "$apk")
+              echo "$JOUT"
+              if echo "$JOUT" | grep -qi "unsigned"; then
+                echo "Error: APK is unsigned: $apk" >&2
+                exit 1
+              fi
+            fi
+          done
+
+          for aab in "${AABS[@]}"; do
+            echo "Verifying AAB signature: $aab"
+            JOUT=$(jarsigner -verify "$aab")
+            echo "$JOUT"
+            if echo "$JOUT" | grep -qi "unsigned"; then
+              echo "Error: AAB is unsigned: $aab" >&2
+              exit 1
+            fi
+          done
+
+          rm -f src-tauri/gen/android/release.keystore src-tauri/gen/android/keystore.properties
 
       - name: "Get package metadata"
         id: package-version
@@ -314,7 +466,7 @@ jobs:
           echo "pkg_name=$PKG_NAME" >> $GITHUB_OUTPUT
           echo "display_name=$DISPLAY_NAME" >> $GITHUB_OUTPUT
 
-      # [ОНОВЛЕНО 3] Додаємо назву застосунку та версію до імен файлів і для APK, і для AAB
+      # [ОНОВЛЕНО 4] Додаємо назву застосунку та версію до імен файлів і для APK, і для AAB
       - name: "Add app name & version to Android APK & AAB filenames"
         run: |
           VERSION="${{ steps.package-version.outputs.version }}"
@@ -353,7 +505,7 @@ jobs:
             fi
           done < <(find src-tauri/gen/android/app/build/outputs/bundle -type f -name "*.aab" -print0)
 
-      # [ОНОВЛЕНО 4] Заливаємо і APK, і AAB у Draft Release
+      # [ОНОВЛЕНО 5] Заливаємо і APK, і AAB у Draft Release
       - name: "Upload Android Binaries to GitHub Draft Release"
         uses: softprops/action-gh-release@v2
         with:

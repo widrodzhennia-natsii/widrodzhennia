@@ -516,8 +516,8 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
 
         {activeTab === 'resilience' && (
           <div className="space-y-4">
-            <div className="p-3.5 rounded-[var(--radius-md)] border border-[var(--hl-border)] bg-[var(--hl-bg)] text-[var(--hl-text)] flex flex-col sm:flex-row items-center justify-between gap-3">
-              <div className="space-y-1">
+            <div className="p-3.5 rounded-[var(--radius-md)] border border-[var(--hl-border)] bg-[var(--hl-bg)] text-[var(--hl-text)] flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1 flex-prose-safe">
                 <div className="text-xs font-extrabold uppercase">
                   {resilienceBreathScenario?.title || '🌬️ Соматичне відновлення перед викликом'}
                 </div>

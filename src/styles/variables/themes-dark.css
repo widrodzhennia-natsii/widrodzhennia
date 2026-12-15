@@ -5,6 +5,7 @@
 /* 5. Фокус (Темна кольорова — глибока синя) */
 body.theme-focus,
 [data-theme="focus"] {
+  color-scheme: dark;
   --bg: #0b1329;
   --surface: #1e293b;
   --surface-alt: #0f172a;
@@ -84,6 +85,7 @@ body.theme-focus,
 /* 6. Затишок (Тепла темна — теплий бурштин) */
 body.theme-cozy,
 [data-theme="cozy"] {
+  color-scheme: dark;
   --bg: #18120f;
   --surface: #261b16;
   --surface-alt: #1b1310;

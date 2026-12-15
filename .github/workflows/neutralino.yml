@@ -72,7 +72,9 @@ jobs:
           fi
 
       - name: Build Neutralino App
-        run: npm run build:neu
+        run: |
+          rm -rf neutralino-build/dist
+          npm run build:neu
 
       - name: Get package metadata
         id: package-version
@@ -107,14 +109,21 @@ jobs:
           else
             ANY_ZIP=$(find "$DIST_DIR" -type f -name "*.zip" | head -n 1)
             if [ -n "$ANY_ZIP" ]; then
-              echo "📦 Found zip file: $ANY_ZIP -> Copying to $TARGET_FILE"
-              cp -f "$ANY_ZIP" "$TARGET_FILE"
+              echo "📦 Found zip file: $ANY_ZIP -> Moving to $TARGET_FILE"
+              mv -f "$ANY_ZIP" "$TARGET_FILE"
               ls -la "$TARGET_FILE"
             else
               echo "❌ No zip artifact found in $DIST_DIR after build step!"
               exit 1
             fi
           fi
+
+          echo "🔎 Checking archive contents for nested .zip files:"
+          if unzip -l "$TARGET_FILE" | awk 'NR>3 && tolower($NF) ~ /\.zip$/ { print $0; found=1 } END { exit !found }'; then
+            echo "❌ Nested .zip archive detected inside $TARGET_FILE!"
+            exit 1
+          fi
+          echo "✅ Verified no nested .zip inside $TARGET_FILE"
 
       - name: Upload Neutralino Binaries to GitHub Release
         uses: softprops/action-gh-release@v2

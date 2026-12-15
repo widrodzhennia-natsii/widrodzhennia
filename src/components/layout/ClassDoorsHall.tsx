@@ -39,19 +39,35 @@ export const ClassDoorsHall: React.FC<ClassDoorsHallProps> = ({
   return (
     <div className="space-y-5 max-w-[1120px] w-full min-w-0 mx-auto py-2">
       <div
-        className="text-[var(--accent-text)] p-4 sm:p-5 rounded-[var(--radius-lg)] shadow-sm flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 sm:gap-4 border border-[var(--border)] min-w-0 max-w-full overflow-hidden"
+        className="text-[var(--accent-text)] p-4 sm:p-5 rounded-[var(--radius-lg)] shadow-sm flex flex-col gap-3 sm:gap-3.5 border border-[var(--border)] min-w-0 max-w-full overflow-hidden"
         style={{ background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%)' }}
       >
-        <div className="space-y-1 text-center lg:text-left min-w-0 flex-1">
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight break-words">
-            Вітаємо, {studentName}!
-          </h1>
-          <p className="text-xs sm:text-sm opacity-90 max-w-xl mx-auto lg:mx-0">
-            Оберіть клас (1–12), щоб переглянути предмети або відкрийте вільну творчість чи життєві навички:
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 min-w-0 max-w-full">
+          <div className="space-y-1 text-center sm:text-left flex-prose-safe">
+            <h1 className="text-xl sm:text-2xl lg:text-[1.75rem] font-extrabold tracking-tight leading-tight break-words">
+              Вітаємо, {studentName}!
+            </h1>
+            <p className="text-xs sm:text-sm opacity-90 max-w-2xl mx-auto sm:mx-0 leading-snug">
+              Оберіть клас (1–12), щоб переглянути предмети або відкрийте вільну творчість чи життєві навички:
+            </p>
+          </div>
+
+          <div className="flex items-center justify-center sm:justify-end w-full sm:w-auto min-w-0">
+            <Button
+              variant="accent"
+              onClick={onOpenProfile}
+              size="sm"
+              className="font-bold text-xs px-3.5 py-2"
+            >
+              👤 Мій Профіль
+            </Button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center lg:justify-end gap-2 min-w-0 max-w-full">
+        <div
+          className="pt-2.5 border-t flex flex-wrap items-center justify-center sm:justify-start gap-2 min-w-0 max-w-full"
+          style={{ borderTopColor: 'color-mix(in srgb, var(--accent-text) 20%, transparent)' }}
+        >
           <Button
             variant="outline"
             onClick={() => openSimulatorLab('doors')}
@@ -99,14 +115,6 @@ export const ClassDoorsHall: React.FC<ClassDoorsHallProps> = ({
             className="font-bold text-xs bg-[var(--surface)] text-[var(--text)] px-3 py-2"
           >
             🎼 Музична майстерня
-          </Button>
-          <Button
-            variant="accent"
-            onClick={onOpenProfile}
-            size="sm"
-            className="font-bold text-xs px-3 py-2"
-          >
-            👤 Мій Профіль
           </Button>
         </div>
       </div>

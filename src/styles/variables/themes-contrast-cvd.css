@@ -5,6 +5,7 @@
 /* 11. Контраст Світла (Спеціальна тема надвисокого контрасту WCAG AAA >= 12:1) */
 body.theme-contrast-light,
 [data-theme="contrast-light"] {
+  color-scheme: light;
   --bg: #f4f6f9;
   --surface: #ffffff;
   --surface-alt: #e6ebf2;
@@ -84,6 +85,7 @@ body.theme-contrast-light,
 /* 12. Контраст Темна (Спеціальна тема надвисокого контрасту WCAG AAA >= 14:1) */
 body.theme-contrast-dark,
 [data-theme="contrast-dark"] {
+  color-scheme: dark;
   --bg: #000000;
   --surface: #0b0c10;
   --surface-alt: #161922;

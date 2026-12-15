@@ -5,6 +5,7 @@
 /* 7. Ч/Б Світла (Папір E-Ink, 0% кольору) */
 body.theme-mono-light,
 [data-theme="mono-light"] {
+  color-scheme: light;
   --bg: #e5e5e5;
   --surface: #fafafa;
   --surface-alt: #f0f0f0;
@@ -92,6 +93,7 @@ html[data-theme="mono-light"] .toast-host-layer {
 /* 8. Ч/Б Темна (Графіт OLED, 0% кольору) */
 body.theme-mono-dark,
 [data-theme="mono-dark"] {
+  color-scheme: dark;
   --bg: #000000;
   --surface: #121212;
   --surface-alt: #1a1a1a;
@@ -179,6 +181,7 @@ html[data-theme="mono-dark"] .toast-host-layer {
 /* 9. Комфорт Світла (Спеціальна низькоблікова палітра під «Особливий комфорт читання») */
 body.theme-comfort-light,
 [data-theme="comfort-light"] {
+  color-scheme: light;
   --bg: #ebe4d5;
   --surface: #f5efe2;
   --surface-alt: #e3dac8;
@@ -258,6 +261,7 @@ body.theme-comfort-light,
 /* 10. Комфорт Темна (Спеціальна м’яка матова темна палітра без різкої чорноти) */
 body.theme-comfort-dark,
 [data-theme="comfort-dark"] {
+  color-scheme: dark;
   --bg: #171a1c;
   --surface: #212529;
   --surface-alt: #1b1f22;

@@ -94,6 +94,12 @@ if (!/prefers-contrast:\s*more/.test(comfortCss) || !/forced-colors:\s*active/.t
 if (!/overflow-x:\s*clip/.test(resetCss)) {
   errors.push('src/styles/reset.css: root containers must declare `overflow-x: clip`.');
 }
+if (!/color-scheme:\s*dark/.test(variablesCss) || !/color-scheme:\s*dark/.test(resetCss)) {
+  errors.push('src/styles/variables.css & reset.css: Dark themes must declare `color-scheme: dark` for WebKit/Neutralino native controls.');
+}
+if (!/select[\s\S]*appearance:\s*none/.test(componentsCss) || !/select[\s\S]*appearance:\s*none/.test(resetCss)) {
+  errors.push('src/styles/reset.css & components/primitives.css: Global `select` must declare `appearance: none` so WebKit keeps theme background and readable text.');
+}
 if (!/\.main-container\s*\{[^}]*?min-width:\s*0;/.test(layoutCss)) {
   errors.push('src/styles/layout.css: `.main-container` must declare `min-width: 0`.');
 }
@@ -147,17 +153,20 @@ for (const file of walk(SRC_DIR)) {
       errors.push(`${rel}:${ln}: Use \`<ViewportPopover>\` for popovers instead of raw absolute popover classes.`);
     }
 
-    // Guard against narrow-strip prose squeezing in flex-wrap combined blocks (prose + buttons/actions)
-    if (/<div[^>]*\bflex-wrap\b/.test(t) && !/modal-overlay|density-seg-group/.test(t)) {
+    // Guard against narrow-strip prose squeezing in flex-wrap or responsive flex-row combined blocks (prose + buttons/actions)
+    if (
+      (/<div[^>]*\bflex-wrap\b/.test(t) || /<div[^>]*\b(?:sm|md|lg|xl):flex-row\b/.test(t)) &&
+      !/modal-overlay|density-seg-group/.test(t)
+    ) {
       const block = extractBalancedDivBlock(lines, idx);
       const hasSqueezedProse =
         /<(div|span|p|RichBlockText)\b[^>]*\b(?:flex-1\s+min-w-0|min-w-0\s+flex-1)\b/.test(block) &&
         !/\bflex-prose-safe\b|\bflex-\[1_1_/.test(block) &&
-        !/<input\b[^>]*\bflex-1\s+min-w-0\b/.test(block);
+        !/<(input|MathExpressionInput)\b/.test(block);
       const hasSiblingControls = /<(Button|button|ReadAloudBar)\b/.test(block);
       if (hasSqueezedProse && hasSiblingControls) {
         errors.push(
-          `${rel}:${ln}: Combined \`flex-wrap\` block pairs prose (\`flex-1 min-w-0\`) with controls; use \`.flex-prose-safe\` so text wraps instead of squeezing into a narrow vertical strip.`
+          `${rel}:${ln}: Combined \`flex-wrap\` / \`flex-row\` block pairs prose (\`flex-1 min-w-0\`) with controls; use \`.flex-prose-safe\` (and \`flex-wrap\`) so text never squeezes into a narrow vertical column.`
         );
       }
     }

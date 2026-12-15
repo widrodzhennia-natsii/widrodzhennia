@@ -172,6 +172,7 @@ html[data-high-contrast='true'] :is(button, a, input, select, textarea, [role='b
 html[data-high-contrast='true'] .card,
 html[data-high-contrast='true'] .btn,
 html[data-high-contrast='true'] .input-field,
+html[data-high-contrast='true'] select,
 html[data-high-contrast='true'] .modal-content,
 html[data-high-contrast='true'] .viewport-popover,
 html[data-high-contrast='true'] .theme-choice-btn,
@@ -193,6 +194,7 @@ html[data-high-contrast='true'] .comfort-switch-control {
   .card,
   .btn,
   .input-field,
+  select,
   .modal-content,
   .viewport-popover,
   .theme-choice-btn,
@@ -202,6 +204,14 @@ html[data-high-contrast='true'] .comfort-switch-control {
   .door-card {
     border: 2px solid ButtonText;
     forced-color-adjust: auto;
+  }
+
+  select:not([multiple]):not([size]),
+  select[size="1"] {
+    appearance: auto;
+    -webkit-appearance: auto;
+    background-image: none;
+    padding-right: 0.5rem;
   }
 
   .btn-primary,

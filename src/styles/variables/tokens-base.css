@@ -3,6 +3,7 @@
    ========================================================================== */
 
 :root {
+  color-scheme: light;
   /* Typography, Fluid Type Scale, Radii & Transitions */
   --font-family-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-family-mono: 'IBM Plex Mono', monospace;

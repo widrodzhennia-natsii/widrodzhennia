@@ -10,8 +10,13 @@
     width: 100%;
     max-width: 100%;
     overflow-x: clip;
+    color-scheme: light;
     background-color: var(--bg);
     color: var(--text);
+  }
+
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
@@ -39,6 +44,26 @@
   input, button, textarea, select {
     font: inherit;
     color: inherit;
+  }
+
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    background-color: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  select[multiple],
+  select[size]:not([size="1"]) {
+    appearance: auto;
+    -webkit-appearance: auto;
+  }
+
+  select option,
+  select optgroup {
+    background-color: var(--surface);
+    color: var(--text);
   }
 
   button {

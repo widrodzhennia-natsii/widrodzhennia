@@ -6,6 +6,7 @@
 :root,
 body.theme-cream,
 [data-theme="cream"] {
+  color-scheme: light;
   --bg: #efe9dc;
   --surface: #faf7f0;
   --surface-alt: #e6dfd0;
@@ -85,6 +86,7 @@ body.theme-cream,
 /* 2. Лісова шавлія (Світла комфортна зелена, WCAG AA/AAA) */
 body.theme-sage,
 [data-theme="sage"] {
+  color-scheme: light;
   --bg: #e6eee8;
   --surface: #f7faf8;
   --surface-alt: #dce7df;
@@ -159,6 +161,7 @@ body.theme-sage,
 /* 3. Скандинавська (Світла холодна, ясна й контрастна, WCAG AA/AAA) */
 body.theme-nordic,
 [data-theme="nordic"] {
+  color-scheme: light;
   --bg: #e8eef5;
   --surface: #f8fafc;
   --surface-alt: #dde6f0;
@@ -233,6 +236,7 @@ body.theme-nordic,
 /* 4. М'яка лаванда (Світла комфортна фіалкова, WCAG AA/AAA) */
 body.theme-lavender,
 [data-theme="lavender"] {
+  color-scheme: light;
   --bg: #eeeaf5;
   --surface: #faf8fc;
   --surface-alt: #e4dff0;

@@ -38,8 +38,8 @@ function collectZipEntries(baseDir, currentDir, outMap) {
       collectZipEntries(baseDir, fullPath, outMap);
     } else {
       const rel = path.relative(baseDir, fullPath).replace(/\\/g, '/');
-      // Avoid including another zip inside our final versioned zip
-      if (!rel.endsWith('-neutralino.zip')) {
+      // Never pack any .zip archive inside our final portable zip
+      if (!rel.toLowerCase().endsWith('.zip')) {
         outMap[rel] = new Uint8Array(fs.readFileSync(fullPath));
       }
     }
@@ -98,16 +98,33 @@ if (fs.existsSync(binDir)) {
   }
 }
 
+const neuDistDir = path.join(neuDir, 'dist');
+fs.rmSync(neuDistDir, { recursive: true, force: true });
+
 execSync('npx --yes @neutralinojs/neu build --release', {
   cwd: neuDir,
   stdio: 'inherit',
 });
 
-const neuDistDir = path.join(neuDir, 'dist');
 fs.mkdirSync(neuDistDir, { recursive: true });
+const neuConfigPath = path.join(neuDir, 'neutralino.config.json');
+const neuConfig = fs.existsSync(neuConfigPath)
+  ? JSON.parse(fs.readFileSync(neuConfigPath, 'utf8'))
+  : {};
+const binaryName = String(neuConfig.cli?.binaryName || appSlug);
+const cliReleaseZip = path.join(neuDistDir, `${binaryName}-release.zip`);
 const targetZip = path.join(neuDistDir, `${appSlug}-v${version}-neutralino.zip`);
-const zipEntries = {};
-collectZipEntries(neuDistDir, neuDistDir, zipEntries);
-const zipped = zipSync(zipEntries, { level: 6 });
-fs.writeFileSync(targetZip, Buffer.from(zipped));
-console.log(`[Neutralino Build] Created portable archive: ${targetZip}`);
+
+if (fs.existsSync(cliReleaseZip)) {
+  // Use Neutralino CLI's release zip directly (preserves POSIX permissions & avoids nested zip)
+  if (path.resolve(cliReleaseZip) !== path.resolve(targetZip)) {
+    fs.renameSync(cliReleaseZip, targetZip);
+  }
+  console.log(`[Neutralino Build] Prepared portable archive from CLI release zip: ${targetZip}`);
+} else {
+  const zipEntries = {};
+  collectZipEntries(neuDistDir, neuDistDir, zipEntries);
+  const zipped = zipSync(zipEntries, { level: 6 });
+  fs.writeFileSync(targetZip, Buffer.from(zipped));
+  console.log(`[Neutralino Build] Created portable archive: ${targetZip}`);
+}

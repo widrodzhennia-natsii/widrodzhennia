@@ -23,11 +23,22 @@
         try {
           var saved = localStorage.getItem('nush_theme_v1') || 'cream';
           if (saved === 'paper') saved = 'cream';
-          var allowed = ['cream', 'sage', 'nordic', 'lavender', 'focus', 'cozy', 'mono-light', 'mono-dark'];
+          var allowed = [
+            'cream', 'sage', 'nordic', 'lavender',
+            'comfort-light', 'contrast-light',
+            'focus', 'cozy', 'comfort-dark', 'contrast-dark',
+            'mono-light', 'mono-dark'
+          ];
           var mode = allowed.indexOf(saved) !== -1 ? saved : 'cream';
           document.body.className = 'theme-' + mode;
           document.documentElement.setAttribute('data-theme', mode);
-          if (mode === 'focus' || mode === 'cozy' || mode === 'mono-dark') {
+          if (
+            mode === 'focus' ||
+            mode === 'cozy' ||
+            mode === 'comfort-dark' ||
+            mode === 'contrast-dark' ||
+            mode === 'mono-dark'
+          ) {
             document.documentElement.classList.add('dark');
           }
 
