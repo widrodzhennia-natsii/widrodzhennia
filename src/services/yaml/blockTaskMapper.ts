@@ -293,12 +293,79 @@ export function mapTaskOrInteractiveBlock(
     const scenarioPrompt =
       extractTextField(raw.scenarioPrompt ?? raw.prompt ?? raw.text ?? raw.question) ||
       'Перевірте креслення та твердження на коректність.';
-    const expectedVerdict =
-      raw.expectedVerdict === 'already_solved' ||
-      raw.expectedVerdict === 'missing_data' ||
-      raw.expectedVerdict === 'error_found'
-        ? raw.expectedVerdict
-        : 'error_found';
+
+    const normalizeVerdictId = (val: unknown): 'already_solved' | 'error_found' | 'missing_data' | null => {
+      const s = String(val ?? '').trim().toLowerCase();
+      if (s === 'already_solved' || s === 'solved' || s === 'correct' || s === 'valid' || s === 'ok') {
+        return 'already_solved';
+      }
+      if (
+        s === 'missing_data' ||
+        s === 'insufficient_data' ||
+        s === 'insufficient' ||
+        s === 'not_enough_data' ||
+        s === 'missing'
+      ) {
+        return 'missing_data';
+      }
+      if (
+        s === 'error_found' ||
+        s === 'error' ||
+        s === 'wrong' ||
+        s === 'invalid' ||
+        s === 'mistake' ||
+        s === 'incorrect'
+      ) {
+        return 'error_found';
+      }
+      return null;
+    };
+
+    const expectedVerdict = normalizeVerdictId(raw.expectedVerdict) || 'error_found';
+
+    const normalizeScalarOrUndefined = (val: unknown): string | number | undefined => {
+      if (val === null || val === undefined || val === '') return undefined;
+      if (typeof val === 'number') return Number.isFinite(val) ? val : undefined;
+      if (typeof val === 'string') return val.trim() ? val : undefined;
+      return String(val);
+    };
+
+    const normalizePlainObjectOrUndefined = (val: unknown): Record<string, any> | undefined => {
+      if (!val || typeof val !== 'object' || Array.isArray(val)) return undefined;
+      return val as Record<string, any>;
+    };
+
+    let verdictOptions:
+      | Array<{ id: 'already_solved' | 'error_found' | 'missing_data'; label: string }>
+      | undefined;
+    if (Array.isArray(raw.verdictOptions)) {
+      const seenIds = new Set<string>();
+      const cleaned = raw.verdictOptions
+        .map((opt: any) => {
+          if (!opt || typeof opt !== 'object') return null;
+          const id = normalizeVerdictId(opt.id ?? opt.value ?? opt.verdict);
+          const label = extractTextField(opt.label ?? opt.text ?? opt.title);
+          if (!id || !label || seenIds.has(id)) return null;
+          seenIds.add(id);
+          return { id, label };
+        })
+        .filter(Boolean) as Array<{
+        id: 'already_solved' | 'error_found' | 'missing_data';
+        label: string;
+      }>;
+      if (cleaned.length >= 2) {
+        verdictOptions = cleaned;
+      }
+    }
+
+    const rawReward = normalizePlainObjectOrUndefined(raw.reward);
+    const reward = rawReward
+      ? {
+          wood: Number.isFinite(Number(rawReward.wood)) ? Number(rawReward.wood) : 25,
+          stone: Number.isFinite(Number(rawReward.stone)) ? Number(rawReward.stone) : 15,
+          energy: Number.isFinite(Number(rawReward.energy)) ? Number(rawReward.energy) : 15,
+        }
+      : { wood: 25, stone: 15, energy: 15 };
 
     return {
       type: 'block_logic_review',
@@ -306,14 +373,14 @@ export function mapTaskOrInteractiveBlock(
       title: String(raw.title || 'Логічна оцінка та перевірка даних'),
       scenarioPrompt,
       claimedLabel: raw.claimedLabel ? String(raw.claimedLabel) : undefined,
-      claimedValue: raw.claimedValue,
-      blueprintId: raw.blueprintId || raw.blueprintRef,
-      blueprint: raw.blueprint,
-      geometry: raw.geometry,
+      claimedValue: normalizeScalarOrUndefined(raw.claimedValue),
+      blueprintId: raw.blueprintId || raw.blueprintRef || undefined,
+      blueprint: normalizePlainObjectOrUndefined(raw.blueprint),
+      geometry: normalizePlainObjectOrUndefined(raw.geometry),
       expectedVerdict,
-      verdictOptions: Array.isArray(raw.verdictOptions) ? raw.verdictOptions : undefined,
+      verdictOptions,
       followUpQuestion: raw.followUpQuestion ? String(raw.followUpQuestion) : undefined,
-      followUpAnswer: raw.followUpAnswer ?? raw.correctAnswer,
+      followUpAnswer: normalizeScalarOrUndefined(raw.followUpAnswer ?? raw.correctAnswer),
       followUpUnit: raw.followUpUnit ? String(raw.followUpUnit) : raw.unit ? String(raw.unit) : undefined,
       explanation: String(
         raw.explanation || 'Перевірка елементів допомагає виявити невідповідність або підтвердити дані.'
@@ -321,7 +388,7 @@ export function mapTaskOrInteractiveBlock(
       hint: raw.hint ? String(raw.hint) : undefined,
       hints,
       copilotAdvice,
-      reward: raw.reward || { wood: 25, stone: 15, energy: 15 },
+      reward,
     };
   }
 

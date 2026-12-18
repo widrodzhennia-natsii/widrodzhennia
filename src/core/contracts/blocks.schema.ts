@@ -606,7 +606,7 @@ export const BlockBranchingDecisionSchema = z.object({
   ...GraphMetaSchemaFields,
 });
 
-export const BlockSchema = z.union([
+export const BlockSchema = z.discriminatedUnion('type', [
   BlockAnchorFactSchema,
   BlockDialogueSchema,
   BlockTheoryRuleSchema,

@@ -164,8 +164,8 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
     layer1Lines.push(`- ${blk.type}: ${blk.requiredFieldsSummary}`);
   }
   layer1Lines.push(
-    '- Правило тестів: у block_recognition_quiz завжди давай options[].isCorrect: true/false або correctIndex + explanation (варіанти пиши стисло для охайної верстки у 2 колонки).',
-    '- Ролі та формули: опційно вказуй blockRoleTag ("theory" | "practice_task" | "engine_module" | "sandbox_game") для розділення теорії, вправ, канвас-рушіїв та ігор; формули пиши у `$...$`, граф — nextBlockId.'
+    '- Правило тестів: у block_recognition_quiz задавай options[].isCorrect або correctIndex + explanation (варіанти пиши стисло).' ,
+    '- Ролі та формули: опційно вказуй blockRoleTag ("theory" | "practice_task" | "engine_module" | "sandbox_game"); формули пиши у `$...$`, граф — nextBlockId.'
   );
   sections.push(layer1Lines.join('\n'));
 

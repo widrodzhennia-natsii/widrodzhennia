@@ -115,8 +115,9 @@ export class ContentValidator {
         result.error.issues.forEach((issue) => {
           const fieldPath = issue.path.join('.');
           const ukrMessage = this.formatUkrMessage(issue);
+          const blockLabel = `Блок #${index + 1} (${(block as any)?.type || 'невідомий'})`;
           issues.push({
-            path: `Блок #${index + 1} (${(block as any)?.type || 'невідомий'}): ${fieldPath}`,
+            path: fieldPath ? `${blockLabel}: ${fieldPath}` : blockLabel,
             message: ukrMessage,
             suggestion: this.getSuggestion(issue),
           });
@@ -153,9 +154,15 @@ export class ContentValidator {
     const anyIssue = issue as any;
     switch (issue.code) {
       case 'invalid_type':
-        return `Очікувався тип "${anyIssue.expected}", отримано "${anyIssue.received}".`;
+        return `Очікувався тип "${anyIssue.expected}", отримано "${anyIssue.received ?? 'некоректне значення'}".`;
       case 'too_small':
         return `Значення надто коротке або менше за мінімальне (мін. ${anyIssue.minimum}).`;
+      case 'invalid_value':
+        return Array.isArray(anyIssue.values) && anyIssue.values.length > 0
+          ? `Неприпустиме значення. Дозволено: ${anyIssue.values.join(', ')}.`
+          : issue.message || 'Неприпустиме значення поля.';
+      case 'invalid_union':
+        return 'Невідомий або некоректний тип блоку (перевірте поле type).';
       default:
         return issue.message || 'Помилка структури поля.';
     }

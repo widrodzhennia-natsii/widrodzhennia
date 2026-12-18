@@ -45,4 +45,57 @@ describe('Stage 2 Block Templates, LogicReview Parity & Answer Tolerance', () =>
     expect(areMathAnswersEquivalent('3.14', '3.14159', 0.01)).toBe(true);
     expect(areMathAnswersEquivalent('3.2', '3.14159', 0.01)).toBe(false);
   });
+
+  it('normalizes AI JSON quirks in block_logic_review and reports exact field paths on Zod failure', async () => {
+    const { YamlCurriculumParser } = await import('../../../services/yamlCurriculumParser');
+
+    const aiJson = JSON.stringify({
+      id: 'logic-review-json',
+      title: 'Аудит запису',
+      blocks: [
+        {
+          id: 'b11',
+          type: 'block_logic_review',
+          title: 'Перевірка обчислення',
+          scenarioPrompt: 'Учень написав 2 + 2 = 5. Оцініть твердження:',
+          claimedValue: null,
+          followUpAnswer: null,
+          blueprint: null,
+          expectedVerdict: 'wrong',
+          verdictOptions: ['Все правильно', 'Є помилка'],
+          reward: { wood: '20', stone: null },
+        },
+        {
+          id: 'b12',
+          type: 'block_logic_review',
+          title: 'Зручний формат варіантів',
+          scenarioPrompt: 'Перевірте умову задачі:',
+          expectedVerdict: 'missing_data',
+          verdictOptions: [
+            { value: 'error_found', text: 'Помилка у формулі' },
+            { value: 'insufficient_data', text: 'Бракує даних' },
+          ],
+        },
+      ],
+    });
+
+    const parsed = YamlCurriculumParser.parseQuestYaml(aiJson, 'lesson.json');
+    expect(parsed.pipeline).toHaveLength(2);
+    const val = ContentValidator.validateBlocks(parsed.pipeline);
+    expect(val.issues, JSON.stringify(val.issues)).toHaveLength(0);
+    expect((val.data?.[0] as any).expectedVerdict).toBe('error_found');
+    expect((val.data?.[0] as any).verdictOptions).toBeUndefined();
+    expect((val.data?.[1] as any).verdictOptions).toHaveLength(2);
+
+    const bad = ContentValidator.validateBlocks([
+      {
+        type: 'block_logic_review',
+        scenarioPrompt: 'Тест',
+        expectedVerdict: 'totally_invalid_verdict',
+      },
+    ]);
+    expect(bad.isValid).toBe(false);
+    expect(bad.issues[0].path).toContain('expectedVerdict');
+    expect(bad.issues[0].message).toContain('already_solved');
+  });
 });

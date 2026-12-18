@@ -205,7 +205,7 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     gradeBands: ['5-6', '7-9', '10-12'],
     subjects: 'all',
     requiredFieldsSummary:
-      'id, type, title, scenarioPrompt, claimedLabel?, claimedValue?, expectedVerdict ("already_solved"|"error_found"|"missing_data"), verdictOptions?, followUpQuestion?, followUpAnswer?, explanation',
+      'id, type, title, scenarioPrompt, claimedLabel?, claimedValue?, expectedVerdict ("already_solved"|"error_found"|"missing_data"), verdictOptions?[{id,label}], followUpQuestion?, followUpAnswer?, explanation',
     compactYamlExample: `- id: "review-1"
   type: "block_logic_review"
   title: "Перевірка формули периметра"
