@@ -4,7 +4,9 @@ import { Button } from '../../components/ui/Button';
 
 export interface LogicGatesTracerConfig {
   mode?: 'gates' | 'tracer';
+  gateType?: GateKind;
   targetGateOutput?: 0 | 1;
+  targetOutput?: 0 | 1;
   targetInputs?: [0 | 1, 0 | 1];
   instruction?: string;
 }
@@ -29,13 +31,20 @@ export const LogicGatesTracerEngine: React.FC<EngineProps<LogicGatesTracerConfig
   const [tab, setTab] = useState<'gates' | 'tracer'>(config.mode ?? 'gates');
   const [inA, setInA] = useState<0 | 1>(1);
   const [inB, setInB] = useState<0 | 1>(0);
-  const [gate1, setGate1] = useState<GateKind>('XOR');
+  const [gate1, setGate1] = useState<GateKind>(config.gateType ?? 'XOR');
   const [invertOut, setInvertOut] = useState(false);
 
   const [traceIdx, setTraceIdx] = useState(0);
   const [guessedFinalSum, setGuessedFinalSum] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isDone, setIsDone] = useState(false);
+
+  useEffect(() => {
+    setTab(config.mode ?? 'gates');
+    setGate1(config.gateType ?? 'XOR');
+    setFeedback(null);
+    setIsDone(false);
+  }, [config.mode, config.gateType, config.targetGateOutput, config.targetOutput]);
 
   const evalGate = (g: GateKind, a: 0 | 1, b: 0 | 1): 0 | 1 => {
     switch (g) {
@@ -59,7 +68,7 @@ export const LogicGatesTracerEngine: React.FC<EngineProps<LogicGatesTracerConfig
 
   const handleCheck = () => {
     if (tab === 'gates') {
-      const targetOut = config.targetGateOutput ?? 1;
+      const targetOut = config.targetGateOutput ?? config.targetOutput ?? 1;
       if (finalOut === targetOut) {
         setIsDone(true);
         setFeedback(`✅ Логічна схема працює! На виході сигнал ${finalOut} (${gate1}(${inA}, ${inB})${invertOut ? ' → NOT' : ''}).`);

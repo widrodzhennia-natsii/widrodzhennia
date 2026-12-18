@@ -1,0 +1,394 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ExtractedLessonItem } from '../../core/ingestion/archive-extractor';
+import { ContentLoaderService } from '../../services/contentLoaderService';
+import { DevelopmentalContentService } from '../../services/developmentalContentService';
+import { useSessionStore } from '../../core/state/useSessionStore';
+import { useProfileStore } from '../../core/state/useProfileStore';
+import { useFeedbackStore } from '../../core/state/useFeedbackStore';
+import { StoryBlockZod } from '../../core/contracts/blocks.schema';
+import type { EducationDomainId } from '../../core/curriculum/educationSubjectCatalog';
+import {
+  clearImporterDraft,
+  hasImporterWorkInProgress,
+  ImporterDraft,
+  ImporterMode,
+  ImporterTabMode,
+  loadImporterDraft,
+  saveImporterDraft,
+} from '../../core/storage/workshopDraftCache';
+import { commitImportedQueue, scanUploadedFiles } from './zipCurriculumScanner';
+import {
+  deduplicateQueueItems,
+  persistRawTextLesson,
+  resolveUpdatedQueueItem,
+  validateLessonQueueItems,
+} from './importerQueueHelpers';
+
+export function useImporterState(onClose: () => void) {
+  const initialDraft = useMemo(() => loadImporterDraft(), []);
+  const availableGrades = ContentLoaderService.getGrades();
+
+  const [activeTab, setActiveTab] = useState<ImporterTabMode>(initialDraft?.activeTab || 'upload');
+  const [isDragging, setIsDragging] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [fileQueue, setFileQueue] = useState<ExtractedLessonItem[]>(
+    () => initialDraft?.fileQueue || []
+  );
+  const [rawPasteText, setRawPasteText] = useState<string>(
+    () => initialDraft?.rawPasteText || ''
+  );
+  const [restoredDraftAt, setRestoredDraftAt] = useState<number | null>(() =>
+    hasImporterWorkInProgress(initialDraft) ? initialDraft?.updatedAt || Date.now() : null
+  );
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [selectedGrade, setSelectedGrade] = useState(initialDraft?.selectedGrade || 'grade_5');
+  const [selectedSubjectCategory, setSelectedSubjectCategory] = useState(
+    initialDraft?.selectedSubjectCategory || 'math'
+  );
+  const [subjectDomain, setSubjectDomain] = useState<EducationDomainId | undefined>(
+    initialDraft?.subjectDomain
+  );
+  const [bookTitle, setBookTitle] = useState(
+    initialDraft?.bookTitle || 'Авторський навчальний курс'
+  );
+  const [authorLabel, setAuthorLabel] = useState(
+    initialDraft?.authorLabel || 'Авторський курс вчителя'
+  );
+  const [importMode, setImportMode] = useState<ImporterMode>(
+    initialDraft?.importMode || 'create_new_book'
+  );
+
+  const currentGrade =
+    availableGrades.find((g) => g.id === selectedGrade) || availableGrades[4] || availableGrades[0];
+
+  const [targetSubjectId, setTargetSubjectId] = useState(() => {
+    const draftSubj = initialDraft?.targetSubjectId;
+    if (draftSubj && currentGrade.subjects.some((s) => s.id === draftSubj)) return draftSubj;
+    return currentGrade.subjects[0]?.id || '';
+  });
+  const [targetChapterId, setTargetChapterId] = useState(() => {
+    const subj =
+      currentGrade.subjects.find((s) => s.id === (initialDraft?.targetSubjectId || '')) ||
+      currentGrade.subjects[0];
+    const draftChapter = initialDraft?.targetChapterId;
+    if (draftChapter && subj?.chapters.some((c) => c.id === draftChapter)) return draftChapter;
+    return subj?.chapters[0]?.id || '';
+  });
+
+  const { setQuest, setSelectedGradeId, setSelectedSubjectId, setActiveView } = useSessionStore();
+  const { notify } = useFeedbackStore();
+  const [devPacksTick, setDevPacksTick] = useState(0);
+  const customDevPacks = DevelopmentalContentService.getCustomPacksSummary();
+  void devPacksTick;
+
+  const currentSubject =
+    currentGrade.subjects.find((s) => s.id === targetSubjectId) || currentGrade.subjects[0];
+  const availableChapters = currentSubject ? currentSubject.chapters : [];
+
+  const latestDraftSnapshotRef = useRef<Omit<ImporterDraft, 'version' | 'updatedAt'>>({
+    activeTab,
+    selectedGrade,
+    selectedSubjectCategory,
+    subjectDomain,
+    bookTitle,
+    authorLabel,
+    importMode,
+    targetSubjectId,
+    targetChapterId,
+    fileQueue,
+    rawPasteText,
+  });
+
+  latestDraftSnapshotRef.current = {
+    activeTab,
+    selectedGrade,
+    selectedSubjectCategory,
+    subjectDomain,
+    bookTitle,
+    authorLabel,
+    importMode,
+    targetSubjectId,
+    targetChapterId,
+    fileQueue,
+    rawPasteText,
+  };
+
+  const flushImporterDraftNow = useCallback(() => {
+    const snap = latestDraftSnapshotRef.current;
+    if (hasImporterWorkInProgress(snap)) saveImporterDraft(snap);
+  }, []);
+
+  useEffect(() => {
+    const gradeSubjects = currentGrade.subjects || [];
+    if (gradeSubjects.length === 0) {
+      if (targetSubjectId !== '') setTargetSubjectId('');
+      if (targetChapterId !== '') setTargetChapterId('');
+      return;
+    }
+    const matchedSubj = gradeSubjects.find((s) => s.id === targetSubjectId);
+    if (!matchedSubj) {
+      const nextSubj = gradeSubjects[0];
+      setTargetSubjectId(nextSubj.id);
+      setTargetChapterId(nextSubj.chapters[0]?.id || '');
+      return;
+    }
+    if (
+      matchedSubj.chapters.length > 0 &&
+      targetChapterId &&
+      !matchedSubj.chapters.some((c) => c.id === targetChapterId)
+    ) {
+      setTargetChapterId(matchedSubj.chapters[0].id);
+    }
+  }, [currentGrade, targetSubjectId, targetChapterId]);
+
+  useEffect(() => {
+    const snapshot = latestDraftSnapshotRef.current;
+    if (!hasImporterWorkInProgress(snapshot)) {
+      clearImporterDraft();
+      setRestoredDraftAt(null);
+      return;
+    }
+    const timer = window.setTimeout(() => saveImporterDraft(snapshot), 300);
+    return () => window.clearTimeout(timer);
+  }, [
+    activeTab,
+    selectedGrade,
+    selectedSubjectCategory,
+    bookTitle,
+    authorLabel,
+    importMode,
+    targetSubjectId,
+    targetChapterId,
+    fileQueue,
+    rawPasteText,
+  ]);
+
+  useEffect(() => {
+    const onBeforeUnload = () => flushImporterDraftNow();
+    const onPageHide = () => flushImporterDraftNow();
+    window.addEventListener('beforeunload', onBeforeUnload);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      flushImporterDraftNow();
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [flushImporterDraftNow]);
+
+  const clearQueueDraftAfterCommit = () => {
+    const remaining = latestDraftSnapshotRef.current.rawPasteText.trim();
+    const nextSnap = { ...latestDraftSnapshotRef.current, fileQueue: [] };
+    latestDraftSnapshotRef.current = nextSnap;
+    setFileQueue([]);
+    setRestoredDraftAt(null);
+    if (remaining) saveImporterDraft(nextSnap);
+    else clearImporterDraft();
+  };
+
+  const clearPasteDraftAfterCommit = () => {
+    const hasRemainingQueue = latestDraftSnapshotRef.current.fileQueue.length > 0;
+    const nextSnap = { ...latestDraftSnapshotRef.current, rawPasteText: '' };
+    latestDraftSnapshotRef.current = nextSnap;
+    setRawPasteText('');
+    setRestoredDraftAt(null);
+    if (hasRemainingQueue) saveImporterDraft(nextSnap);
+    else clearImporterDraft();
+  };
+
+  const handleClearAllImporterDrafts = () => {
+    latestDraftSnapshotRef.current = {
+      ...latestDraftSnapshotRef.current,
+      fileQueue: [],
+      rawPasteText: '',
+    };
+    clearImporterDraft();
+    setFileQueue([]);
+    setRawPasteText('');
+    setRestoredDraftAt(null);
+    setErrorMessage(null);
+    notify('Чернетку імпорту очищено.', 'info');
+  };
+
+  const processFiles = async (files: File[]) => {
+    setIsProcessing(true);
+    setErrorMessage(null);
+    try {
+      const { collected, errors } = await scanUploadedFiles(files);
+      if (collected.length > 0) setFileQueue((prev) => [...prev, ...collected]);
+      if (errors.length > 0) setErrorMessage(errors.join(' '));
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleDeduplicate = () => setFileQueue((prev) => deduplicateQueueItems(prev));
+
+  const handleUpdateFileType = (index: number, newType: ExtractedLessonItem['fileType']) => {
+    let parseErr: string | null = null;
+    setFileQueue((prev) => {
+      const copy = [...prev];
+      const { nextItem, error } = resolveUpdatedQueueItem(copy[index], newType);
+      if (error) parseErr = error;
+      copy[index] = nextItem;
+      return copy;
+    });
+    if (parseErr) setErrorMessage(parseErr);
+  };
+
+  const handleImportExecute = async (singleItem?: ExtractedLessonItem) => {
+    const itemsToProcess = singleItem ? [singleItem] : fileQueue;
+    if (itemsToProcess.length === 0) return;
+
+    const validationErr = validateLessonQueueItems(itemsToProcess);
+    if (validationErr) {
+      setErrorMessage(validationErr);
+      return;
+    }
+
+    const result = await commitImportedQueue({
+      itemsToProcess,
+      selectedGrade,
+      selectedSubjectCategory,
+      subjectDomain,
+      bookTitle,
+      authorLabel,
+      importMode,
+      targetSubjectId,
+      targetChapterId,
+    });
+
+    if (result.developmentalCount > 0 && !result.volumeId) {
+      setDevPacksTick((t) => t + 1);
+      clearQueueDraftAfterCommit();
+      notify(
+        `Розвивальні пакети (${result.developmentalCount}) збережено у контур пауз, мовлення та картриджів (поза предметами).`,
+        'success'
+      );
+      onClose();
+      return;
+    }
+
+    if (!result.volumeId) return;
+    setSelectedGradeId(selectedGrade);
+    setSelectedSubjectId(result.volumeId);
+
+    const devSuffix =
+      result.developmentalCount > 0
+        ? ` Також додано розвивальних пакетів: ${result.developmentalCount}.`
+        : '';
+
+    if (result.lessonCount === 0) {
+      notify(`Матеріали пакета (${itemsToProcess.length} файлів) успішно додано до предмета.${devSuffix}`, 'success');
+    } else {
+      if (importMode === 'create_new_book') {
+        useProfileStore.getState().setSubjectChapterIndex(result.volumeId, 0, 0);
+      }
+      if (result.firstQuestId) setQuest(result.firstQuestId, result.firstBlocks as any);
+      notify(`Імпортовано уроків: ${result.lessonCount}.${devSuffix}`, 'success');
+    }
+
+    clearQueueDraftAfterCommit();
+    setActiveView('subject_hub');
+    onClose();
+  };
+
+  const registerFromRawText = (
+    blocks: StoryBlockZod[],
+    title: string,
+    description?: string,
+    customQuestId?: string
+  ) => {
+    const res = persistRawTextLesson({
+      blocks,
+      title,
+      description,
+      customQuestId,
+      selectedGrade,
+      selectedSubjectCategory,
+      subjectDomain,
+      bookTitle,
+      authorLabel,
+      importMode,
+      targetSubjectId,
+      targetChapterId,
+    });
+    if (res.error || !res.volumeId || !res.questId) {
+      if (res.error) setErrorMessage(res.error);
+      return;
+    }
+    if (res.warningCount > 0) {
+      notify(`Урок імпортовано (є ${res.warningCount} педагогічних порад у Майстерні уроків).`, 'info');
+    }
+    setSelectedGradeId(selectedGrade);
+    setSelectedSubjectId(res.volumeId);
+    if (importMode === 'create_new_book') {
+      useProfileStore.getState().setSubjectChapterIndex(res.volumeId, 0, 0);
+    }
+    setQuest(res.questId, blocks as any);
+    clearPasteDraftAfterCommit();
+    notify(`Урок «${title}» інтегровано!`, 'success');
+    setActiveView('subject_hub');
+    onClose();
+  };
+
+  const handleRegisterCustomDevPack = (rawText: string, title: string, itemCount: number) => {
+    DevelopmentalContentService.registerCustomPack(rawText, 'pasted_developmental.yaml');
+    setDevPacksTick((t) => t + 1);
+    clearPasteDraftAfterCommit();
+    notify(`Розвивальний пакет «${title}» (${itemCount} вправ/кейсів) збережено поза предметами!`, 'success');
+    onClose();
+  };
+
+  const handleRemoveDevPack = (packId: string, packTitle: string) => {
+    DevelopmentalContentService.removeCustomPack(packId);
+    setDevPacksTick((t) => t + 1);
+    notify(`Пакет «${packTitle}» вилучено.`, 'info');
+  };
+
+  return {
+    availableGrades,
+    currentGrade,
+    availableChapters,
+    activeTab,
+    setActiveTab,
+    isDragging,
+    setIsDragging,
+    isProcessing,
+    fileQueue,
+    setFileQueue,
+    rawPasteText,
+    setRawPasteText,
+    restoredDraftAt,
+    errorMessage,
+    fileInputRef,
+    selectedGrade,
+    setSelectedGrade,
+    selectedSubjectCategory,
+    setSelectedSubjectCategory,
+    subjectDomain,
+    setSubjectDomain,
+    bookTitle,
+    setBookTitle,
+    authorLabel,
+    setAuthorLabel,
+    importMode,
+    setImportMode,
+    targetSubjectId,
+    setTargetSubjectId,
+    targetChapterId,
+    setTargetChapterId,
+    customDevPacks,
+    notify,
+    flushImporterDraftNow,
+    handleClearAllImporterDrafts,
+    processFiles,
+    handleDeduplicate,
+    handleUpdateFileType,
+    handleImportExecute,
+    registerFromRawText,
+    handleRegisterCustomDevPack,
+    handleRemoveDevPack,
+  };
+}

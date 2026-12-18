@@ -383,7 +383,11 @@ function normalizeSymbolicFallback(raw: string): string {
 
 const SAMPLE_POINTS = [0.7, 1.3, 2.1, 3.7, 5.3, -1.7, 4.1];
 
-function areSingleExpressionsEquivalent(actualExpr: string, expectedExpr: string): boolean {
+function areSingleExpressionsEquivalent(
+  actualExpr: string,
+  expectedExpr: string,
+  numericTolerance?: number
+): boolean {
   const normA = normalizeSymbolicFallback(actualExpr);
   const normB = normalizeSymbolicFallback(expectedExpr);
   if (!normA || !normB) return false;
@@ -396,16 +400,17 @@ function areSingleExpressionsEquivalent(actualExpr: string, expectedExpr: string
     if (aParts.length === 2 && bParts.length === 2) {
       // Compare lhs-rhs up to scalar factor or exact lhs===lhs & rhs===rhs
       if (
-        (areSingleExpressionsEquivalent(aParts[0], bParts[0]) &&
-          areSingleExpressionsEquivalent(aParts[1], bParts[1])) ||
-        (areSingleExpressionsEquivalent(aParts[0], bParts[1]) &&
-          areSingleExpressionsEquivalent(aParts[1], bParts[0]))
+        (areSingleExpressionsEquivalent(aParts[0], bParts[0], numericTolerance) &&
+          areSingleExpressionsEquivalent(aParts[1], bParts[1], numericTolerance)) ||
+        (areSingleExpressionsEquivalent(aParts[0], bParts[1], numericTolerance) &&
+          areSingleExpressionsEquivalent(aParts[1], bParts[0], numericTolerance))
       ) {
         return true;
       }
       return areSingleExpressionsEquivalent(
         `(${aParts[0]})-(${aParts[1]})`,
-        `(${bParts[0]})-(${bParts[1]})`
+        `(${bParts[0]})-(${bParts[1]})`,
+        numericTolerance
       );
     }
   }
@@ -429,7 +434,12 @@ function areSingleExpressionsEquivalent(actualExpr: string, expectedExpr: string
     const vA = evalAst(astA, {});
     const vB = evalAst(astB, {});
     if (vA === null || vB === null) return false;
-    return Math.abs(vA - vB) <= 1e-6 * Math.max(1, Math.abs(vA), Math.abs(vB));
+    const baseTol = 1e-6 * Math.max(1, Math.abs(vA), Math.abs(vB));
+    const effectiveTol =
+      typeof numericTolerance === 'number' && Number.isFinite(numericTolerance) && numericTolerance > 0
+        ? Math.max(baseTol, numericTolerance + 1e-9)
+        : baseTol;
+    return Math.abs(vA - vB) <= effectiveTol;
   }
 
   let validSamples = 0;
@@ -456,7 +466,8 @@ function areSingleExpressionsEquivalent(actualExpr: string, expectedExpr: string
  */
 export function areMathAnswersEquivalent(
   actual: string | number | undefined | null,
-  expected: string | number | undefined | null
+  expected: string | number | undefined | null,
+  tolerance?: number
 ): boolean {
   const actualStr = String(actual ?? '').trim();
   const expectedStr = String(expected ?? '').trim();
@@ -468,5 +479,5 @@ export function areMathAnswersEquivalent(
     ? expectedStr.split('|').map((s) => s.trim()).filter(Boolean)
     : [expectedStr];
 
-  return alternatives.some((alt) => areSingleExpressionsEquivalent(actualStr, alt));
+  return alternatives.some((alt) => areSingleExpressionsEquivalent(actualStr, alt, tolerance));
 }

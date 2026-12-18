@@ -265,7 +265,7 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
               if (
                 bossTargetAns === undefined ||
                 String(bossTargetAns).trim() === '' ||
-                areMathAnswersEquivalent(ctx.inputValue, bossTargetAns)
+                areMathAnswersEquivalent(ctx.inputValue, bossTargetAns, s.answerTolerance)
               ) {
                 ctx.onPlaySuccess();
                 ctx.onCorrectAttempt(ctx.blockId);

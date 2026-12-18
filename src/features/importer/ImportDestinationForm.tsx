@@ -1,17 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Chapter, GradeConfig, SubjectConfig } from '../../curriculum/types';
-
-const CATEGORY_DEFAULT_BOOK_TITLES: Record<string, string> = {
-  math: 'Математика: Додатковий курс',
-  history: 'Історія України: Додатковий курс',
-  physics: 'Фізика: Моделювання',
-  science: 'Природознавство: Дослідження',
-  ukrainian: 'Українська мова та література',
-  informatics: 'Інформатика та алгоритми',
-  cybersecurity: 'Кібербезпека та цифрова гігієна',
-  music: 'Музичне мистецтво: Ритм і слух',
-  art: 'Образотворче мистецтво: Колір і перспектива',
-};
+import {
+  AUTHOR_PUBLISHER_PRESETS,
+  EducationDomainId,
+} from '../../core/curriculum/educationSubjectCatalog';
+import { SubjectCategoryPicker } from './components/SubjectCategoryPicker';
 
 interface ImportDestinationFormProps {
   availableGrades: GradeConfig[];
@@ -19,6 +12,7 @@ interface ImportDestinationFormProps {
   availableChapters: Chapter[];
   selectedGrade: string;
   selectedSubjectCategory: string;
+  subjectDomain?: EducationDomainId;
   bookTitle: string;
   authorLabel: string;
   importMode: 'create_new_book' | 'append' | 'extend_lesson';
@@ -26,6 +20,7 @@ interface ImportDestinationFormProps {
   targetChapterId: string;
   onChangeGrade: (gradeId: string) => void;
   onChangeSubjectCategory: (cat: string) => void;
+  onChangeSubjectDomain: (domain: EducationDomainId) => void;
   onChangeBookTitle: (title: string) => void;
   onChangeAuthorLabel: (label: string) => void;
   onChangeImportMode: (mode: 'create_new_book' | 'append' | 'extend_lesson') => void;
@@ -39,6 +34,7 @@ export const ImportDestinationForm: React.FC<ImportDestinationFormProps> = ({
   availableChapters,
   selectedGrade,
   selectedSubjectCategory,
+  subjectDomain,
   bookTitle,
   authorLabel,
   importMode,
@@ -46,12 +42,15 @@ export const ImportDestinationForm: React.FC<ImportDestinationFormProps> = ({
   targetChapterId,
   onChangeGrade,
   onChangeSubjectCategory,
+  onChangeSubjectDomain,
   onChangeBookTitle,
   onChangeAuthorLabel,
   onChangeImportMode,
   onChangeTargetSubjectId,
   onChangeTargetChapterId,
 }) => {
+  const [titleManuallyEdited, setTitleManuallyEdited] = useState(false);
+
   return (
     <div className="p-3 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-[var(--radius-sm)] space-y-2.5">
       <span className="font-extrabold text-[var(--color-primary-dark)] block">
@@ -60,7 +59,7 @@ export const ImportDestinationForm: React.FC<ImportDestinationFormProps> = ({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <div>
-          <label className="block font-bold text-[var(--color-text)] mb-1">Цільовий Клас (1–12):</label>
+          <label className="block font-bold text-[var(--color-text)] mb-1">Цільовий клас (1–12):</label>
           <select
             value={selectedGrade}
             onChange={(e) => onChangeGrade(e.target.value)}
@@ -74,56 +73,57 @@ export const ImportDestinationForm: React.FC<ImportDestinationFormProps> = ({
           </select>
         </div>
 
-        <div>
-          <label className="block font-bold text-[var(--color-text)] mb-1">Предметна Категорія:</label>
-          <select
-            value={selectedSubjectCategory}
-            onChange={(e) => {
-              const cat = e.target.value;
-              onChangeSubjectCategory(cat);
-              if (CATEGORY_DEFAULT_BOOK_TITLES[cat]) {
-                onChangeBookTitle(CATEGORY_DEFAULT_BOOK_TITLES[cat]);
-              }
-            }}
-            className="input-field text-xs py-1.5 w-full"
-          >
-            <option value="math">📐 Математика</option>
-            <option value="history">📜 Історія</option>
-            <option value="physics">⚛️ Фізика</option>
-            <option value="science">🌿 Природознавство</option>
-            <option value="ukrainian">📖 Українська мова</option>
-            <option value="informatics">💻 Інформатика</option>
-            <option value="cybersecurity">🛡️ Кібербезпека</option>
-            <option value="music">🎵 Музичне мистецтво</option>
-            <option value="art">🎨 Образотворче мистецтво</option>
-          </select>
-        </div>
+        <SubjectCategoryPicker
+          gradeNumber={currentGrade.gradeNumber}
+          selectedSubjectCategory={selectedSubjectCategory}
+          subjectDomain={subjectDomain}
+          onSelectCategory={(nextCat, defaultBookTitle, nextDomain) => {
+            onChangeSubjectCategory(nextCat);
+            if (nextDomain) {
+              onChangeSubjectDomain(nextDomain);
+            }
+            if (!titleManuallyEdited && defaultBookTitle) {
+              onChangeBookTitle(defaultBookTitle);
+            }
+          }}
+          onChangeDomain={onChangeSubjectDomain}
+        />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <div>
-          <label className="block font-bold text-[var(--color-text)] mb-1">Назва предмета / книги:</label>
+          <label className="block font-bold text-[var(--color-text)] mb-1">
+            Назва підручника / курсу:
+          </label>
           <input
             type="text"
             value={bookTitle}
-            onChange={(e) => onChangeBookTitle(e.target.value)}
-            placeholder="Введіть назву..."
+            onChange={(e) => {
+              setTitleManuallyEdited(true);
+              onChangeBookTitle(e.target.value);
+            }}
+            placeholder="Напр.: Хімія 7 клас (О. Григорович)..."
             className="input-field text-xs py-1.5 w-full"
           />
         </div>
 
         <div>
-          <label className="block font-bold text-[var(--color-text)] mb-1">Джерело / Автор:</label>
-          <select
+          <label className="block font-bold text-[var(--color-text)] mb-1">
+            Автор / видавництво / джерело:
+          </label>
+          <input
+            type="text"
+            list="importer-author-presets"
             value={authorLabel}
             onChange={(e) => onChangeAuthorLabel(e.target.value)}
+            placeholder="Введіть автора, підручник або оберіть варіант..."
             className="input-field text-xs py-1.5 w-full"
-          >
-            <option value="Авторський курс вчителя">👨‍🏫 Авторський курс вчителя</option>
-            <option value="Пояснення від батьків">👨‍👩‍👧 Пояснення від батьків</option>
-            <option value="Додатковий посібник">📘 Додатковий посібник</option>
-            <option value="Імпортований пакет">📦 Імпортований пакет</option>
-          </select>
+          />
+          <datalist id="importer-author-presets">
+            {AUTHOR_PUBLISHER_PRESETS.map((preset) => (
+              <option key={preset} value={preset} />
+            ))}
+          </datalist>
         </div>
       </div>
 
@@ -139,7 +139,7 @@ export const ImportDestinationForm: React.FC<ImportDestinationFormProps> = ({
                 : 'bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-muted)]'
             }`}
           >
-            📚 Новий предмет
+            📚 Новий предмет / книга
           </button>
 
           <button

@@ -103,17 +103,43 @@ export function createAuthorCourse(params: {
   activeGrade: GradeConfig | undefined;
   newCourseName: string;
   newCourseCategory: string;
+  customSubjectName?: string;
+  subjectDomain?: import('../../../core/curriculum/educationSubjectCatalog').EducationDomainId;
+  authorLabel?: string;
+  description?: string;
+  iconName?: string;
   onCreated: (volumeId: string, questId: string) => void;
   notify: NotifyFn;
 }) {
-  const { activeGrade, newCourseName, newCourseCategory, onCreated, notify } = params;
+  const {
+    activeGrade,
+    newCourseName,
+    newCourseCategory,
+    customSubjectName,
+    subjectDomain,
+    authorLabel,
+    description,
+    iconName,
+    onCreated,
+    notify,
+  } = params;
   if (!activeGrade || !newCourseName.trim()) return;
+  const effectiveCategory =
+    newCourseCategory === 'custom'
+      ? customSubjectName?.trim() || 'custom'
+      : newCourseCategory;
+  if (newCourseCategory === 'custom' && !customSubjectName?.trim()) {
+    notify('Введіть назву власного предмета.', 'warning');
+    return;
+  }
   const res = ContentLoaderService.registerCustomVolume({
     gradeId: activeGrade.id,
-    subjectCategory: newCourseCategory,
+    subjectCategory: effectiveCategory,
+    subjectDomain,
     bookTitle: newCourseName.trim(),
-    authorLabel: 'Авторський курс вчителя',
-    description: 'Власний курс, створений у Майстерні уроків.',
+    authorLabel: authorLabel?.trim() || 'Авторський курс вчителя',
+    description: description?.trim() || 'Власний курс, створений у Майстерні уроків.',
+    iconName: iconName || undefined,
     quest: {
       id: `lesson_${Date.now()}`,
       title: 'Урок 1. Вступ до теми',

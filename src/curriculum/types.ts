@@ -1,6 +1,7 @@
 import { Blueprint } from '../core/contracts/blueprint.schema';
 import { BlockHintItem } from '../core/contracts/campaign.contract';
 import { MicroAnchorSpec } from '../core/contracts/microFeed.contract';
+import type { EducationDomainId } from '../core/curriculum/educationSubjectCatalog';
 
 export interface ConceptBreakdown {
   number1: number;
@@ -94,6 +95,7 @@ export interface SubjectConfig {
   chapters: Chapter[];
   blueprints?: Record<string, Blueprint>;
   subjectCategory?: string;
+  subjectDomain?: EducationDomainId;
   authorLabel?: string;
   isCustom?: boolean;
   gradeId?: string;

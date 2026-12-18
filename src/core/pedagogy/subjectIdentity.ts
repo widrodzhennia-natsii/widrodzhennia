@@ -1,3 +1,4 @@
+import { findEducationSubject } from '../curriculum/educationSubjectCatalog';
 import { normalizeGradeId } from '../../services/content/contentPathRouter';
 
 export interface CanonicalSubjectRef {
@@ -8,16 +9,6 @@ export interface CanonicalSubjectRef {
 
 const SCOPED_SUBJECT_RE = /^(grade[_-]?\d+)[_-](.+)$/i;
 
-const SUBJECT_ALIAS_MAP: Record<string, string> = {
-  english: 'foreign',
-  eng: 'foreign',
-  'історія україни': 'history',
-  history_ua: 'history',
-  ukr: 'ukrainian',
-  mova: 'ukrainian',
-  lit: 'literature',
-};
-
 /**
  * Strips any `grade_<N>_` or `grade-<N>-` prefix and normalizes subject identifiers into
  * a canonical lowercase subject key (e.g. `grade_5_math` -> `math`).
@@ -27,7 +18,8 @@ export function canonicalizeSubjectKey(rawSubjectId?: string): string {
   if (!raw) return 'general';
   const stripped = raw.replace(/^grade[_-]?\d+[_-]/i, '').trim().toLowerCase();
   if (!stripped) return 'general';
-  return SUBJECT_ALIAS_MAP[stripped] || stripped;
+  const found = findEducationSubject(stripped);
+  return found ? found.id : stripped;
 }
 
 /**

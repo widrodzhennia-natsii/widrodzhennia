@@ -1,32 +1,23 @@
 import React, { Suspense } from 'react';
-import {
-  DndContext,
-  closestCenter,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  rectSortingStrategy,
-} from '@dnd-kit/sortable';
 import { Button } from '../../components/ui/Button';
 import { exportLessonYamlDownload } from '../../core/export/course-exporter';
+import { BLOCK_TYPE_TEMPLATES } from './presets/blockTemplates';
 import { TagPalettePanel } from './TagPalettePanel';
 import { AuthorGuidePanel } from './AuthorGuidePanel';
 import { MicroFeedAuthorTab } from './MicroFeedAuthorTab';
 import { DiagramBuilderForm } from './DiagramBuilderForm';
-import { BLOCK_TYPE_TEMPLATES } from './presets/blockTemplates';
-import { SortableBlockChip } from './components/SortableBlockChip';
 import { AuthorGateDrawer } from './components/AuthorGateDrawer';
 import { AuthorCourseBar } from './components/AuthorCourseBar';
 import { AuthorPreviewPane } from './components/AuthorPreviewPane';
 import { AuthorTopBar } from './components/AuthorTopBar';
+import { AuthorDraftBanners } from './components/AuthorDraftBanners';
+import { AuthorBlockPipelineBar } from './components/AuthorBlockPipelineBar';
+import { AuthorLessonMetaCard } from './components/AuthorLessonMetaCard';
+import { AuthorContractStatusPanel } from './components/AuthorContractStatusPanel';
+import { AuthorYamlEditorPane } from './components/AuthorYamlEditorPane';
+import { SmartPromptBuilderModal } from './components/SmartPromptBuilderModal';
 import { BlockPropertyEditorSwitch } from './editors/BlockPropertyEditorSwitch';
 import { useAuthorStudioState } from './hooks/useAuthorStudioState';
-import { formatDraftTime } from '../../core/storage/workshopDraftCache';
 
 const QuestGraphLazy = React.lazy(() => import('./QuestGraphLazy'));
 
@@ -37,6 +28,13 @@ interface AuthorStudioProps {
   onOpenImportModal: () => void;
 }
 
+const EDITOR_TABS = [
+  ['form', '🧩 Блоки'],
+  ['diagram', '🗺️ Діаграми'],
+  ['graph', '🕸️ Схема переходів'],
+  ['yaml', '📄 Код YAML'],
+] as const;
+
 export const AuthorStudio: React.FC<AuthorStudioProps> = ({
   initialGradeId,
   initialSubjectId,
@@ -44,11 +42,17 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
   onOpenImportModal,
 }) => {
   const st = useAuthorStudioState(initialGradeId, initialSubjectId);
+  const [showPromptModal, setShowPromptModal] = React.useState(false);
 
-  const dndSensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  );
+  const handleEditStepFromPreview = (idx: number) => {
+    st.setStudioTab('editor');
+    st.setEditorMode('form');
+    st.setSelectedBlockIdx(idx);
+    st.setPreviewStepIdx(idx);
+    window.setTimeout(() => {
+      document.getElementById('author-block-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 40);
+  };
 
   return (
     <div className="space-y-4 max-w-[1440px] mx-auto pb-8">
@@ -63,9 +67,20 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
         activeSubject={st.activeSubject}
         onExitStudio={onExitStudio}
         onSetStudioTab={st.setStudioTab}
+        onOpenPromptModal={() => setShowPromptModal(true)}
         onOpenImportModal={onOpenImportModal}
         onToggleGateSettings={() => st.setShowGateSettings((s) => !s)}
         onLockSession={st.lockAuthorSession}
+        onNotify={st.notify}
+      />
+
+      <SmartPromptBuilderModal
+        isOpen={showPromptModal}
+        onClose={() => setShowPromptModal(false)}
+        activeGrade={st.activeGrade}
+        activeSubject={st.activeSubject}
+        lessonTitle={st.lessonTitle}
+        draftBlocks={st.draftBlocks}
         onNotify={st.notify}
       />
 
@@ -81,44 +96,20 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
         />
       )}
 
-      {st.pendingOtherDraft && (
-        <div className="status-panel status-panel--warning flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-bold">
-            💾 Знайдено незбережену чернетку уроку «{st.pendingOtherDraft.lessonTitle || 'Урок без назви'}»
-            {st.pendingOtherDraft.updatedAt ? ` (${formatDraftTime(st.pendingOtherDraft.updatedAt)})` : ''}.
-          </span>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="primary" onClick={st.handleRestoreOtherDraft}>
-              📂 Відновити чернетку
-            </Button>
-            <Button type="button" size="sm" variant="outline" onClick={st.handleDismissOtherDraft}>
-              🗑️ Видалити
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {st.restoredDraftAt && (
-        <div className="status-panel status-panel--success flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-bold">
-            💾 Відновлено незбережені зміни чернетки
-            {st.restoredDraftAt ? ` (${formatDraftTime(st.restoredDraftAt)})` : ''}.
-          </span>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="accent" onClick={st.handleSaveLesson}>
-              💾 Зберегти в курс
-            </Button>
-            <Button type="button" size="sm" variant="outline" onClick={st.handleDiscardCurrentDraft}>
-              ↺ Скинути до збереженого
-            </Button>
-          </div>
-        </div>
-      )}
+      <AuthorDraftBanners
+        pendingOtherDraft={st.pendingOtherDraft}
+        restoredDraftAt={st.restoredDraftAt}
+        onRestoreOtherDraft={st.handleRestoreOtherDraft}
+        onDismissOtherDraft={st.handleDismissOtherDraft}
+        onSaveLesson={st.handleSaveLesson}
+        onDiscardCurrentDraft={st.handleDiscardCurrentDraft}
+      />
 
       {st.studioTab === 'guide' ? (
         <AuthorGuidePanel
           initialGradeId={st.activeGrade?.id}
           initialSubjectCategory={st.activeSubject?.subjectCategory}
+          initialSubjectDomain={st.activeSubject?.subjectDomain}
           onCopySnippet={(snip) => {
             navigator.clipboard?.writeText(snip);
             st.notify('Приклад скопійовано в буфер обміну!', 'info');
@@ -150,8 +141,7 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
             chapters={st.chapters}
             activeChapter={st.activeChapter}
             showNewCourseForm={st.showNewCourseForm}
-            newCourseName={st.newCourseName}
-            newCourseCategory={st.newCourseCategory}
+            newCourseDraft={st.newCourseDraft}
             onSelectGrade={(gId) => {
               st.setSelectedGradeId(gId);
               const g = st.grades.find((item) => item.id === gId);
@@ -160,8 +150,7 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
             onSelectSubject={st.setSelectedSubjectId}
             onSelectChapter={st.setSelectedChapterId}
             onToggleNewCourseForm={() => st.setShowNewCourseForm((v) => !v)}
-            onNewCourseNameChange={st.setNewCourseName}
-            onNewCourseCategoryChange={st.setNewCourseCategory}
+            onNewCourseDraftChange={st.setNewCourseDraft}
             onCreateCourse={st.handleCreateCourse}
             onCreateLesson={st.handleCreateLesson}
             onMoveChapter={st.handleMoveChapter}
@@ -174,48 +163,21 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
               <div className="card space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap gap-1 p-1 bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-sm)]">
-                    <Button
-                      type="button"
-                      variant={st.editorMode === 'form' ? 'primary' : 'outline'}
-                      size="sm"
-                      onClick={() => st.handleSwitchEditorMode('form')}
-                    >
-                      🧩 Блоки
-                    </Button>
-                    <Button
-                      type="button"
-                      variant={st.editorMode === 'diagram' ? 'primary' : 'outline'}
-                      size="sm"
-                      onClick={() => st.handleSwitchEditorMode('diagram')}
-                    >
-                      🗺️ Діаграми
-                    </Button>
-                    <Button
-                      type="button"
-                      variant={st.editorMode === 'graph' ? 'primary' : 'outline'}
-                      size="sm"
-                      onClick={() => st.handleSwitchEditorMode('graph')}
-                    >
-                      🕸️ Граф квесту
-                    </Button>
-                    <Button
-                      type="button"
-                      variant={st.editorMode === 'yaml' ? 'primary' : 'outline'}
-                      size="sm"
-                      onClick={() => st.handleSwitchEditorMode('yaml')}
-                    >
-                      📄 Прямий YAML
-                    </Button>
+                    {EDITOR_TABS.map(([mode, label]) => (
+                      <Button
+                        key={mode}
+                        type="button"
+                        variant={st.editorMode === mode ? 'primary' : 'outline'}
+                        size="sm"
+                        onClick={() => st.handleSwitchEditorMode(mode)}
+                      >
+                        {label}
+                      </Button>
+                    ))}
                   </div>
-
                   <div className="flex flex-wrap items-center gap-2">
                     {st.hasUnsavedChanges && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={st.handleDiscardCurrentDraft}
-                      >
+                      <Button type="button" variant="outline" size="sm" onClick={st.handleDiscardCurrentDraft}>
                         ↺ Скинути чернетку
                       </Button>
                     )}
@@ -225,137 +187,52 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <label className="block font-bold text-[var(--text-muted)] mb-1">Назва уроку</label>
-                    <input
-                      type="text"
-                      value={st.lessonTitle}
-                      onChange={(e) => st.setLessonTitle(e.target.value)}
-                      className="input-field py-1.5 text-xs w-full"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-[var(--text-muted)] mb-1">Короткий опис</label>
-                    <input
-                      type="text"
-                      value={st.lessonDesc}
-                      onChange={(e) => st.setLessonDesc(e.target.value)}
-                      className="input-field py-1.5 text-xs w-full"
-                    />
-                  </div>
-                </div>
-
-                <details className="p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs">
-                  <summary className="cursor-pointer font-bold text-[var(--primary-dark)] select-none">
-                    ⏱️ Розклад і педагогічний місток уроку (estimatedMinutes / teacherHook / familyMission)
-                    {st.lessonEstimatedMinutes ? ` · ${st.lessonEstimatedMinutes} хв` : ''}
-                  </summary>
-                  <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <div>
-                      <label className="block font-bold text-[var(--text-muted)] mb-1">
-                        Тривалість (хвилин)
-                      </label>
-                      <input
-                        type="number"
-                        min={5}
-                        max={90}
-                        value={st.lessonEstimatedMinutes ?? ''}
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          st.setLessonEstimatedMinutes(v === '' ? undefined : Number(v));
-                        }}
-                        placeholder="20"
-                        className="input-field py-1.5 text-xs w-full"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-[var(--text-muted)] mb-1">
-                        Мотиваційний гачок (teacherHook)
-                      </label>
-                      <input
-                        type="text"
-                        value={st.lessonTeacherHook}
-                        onChange={(e) => st.setLessonTeacherHook(e.target.value)}
-                        placeholder="Чому ця тема важлива у реальному житті..."
-                        className="input-field py-1.5 text-xs w-full"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-[var(--text-muted)] mb-1">
-                        Сімейна місія (familyMission)
-                      </label>
-                      <input
-                        type="text"
-                        value={st.lessonFamilyMission}
-                        onChange={(e) => st.setLessonFamilyMission(e.target.value)}
-                        placeholder="Обговоріть або дослідіть удома..."
-                        className="input-field py-1.5 text-xs w-full"
-                      />
-                    </div>
-                  </div>
-                </details>
+                <AuthorLessonMetaCard
+                  lessonTitle={st.lessonTitle}
+                  lessonDesc={st.lessonDesc}
+                  lessonEstimatedMinutes={st.lessonEstimatedMinutes}
+                  lessonTeacherHook={st.lessonTeacherHook}
+                  lessonFamilyMission={st.lessonFamilyMission}
+                  onChangeTitle={st.setLessonTitle}
+                  onChangeDesc={st.setLessonDesc}
+                  onChangeEstimatedMinutes={st.setLessonEstimatedMinutes}
+                  onChangeTeacherHook={st.setLessonTeacherHook}
+                  onChangeFamilyMission={st.setLessonFamilyMission}
+                />
 
                 <TagPalettePanel
                   onInsertSnippet={st.handleInsertSnippet}
                   activeGradeId={st.activeGrade?.id}
                   activeSubjectCategory={st.activeSubject?.subjectCategory}
+                  activeSubjectDomain={st.activeSubject?.subjectDomain}
                 />
 
                 {st.editorMode === 'yaml' ? (
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs">
-                      <span className="font-bold text-[var(--primary-dark)]">
-                        Передпублікаційний редактор YAML ({st.draftBlocks.length} блоків ·{' '}
-                        {st.validation.isValid && !st.yamlParseError ? 'готово до експорту' : 'потребує перевірки'})
-                      </span>
-                      <div className="flex gap-1.5">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => st.handleSwitchEditorMode('yaml')}
-                        >
-                          🔄 Оновити з конструктора
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="accent"
-                          disabled={Boolean(st.yamlParseError) || !st.validation.isValid}
-                          onClick={() => {
-                            exportLessonYamlDownload({
-                              id: st.lessonId,
-                              title: st.lessonTitle,
-                              subjectId: st.activeSubject?.subjectCategory || st.activeSubject?.id,
-                              gradeId: st.activeGrade?.id,
-                              description: st.lessonDesc,
-                              islandStageName: st.lessonStage,
-                              estimatedMinutes: st.lessonEstimatedMinutes,
-                              teacherHook: st.lessonTeacherHook,
-                              familyMission: st.lessonFamilyMission,
-                              microAnchors: st.lessonMicroAnchors.length > 0 ? st.lessonMicroAnchors : undefined,
-                              blocks: st.draftBlocks,
-                            });
-                            st.notify('YAML перевірено й експортовано!', 'success');
-                          }}
-                        >
-                          📤 Опублікувати .yaml
-                        </Button>
-                      </div>
-                    </div>
-                    <textarea
-                      value={st.yamlCodeText}
-                      onChange={(e) => st.handleYamlChange(e.target.value)}
-                      {...st.registerFocus((next) => st.handleYamlChange(next))}
-                      rows={18}
-                      spellCheck={false}
-                      className="input-field w-full font-mono text-xs leading-relaxed"
-                    />
-                    {st.yamlParseError && (
-                      <div className="status-panel status-panel--warning text-xs">{st.yamlParseError}</div>
-                    )}
-                  </div>
+                  <AuthorYamlEditorPane
+                    yamlCodeText={st.yamlCodeText}
+                    yamlParseError={st.yamlParseError}
+                    blocksCount={st.draftBlocks.length}
+                    isContractValid={st.validation.isValid}
+                    onChangeYaml={st.handleYamlChange}
+                    onRefreshFromBuilder={() => st.handleSwitchEditorMode('yaml')}
+                    onExportYaml={() => {
+                      exportLessonYamlDownload({
+                        id: st.lessonId,
+                        title: st.lessonTitle,
+                        subjectId: st.activeSubject?.subjectCategory || st.activeSubject?.id,
+                        gradeId: st.activeGrade?.id,
+                        description: st.lessonDesc,
+                        islandStageName: st.lessonStage,
+                        estimatedMinutes: st.lessonEstimatedMinutes,
+                        teacherHook: st.lessonTeacherHook,
+                        familyMission: st.lessonFamilyMission,
+                        microAnchors: st.lessonMicroAnchors.length > 0 ? st.lessonMicroAnchors : undefined,
+                        blocks: st.draftBlocks,
+                      });
+                      st.notify('YAML перевірено й експортовано!', 'success');
+                    }}
+                    registerFocus={st.registerFocus}
+                  />
                 ) : st.editorMode === 'diagram' ? (
                   <DiagramBuilderForm
                     onInsertSnippet={(snippet) => {
@@ -364,77 +241,32 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
                     }}
                   />
                 ) : st.editorMode === 'graph' ? (
-                  <Suspense
-                    fallback={
-                      <div className="p-6 text-center text-xs font-bold text-[var(--text-muted)] border border-[var(--border)] rounded-[var(--radius-sm)] bg-[var(--surface-alt)]">
-                        Завантаження модуля вузлового графа (@xyflow/react)...
-                      </div>
-                    }
-                  >
+                  <Suspense fallback={<div className="p-6 text-center text-xs font-bold text-[var(--text-muted)]">Завантаження...</div>}>
                     <QuestGraphLazy
                       blocks={st.draftBlocks}
                       selectedIndex={st.selectedBlockIdx}
-                      onSelectBlock={(idx) => {
-                        st.setSelectedBlockIdx(idx);
-                        st.setPreviewStepIdx(idx);
-                      }}
+                      onSelectBlock={(idx) => { st.setSelectedBlockIdx(idx); st.setPreviewStepIdx(idx); }}
                       onUpdateBlocks={st.setDraftBlocks}
                     />
                   </Suspense>
                 ) : (
-                  <div className="space-y-3">
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-extrabold text-[var(--primary-dark)]">
-                          Етапи уроку ({st.draftBlocks.length}) · перетягуйте картки для зміни порядку:
-                        </span>
-                        <select
-                          value=""
-                          onChange={(e) => {
-                            const tpl = BLOCK_TYPE_TEMPLATES.find((t) => t.type === e.target.value);
-                            if (tpl) {
-                              const nextBlock = tpl.create(st.draftBlocks.length + 1);
-                              st.setDraftBlocks((prev) => [...prev, nextBlock]);
-                              st.setSelectedBlockIdx(st.draftBlocks.length);
-                              st.setPreviewStepIdx(st.draftBlocks.length);
-                            }
-                          }}
-                          className="input-field py-1 text-xs font-bold"
-                        >
-                          <option value="">+ Додати блок...</option>
-                          {BLOCK_TYPE_TEMPLATES.map((t) => (
-                            <option key={t.type} value={t.type}>
-                              {t.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <DndContext
-                        sensors={dndSensors}
-                        collisionDetection={closestCenter}
-                        onDragEnd={st.handleDragEndBlocks}
-                      >
-                        <SortableContext items={st.blockSortIds} strategy={rectSortingStrategy}>
-                          <div className="flex flex-wrap gap-1.5">
-                            {st.draftBlocks.map((blk, idx) => (
-                              <SortableBlockChip
-                                key={st.blockSortIds[idx]}
-                                sortId={st.blockSortIds[idx]}
-                                index={idx}
-                                label={String(blk.type || '').replace('block_', '')}
-                                isSelected={st.selectedBlockIdx === idx}
-                                onSelect={() => {
-                                  st.setSelectedBlockIdx(idx);
-                                  st.setPreviewStepIdx(idx);
-                                }}
-                              />
-                            ))}
-                          </div>
-                        </SortableContext>
-                      </DndContext>
-                    </div>
-
+                  <div id="author-block-editor" className="space-y-3">
+                    <AuthorBlockPipelineBar
+                      draftBlocks={st.draftBlocks}
+                      blockSortIds={st.blockSortIds}
+                      selectedBlockIdx={st.selectedBlockIdx}
+                      onSelectBlock={(idx) => { st.setSelectedBlockIdx(idx); st.setPreviewStepIdx(idx); }}
+                      onAppendBlock={(type) => {
+                        const tpl = BLOCK_TYPE_TEMPLATES.find((t) => t.type === type);
+                        if (!tpl) return;
+                        st.setDraftBlocks((prev) => [...prev, tpl.create(prev.length + 1)]);
+                        st.setSelectedBlockIdx(st.draftBlocks.length);
+                        st.setPreviewStepIdx(st.draftBlocks.length);
+                      }}
+                      onInsertBlockAfter={st.insertBlockAfter}
+                      onDuplicateBlock={st.duplicateBlockAt}
+                      onDragEndBlocks={st.handleDragEndBlocks}
+                    />
                     {st.currentEditBlock && (
                       <BlockPropertyEditorSwitch
                         block={st.currentEditBlock}
@@ -444,6 +276,7 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
                         draftBlocks={st.draftBlocks}
                         gradeId={st.activeGrade?.id}
                         subjectCategory={st.activeSubject?.subjectCategory || st.activeSubject?.id}
+                        subjectDomain={st.activeSubject?.subjectDomain}
                         onUpdateBlock={(patch) => st.updateBlockAt(st.selectedBlockIdx, patch)}
                         onMoveBlockUp={() => {
                           const idx = st.selectedBlockIdx;
@@ -460,6 +293,7 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
                           st.setSelectedBlockIdx((i) => Math.max(0, i - 1));
                         }}
                         onRegenerateVars={() => st.setPreviewVariantNonce((n) => n + 1)}
+                        onInsertVarToken={(token) => st.handleInsertSnippet(token)}
                         registerFocus={st.registerFocus}
                         onNotify={st.notify}
                       />
@@ -467,48 +301,12 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
                   </div>
                 )}
 
-                <div className="pt-2 border-t border-[var(--border)] space-y-1.5 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-extrabold text-[var(--primary-dark)]">
-                      🛡️ Контракт сценарію та педагогічна діагностика:
-                    </span>
-                    <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                      Критичні: {st.validation.errors.length} · Поради: {st.validation.warnings.length}
-                    </span>
-                  </div>
-
-                  {st.validation.errors.length === 0 && st.validation.warnings.length === 0 ? (
-                    <div className="status-panel status-panel--success text-xs">
-                      ✅ Усі {st.draftBlocks.length} блоків пройшли контракт і педагогічні критерії без зауважень!
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                      {st.validation.errors.length === 0 && (
-                        <div className="status-panel status-panel--success text-xs">
-                          ✅ Контракт структури валідний (критичних помилок немає).
-                        </div>
-                      )}
-                      {st.validation.errors.map((iss, i) => (
-                        <div key={`err-${i}`} className="status-panel status-panel--danger text-xs space-y-0.5">
-                          <strong>⛔ {iss.path}</strong>
-                          <div>{iss.message}</div>
-                          {iss.suggestion && (
-                            <div className="text-[11px] opacity-90">Виправлення: {iss.suggestion}</div>
-                          )}
-                        </div>
-                      ))}
-                      {st.validation.warnings.map((iss, i) => (
-                        <div key={`warn-${i}`} className="status-panel status-panel--warning text-xs space-y-0.5">
-                          <strong>💡 {iss.path}</strong>
-                          <div>{iss.message}</div>
-                          {iss.suggestion && (
-                            <div className="text-[11px] opacity-85">Порада: {iss.suggestion}</div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <AuthorContractStatusPanel
+                  blocksCount={st.draftBlocks.length}
+                  isValid={st.validation.isValid}
+                  errors={st.validation.errors}
+                  warnings={st.validation.warnings}
+                />
               </div>
             </div>
 
@@ -524,10 +322,8 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
               profileSeed={st.profileSeed}
               onChangeWidth={st.setPreviewWidth}
               onChangeTheme={st.setPreviewTheme}
-              onSelectStep={(idx) => {
-                st.setPreviewStepIdx(idx);
-                st.setSelectedBlockIdx(idx);
-              }}
+              onSelectStep={(idx) => { st.setPreviewStepIdx(idx); st.setSelectedBlockIdx(idx); }}
+              onEditStepFromPreview={handleEditStepFromPreview}
               onBumpVariantNonce={() => st.setPreviewVariantNonce((n) => n + 1)}
               onSetSomaticModalOpen={st.setPreviewSomaticModalOpen}
               onNotify={st.notify}

@@ -1,0 +1,309 @@
+import React from 'react';
+import { EducationDomainId } from '../../core/curriculum/educationSubjectCatalog';
+import {
+  GradeBandId,
+  PromptSubjectId,
+  getAllowedBlocksForContext,
+  getAllowedWidgetsForContext,
+} from '../author-studio/presets/promptTagRegistry';
+import {
+  DevelopmentalPromptMode,
+  PromptComposeOptions,
+  PromptOutputFormat,
+} from '../author-studio/presets/promptSpecComposer';
+
+interface PromptCombinatorialPaletteProps {
+  options: PromptComposeOptions;
+  subjectDomain?: EducationDomainId;
+  onUpdateOptions: (updater: (prev: PromptComposeOptions) => PromptComposeOptions) => void;
+}
+
+export const PromptCombinatorialPalette: React.FC<PromptCombinatorialPaletteProps> = ({
+  options,
+  subjectDomain,
+  onUpdateOptions,
+}) => {
+  const allowedBlocks = getAllowedBlocksForContext(
+    options.gradeBand as GradeBandId,
+    options.subject as PromptSubjectId,
+    subjectDomain
+  ).filter((b) => b.type !== 'block_interactive_sandbox');
+
+  const allowedWidgets = getAllowedWidgetsForContext(
+    options.gradeBand as GradeBandId,
+    options.subject as PromptSubjectId,
+    subjectDomain
+  );
+
+  const selectedBlocks = options.selectedBlockTypes || [];
+  const selectedWidgets = options.selectedWidgetIds || [];
+
+  const toggleBlock = (type: string) => {
+    onUpdateOptions((prev) => {
+      const current = prev.selectedBlockTypes || [];
+      const next = current.includes(type)
+        ? current.filter((t) => t !== type)
+        : [...current, type];
+      return { ...prev, developmentalMode: 'none', selectedBlockTypes: next };
+    });
+  };
+
+  const toggleWidget = (id: string) => {
+    onUpdateOptions((prev) => {
+      const current = prev.selectedWidgetIds || [];
+      const next = current.includes(id) ? current.filter((w) => w !== id) : [...current, id];
+      return { ...prev, developmentalMode: 'none', selectedWidgetIds: next };
+    });
+  };
+
+  return (
+    <div className="space-y-3">
+      {/* Pedagogical methodology checkboxes without jargon */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer">
+          <input
+            type="checkbox"
+            checked={options.includeVarsAndProfiles}
+            onChange={(e) =>
+              onUpdateOptions((p) => ({
+                ...p,
+                developmentalMode: 'none',
+                includeVarsAndProfiles: e.target.checked,
+              }))
+            }
+          />
+          <span>🎲 Автопідбір свіжих чисел у задачах</span>
+        </label>
+
+        <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer">
+          <input
+            type="checkbox"
+            checked={options.includeAntiGuessing}
+            onChange={(e) =>
+              onUpdateOptions((p) => ({
+                ...p,
+                developmentalMode: 'none',
+                includeAntiGuessing: e.target.checked,
+              }))
+            }
+          />
+          <span>🛟 Підказки при типових помилках учня</span>
+        </label>
+
+        <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer">
+          <input
+            type="checkbox"
+            checked={options.includePedagogicalBridge}
+            onChange={(e) =>
+              onUpdateOptions((p) => ({
+                ...p,
+                developmentalMode: 'none',
+                includePedagogicalBridge: e.target.checked,
+              }))
+            }
+          />
+          <span>🌉 Місток для класу та родини</span>
+        </label>
+
+        <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer">
+          <input
+            type="checkbox"
+            checked={Boolean(options.includeMicroAnchors)}
+            onChange={(e) =>
+              onUpdateOptions((p) => ({
+                ...p,
+                developmentalMode: 'none',
+                includeMicroAnchors: e.target.checked,
+              }))
+            }
+          />
+          <span>⚡ Картки швидкого повторення</span>
+        </label>
+
+        <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer">
+          <input
+            type="checkbox"
+            checked={options.includeFewShot}
+            onChange={(e) =>
+              onUpdateOptions((p) => ({
+                ...p,
+                developmentalMode: 'none',
+                includeFewShot: e.target.checked,
+              }))
+            }
+          />
+          <span>📘 Еталонний зразок уроку</span>
+        </label>
+
+        <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer">
+          <input
+            type="checkbox"
+            checked={Boolean(options.includeAllInlinesWithHints)}
+            onChange={(e) =>
+              onUpdateOptions((p) => ({
+                ...p,
+                developmentalMode: 'none',
+                includeAllInlinesWithHints: e.target.checked,
+              }))
+            }
+          />
+          <span>📋 Усі інлайни й схеми списком із поясненнями</span>
+        </label>
+      </div>
+
+      {/* Standalone composable module (does not alter existing presets) */}
+      <div className="p-2 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)]">
+        <label className="inline-flex items-start gap-2 font-bold cursor-pointer">
+          <input
+            type="checkbox"
+            className="mt-0.5 shrink-0"
+            checked={Boolean(options.includeComplexityVariation)}
+            onChange={(e) =>
+              onUpdateOptions((p) => ({
+                ...p,
+                developmentalMode:
+                  p.developmentalMode === 'external_game' ? 'external_game' : 'none',
+                includeComplexityVariation: e.target.checked,
+              }))
+            }
+          />
+          <span className="leading-snug">
+            🎚️ Окремий блок: складність, рівні й варіації завдань (де доречно)
+            <span className="block font-normal text-[10px] text-[var(--text-muted)]">
+              Додається незалежно від шаблонів: просить ШІ варіювати числа/контексти та будувати градацію від базових до складніших завдань.
+            </span>
+          </span>
+        </label>
+      </div>
+
+      {/* Format & Mode */}
+      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border)]">
+        <span className="font-bold text-[var(--text-muted)]">Призначення матеріалу:</span>
+        {[
+          { id: 'none', label: 'Шкільний урок' },
+          { id: 'developmental', label: 'Паузи, голос і дикція' },
+          { id: 'life_cartridge', label: 'Життєвий практикум' },
+          { id: 'external_game', label: 'Стороння гра (HTML5 / порт)' },
+        ].map((mode) => (
+          <button
+            key={mode.id}
+            type="button"
+            onClick={() =>
+              onUpdateOptions((p) => ({
+                ...p,
+                developmentalMode: mode.id as DevelopmentalPromptMode,
+              }))
+            }
+            className={`px-2 py-0.5 rounded border text-[11px] font-bold cursor-pointer ${
+              options.developmentalMode === mode.id
+                ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
+                : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)]'
+            }`}
+          >
+            {mode.label}
+          </button>
+        ))}
+
+        {options.developmentalMode === 'none' && (
+          <label className="inline-flex items-center gap-1 ml-auto font-bold">
+            <span>Формат відповіді ШІ:</span>
+            <select
+              value={options.outputFormat}
+              onChange={(e) =>
+                onUpdateOptions((p) => ({
+                  ...p,
+                  outputFormat: e.target.value as PromptOutputFormat,
+                }))
+              }
+              className="input-field py-0.5 text-[11px] w-auto"
+            >
+              <option value="yaml">Готовий файл уроку (YAML)</option>
+              <option value="shorthand">Спрощений текст + YAML</option>
+            </select>
+          </label>
+        )}
+      </div>
+
+      {/* Block types combinatorial picker */}
+      {options.developmentalMode === 'none' && (
+        <div className="space-y-1.5 pt-2 border-t border-[var(--border)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-bold text-[var(--text-muted)]">
+              Які етапи уроку включити (не обрано = усі відповідні класу й предмету):
+            </span>
+            {selectedBlocks.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onUpdateOptions((p) => ({ ...p, selectedBlockTypes: undefined }))}
+                className="text-[11px] font-bold text-[var(--primary-dark)] hover:underline cursor-pointer"
+              >
+                Усі рекомендовані
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {allowedBlocks.map((blk) => {
+              const active = selectedBlocks.includes(blk.type);
+              return (
+                <button
+                  key={blk.type}
+                  type="button"
+                  onClick={() => toggleBlock(blk.type)}
+                  className={`px-2 py-0.5 rounded-[var(--radius-sm)] border text-[11px] font-bold cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
+                      : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)] hover:border-[var(--primary)]'
+                  }`}
+                >
+                  {active ? '✓ ' : ''}
+                  {blk.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Visual widgets combinatorial picker */}
+      {options.developmentalMode === 'none' && allowedWidgets.length > 0 && (
+        <div className="space-y-1.5 pt-2 border-t border-[var(--border)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-bold text-[var(--text-muted)]">
+              Наочні схеми та ілюстрації для ШІ (не обрано = автовибір найкращих):
+            </span>
+            {selectedWidgets.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onUpdateOptions((p) => ({ ...p, selectedWidgetIds: undefined }))}
+                className="text-[11px] font-bold text-[var(--primary-dark)] hover:underline cursor-pointer"
+              >
+                Автовибір ({selectedWidgets.length})
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto pr-1">
+            {allowedWidgets.map((w) => {
+              const active = selectedWidgets.includes(w.id);
+              return (
+                <button
+                  key={w.id}
+                  type="button"
+                  title={w.notes}
+                  onClick={() => toggleWidget(w.id)}
+                  className={`px-2 py-0.5 rounded-[var(--radius-sm)] border text-[10px] font-bold cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-text)]'
+                      : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)]'
+                  }`}
+                >
+                  {active ? '✓ ' : '+ '}
+                  {w.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

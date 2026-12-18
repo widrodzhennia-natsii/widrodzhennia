@@ -199,6 +199,10 @@ export function mapTaskOrInteractiveBlock(
       expectedValue: raw.expectedValue,
       unit: raw.unit,
       correctAnswer: ans !== undefined ? ans : '',
+      answerTolerance:
+        raw.answerTolerance !== undefined && Number.isFinite(Number(raw.answerTolerance))
+          ? Math.max(0, Number(raw.answerTolerance))
+          : undefined,
       hint: raw.hint || (hints && hints[0]?.explanation) || undefined,
       hints,
       blueprintId: raw.blueprintId || raw.blueprintRef,
@@ -240,6 +244,10 @@ export function mapTaskOrInteractiveBlock(
       validation: raw.validation,
       expected: raw.expected,
       correctAnswer: ans,
+      answerTolerance:
+        raw.answerTolerance !== undefined && Number.isFinite(Number(raw.answerTolerance))
+          ? Math.max(0, Number(raw.answerTolerance))
+          : undefined,
       hint: raw.hint || (hints && hints[0]?.explanation) || undefined,
       hints,
       blueprintId: raw.blueprintId || raw.blueprintRef,

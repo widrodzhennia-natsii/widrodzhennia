@@ -57,7 +57,7 @@ export const BLOCK_TYPE_TEMPLATES: BlockTypeTemplate[] = [
   },
   {
     type: 'block_text_marking',
-    label: '✍️ Розбір тексту (Deferred)',
+    label: '✍️ Розбір речення та слів',
     create: (i) => ({
       id: `mark_${i}`,
       type: 'block_text_marking',
@@ -133,7 +133,7 @@ export const BLOCK_TYPE_TEMPLATES: BlockTypeTemplate[] = [
   },
   {
     type: 'block_cloze_fill',
-    label: '🧩 Пропуски (Cloze)',
+    label: '🧩 Текст із пропусками',
     create: (i) => ({
       id: `cloze_${i}`,
       type: 'block_cloze_fill',
@@ -147,7 +147,7 @@ export const BLOCK_TYPE_TEMPLATES: BlockTypeTemplate[] = [
   },
   {
     type: 'block_matching_pairs',
-    label: '🔗 Пари (Matching)',
+    label: '🔗 Встановлення пар',
     create: (i) => ({
       id: `match_${i}`,
       type: 'block_matching_pairs',
@@ -162,7 +162,7 @@ export const BLOCK_TYPE_TEMPLATES: BlockTypeTemplate[] = [
   },
   {
     type: 'block_ordering_sequence',
-    label: '🔢 Послідовність (Ordering)',
+    label: '🔢 Впорядкування кроків',
     create: (i) => ({
       id: `order_${i}`,
       type: 'block_ordering_sequence',
@@ -178,22 +178,25 @@ export const BLOCK_TYPE_TEMPLATES: BlockTypeTemplate[] = [
   },
   {
     type: 'block_logic_review',
-    label: '🕵️ Пошук помилки (Logic Review)',
+    label: '🕵️ Пошук помилки та аудит даних',
     create: (i) => ({
       id: `review_${i}`,
       type: 'block_logic_review',
-      title: 'Знайдіть хибний крок',
-      prompt: 'Проаналізуйте розв’язання крок за кроком і позначте крок з помилкою:',
-      steps: [
-        { id: 's1', text: 'Крок 1: 3 · (4 + 2) = 3 · 4 + 3 · 2', isFlawed: false },
-        {
-          id: 's2',
-          text: 'Крок 2: 3 · 4 + 3 · 2 = 12 + 2 = 14',
-          isFlawed: true,
-          flawReason: 'Забули помножити 3 на 2 (має бути 12 + 6 = 18).',
-        },
+      title: 'Перевірка розв’язання на помилку',
+      claimedLabel: 'Запис учня у зошиті',
+      claimedValue: '3 · (4 + 2) = 14',
+      scenarioPrompt:
+        'Учень розкрив дужки так: 3 · (4 + 2) = 3 · 4 + 2 = 12 + 2 = 14. Перевірте правильність міркування та оберіть висновок.',
+      expectedVerdict: 'error_found',
+      verdictOptions: [
+        { id: 'already_solved', label: '✅ Запис точний — відповідь 14 правильна' },
+        { id: 'error_found', label: '⚠️ У міркуванні є помилка — число 3 не помножили на 2' },
+        { id: 'missing_data', label: '❓ Даних недостатньо для перевірки' },
       ],
-      explanation: 'Розподільна властивість: a · (b + c) = a · b + a · c.',
+      followUpQuestion: 'Запишіть правильний результат виразу 3 · (4 + 2):',
+      followUpAnswer: '18',
+      explanation: 'За розподільною властивістю множать кожен доданок: 3 · 4 + 3 · 2 = 12 + 6 = 18.',
+      hint: 'Перевірте, чи обидва доданки в дужках помножено на 3.',
     }),
   },
   {

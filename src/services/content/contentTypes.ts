@@ -1,5 +1,6 @@
 import { Blueprint } from '../../core/contracts/blueprint.schema';
 import { StoryBlock } from '../../core/contracts/campaign.contract';
+import { EducationDomainId } from '../../core/curriculum/educationSubjectCatalog';
 import { Chapter, ExtensionMode, SubjectConfig, WorldMapSchema } from '../../curriculum/types';
 import { ParsedCharacterYaml, ParsedYamlQuest } from '../yamlCurriculumParser';
 
@@ -7,6 +8,7 @@ export interface StoredCustomVolume {
   id: string;
   gradeId: string;
   subjectCategory: string;
+  subjectDomain?: EducationDomainId;
   name: string;
   description: string;
   iconName: string;
@@ -37,6 +39,7 @@ export interface SubjectOverlay {
 export interface RegisterVolumeParams {
   gradeId: string;
   subjectCategory: string;
+  subjectDomain?: EducationDomainId;
   bookTitle: string;
   authorLabel?: string;
   description?: string;

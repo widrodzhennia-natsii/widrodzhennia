@@ -197,6 +197,7 @@ export type StoryBlockRaw =
       expectedValue?: number | string;
       unit?: string;
       correctAnswer?: number | string;
+      answerTolerance?: number;
       hint?: string;
       hints?: BlockHintItem[];
       blueprintId?: string;
@@ -224,6 +225,7 @@ export type StoryBlockRaw =
       validation?: any;
       expected?: number | string;
       correctAnswer?: number | string;
+      answerTolerance?: number;
       hint?: string;
       hints?: BlockHintItem[];
       blueprintId?: string;

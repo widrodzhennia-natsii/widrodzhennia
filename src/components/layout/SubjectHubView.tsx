@@ -96,7 +96,8 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
 
   const gradeLabel = currentGrade ? currentGrade.name : 'Клас';
   const subjectCategoryName = ContentLoaderService.getSubjectCategoryName(
-    subject?.subjectCategory || subject?.id
+    subject?.subjectCategory || subject?.id,
+    subject?.subjectDomain
   );
   const subjectTitle = subject ? subject.name : 'Навчальний предмет';
   const hasSeparateTitle = subjectTitle.trim().toLowerCase() !== subjectCategoryName.trim().toLowerCase();

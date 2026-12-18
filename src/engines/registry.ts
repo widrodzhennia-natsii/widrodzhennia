@@ -1,5 +1,9 @@
 import React from 'react';
 import { EngineAdapter, EngineProps } from './adapter';
+import {
+  EducationDomainId,
+  getDomainFallbackEngineSubjects,
+} from '../core/curriculum/educationSubjectCatalog';
 import { canonicalizeSubjectKey } from '../core/pedagogy/subjectIdentity';
 
 function lazyEngine<T extends Record<string, any>>(
@@ -248,6 +252,49 @@ export class EngineRegistry {
       return gradeOk && subjectOk;
     });
   }
+
+  public static getRecommendedEnginesWithFallbacks(
+    subjectKey: string,
+    gradeNum: number,
+    subjectDomain?: EducationDomainId
+  ): {
+    engines: EngineAdapter[];
+    matchScope: 'exact' | 'domain_fallback' | 'grade_only';
+  } {
+    const canon = canonicalizeSubjectKey(subjectKey);
+    const all = this.getAllEngines().filter(
+      (eng) => eng.engineId !== 'measurement-scales' && eng.engineId !== 'khortytsia-cannon'
+    );
+    const gradeMatches = all.filter((eng) => {
+      const meta = eng.meta;
+      if (!meta) return true;
+      return !Number.isFinite(gradeNum) || gradeNum <= 0 || meta.grades.includes(gradeNum);
+    });
+
+    if (canon === 'all' || canon === 'general') {
+      return { engines: gradeMatches, matchScope: 'grade_only' };
+    }
+
+    const exact = gradeMatches.filter(
+      (eng) => eng.meta && eng.meta.subjects.includes(canon)
+    );
+    if (exact.length > 0) {
+      return { engines: exact, matchScope: 'exact' };
+    }
+
+    const fallbackSubjects = getDomainFallbackEngineSubjects(subjectKey, subjectDomain);
+    const domainMatches = gradeMatches.filter(
+      (eng) =>
+        eng.meta &&
+        (eng.meta.subjects.some((s) => fallbackSubjects.includes(s)) ||
+          eng.meta.subjects.includes('*'))
+    );
+    if (domainMatches.length > 0) {
+      return { engines: domainMatches, matchScope: 'domain_fallback' };
+    }
+
+    return { engines: gradeMatches, matchScope: 'grade_only' };
+  }
 }
 
 EngineRegistry.registerEngine({
@@ -466,7 +513,7 @@ EngineRegistry.registerEngine({
     role: 'canvas_game',
     subjects: ['art', 'math', 'informatics'],
     grades: GRADES_1_6,
-    requiredConfigKeys: ['size'],
+    requiredConfigKeys: ['rows', 'cols'],
   },
   component: PixelEmbroideryGridEngine as unknown as React.ComponentType<EngineProps>,
 });
@@ -519,7 +566,7 @@ EngineRegistry.registerEngine({
     role: 'practice_verify',
     subjects: ['math'],
     grades: GRADES_1_4,
-    requiredConfigKeys: ['left', 'right', 'operation'],
+    requiredConfigKeys: ['a', 'b', 'operator'],
   },
   component: ColumnArithmeticEngine as unknown as React.ComponentType<EngineProps>,
 });
@@ -597,7 +644,7 @@ EngineRegistry.registerEngine({
     role: 'practice_verify',
     subjects: ['informatics'],
     grades: GRADES_5_12,
-    requiredConfigKeys: ['gateType', 'targetOutput'],
+    requiredConfigKeys: ['mode', 'targetGateOutput'],
   },
   component: LogicGatesTracerEngine as unknown as React.ComponentType<EngineProps>,
 });

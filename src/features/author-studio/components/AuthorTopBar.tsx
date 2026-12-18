@@ -14,6 +14,7 @@ interface AuthorTopBarProps {
   activeSubject: SubjectConfig | undefined;
   onExitStudio: () => void;
   onSetStudioTab: (tab: 'editor' | 'guide' | 'micro_feed') => void;
+  onOpenPromptModal?: () => void;
   onOpenImportModal: () => void;
   onToggleGateSettings: () => void;
   onLockSession: () => void;
@@ -31,6 +32,7 @@ export const AuthorTopBar: React.FC<AuthorTopBarProps> = ({
   activeSubject,
   onExitStudio,
   onSetStudioTab,
+  onOpenPromptModal,
   onOpenImportModal,
   onToggleGateSettings,
   onLockSession,
@@ -72,6 +74,11 @@ export const AuthorTopBar: React.FC<AuthorTopBarProps> = ({
         >
           ⚡ Мікроуроки
         </Button>
+        {onOpenPromptModal && (
+          <Button type="button" variant="primary" size="sm" onClick={onOpenPromptModal}>
+            🤖 Промт для ШІ
+          </Button>
+        )}
         <Button type="button" variant="outline" size="sm" onClick={onOpenImportModal}>
           📥 Імпорт (.yaml / .zip)
         </Button>

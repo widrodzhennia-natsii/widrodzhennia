@@ -147,7 +147,8 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
                 subject.plannedChapterCount || 0
               );
               const subjectCategoryTitle = ContentLoaderService.getSubjectCategoryName(
-                subject.subjectCategory || subject.id
+                subject.subjectCategory || subject.id,
+                subject.subjectDomain
               );
               const isSeparateCourseTitle =
                 subject.name.trim().toLowerCase() !== subjectCategoryTitle.trim().toLowerCase();

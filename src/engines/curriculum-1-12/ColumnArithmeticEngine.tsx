@@ -6,6 +6,9 @@ export interface ColumnArithmeticConfig {
   a?: number;
   b?: number;
   operator?: '+' | '-';
+  left?: number;
+  right?: number;
+  operation?: 'add' | 'sub';
   instruction?: string;
 }
 
@@ -15,9 +18,9 @@ export const ColumnArithmeticEngine: React.FC<EngineProps<ColumnArithmeticConfig
   onSubmitAnswer,
   isReadOnly = false,
 }) => {
-  const op = config.operator ?? '+';
-  const rawA = Math.max(10, Math.min(9999, Math.abs(Math.round(config.a ?? 478))));
-  const rawB = Math.max(1, Math.min(9999, Math.abs(Math.round(config.b ?? 365))));
+  const op: '+' | '-' = config.operator ?? (config.operation === 'sub' ? '-' : '+');
+  const rawA = Math.max(10, Math.min(9999, Math.abs(Math.round(config.a ?? config.left ?? 478))));
+  const rawB = Math.max(1, Math.min(9999, Math.abs(Math.round(config.b ?? config.right ?? 365))));
   const a = op === '-' && rawB > rawA ? rawB : rawA;
   const b = op === '-' && rawB > rawA ? rawA : rawB;
 

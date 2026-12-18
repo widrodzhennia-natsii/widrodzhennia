@@ -6,6 +6,9 @@ import { YamlCurriculumParser } from '../../../services/yamlCurriculumParser';
 import { GUIDE_WIDGET_EXAMPLES } from '../presets/authorGuideCatalog';
 import { ENGINE_CONFIG_PRESETS } from '../presets/engineConfigPresets';
 import { BLOCK_TYPE_TEMPLATES } from '../presets/blockTemplates';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { TieredPromptBuilder } from '../../importer/TieredPromptBuilder';
 import {
   ALIAS_PROMPT_ENGINE_IDS,
   CANONICAL_BLOCK_SPECS,
@@ -13,6 +16,7 @@ import {
   GRADE_BAND_OPTIONS,
   GradeBandId,
   WIDGET_TAG_SPECS,
+  getRecommendedEnginesForContext,
   gradeIdToBand,
   normalizePromptSubject,
 } from '../presets/promptTagRegistry';
@@ -247,6 +251,114 @@ pipeline:
     expect(parsed.familyMission).toBeTruthy();
     const validation = ContentValidator.validateBlocks(parsed.pipeline);
     expect(validation.issues).toHaveLength(0);
+  });
+
+  it('supports Stage 5 combinatorial context, custom subject/domain, textbook metadata, and engine parameters within token limit', () => {
+    const res = composeTieredPrompt({
+      gradeBand: '7-9',
+      subject: 'custom',
+      customSubjectLabel: 'Органічна хімія (поглиблено)',
+      subjectDomain: 'science',
+      bookTitle: 'Хімія 9 клас',
+      authorLabel: 'П. П. Попель',
+      lessonTitle: 'Розчини та масова частка',
+      pedagogicalFocus: 'practice',
+      outputFormat: 'yaml',
+      selectedEngineIds: ['ballistic-trajectory'],
+      selectedEngineParamKeys: {
+        'ballistic-trajectory': ['windSpeedMs', 'gravity', 'airDragCoeff'],
+      },
+      selectedBlockTypes: ['block_theory_rule', 'block_notebook_task', 'block_recognition_quiz'],
+      selectedWidgetIds: ['scale_gauge', 'formula'],
+      includeVarsAndProfiles: true,
+      includeAntiGuessing: false,
+      includePedagogicalBridge: true,
+      developmentalMode: 'none',
+      includeFewShot: false,
+    });
+
+    expect(res.promptText).toContain('Органічна хімія (поглиблено)');
+    expect(res.promptText).toContain('Хімія 9 клас');
+    expect(res.promptText).toContain('П. П. Попель');
+    expect(res.promptText).toContain('Розчини та масова частка');
+    expect(res.promptText).toContain('windSpeedMs');
+    expect(res.promptText).toContain('airDragCoeff');
+    expect(res.includedBlockTypes).toEqual([
+      'block_theory_rule',
+      'block_recognition_quiz',
+      'block_notebook_task',
+      'block_interactive_sandbox',
+    ]);
+    expect(res.includedWidgetIds).toEqual(['scale_gauge', 'formula']);
+    expect(res.estimatedTokens).toBeLessThanOrEqual(1500);
+  });
+
+  it('supports cumulative grade-band engines, full subject engine list, full explained inlines, standalone complexity/variation, and visible preview', () => {
+    const strict79 = getRecommendedEnginesForContext('7-9', 'math', undefined, false);
+    const upTo79 = getRecommendedEnginesForContext('7-9', 'math', undefined, true);
+    expect(upTo79.length).toBeGreaterThan(strict79.length);
+    expect(upTo79.some((e) => e.engineId === 'column-arithmetic')).toBe(true);
+
+    const allSubjectRes = composeTieredPrompt({
+      gradeBand: '7-9',
+      subject: 'math',
+      outputFormat: 'yaml',
+      selectedEngineIds: [],
+      engineSelectionMode: 'all_for_subject',
+      includeLowerGradeEngines: true,
+      includeAllInlinesWithHints: true,
+      includeComplexityVariation: true,
+      includeVarsAndProfiles: false,
+      includeAntiGuessing: false,
+      includePedagogicalBridge: true,
+      developmentalMode: 'none',
+      includeFewShot: false,
+    });
+
+    expect(allSubjectRes.includedEngineIds).toEqual(upTo79.map((e) => e.engineId));
+    expect(allSubjectRes.includedBlockTypes).toContain('block_interactive_sandbox');
+    expect(allSubjectRes.promptText).toContain('Повний перелік рушіїв за предметом');
+    expect(allSubjectRes.promptText).toContain('Прямокутник (S, P)');
+    expect(allSubjectRes.promptText).toContain('Додатково: рівні складності та варіативність завдань');
+
+    const builderHtml = renderToStaticMarkup(
+      React.createElement(TieredPromptBuilder, {
+        initialGradeId: 'grade_7',
+        initialSubjectCategory: 'math',
+        defaultExpanded: true,
+      })
+    );
+    expect(builderHtml).toContain('Перегляд і редагування фінального промту перед копіюванням');
+    expect(builderHtml).toContain('Весь перелік за предметом');
+    expect(builderHtml).toContain('Показувати й тренажери молодших класів');
+    expect(builderHtml).toContain('Усі інлайни й схеми списком із поясненнями');
+    expect(builderHtml).toContain('Окремий блок: складність, рівні й варіації завдань');
+    expect(builderHtml).toContain('Стороння гра (HTML5 / порт)');
+  });
+
+  it('generates standalone + portable external canvas game prompt with theme, safety, compact, and unlock metadata', () => {
+    const extRes = composeTieredPrompt({
+      gradeBand: '7-9',
+      subject: 'biology',
+      lessonTitle: 'Проростання насіння та чинники росту',
+      outputFormat: 'yaml',
+      selectedEngineIds: [],
+      includeComplexityVariation: true,
+      includeVarsAndProfiles: false,
+      includeAntiGuessing: false,
+      includePedagogicalBridge: false,
+      developmentalMode: 'external_game',
+      includeFewShot: false,
+    });
+
+    expect(extRes.promptText).toContain('Проростання насіння та чинники росту');
+    expect(extRes.promptText).toContain('combine_theme');
+    expect(extRes.promptText).toContain('game_native');
+    expect(extRes.promptText).toContain('dt = Math.min(0.05');
+    expect(extRes.promptText).toContain('unlockCostInvestment');
+    expect(extRes.promptText).toContain('GAME_CONFIG.compact');
+    expect(extRes.promptText).toContain('Складність і варіативність');
+    expect(extRes.estimatedTokens).toBeLessThanOrEqual(1200);
   });
 });
 

@@ -1,5 +1,6 @@
 import { ParsedYamlQuest, YamlCurriculumParser } from './yamlCurriculumParser';
 import { WorldMapSchema, GradeConfig, SubjectConfig, Chapter } from '../curriculum/types';
+import type { EducationDomainId } from '../core/curriculum/educationSubjectCatalog';
 import { StoryBlock } from '../core/contracts/campaign.contract';
 import { MicroAnchorSpec } from '../core/contracts/microFeed.contract';
 import { Blueprint } from '../core/contracts/blueprint.schema';
@@ -135,6 +136,7 @@ function buildCatalogSnapshot(): CatalogSnapshot {
       subjects.push({
         id: vol.id,
         subjectCategory: vol.subjectCategory,
+        subjectDomain: vol.subjectDomain,
         gradeId,
         name: vol.name,
         description: vol.description,
@@ -216,8 +218,11 @@ export class ContentLoaderService {
     return getStoredCustomVolumes();
   }
 
-  public static getSubjectCategoryName(subjectCategory?: string): string {
-    return getSubjectCategoryName(subjectCategory);
+  public static getSubjectCategoryName(
+    subjectCategory?: string,
+    subjectDomain?: EducationDomainId
+  ): string {
+    return getSubjectCategoryName(subjectCategory, subjectDomain);
   }
 
   public static getDevelopmentalScenarios(category?: string): ParsedYamlQuest[] {

@@ -2,10 +2,15 @@ import React, { useMemo, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { RichBlockText } from '../../components/ui/RichBlockText';
 import {
+  EducationDomainId,
+  getSubjectsGroupedByDomain,
+} from '../../core/curriculum/educationSubjectCatalog';
+import {
   GUIDE_WIDGET_EXAMPLES,
   SUBJECT_FILTERS,
   SubjectFilterId,
   YAML_PATTERNS,
+  matchesGuideSubjectFilter,
 } from './presets/authorGuideCatalog';
 import {
   GRADE_BAND_OPTIONS,
@@ -20,6 +25,7 @@ interface AuthorGuidePanelProps {
   onInsertIntoEditor?: (snippet: string) => void;
   initialGradeId?: string;
   initialSubjectCategory?: string;
+  initialSubjectDomain?: EducationDomainId;
 }
 
 const WIDGET_META_BY_ID = new Map(WIDGET_TAG_SPECS.map((w) => [w.id, w]));
@@ -40,6 +46,7 @@ export const AuthorGuidePanel: React.FC<AuthorGuidePanelProps> = ({
   onInsertIntoEditor,
   initialGradeId,
   initialSubjectCategory,
+  initialSubjectDomain,
 }) => {
   const [gradeFilter, setGradeFilter] = useState<'all' | GradeBandId>(() =>
     initialGradeId ? gradeIdToBand(initialGradeId) : 'all'
@@ -50,13 +57,19 @@ export const AuthorGuidePanel: React.FC<AuthorGuidePanelProps> = ({
   });
   const [searchQuery, setSearchQuery] = useState('');
 
+  const groupedDomains = useMemo(() => getSubjectsGroupedByDomain(), []);
+
   const filteredWidgets = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return GUIDE_WIDGET_EXAMPLES.filter((item) => {
       const regMeta = WIDGET_META_BY_ID.get(item.id);
       const matchesGrade =
         gradeFilter === 'all' || !regMeta || regMeta.gradeBands.includes(gradeFilter);
-      const matchesSubject = subjectFilter === 'all' || item.subjects.includes(subjectFilter);
+      const matchesSubject = matchesGuideSubjectFilter(
+        item.subjects,
+        subjectFilter,
+        initialSubjectDomain
+      );
       const matchesSearch =
         !q ||
         item.title.toLowerCase().includes(q) ||
@@ -65,7 +78,7 @@ export const AuthorGuidePanel: React.FC<AuthorGuidePanelProps> = ({
         item.notes.toLowerCase().includes(q);
       return matchesGrade && matchesSubject && matchesSearch;
     });
-  }, [gradeFilter, subjectFilter, searchQuery]);
+  }, [gradeFilter, subjectFilter, initialSubjectDomain, searchQuery]);
 
   const filteredPatterns = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -74,12 +87,16 @@ export const AuthorGuidePanel: React.FC<AuthorGuidePanelProps> = ({
       const allowedGrades = PATTERN_GRADE_BANDS[prefix];
       const matchesGrade =
         gradeFilter === 'all' || !allowedGrades || allowedGrades.includes(gradeFilter);
-      const matchesSubject = subjectFilter === 'all' || item.subjects.includes(subjectFilter);
+      const matchesSubject = matchesGuideSubjectFilter(
+        item.subjects,
+        subjectFilter,
+        initialSubjectDomain
+      );
       const matchesSearch =
         !q || item.title.toLowerCase().includes(q) || item.code.toLowerCase().includes(q);
       return matchesGrade && matchesSubject && matchesSearch;
     });
-  }, [gradeFilter, subjectFilter, searchQuery]);
+  }, [gradeFilter, subjectFilter, initialSubjectDomain, searchQuery]);
 
   return (
     <div className="space-y-4">
@@ -119,34 +136,44 @@ export const AuthorGuidePanel: React.FC<AuthorGuidePanelProps> = ({
           ))}
         </div>
 
-        {/* Subject Filter */}
-        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
-          {SUBJECT_FILTERS.map((sf) => (
-            <Button
-              key={sf.id}
-              type="button"
-              variant={subjectFilter === sf.id ? 'primary' : 'outline'}
-              size="sm"
-              onClick={() => setSubjectFilter(sf.id)}
+        {/* Subject & Search Filters */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-end">
+          <div>
+            <label className="block text-[11px] font-bold text-[var(--text-muted)] mb-1">
+              Предмет (система освіти):
+            </label>
+            <select
+              value={subjectFilter}
+              onChange={(e) => setSubjectFilter(e.target.value as SubjectFilterId)}
+              className="input-field py-1.5 text-xs w-full"
             >
-              {sf.label}
-            </Button>
-          ))}
-        </div>
+              <option value="all">Усі предмети</option>
+              {groupedDomains.map((grp) => (
+                <optgroup key={grp.domain.id} label={grp.domain.label}>
+                  {grp.subjects.map((subj) => (
+                    <option key={subj.id} value={subj.id}>
+                      {subj.icon} {subj.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </div>
 
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Пошук віджета або тегу (наприклад: circuit, vars, venn, morpheme)..."
-            className="input-field py-1.5 text-xs flex-1"
-          />
-          {searchQuery && (
-            <Button type="button" variant="outline" size="sm" onClick={() => setSearchQuery('')}>
-              Очистити
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Пошук віджета або тегу (наприклад: circuit, vars, venn)..."
+              className="input-field py-1.5 text-xs flex-1 min-w-0"
+            />
+            {searchQuery && (
+              <Button type="button" variant="outline" size="sm" onClick={() => setSearchQuery('')}>
+                Очистити
+              </Button>
+            )}
+          </div>
         </div>
 
         <details className="p-2.5 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)] text-xs">

@@ -1,26 +1,35 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import {
-  GRADE_BAND_OPTIONS,
-  GradeBandId,
-  PROMPT_SUBJECT_OPTIONS,
-  PromptSubjectId,
-  getRecommendedEnginesForContext,
+  EducationDomainId,
+  isOfficialSubjectId,
+} from '../../core/curriculum/educationSubjectCatalog';
+import {
   gradeIdToBand,
   normalizePromptSubject,
 } from '../author-studio/presets/promptTagRegistry';
 import {
-  DevelopmentalPromptMode,
   PROMPT_PRESETS,
   PromptComposeOptions,
   PromptOutputFormat,
   composeTieredPrompt,
+  estimatePromptTokens,
 } from '../author-studio/presets/promptSpecComposer';
+import { PromptCombinatorialPalette } from './PromptCombinatorialPalette';
+import { PromptContextSelectors } from './PromptContextSelectors';
+import { PromptEngineParamSelector } from './PromptEngineParamSelector';
 
 interface TieredPromptBuilderProps {
   initialGradeId?: string;
   initialSubjectCategory?: string;
+  initialCustomSubjectLabel?: string;
+  initialSubjectDomain?: EducationDomainId;
+  initialBookTitle?: string;
+  initialAuthorLabel?: string;
+  initialLessonTitle?: string;
+  initialEngineIds?: string[];
   initialOutputFormat?: PromptOutputFormat;
+  defaultExpanded?: boolean;
   compactHeaderTitle?: string;
   onCopied?: () => void;
 }
@@ -28,48 +37,115 @@ interface TieredPromptBuilderProps {
 export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
   initialGradeId,
   initialSubjectCategory,
+  initialCustomSubjectLabel,
+  initialSubjectDomain,
+  initialBookTitle,
+  initialAuthorLabel,
+  initialLessonTitle,
+  initialEngineIds,
   initialOutputFormat = 'yaml',
-  compactHeaderTitle = '🤖 Конструктор градованого промта для ШІ',
+  defaultExpanded = false,
+  compactHeaderTitle = '🤖 Конструктор розумного промту для ШІ',
   onCopied,
 }) => {
-  const [options, setOptions] = useState<PromptComposeOptions>(() => ({
-    gradeBand: gradeIdToBand(initialGradeId),
-    subject: normalizePromptSubject(initialSubjectCategory),
-    outputFormat: initialOutputFormat,
-    selectedEngineIds: [],
-    includeVarsAndProfiles: false,
-    includeAntiGuessing: false,
-    includePedagogicalBridge: true,
-    developmentalMode: 'none',
-    includeFewShot: false,
-    includeMicroAnchors: false,
-  }));
-  const [activePresetId, setActivePresetId] = useState<string>('basic_no_engines');
-  const [isExpanded, setIsExpanded] = useState<boolean>(false);
-  const [showPreview, setShowPreview] = useState<boolean>(false);
+  const [options, setOptions] = useState<PromptComposeOptions>(() => {
+    const resolvedSubj = normalizePromptSubject(initialSubjectCategory);
+    const hasCustomText = Boolean(
+      initialCustomSubjectLabel?.trim() ||
+        (initialSubjectCategory &&
+          initialSubjectCategory !== 'all' &&
+          !isOfficialSubjectId(initialSubjectCategory))
+    );
+    return {
+      gradeBand: gradeIdToBand(initialGradeId),
+      subject: hasCustomText ? 'custom' : resolvedSubj,
+      customSubjectLabel:
+        initialCustomSubjectLabel || (hasCustomText ? initialSubjectCategory : ''),
+      subjectDomain: initialSubjectDomain || 'math',
+      bookTitle: initialBookTitle || '',
+      authorLabel: initialAuthorLabel || '',
+      lessonTitle: initialLessonTitle || '',
+      pedagogicalFocus: 'balanced',
+      outputFormat: initialOutputFormat,
+      selectedEngineIds: (initialEngineIds || []).slice(0, 3),
+      engineSelectionMode: 'manual',
+      includeLowerGradeEngines: false,
+      includeAllInlinesWithHints: true,
+      includeComplexityVariation: false,
+      includeVarsAndProfiles: false,
+      includeAntiGuessing: false,
+      includePedagogicalBridge: true,
+      developmentalMode: 'none',
+      includeFewShot: false,
+      includeMicroAnchors: false,
+    };
+  });
+  const [activePresetId, setActivePresetId] = useState<string>('custom');
+  const [isExpanded, setIsExpanded] = useState<boolean>(defaultExpanded);
+  const [showPreview, setShowPreview] = useState<boolean>(true);
+  const [editedPromptText, setEditedPromptText] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
 
   useEffect(() => {
-    if (!initialGradeId && !initialSubjectCategory) return;
-    setOptions((prev) => ({
-      ...prev,
-      gradeBand: initialGradeId ? gradeIdToBand(initialGradeId) : prev.gradeBand,
-      subject: initialSubjectCategory ? normalizePromptSubject(initialSubjectCategory) : prev.subject,
-    }));
-  }, [initialGradeId, initialSubjectCategory]);
-
-  const availableEngines = useMemo(
-    () => getRecommendedEnginesForContext(options.gradeBand, options.subject),
-    [options.gradeBand, options.subject]
-  );
+    setOptions((prev) => {
+      const nextSubj = initialSubjectCategory
+        ? normalizePromptSubject(initialSubjectCategory)
+        : prev.subject;
+      const isCustom =
+        nextSubj === 'custom' ||
+        Boolean(initialCustomSubjectLabel?.trim()) ||
+        Boolean(
+          initialSubjectCategory &&
+            initialSubjectCategory !== 'all' &&
+            !isOfficialSubjectId(initialSubjectCategory)
+        );
+      return {
+        ...prev,
+        gradeBand: initialGradeId ? gradeIdToBand(initialGradeId) : prev.gradeBand,
+        subject: isCustom ? 'custom' : nextSubj,
+        customSubjectLabel:
+          initialCustomSubjectLabel !== undefined
+            ? initialCustomSubjectLabel
+            : prev.customSubjectLabel,
+        subjectDomain: initialSubjectDomain ?? prev.subjectDomain,
+        bookTitle: initialBookTitle !== undefined ? initialBookTitle : prev.bookTitle,
+        authorLabel: initialAuthorLabel !== undefined ? initialAuthorLabel : prev.authorLabel,
+        lessonTitle: initialLessonTitle !== undefined ? initialLessonTitle : prev.lessonTitle,
+        selectedEngineIds:
+          initialEngineIds && initialEngineIds.length > 0
+            ? initialEngineIds.slice(0, 3)
+            : prev.selectedEngineIds,
+      };
+    });
+  }, [
+    initialGradeId,
+    initialSubjectCategory,
+    initialCustomSubjectLabel,
+    initialSubjectDomain,
+    initialBookTitle,
+    initialAuthorLabel,
+    initialLessonTitle,
+    initialEngineIds,
+  ]);
 
   const composed = useMemo(() => composeTieredPrompt(options), [options]);
+  const activePromptText = editedPromptText !== null ? editedPromptText : composed.promptText;
+  const activeTokenCount =
+    editedPromptText !== null ? estimatePromptTokens(editedPromptText) : composed.estimatedTokens;
+  const activeLineCount =
+    editedPromptText !== null ? editedPromptText.split('\n').length : composed.lineCount;
+
+  const updateOptions = (updater: (prev: PromptComposeOptions) => PromptComposeOptions) => {
+    setActivePresetId('custom');
+    setEditedPromptText(null);
+    setOptions(updater);
+  };
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(composed.promptText);
+      await navigator.clipboard.writeText(activePromptText);
     } catch {
-      // Fallback ignored in headless environments
+      // Clipboard fallback ignored in headless tests
     }
     setCopied(true);
     onCopied?.();
@@ -80,12 +156,12 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
     const preset = PROMPT_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
     setActivePresetId(presetId);
+    setEditedPromptText(null);
     setOptions((prev) => preset.apply(prev));
   };
 
   const toggleEngine = (engineId: string) => {
-    setActivePresetId('custom');
-    setOptions((prev) => {
+    updateOptions((prev) => {
       const exists = prev.selectedEngineIds.includes(engineId);
       if (exists) {
         return {
@@ -94,17 +170,24 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
           selectedEngineIds: prev.selectedEngineIds.filter((id) => id !== engineId),
         };
       }
-      if (prev.selectedEngineIds.length >= 3) {
-        return {
-          ...prev,
-          developmentalMode: 'none',
-          selectedEngineIds: [...prev.selectedEngineIds.slice(1), engineId],
-        };
-      }
+      const nextIds =
+        prev.selectedEngineIds.length >= 3
+          ? [...prev.selectedEngineIds.slice(1), engineId]
+          : [...prev.selectedEngineIds, engineId];
+      return { ...prev, developmentalMode: 'none', selectedEngineIds: nextIds };
+    });
+  };
+
+  const toggleParamKey = (engineId: string, paramKey: string) => {
+    updateOptions((prev) => {
+      const currentMap = prev.selectedEngineParamKeys || {};
+      const currentKeys = currentMap[engineId] || [];
+      const nextKeys = currentKeys.includes(paramKey)
+        ? currentKeys.filter((k) => k !== paramKey)
+        : [...currentKeys, paramKey];
       return {
         ...prev,
-        developmentalMode: 'none',
-        selectedEngineIds: [...prev.selectedEngineIds, engineId],
+        selectedEngineParamKeys: { ...currentMap, [engineId]: nextKeys },
       };
     });
   };
@@ -117,16 +200,18 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
             {compactHeaderTitle}
           </span>
           <span className="text-[11px] text-[var(--text-muted)] tabular-nums block">
-            ~{composed.estimatedTokens} токенів · {composed.lineCount} рядків ·{' '}
-            {options.developmentalMode !== 'none'
+            ~{activeTokenCount} токенів · {activeLineCount} рядків ·{' '}
+            {options.developmentalMode === 'external_game'
+              ? 'шаблон автономної canvas-гри для портування'
+              : options.developmentalMode !== 'none'
               ? 'позапрограмний контур'
-              : `${composed.includedBlockTypes.length} блоків, ${composed.includedWidgetIds.length} віджетів, ${composed.includedEngineIds.length} рушіїв`}
+              : `${composed.includedBlockTypes.length} типів блоків, ${composed.includedWidgetIds.length} схем, ${composed.includedEngineIds.length} тренажерів`}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
           <Button type="button" variant="accent" size="sm" onClick={handleCopy}>
-            {copied ? '✅ Скопійовано' : `📋 Копіювати (~${composed.estimatedTokens} ток.)`}
+            {copied ? '✅ Скопійовано' : `📋 Копіювати (~${activeTokenCount} ток.)`}
           </Button>
           <Button
             type="button"
@@ -134,7 +219,7 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
             size="sm"
             onClick={() => setIsExpanded((v) => !v)}
           >
-            {isExpanded ? '▲ Згорнути налаштування' : '🎛️ Налаштувати пакет'}
+            {isExpanded ? '▲ Згорнути деталі' : '🎛️ Налаштувати конструктор'}
           </Button>
           <Button
             type="button"
@@ -142,57 +227,13 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
             size="sm"
             onClick={() => setShowPreview((v) => !v)}
           >
-            {showPreview ? 'Сховати текст' : '👁️ Перегляд'}
+            {showPreview ? '🙈 Сховати перегляд' : '👁️ Переглянути промт'}
           </Button>
         </div>
       </div>
 
-      {/* Quick Presets + Grade/Subject Selectors */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-        <label className="space-y-1 font-bold min-w-0">
-          <span className="text-[var(--text-muted)] block">Вікова ланка (Клас):</span>
-          <select
-            value={options.gradeBand}
-            onChange={(e) => {
-              setActivePresetId('custom');
-              setOptions((prev) => ({
-                ...prev,
-                gradeBand: e.target.value as GradeBandId,
-              }));
-            }}
-            className="input-field py-1 text-xs w-full"
-          >
-            {GRADE_BAND_OPTIONS.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.title}
-              </option>
-            ))}
-          </select>
-        </label>
+      <PromptContextSelectors options={options} onUpdateOptions={updateOptions} />
 
-        <label className="space-y-1 font-bold min-w-0">
-          <span className="text-[var(--text-muted)] block">Предметний пакет тегів:</span>
-          <select
-            value={options.subject}
-            onChange={(e) => {
-              setActivePresetId('custom');
-              setOptions((prev) => ({
-                ...prev,
-                subject: e.target.value as PromptSubjectId,
-              }));
-            }}
-            className="input-field py-1 text-xs w-full"
-          >
-            {PROMPT_SUBJECT_OPTIONS.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      {/* Quick Preset Pills */}
       <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
         {PROMPT_PRESETS.map((preset) => (
           <button
@@ -212,182 +253,80 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
       </div>
 
       {isExpanded && (
-        <div className="p-2.5 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] space-y-2.5 text-[11px]">
-          {/* Layer 4 Switches & Format */}
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer">
-              <input
-                type="checkbox"
-                checked={options.includeVarsAndProfiles}
-                onChange={(e) => {
-                  setActivePresetId('custom');
-                  setOptions((p) => ({
-                    ...p,
-                    developmentalMode: 'none',
-                    includeVarsAndProfiles: e.target.checked,
-                  }));
-                }}
-              />
-              <span>Шар 4: vars + 3 рівні складності</span>
-            </label>
+        <div className="p-3 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] space-y-3 text-[11px]">
+          <PromptCombinatorialPalette
+            options={options}
+            subjectDomain={options.subjectDomain}
+            onUpdateOptions={updateOptions}
+          />
 
-            <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer">
-              <input
-                type="checkbox"
-                checked={options.includeAntiGuessing}
-                onChange={(e) => {
-                  setActivePresetId('custom');
-                  setOptions((p) => ({
-                    ...p,
-                    developmentalMode: 'none',
-                    includeAntiGuessing: e.target.checked,
-                  }));
-                }}
-              />
-              <span>Шар 4: Діагностика й анти-вгадування</span>
-            </label>
-
-            <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer">
-              <input
-                type="checkbox"
-                checked={options.includePedagogicalBridge}
-                onChange={(e) => {
-                  setActivePresetId('custom');
-                  setOptions((p) => ({
-                    ...p,
-                    developmentalMode: 'none',
-                    includePedagogicalBridge: e.target.checked,
-                  }));
-                }}
-              />
-              <span>Місток (teacherHook + familyMission)</span>
-            </label>
-
-            <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer">
-              <input
-                type="checkbox"
-                checked={Boolean(options.includeMicroAnchors)}
-                onChange={(e) => {
-                  setActivePresetId('custom');
-                  setOptions((p) => ({
-                    ...p,
-                    developmentalMode: 'none',
-                    includeMicroAnchors: e.target.checked,
-                  }));
-                }}
-              />
-              <span>⚡ Мікрострічка (microAnchors)</span>
-            </label>
-
-            <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer">
-              <input
-                type="checkbox"
-                checked={options.includeFewShot}
-                onChange={(e) => {
-                  setActivePresetId('custom');
-                  setOptions((p) => ({
-                    ...p,
-                    developmentalMode: 'none',
-                    includeFewShot: e.target.checked,
-                  }));
-                }}
-              />
-              <span>Еталонний few-shot зразок</span>
-            </label>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--border)]">
-            <span className="font-bold text-[var(--text-muted)]">Контур:</span>
-            {[
-              { id: 'none', label: 'Шкільний урок (YAML)' },
-              { id: 'developmental', label: 'Розвивальний (паузи/голос)' },
-              { id: 'life_cartridge', label: 'Життєвий картридж' },
-            ].map((mode) => (
-              <button
-                key={mode.id}
-                type="button"
-                onClick={() => {
-                  setActivePresetId('custom');
-                  setOptions((p) => ({
-                    ...p,
-                    developmentalMode: mode.id as DevelopmentalPromptMode,
-                  }));
-                }}
-                className={`px-2 py-0.5 rounded border text-[11px] font-bold cursor-pointer ${
-                  options.developmentalMode === mode.id
-                    ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
-                    : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)]'
-                }`}
-              >
-                {mode.label}
-              </button>
-            ))}
-
-            {options.developmentalMode === 'none' && (
-              <label className="inline-flex items-center gap-1 ml-auto font-bold">
-                <span>Формат:</span>
-                <select
-                  value={options.outputFormat}
-                  onChange={(e) =>
-                    setOptions((p) => ({ ...p, outputFormat: e.target.value as PromptOutputFormat }))
-                  }
-                  className="input-field py-0.5 text-[11px] w-auto"
-                >
-                  <option value="yaml">YAML</option>
-                  <option value="shorthand">Текстові теги + YAML</option>
-                </select>
-              </label>
-            )}
-          </div>
-
-          {/* Layer 3 Opt-In Engines (up to 3) */}
           {options.developmentalMode === 'none' && (
-            <div className="space-y-1.5 pt-1 border-t border-[var(--border)]">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold text-[var(--text-muted)]">
-                  Шар 3 — Підключити рушії для {options.gradeBand} кл. (макс. 3):
-                </span>
-                {options.selectedEngineIds.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setOptions((p) => ({ ...p, selectedEngineIds: [] }))}
-                    className="text-[11px] font-bold text-[var(--primary-dark)] hover:underline cursor-pointer"
-                  >
-                    Очистити ({options.selectedEngineIds.length})
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1 max-h-28 overflow-y-auto pr-1 min-w-0 max-w-full">
-                {availableEngines.map((eng) => {
-                  const active = options.selectedEngineIds.includes(eng.engineId);
-                  return (
-                    <button
-                      key={eng.engineId}
-                      type="button"
-                      onClick={() => toggleEngine(eng.engineId)}
-                      title={eng.configSchemaSummary}
-                      className={`px-2 py-0.5 rounded border text-[10px] font-bold cursor-pointer ${
-                        active
-                          ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-text)]'
-                          : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)]'
-                      }`}
-                    >
-                      {active ? '✓ ' : '+ '}
-                      {eng.title}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <PromptEngineParamSelector
+              gradeBand={options.gradeBand}
+              subject={options.subject}
+              subjectDomain={options.subjectDomain}
+              engineSelectionMode={options.engineSelectionMode || 'manual'}
+              includeLowerGradeEngines={Boolean(options.includeLowerGradeEngines)}
+              selectedEngineIds={options.selectedEngineIds}
+              selectedEngineParamKeys={options.selectedEngineParamKeys}
+              onChangeEngineSelectionMode={(mode) =>
+                updateOptions((p) => ({
+                  ...p,
+                  developmentalMode: 'none',
+                  engineSelectionMode: mode,
+                }))
+              }
+              onToggleLowerGradeEngines={(checked) =>
+                updateOptions((p) => ({
+                  ...p,
+                  developmentalMode: 'none',
+                  includeLowerGradeEngines: checked,
+                }))
+              }
+              onToggleEngine={toggleEngine}
+              onClearEngines={() =>
+                updateOptions((p) => ({
+                  ...p,
+                  selectedEngineIds: [],
+                  selectedEngineParamKeys: undefined,
+                }))
+              }
+              onToggleParamKey={toggleParamKey}
+              onResetParamKeys={(engineId) =>
+                updateOptions((p) => {
+                  const next = { ...(p.selectedEngineParamKeys || {}) };
+                  delete next[engineId];
+                  return { ...p, selectedEngineParamKeys: next };
+                })
+              }
+            />
           )}
         </div>
       )}
 
       {showPreview && (
-        <div className="code-block-wrapper max-h-56 overflow-y-auto">
-          <pre className="code-block-pre text-[11px] whitespace-pre-wrap break-words">
-            {composed.promptText}
-          </pre>
+        <div className="space-y-1.5 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <span className="font-bold text-[var(--text-muted)]">
+              👁️ Фінальний текст промту (можна перевірити або підправити перед копіюванням):
+            </span>
+            {editedPromptText !== null && (
+              <button
+                type="button"
+                onClick={() => setEditedPromptText(null)}
+                className="font-bold text-[var(--primary-dark)] hover:underline cursor-pointer"
+              >
+                ↺ Скинути ручні правки
+              </button>
+            )}
+          </div>
+          <textarea
+            rows={10}
+            value={activePromptText}
+            onChange={(e) => setEditedPromptText(e.target.value)}
+            aria-label="Перегляд і редагування фінального промту перед копіюванням"
+            className="input-field font-mono text-[11px] p-2.5 leading-relaxed w-full resize-y bg-[var(--surface)]"
+          />
         </div>
       )}
     </div>

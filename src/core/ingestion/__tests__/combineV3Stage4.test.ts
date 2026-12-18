@@ -167,11 +167,11 @@ describe('Combine Engine v3 — Stage 4 (Lesson Workshop, 1-2 Thesis Budget & Sc
         onNotify: () => {},
       })
     );
-    expect(editorHtml).toContain('Роль блока, мікрострічка й адаптивність');
-    expect(editorHtml).toContain('microSummary');
-    expect(editorHtml).toContain('associativeHook');
-    expect(editorHtml).toContain('theoryRefId');
-    expect(editorHtml).toContain('sandboxPalette');
+    expect(editorHtml).toContain('Методичні та розширені налаштування');
+    expect(editorHtml).toContain('Коротка теза для картки повторення');
+    expect(editorHtml).toContain('Образ або асоціація для пам’яті');
+    expect(editorHtml).toContain('Посилання на правило');
+    expect(editorHtml).toContain('Кольорова схема міні-гри');
     expect(editorHtml).toContain('fraction-slicer');
 
     const promptRes = composeTieredPrompt({

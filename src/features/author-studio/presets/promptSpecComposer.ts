@@ -1,264 +1,130 @@
+import { findEducationSubject } from '../../../core/curriculum/educationSubjectCatalog';
 import {
-  CanonicalBlockSpec,
+  formatEngineParamsForPrompt,
+  getEngineParameterSchema,
+} from './engineParameterSchemas';
+import {
   ENGINE_PROMPT_SPECS,
   GRADE_BAND_OPTIONS,
-  GradeBandId,
   PROMPT_SUBJECT_OPTIONS,
-  PromptSubjectId,
   getAllowedBlocksForContext,
   getAllowedInlineTagsForContext,
   getAllowedWidgetsForContext,
+  getRecommendedEnginesForContext,
 } from './promptTagRegistry';
 import { PROMPT_FEW_SHOT_EXAMPLES } from './promptFewShotExamples';
+import {
+  ComposedPromptResult,
+  PEDAGOGICAL_FOCUS_OPTIONS,
+  PromptComposeOptions,
+  composeDevelopmentalPrompt,
+  estimatePromptTokens,
+  selectBlocksForLayer1,
+} from './promptSpecHelpers';
+import { composeExternalGamePrompt } from './promptExternalGameSpec';
 
-export type PromptOutputFormat = 'yaml' | 'shorthand';
-export type DevelopmentalPromptMode = 'none' | 'developmental' | 'life_cartridge';
-
-export interface PromptComposeOptions {
-  gradeBand: GradeBandId;
-  subject: PromptSubjectId;
-  outputFormat: PromptOutputFormat;
-  selectedEngineIds: string[];
-  includeVarsAndProfiles: boolean;
-  includeAntiGuessing: boolean;
-  includePedagogicalBridge: boolean;
-  developmentalMode: DevelopmentalPromptMode;
-  includeFewShot: boolean;
-  includeMicroAnchors?: boolean;
-}
-
-export interface ComposedPromptResult {
-  promptText: string;
-  lineCount: number;
-  charCount: number;
-  estimatedTokens: number;
-  includedBlockTypes: string[];
-  includedWidgetIds: string[];
-  includedEngineIds: string[];
-}
-
-export interface PromptPresetDefinition {
-  id: string;
-  label: string;
-  description: string;
-  apply: (base: PromptComposeOptions) => PromptComposeOptions;
-}
-
-export const PROMPT_PRESETS: PromptPresetDefinition[] = [
-  {
-    id: 'basic_no_engines',
-    label: '📘 Базовий урок без рушіїв',
-    description: 'Мінімум токенів: факт, теорія, тест, чернетка та пауза.',
-    apply: (base) => ({
-      ...base,
-      selectedEngineIds: [],
-      includeVarsAndProfiles: false,
-      includeAntiGuessing: false,
-      includePedagogicalBridge: true,
-      developmentalMode: 'none',
-      includeFewShot: false,
-    }),
-  },
-  {
-    id: 'stem_with_simulator',
-    label: '🧪 STEM-урок із 1 симулятором + vars',
-    description: 'Точна схема 1 рушія, параметричні змінні та профілі складності.',
-    apply: (base) => ({
-      ...base,
-      subject: base.subject === 'all' ? 'math' : base.subject,
-      outputFormat: 'yaml',
-      selectedEngineIds:
-        base.gradeBand === '1-4'
-          ? ['multiplication-array-lab']
-          : base.gradeBand === '7-9'
-          ? ['coordinate-plane']
-          : base.gradeBand === '10-12'
-          ? ['matrix-determinant-lab']
-          : ['fraction-slicer'],
-      includeVarsAndProfiles: true,
-      includeAntiGuessing: true,
-      includePedagogicalBridge: true,
-      developmentalMode: 'none',
-      includeFewShot: false,
-    }),
-  },
-  {
-    id: 'language_ortho',
-    label: '📖 Мовний практикум з орфограмами',
-    description: 'Українська мова / література: морфеми, орфограми, Cloze і розбір речень.',
-    apply: (base) => ({
-      ...base,
-      subject: 'ukrainian',
-      outputFormat: 'yaml',
-      selectedEngineIds: ['morpheme-syntax-builder'],
-      includeVarsAndProfiles: false,
-      includeAntiGuessing: true,
-      includePedagogicalBridge: true,
-      developmentalMode: 'none',
-      includeFewShot: false,
-    }),
-  },
-  {
-    id: 'critical_branching',
-    label: '🔍 Критичне мислення та дилема',
-    description: 'Детектор маніпуляцій, пошук помилок та розгалужене дерево рішень.',
-    apply: (base) => ({
-      ...base,
-      gradeBand: base.gradeBand === '1-4' ? '5-6' : base.gradeBand,
-      subject: base.subject === 'all' ? 'cybersecurity' : base.subject,
-      outputFormat: 'yaml',
-      selectedEngineIds: ['data-manipulator-xray'],
-      includeVarsAndProfiles: false,
-      includeAntiGuessing: true,
-      includePedagogicalBridge: true,
-      developmentalMode: 'none',
-      includeFewShot: false,
-    }),
-  },
-  {
-    id: 'developmental_pack',
-    label: '🌿 Позапрограмний пакет (паузи / кейси)',
-    description: 'Ізольований контур для /content/developmental/ або /content/life-cartridges/.',
-    apply: (base) => ({
-      ...base,
-      selectedEngineIds: [],
-      includeVarsAndProfiles: false,
-      includeAntiGuessing: false,
-      includePedagogicalBridge: false,
-      developmentalMode: 'developmental',
-      includeFewShot: false,
-    }),
-  },
-];
-
-export function estimatePromptTokens(text: string): number {
-  if (!text) return 0;
-  // Balanced mixed Cyrillic/ASCII token heuristic (~3.7 chars per token)
-  return Math.max(1, Math.ceil(text.length / 3.7));
-}
-
-function selectBlocksForLayer1(
-  allowed: CanonicalBlockSpec[],
-  selectedEngineCount: number
-): CanonicalBlockSpec[] {
-  const coreOrder = [
-    'block_anchor_fact',
-    'block_dialogue',
-    'block_theory_rule',
-    'block_recognition_quiz',
-    'block_notebook_task',
-    'block_cloze_fill',
-    'block_matching_pairs',
-    'block_text_marking',
-    'block_ordering_sequence',
-    'block_logic_review',
-    'block_bias_detector',
-    'block_branching_decision',
-    'block_somatic_pause',
-    'block_boss_challenge',
-  ];
-  const filtered = allowed.filter((b) => {
-    if (b.type === 'block_interactive_sandbox') {
-      return selectedEngineCount > 0;
-    }
-    return true;
-  });
-
-  return filtered.sort((a, b) => {
-    const ia = coreOrder.indexOf(a.type);
-    const ib = coreOrder.indexOf(b.type);
-    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-  });
-}
-
-function composeDevelopmentalPrompt(
-  mode: 'developmental' | 'life_cartridge',
-  gradeBand: GradeBandId
-): ComposedPromptResult {
-  const isLife = mode === 'life_cartridge';
-  const lines = [
-    `# СПЕЦИФІКАЦІЯ ПОЗАПРОГРАМНОГО ПАКЕТА (${isLife ? 'ЖИТТЄВИЙ КАРТРИДЖ' : 'РОЗВИВАЛЬНИЙ КОНТУР'})`,
-    `Вікова ланка: ${gradeBand} кл. · НЕ змішувати зі шкільними blocks[]!`,
-    '',
-    'Поверни валідний YAML без пояснень поза блоком:',
-    '```yaml',
-    `packId: "${isLife ? 'life-case-custom' : 'dev-pause-custom'}"`,
-    `packTitle: "Назва пакета"`,
-    `packType: "${mode}"`,
-    isLife ? 'domain: "law" # law | valeology | ecology | diction | resilience' : 'category: "somatic-pauses" # somatic-pauses | voice-training | speech-development',
-    isLife
-      ? `cases:
-  - id: "case-1"
-    title: "Назва життєвої ситуації"
-    situation: "Короткий опис реального виклику (2–3 речення)."
-    question: "Який крок є безпечним і законним?"
-    options:
-      - { text: "Правильний алгоритм дій", isCorrect: true, feedback: "Пояснення." }
-      - { text: "Ризикований варіант", isCorrect: false, feedback: "Чому небезпечно." }`
-      : `scenarios:
-  - id: "pause-1"
-    title: "Коротка вправа відновлення"
-    activityId: "double_sigh" # double_sigh | eye_eight | muscle_squeeze | vocal_humming | vowel_sound_flow
-    durationSec: 25
-    guideVoiceText: "Спокійна інструкція на 1–2 речення."
-tongueTwisters:
-  - id: "tt-1"
-    text: "Чистомовка або скоромовка для тренування дикції."
-    focusSound: "р / ш"`,
-    '```',
-  ];
-  const promptText = lines.join('\n');
-  return {
-    promptText,
-    lineCount: promptText.split('\n').length,
-    charCount: promptText.length,
-    estimatedTokens: estimatePromptTokens(promptText),
-    includedBlockTypes: [],
-    includedWidgetIds: [],
-    includedEngineIds: [],
-  };
-}
+export * from './promptSpecHelpers';
 
 export function composeTieredPrompt(options: PromptComposeOptions): ComposedPromptResult {
+  if (options.developmentalMode === 'external_game') {
+    return composeExternalGamePrompt(options);
+  }
   if (options.developmentalMode !== 'none') {
-    return composeDevelopmentalPrompt(options.developmentalMode, options.gradeBand);
+    return composeDevelopmentalPrompt(
+      options.developmentalMode,
+      options.gradeBand,
+      options.lessonTitle
+    );
   }
 
   const gradeMeta =
     GRADE_BAND_OPTIONS.find((g) => g.id === options.gradeBand) || GRADE_BAND_OPTIONS[1];
   const subjectMeta =
     PROMPT_SUBJECT_OPTIONS.find((s) => s.id === options.subject) || PROMPT_SUBJECT_OPTIONS[0];
-  const subjectKey = options.subject === 'all' ? 'math' : options.subject;
+
+  const customSubjectName = options.customSubjectLabel?.trim();
+  const isCustomSubject = options.subject === 'custom' || Boolean(customSubjectName);
+  const subjectDisplay =
+    isCustomSubject && customSubjectName ? `✨ ${customSubjectName}` : subjectMeta.label;
+  const resolvedSubjectId =
+    isCustomSubject && customSubjectName
+      ? customSubjectName
+      : options.subject === 'all'
+      ? 'math'
+      : options.subject;
+
+  const resolvedDomain =
+    options.subjectDomain || findEducationSubject(options.subject)?.domain;
+
+  const isAllSubjectEngines = options.engineSelectionMode === 'all_for_subject';
+  const contextEngines = isAllSubjectEngines
+    ? getRecommendedEnginesForContext(
+        options.gradeBand,
+        options.subject,
+        resolvedDomain,
+        Boolean(options.includeLowerGradeEngines)
+      )
+    : [];
+
+  const selectedEngines = isAllSubjectEngines
+    ? contextEngines
+    : options.selectedEngineIds
+        .slice(0, 3)
+        .map((id) => ENGINE_PROMPT_SPECS.find((e) => e.engineId === id))
+        .filter((e): e is NonNullable<typeof e> => Boolean(e));
 
   const allowedBlocks = selectBlocksForLayer1(
-    getAllowedBlocksForContext(options.gradeBand, options.subject),
-    options.selectedEngineIds.length
+    getAllowedBlocksForContext(options.gradeBand, options.subject, resolvedDomain),
+    selectedEngines.length,
+    options.selectedBlockTypes
   );
-  const allowedWidgets = getAllowedWidgetsForContext(options.gradeBand, options.subject).slice(
-    0,
-    options.subject === 'all' ? 8 : 10
-  );
-  const allowedTags = getAllowedInlineTagsForContext(options.gradeBand, options.subject);
 
-  const selectedEngines = options.selectedEngineIds
-    .slice(0, 3)
-    .map((id) => ENGINE_PROMPT_SPECS.find((e) => e.engineId === id))
-    .filter((e): e is NonNullable<typeof e> => Boolean(e));
+  const contextWidgets = getAllowedWidgetsForContext(
+    options.gradeBand,
+    options.subject,
+    resolvedDomain
+  );
+  const allowedWidgets =
+    options.selectedWidgetIds && options.selectedWidgetIds.length > 0
+      ? contextWidgets.filter((w) => options.selectedWidgetIds!.includes(w.id))
+      : options.includeAllInlinesWithHints
+      ? contextWidgets
+      : contextWidgets.slice(0, options.subject === 'all' ? 8 : 10);
+
+  const allowedTags = getAllowedInlineTagsForContext(
+    options.gradeBand,
+    options.subject,
+    resolvedDomain
+  );
+  const visibleTags = options.includeAllInlinesWithHints ? allowedTags : allowedTags.slice(0, 8);
+
+  const focusMeta = options.pedagogicalFocus
+    ? PEDAGOGICAL_FOCUS_OPTIONS.find((f) => f.id === options.pedagogicalFocus)
+    : undefined;
+
+  const contextMetadataParts = [
+    options.bookTitle?.trim() ? `Підручник/курс: «${options.bookTitle.trim()}»` : '',
+    options.authorLabel?.trim() ? `Автор/видавництво: ${options.authorLabel.trim()}` : '',
+    options.lessonTitle?.trim() ? `Тема уроку: «${options.lessonTitle.trim()}»` : '',
+  ].filter(Boolean);
 
   const sections: string[] = [];
 
-  // LAYER 1: Core Envelope (~300-350 tokens)
   const layer1Lines: string[] = [
-    `# СПЕЦИФІКАЦІЯ УРОКУ (${gradeMeta.label} · ${subjectMeta.label})`,
+    `# СПЕЦИФІКАЦІЯ УРОКУ (${gradeMeta.label} · ${subjectDisplay})`,
+    contextMetadataParts.length > 0 ? contextMetadataParts.join(' · ') : '',
+    focusMeta && focusMeta.id !== 'balanced'
+      ? `Педагогічний фокус (${focusMeta.label}): ${focusMeta.promptHint}`
+      : '',
     `Правила ланки (${gradeMeta.id}): ${gradeMeta.pedagogicalNotes}`,
     '',
     '## Шар 1. Обов’язкова структура та правила валідності (ContentValidator)',
     options.outputFormat === 'shorthand'
       ? 'Формат: текстові теги (`# Назва`, `> Факт`, `@Спікер: репліка`, `= Правило`, `? Питання` + `+`/`-`, `[Зошит: умова | відповідь: ...]`) АБО YAML нижче.'
       : 'Поверни ОДИН чистий YAML-документ (відступи 2 пробіли, рядки з ":" бери в "..."). Не використовуй HTML (<font>, style=) чи вигадані поля.',
-    `Корінь уроку: id, title, subjectId: "${subjectKey}", gradeId: "${gradeMeta.defaultGradeId}", gradeBand: "${gradeMeta.id}", estimatedMinutes: 15, description, blocks[].`,
+    `Корінь уроку: id, title${options.lessonTitle?.trim() ? `: "${options.lessonTitle.trim()}"` : ''}, subjectId: "${resolvedSubjectId}", gradeId: "${gradeMeta.defaultGradeId}", gradeBand: "${gradeMeta.id}", estimatedMinutes: 15, description, blocks[].`,
     options.includePedagogicalBridge
-      ? 'Містки (Шар 4): додай у корінь уроку teacherHook (мотиваційне питання для класу) та familyMission (міні-дослідження вдома).'
+      ? 'Містки: додай у корінь уроку teacherHook (мотиваційне питання для класу) та familyMission (міні-дослідження вдома).'
       : '',
     'Допустимі типи blocks[] (використовуй ТОЧНО ці назви type):',
   ].filter(Boolean);
@@ -272,15 +138,20 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   );
   sections.push(layer1Lines.join('\n'));
 
-  // LAYER 2: Subject + Grade Inline Tags & Widgets (~150-250 tokens)
   const layer2Lines: string[] = [
     '',
-    `## Шар 2. Дозволені теги й віджети для ${gradeMeta.label} (${subjectMeta.label})`,
+    options.includeAllInlinesWithHints
+      ? `## Шар 2. Усі не-рушійні інлайни та наочні схеми з поясненнями (${gradeMeta.label} · ${subjectDisplay})`
+      : `## Шар 2. Дозволені теги й віджети (${gradeMeta.label} · ${subjectDisplay})`,
   ];
-  if (allowedTags.length > 0) {
+  if (visibleTags.length > 0) {
     layer2Lines.push('Інлайн-маркери [[...]]:');
-    for (const tag of allowedTags.slice(0, 8)) {
-      layer2Lines.push(`- ${tag.syntax} — ${tag.hint}`);
+    for (const tag of visibleTags) {
+      layer2Lines.push(
+        options.includeAllInlinesWithHints
+          ? `- ${tag.label}: ${tag.syntax} — ${tag.hint}`
+          : `- ${tag.syntax} — ${tag.hint}`
+      );
     }
   }
   if (allowedWidgets.length > 0) {
@@ -288,7 +159,11 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
       'SVG-віджети {{type:key=val;...}} (ЗАВЖДИ роздільник ";" та значення з пробілами в "..." ):'
     );
     for (const w of allowedWidgets) {
-      layer2Lines.push(`- {{${w.id}:${w.signatureSummary}}}`);
+      layer2Lines.push(
+        options.includeAllInlinesWithHints
+          ? `- ${w.label}: {{${w.id}:${w.signatureSummary}}} — ${w.notes}`
+          : `- {{${w.id}:${w.signatureSummary}}}`
+      );
     }
   }
   if (allowedTags.some((t) => t.id === 'morpheme_parts')) {
@@ -298,23 +173,62 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   }
   sections.push(layer2Lines.join('\n'));
 
-  // LAYER 3: Opt-in 1..3 Engines (~120 tokens/engine)
   if (selectedEngines.length > 0) {
-    const layer3Lines: string[] = [
-      '',
-      '## Шар 3. Обрані інтерактивні рушії (block_interactive_sandbox)',
-    ];
-    for (const eng of selectedEngines) {
+    const layer3Title = isAllSubjectEngines
+      ? `## Шар 3. Повний перелік рушіїв за предметом (${selectedEngines.length} шт.${options.includeLowerGradeEngines ? ', включно з молодшими класами до верхньої межі' : ''})`
+      : '## Шар 3. Обрані рушії (block_interactive_sandbox)';
+    const layer3Lines: string[] = ['', layer3Title];
+    if (isAllSubjectEngines) {
       layer3Lines.push(
-        `- engineId: "${eng.engineId}" — ${eng.title}`,
-        `  Схема engineConfig: ${eng.configSchemaSummary}`,
-        `  Приклад: ${JSON.stringify({
-          type: 'block_interactive_sandbox',
-          engineId: eng.engineId,
-          instruction: eng.presetInstruction,
-          engineConfig: eng.presetConfig,
-        })}`
+        'Обери 1–2 найбільш доречні рушії для цієї теми уроку та оформи їх як block_interactive_sandbox:'
       );
+    }
+    for (const eng of selectedEngines) {
+      const schema = getEngineParameterSchema(eng.engineId);
+      const selectedKeys = options.selectedEngineParamKeys?.[eng.engineId];
+      const paramLine =
+        selectedKeys && selectedKeys.length > 0
+          ? formatEngineParamsForPrompt(eng.engineId, selectedKeys, 5)
+          : schema?.params
+              .slice(0, 2)
+              .map((p) => `${p.key} (${p.label})`)
+              .join(', ') || '';
+      const modeParam = schema?.params.find((p) => p.key === 'mode');
+      const modesLine =
+        modeParam?.options && modeParam.options.length > 0
+          ? `  Режими: ${modeParam.options.map((m) => m.value).join('|')}`
+          : '';
+
+      if (isAllSubjectEngines) {
+        const compactExtra = [
+          modesLine ? modesLine.trim() : '',
+          paramLine ? `Ключові параметри: ${paramLine}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        layer3Lines.push(
+          `- engineId: "${eng.engineId}" — ${eng.title}. Схема: ${eng.configSchemaSummary}${
+            compactExtra ? ` (${compactExtra})` : ''
+          }`
+        );
+      } else {
+        layer3Lines.push(
+          `- engineId: "${eng.engineId}" — ${eng.title}`,
+          `  Схема: ${eng.configSchemaSummary}`
+        );
+        if (modesLine) layer3Lines.push(modesLine);
+        if (paramLine) {
+          layer3Lines.push(`  Параметри: ${paramLine}`);
+        }
+        layer3Lines.push(
+          `  Приклад: ${JSON.stringify({
+            type: 'block_interactive_sandbox',
+            engineId: eng.engineId,
+            instruction: eng.presetInstruction,
+            engineConfig: eng.presetConfig,
+          })}`
+        );
+      }
     }
     if (selectedEngines.some((e) => e.engineId === 'sandbox-game-bridge')) {
       layer3Lines.push(
@@ -324,7 +238,6 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
     sections.push(layer3Lines.join('\n'));
   }
 
-  // LAYER 4: Opt-in Pedagogy & Generative Fields (~120-200 tokens)
   const layer4Lines: string[] = [];
   if (options.includeVarsAndProfiles) {
     layer4Lines.push(
@@ -343,6 +256,18 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   }
   if (layer4Lines.length > 0) {
     sections.push(['', '## Шар 4. Адаптивність і генерація', ...layer4Lines].join('\n'));
+  }
+
+  if (options.includeComplexityVariation) {
+    sections.push(
+      [
+        '',
+        '## Додатково: рівні складності та варіативність завдань (де доречно)',
+        '- Побудуй поступове зростання складності там, де дозволяє тема: 1) вхід із підказкою або наочним зразком (`difficultyTier: "scaffold"`), 2) стандартна задача (`"core"`), 3) комбінований або дослідницький виклик (`"extension"`).',
+        '- Там, де можлива числова чи структурна варіація (задачі, вправи, налаштування рушіїв), додавай `vars` (`randInt`, `pick`), `difficultyProfiles` та реалістичні допуски (`tolerance`), щоб при повторному запуску змінювались вихідні умови без втрати суті.',
+        '- Для гуманітарних та природничих тем варіюй контекст ситуацій, ролі об’єктів або рівень самостійності формулювань (а не механічно ускладнюй термінологію).',
+      ].join('\n')
+    );
   }
 
   if (options.includeFewShot) {

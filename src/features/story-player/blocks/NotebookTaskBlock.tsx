@@ -247,7 +247,7 @@ export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx 
         ) : singleTargetAns !== undefined && String(singleTargetAns).trim() !== '' ? (
           (() => {
             const submitSingleAns = () => {
-              if (areMathAnswersEquivalent(ctx.inputValue, singleTargetAns)) {
+              if (areMathAnswersEquivalent(ctx.inputValue, singleTargetAns, s.answerTolerance)) {
                 ctx.onPlaySuccess();
                 ctx.onCorrectAttempt(ctx.blockId);
                 ctx.onAddResilienceXp(20);

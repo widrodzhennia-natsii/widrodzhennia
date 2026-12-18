@@ -98,15 +98,15 @@ export const ENGINE_CONFIG_PRESETS: Record<string, EngineConfigPreset> = {
   },
   'pixel-embroidery-grid': {
     instruction: 'Відтворіть симетричний орнамент вишиванки по вертикальній осі.',
-    config: { size: 6, enforceSymmetry: 'vertical' },
+    config: { rows: 6, cols: 6, symmetry: 'mirror_x', targetMinActiveCells: 8 },
   },
   'column-arithmetic': {
     instruction: 'Виконайте порозрядне додавання чисел у стовпчик.',
-    config: { left: 248, right: 175, operation: 'add' },
+    config: { a: 248, b: 175, operator: '+' },
   },
   'polyhedron-net-3d': {
     instruction: 'Перевірте співвідношення Ейлера V − E + F = 2 для куба.',
-    config: { shape: 'cube' },
+    config: { mode: 'euler', shape: 'cube' },
   },
   'optics-lens-lab': {
     instruction: 'Налаштуйте відстань предмета d, щоб отримати чітке зображення.',
@@ -114,7 +114,7 @@ export const ENGINE_CONFIG_PRESETS: Record<string, EngineConfigPreset> = {
   },
   'logic-gates-tracer': {
     instruction: 'Встановіть вхідні сигнали A та B для активації схеми.',
-    config: { gateType: 'XOR', targetOutput: 1 },
+    config: { mode: 'gates', gateType: 'XOR', targetGateOutput: 1 },
   },
   'morpheme-syntax-builder': {
     instruction: 'Розберіть слово за будовою та визначте головні й другорядні члени речення.',
@@ -275,7 +275,7 @@ export const ENGINE_CONFIG_PRESETS: Record<string, EngineConfigPreset> = {
   'sandbox-game-bridge': {
     instruction: 'Проведіть швидкий тематичний бліц у міні-грі з опційним вибором щадної палітри комбайна.',
     config: {
-      targetScore: 3,
+      targetScorePct: 60,
       gameTitle: 'Тематичний бліц-міст',
     },
   },

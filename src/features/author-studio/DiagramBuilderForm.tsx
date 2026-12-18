@@ -12,6 +12,9 @@ export interface DiagramBuilderDraft {
 
 interface DiagramBuilderFormProps {
   onInsertSnippet: (snippet: string) => void;
+  initialTitle?: string;
+  initialSourceText?: string;
+  submitLabel?: string;
 }
 
 const PRESETS: Array<{ label: string; title: string; source: string }> = [
@@ -45,9 +48,12 @@ const PRESETS: Array<{ label: string; title: string; source: string }> = [
 
 export const DiagramBuilderForm: React.FC<DiagramBuilderFormProps> = ({
   onInsertSnippet,
+  initialTitle,
+  initialSourceText,
+  submitLabel,
 }) => {
-  const [title, setTitle] = useState(PRESETS[0].title);
-  const [sourceText, setSourceText] = useState(PRESETS[0].source);
+  const [title, setTitle] = useState(initialTitle ?? PRESETS[0].title);
+  const [sourceText, setSourceText] = useState(initialSourceText ?? PRESETS[0].source);
 
   const parsed = useMemo(() => parseIndentedDiagram(sourceText), [sourceText]);
 
@@ -133,7 +139,7 @@ export const DiagramBuilderForm: React.FC<DiagramBuilderFormProps> = ({
               disabled={parsed.nodes.length === 0}
               onClick={() => onInsertSnippet(generatedSnippet)}
             >
-              ✨ Вставити схему в блок
+              {submitLabel || '✨ Вставити схему в блок'}
             </Button>
           </div>
         </div>

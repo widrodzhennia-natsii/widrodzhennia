@@ -1,3 +1,4 @@
+import type { EducationDomainId } from '../curriculum/educationSubjectCatalog';
 import type { MicroAnchorSpec } from '../contracts/microFeed.contract';
 import type { ExtractedLessonItem } from '../ingestion/archive-extractor';
 
@@ -34,6 +35,7 @@ export interface ImporterDraft {
   activeTab: ImporterTabMode;
   selectedGrade: string;
   selectedSubjectCategory: string;
+  subjectDomain?: EducationDomainId;
   bookTitle: string;
   authorLabel: string;
   importMode: ImporterMode;
@@ -242,6 +244,10 @@ export function loadImporterDraft(): ImporterDraft | null {
         typeof parsed.selectedSubjectCategory === 'string'
           ? parsed.selectedSubjectCategory
           : 'math',
+      subjectDomain:
+        typeof parsed.subjectDomain === 'string'
+          ? (parsed.subjectDomain as EducationDomainId)
+          : undefined,
       bookTitle:
         typeof parsed.bookTitle === 'string' ? parsed.bookTitle : 'Авторський навчальний курс',
       authorLabel:

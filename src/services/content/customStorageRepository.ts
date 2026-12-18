@@ -162,6 +162,7 @@ export function registerCustomVolumeRecord(
   const {
     gradeId,
     subjectCategory,
+    subjectDomain,
     bookTitle,
     authorLabel,
     description,
@@ -252,17 +253,23 @@ export function registerCustomVolumeRecord(
     return { volumeId: vol.id, questId: quest?.id || vol.chapters[0]?.id || '' };
   }
 
-  const volumeId = `${subjectCategory}_custom_${Date.now()}`;
-  const fallbackLabel = getFallbackSubjectLabel(subjectCategory);
+  const safeSlug = String(subjectCategory || 'custom')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '') || 'custom';
+  const volumeId = `${safeSlug}_custom_${Date.now()}`;
+  const fallbackLabel = getFallbackSubjectLabel(subjectCategory, subjectDomain);
 
   const newVolume: StoredCustomVolume = {
     id: volumeId,
     gradeId: normalizedGradeId,
-    subjectCategory,
+    subjectCategory: subjectCategory.trim() || 'custom',
+    subjectDomain,
     name: bookTitle.trim() || quest?.title || fallbackLabel.name,
-    description: description || quest?.description || 'Навчальний курс із практичними завданнями.',
+    description: description?.trim() || quest?.description || fallbackLabel.desc || 'Навчальний курс із практичними завданнями.',
     iconName: iconName || fallbackLabel.icon,
-    authorLabel: authorLabel || 'Авторський курс',
+    authorLabel: authorLabel?.trim() || 'Авторський курс',
     isAvailable: true,
     isCustom: true,
     chapters: newChapter ? [newChapter] : [],

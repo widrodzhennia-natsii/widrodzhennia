@@ -129,11 +129,13 @@ blocks:
   - id: "review-1"
     type: "block_logic_review"
     title: "Знайдіть помилку в обчисленні"
-    prompt: "Учень шукав det([[3, 2], [4, 5]]). Позначте хибний крок:"
-    steps:
-      - { id: "s1", text: "Головна діагональ: 3 · 5 = 15", isFlawed: false }
-      - { id: "s2", text: "Додаємо побічну: 15 + 2 · 4 = 23", isFlawed: true, flawReason: "Добуток побічної діагоналі потрібно віднімати, а не додавати (15 − 8 = 7)." }
-    explanation: "Правильна відповідь: 3·5 − 2·4 = 7."
+    claimedLabel: "Запис учня"
+    claimedValue: "det = 23"
+    scenarioPrompt: "Учень шукав det([[3, 2], [4, 5]]): головна діагональ 3·5 = 15, побічна 2·4 = 8, разом 15 + 8 = 23. Оцініть розв’язання:"
+    expectedVerdict: "error_found"
+    followUpQuestion: "Вкажіть правильне значення визначника:"
+    followUpAnswer: "7"
+    explanation: "Добуток побічної діагоналі потрібно віднімати, а не додавати: 3·5 − 2·4 = 7."
   - id: "sim-1"
     type: "block_interactive_sandbox"
     engineId: "matrix-determinant-lab"

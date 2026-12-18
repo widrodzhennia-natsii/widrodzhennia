@@ -1,6 +1,7 @@
 import React from 'react';
 import { Button } from '../../../components/ui/Button';
 import { Chapter, GradeConfig, SubjectConfig } from '../../../curriculum/types';
+import { NewCourseCreatorForm, NewCourseDraft } from './NewCourseCreatorForm';
 
 interface AuthorCourseBarProps {
   grades: GradeConfig[];
@@ -10,14 +11,12 @@ interface AuthorCourseBarProps {
   chapters: Chapter[];
   activeChapter: Chapter | undefined;
   showNewCourseForm: boolean;
-  newCourseName: string;
-  newCourseCategory: string;
+  newCourseDraft: NewCourseDraft;
   onSelectGrade: (gradeId: string) => void;
   onSelectSubject: (subjectId: string) => void;
   onSelectChapter: (chapterId: string) => void;
   onToggleNewCourseForm: () => void;
-  onNewCourseNameChange: (val: string) => void;
-  onNewCourseCategoryChange: (val: string) => void;
+  onNewCourseDraftChange: (next: NewCourseDraft) => void;
   onCreateCourse: (e: React.FormEvent) => void;
   onCreateLesson: () => void;
   onMoveChapter: (idx: number, dir: -1 | 1) => void;
@@ -33,14 +32,12 @@ export const AuthorCourseBar: React.FC<AuthorCourseBarProps> = ({
   chapters,
   activeChapter,
   showNewCourseForm,
-  newCourseName,
-  newCourseCategory,
+  newCourseDraft,
   onSelectGrade,
   onSelectSubject,
   onSelectChapter,
   onToggleNewCourseForm,
-  onNewCourseNameChange,
-  onNewCourseCategoryChange,
+  onNewCourseDraftChange,
   onCreateCourse,
   onCreateLesson,
   onMoveChapter,
@@ -69,7 +66,7 @@ export const AuthorCourseBar: React.FC<AuthorCourseBarProps> = ({
           </select>
         </div>
 
-        <div className="min-w-[210px]">
+        <div className="min-w-[min(210px,100%)]">
           <label className="block font-bold text-[var(--text-muted)] mb-1">Курс / Предмет</label>
           <select
             value={activeSubject?.id || ''}
@@ -78,13 +75,13 @@ export const AuthorCourseBar: React.FC<AuthorCourseBarProps> = ({
           >
             {(activeGrade?.subjects || []).map((s) => (
               <option key={s.id} value={s.id}>
-                {s.iconName || '📘'} {s.name} ({s.isCustom ? 'Авторський' : 'Шаблон'})
+                {s.iconName || '📘'} {s.name} ({s.isCustom ? 'Авторський' : 'Базовий'})
               </option>
             ))}
           </select>
         </div>
 
-        <div className="min-w-[210px]">
+        <div className="min-w-[min(210px,100%)]">
           <label className="block font-bold text-[var(--text-muted)] mb-1">
             Урок ({chapters.length})
           </label>
@@ -142,42 +139,13 @@ export const AuthorCourseBar: React.FC<AuthorCourseBarProps> = ({
       </div>
 
       {showNewCourseForm && (
-        <form
+        <NewCourseCreatorForm
+          gradeNumber={activeGrade?.gradeNumber}
+          draft={newCourseDraft}
+          onChangeDraft={onNewCourseDraftChange}
           onSubmit={onCreateCourse}
-          className="p-3 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)] flex flex-wrap items-end gap-2 text-xs"
-        >
-          <div className="flex-1 min-w-[200px]">
-            <label className="block font-bold mb-1">Назва нового курсу:</label>
-            <input
-              type="text"
-              value={newCourseName}
-              onChange={(e) => onNewCourseNameChange(e.target.value)}
-              className="input-field py-1.5 text-xs w-full"
-              required
-            />
-          </div>
-          <div>
-            <label className="block font-bold mb-1">Предмет:</label>
-            <select
-              value={newCourseCategory}
-              onChange={(e) => onNewCourseCategoryChange(e.target.value)}
-              className="input-field py-1.5 text-xs"
-            >
-              <option value="ukrainian">📖 Українська мова</option>
-              <option value="math">📐 Математика</option>
-              <option value="informatics">💻 Інформатика</option>
-              <option value="cybersecurity">🛡️ Кібербезпека</option>
-              <option value="physics">⚛️ Фізика</option>
-              <option value="science">🌿 Природознавство</option>
-              <option value="history">📜 Історія</option>
-              <option value="music">🎵 Музичне мистецтво</option>
-              <option value="art">🎨 Образотворче мистецтво</option>
-            </select>
-          </div>
-          <Button type="submit" variant="primary" size="sm">
-            Створити курс
-          </Button>
-        </form>
+          onCancel={onToggleNewCourseForm}
+        />
       )}
     </div>
   );

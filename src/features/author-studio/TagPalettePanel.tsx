@@ -2,6 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { REGISTERED_WIDGET_TYPES } from '../../components/widgets/WidgetRegistry';
 import {
+  EducationDomainId,
+  getSubjectDisplayInfo,
+  resolveSubjectTagBuckets,
+} from '../../core/curriculum/educationSubjectCatalog';
+import {
   GRADE_BAND_OPTIONS,
   GradeBandId,
   INLINE_TEXT_TAG_SPECS,
@@ -14,6 +19,7 @@ interface TagPalettePanelProps {
   onInsertSnippet: (snippet: string) => void;
   activeGradeId?: string;
   activeSubjectCategory?: string;
+  activeSubjectDomain?: EducationDomainId;
 }
 
 const WIDGET_META_BY_ID = new Map(WIDGET_TAG_SPECS.map((w) => [w.id, w]));
@@ -22,12 +28,13 @@ export const TagPalettePanel: React.FC<TagPalettePanelProps> = ({
   onInsertSnippet,
   activeGradeId,
   activeSubjectCategory,
+  activeSubjectDomain,
 }) => {
   const [group, setGroup] = useState<'semantic' | 'widgets'>('widgets');
   const [gradeFilter, setGradeFilter] = useState<'all' | GradeBandId>(() =>
     activeGradeId ? gradeIdToBand(activeGradeId) : 'all'
   );
-  const [filterBySubject, setFilterBySubject] = useState<boolean>(false);
+  const [filterBySubject, setFilterBySubject] = useState<boolean>(true);
 
   useEffect(() => {
     if (activeGradeId) {
@@ -35,39 +42,79 @@ export const TagPalettePanel: React.FC<TagPalettePanelProps> = ({
     }
   }, [activeGradeId]);
 
-  const activeSubject = useMemo(
+  const subjectDisplay = useMemo(
+    () => getSubjectDisplayInfo(activeSubjectCategory, activeSubjectDomain),
+    [activeSubjectCategory, activeSubjectDomain]
+  );
+
+  const normalizedSubject = useMemo(
     () => normalizePromptSubject(activeSubjectCategory),
     [activeSubjectCategory]
   );
 
+  const subjectBuckets = useMemo(
+    () =>
+      resolveSubjectTagBuckets(
+        normalizedSubject === 'all' && activeSubjectCategory
+          ? activeSubjectCategory
+          : normalizedSubject,
+        activeSubjectDomain
+      ),
+    [normalizedSubject, activeSubjectCategory, activeSubjectDomain]
+  );
+
+  const hasSubjectContext =
+    Boolean(activeSubjectCategory) && !subjectBuckets.includes('all');
+
+  const getPriorityScore = (itemSubjects: 'all' | string[]): number => {
+    if (!hasSubjectContext) return 0;
+    if (itemSubjects === 'all') return 1;
+    for (let i = 0; i < subjectBuckets.length; i += 1) {
+      if (itemSubjects.includes(subjectBuckets[i])) return i;
+    }
+    return 99;
+  };
+
   const visibleSemanticTags = useMemo(() => {
-    return INLINE_TEXT_TAG_SPECS.filter((tag) => {
+    const filtered = INLINE_TEXT_TAG_SPECS.filter((tag) => {
       const okGrade = gradeFilter === 'all' || tag.gradeBands.includes(gradeFilter);
       const okSubj =
         !filterBySubject ||
-        activeSubject === 'all' ||
+        !hasSubjectContext ||
         tag.subjects === 'all' ||
-        tag.subjects.includes(activeSubject);
+        tag.subjects.some((s) => subjectBuckets.includes(s as any));
       return okGrade && okSubj;
     });
-  }, [gradeFilter, filterBySubject, activeSubject]);
+    return [...filtered].sort(
+      (a, b) => getPriorityScore(a.subjects) - getPriorityScore(b.subjects)
+    );
+  }, [gradeFilter, filterBySubject, hasSubjectContext, subjectBuckets]);
 
   const visibleWidgets = useMemo(() => {
-    return REGISTERED_WIDGET_TYPES.filter((wType) => {
+    const filtered = REGISTERED_WIDGET_TYPES.filter((wType) => {
       const meta = WIDGET_META_BY_ID.get(wType);
       if (!meta) return true;
       const okGrade = gradeFilter === 'all' || meta.gradeBands.includes(gradeFilter);
       const okSubj =
-        !filterBySubject || activeSubject === 'all' || meta.subjects.includes(activeSubject);
+        !filterBySubject ||
+        !hasSubjectContext ||
+        meta.subjects.some((s) => subjectBuckets.includes(s as any));
       return okGrade && okSubj;
     });
-  }, [gradeFilter, filterBySubject, activeSubject]);
+    return [...filtered].sort((a, b) => {
+      const metaA = WIDGET_META_BY_ID.get(a);
+      const metaB = WIDGET_META_BY_ID.get(b);
+      const scoreA = metaA ? getPriorityScore(metaA.subjects) : 50;
+      const scoreB = metaB ? getPriorityScore(metaB.subjects) : 50;
+      return scoreA - scoreB;
+    });
+  }, [gradeFilter, filterBySubject, hasSubjectContext, subjectBuckets]);
 
   return (
     <div className="p-3 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)] space-y-2 min-w-0 max-w-full">
       <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 max-w-full">
         <span className="text-xs font-extrabold text-[var(--primary-dark)]">
-          ✨ 1-клік палітра тегів та віджетів
+          ✨ 1-клік палітра тегів та схем
         </span>
         <div className="flex flex-wrap gap-1 min-w-0 max-w-full">
           <Button
@@ -76,7 +123,7 @@ export const TagPalettePanel: React.FC<TagPalettePanelProps> = ({
             size="sm"
             onClick={() => setGroup('widgets')}
           >
-            📊 SVG-віджети ({visibleWidgets.length}/{REGISTERED_WIDGET_TYPES.length})
+            📊 Наочні схеми ({visibleWidgets.length}/{REGISTERED_WIDGET_TYPES.length})
           </Button>
           <Button
             type="button"
@@ -90,7 +137,7 @@ export const TagPalettePanel: React.FC<TagPalettePanelProps> = ({
       </div>
 
       {/* Age & Subject Filter Strip */}
-      <div className="flex flex-wrap items-center gap-1 min-w-0 max-w-full text-[11px]">
+      <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full text-[11px]">
         <span className="font-bold text-[var(--text-muted)] mr-1">Ланка:</span>
         <button
           type="button"
@@ -118,14 +165,14 @@ export const TagPalettePanel: React.FC<TagPalettePanelProps> = ({
           </button>
         ))}
 
-        {activeSubject !== 'all' && (
-          <label className="inline-flex items-center gap-1 ml-auto font-bold cursor-pointer">
+        {hasSubjectContext && (
+          <label className="inline-flex items-center gap-1.5 ml-auto font-bold cursor-pointer">
             <input
               type="checkbox"
               checked={filterBySubject}
               onChange={(e) => setFilterBySubject(e.target.checked)}
             />
-            <span>Тільки предмет ({activeSubject})</span>
+            <span>Рекомендовані для «{subjectDisplay.label}»</span>
           </label>
         )}
       </div>

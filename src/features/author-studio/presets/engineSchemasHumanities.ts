@@ -1,0 +1,406 @@
+import { EngineSchemaDefinition } from './engineSchemaTypes';
+
+export const ENGINE_SCHEMAS_HUMANITIES: Record<string, EngineSchemaDefinition> = {
+  'drag-sorter-protocol': {
+    engineId: 'drag-sorter-protocol',
+    summaryHint: 'Сортувальник: кошики для розподілу карток або впорядкування протоколу кроків безпеки.',
+    params: [
+      {
+        key: 'mode',
+        label: 'Режим сортувальника',
+        hint: 'Розкладання по категоріях чи відновлення порядку кроків.',
+        role: 'mode_behavior',
+        controlType: 'select',
+        defaultValue: 'baskets',
+        options: [
+          { value: 'baskets', label: '🗂️ Розподіл по кошиках' },
+          { value: 'protocol', label: '📋 Покроковий протокол дій' },
+        ],
+      },
+      { key: 'title', label: 'Заголовок дошки', hint: 'Назва завдання над картками.', role: 'visual_labels', controlType: 'text', defaultValue: 'Сортування' },
+      {
+        key: 'baskets',
+        label: 'Кошики (категорії)',
+        hint: 'Створіть 2–4 категорії з кодом (id) і назвою.',
+        role: 'initial_state',
+        controlType: 'pair_list',
+        visibleWhenModes: ['baskets'],
+        itemLeftKey: 'id',
+        itemRightKey: 'label',
+        itemLeftLabel: 'Код кошика',
+        itemRightLabel: 'Назва кошика',
+        defaultValue: [
+          { id: 'safe', label: 'Безпечно' },
+          { id: 'risk', label: 'Загроза' },
+        ],
+      },
+      {
+        key: 'items',
+        label: 'Картки і правильний кошик',
+        hint: 'Текст картки та код кошика, куди вона належить.',
+        role: 'target_goal',
+        controlType: 'pair_list',
+        visibleWhenModes: ['baskets'],
+        itemLeftKey: 'text',
+        itemRightKey: 'targetBasketId',
+        itemLeftLabel: 'Текст картки',
+        itemRightLabel: 'Код кошика',
+        defaultValue: [],
+      },
+      {
+        key: 'steps',
+        label: 'Правильна послідовність кроків',
+        hint: 'Записуйте в правильному порядку — програма перемішає їх для учня.',
+        role: 'target_goal',
+        controlType: 'step_list',
+        visibleWhenModes: ['protocol'],
+        defaultValue: [],
+      },
+    ],
+  },
+
+  'music-sequencer-ear': {
+    engineId: 'music-sequencer-ear',
+    summaryHint: 'Музичний тренажер: слуховий диктант або ритмічна сітка, лад, складність, темп і ноти.',
+    params: [
+      {
+        key: 'mode',
+        label: 'Режим',
+        hint: 'Підбір мелодії на слух чи складання ритму такту.',
+        role: 'mode_behavior',
+        controlType: 'select',
+        defaultValue: 'ear_melody',
+        options: [
+          { value: 'ear_melody', label: '🎼 Слуховий диктант (мелодія)' },
+          { value: 'rhythm_grid', label: '🥁 Ритмічна сітка' },
+        ],
+      },
+      {
+        key: 'gradeBand',
+        label: 'Віковий профіль',
+        hint: 'Визначає доступні тривалості, діапазон темпів і складність.',
+        role: 'difficulty_tolerance',
+        controlType: 'select',
+        defaultValue: '5-7',
+        options: [
+          { value: '1-4', label: '1–4 класи (пульс, пентатоніка)' },
+          { value: '5-7', label: '5–7 класи (лади, восьмі долі)' },
+          { value: '8-12', label: '8–12 класи (синкопи, складні темпи)' },
+        ],
+      },
+      {
+        key: 'difficulty',
+        label: 'Рівень підказок',
+        hint: 'Початковий дозволяє прослухати кожну ноту; складний — сліпий диктант.',
+        role: 'difficulty_tolerance',
+        controlType: 'select',
+        defaultValue: 'beginner',
+        visibleWhenModes: ['ear_melody'],
+        options: [
+          { value: 'beginner', label: 'Початковий (з підказками)' },
+          { value: 'intermediate', label: 'Середній' },
+          { value: 'advanced', label: 'Складний (сліпий диктант)' },
+        ],
+      },
+      {
+        key: 'scale',
+        label: 'Музичний лад',
+        hint: 'Які ноти будуть на клавішах.',
+        role: 'initial_state',
+        controlType: 'select',
+        defaultValue: 'pentatonic',
+        visibleWhenModes: ['ear_melody'],
+        options: [
+          { value: 'pentatonic', label: 'Пентатоніка (6 нот)' },
+          { value: 'major', label: 'Мажорна гама (8 нот)' },
+          { value: 'minor', label: 'Мінорна гама (8 нот)' },
+        ],
+      },
+      {
+        key: 'timeSignature',
+        label: 'Розмір такту',
+        hint: 'Кількість долей у такті.',
+        role: 'initial_state',
+        controlType: 'select',
+        defaultValue: '4/4',
+        visibleWhenModes: ['rhythm_grid'],
+        options: [
+          { value: '2/4', label: '2/4' },
+          { value: '3/4', label: '3/4' },
+          { value: '4/4', label: '4/4' },
+          { value: '6/8', label: '6/8' },
+        ],
+      },
+      { key: 'tempoBpm', label: 'Темп (BPM)', hint: 'Швидкість відтворення у ударах за хвилину.', role: 'initial_state', controlType: 'number', min: 60, max: 176, step: 4, unit: 'BPM', defaultValue: 96 },
+      { key: 'targetNotes', label: 'Загадані ноти (через кому)', hint: 'Наприклад: До, Мі, Соль, До5.', role: 'target_goal', controlType: 'string_array', defaultValue: ['До', 'Мі', 'Соль', 'До5'], visibleWhenModes: ['ear_melody'] },
+      { key: 'timbre', label: 'Тембр інструмента', hint: 'Звучання синтезатора.', role: 'visual_labels', controlType: 'select', defaultValue: 'piano', options: [{ value: 'piano', label: 'Фортепіано' }, { value: 'marimba', label: 'Маримба' }] },
+      { key: 'strictSequential', label: 'Послідовний запис нот', hint: 'Забороняє редагувати попередні позиції без стирання.', role: 'difficulty_tolerance', controlType: 'boolean', defaultValue: false, visibleWhenModes: ['ear_melody'] },
+      { key: 'allowTempoControl', label: 'Дозволити учню змінювати темп', hint: 'Показує перемикач 0.75×–1.25×.', role: 'mode_behavior', controlType: 'boolean', defaultValue: true },
+    ],
+  },
+
+  'color-perspective-studio': {
+    engineId: 'color-perspective-studio',
+    summaryHint: 'Мистецтво: змішування фарб Іттена, лінійна перспектива (горизонт і точка сходу) або світлотінь.',
+    params: [
+      {
+        key: 'mode',
+        label: 'Розділ студії',
+        hint: 'Колірне коло, перспектива або світлотінь.',
+        role: 'mode_behavior',
+        controlType: 'select',
+        defaultValue: 'color_mix',
+        options: [
+          { value: 'color_mix', label: '🎨 Коло Іттена (змішування)' },
+          { value: 'perspective', label: '🛤️ Лінійна перспектива' },
+          { value: 'shading', label: '🌗 Світлотінь і штрихування' },
+        ],
+      },
+      {
+        key: 'targetColor',
+        label: 'Цільовий колір',
+        hint: 'Який відтінок треба отримати змішуванням.',
+        role: 'target_goal',
+        controlType: 'select',
+        defaultValue: 'green',
+        visibleWhenModes: ['color_mix'],
+        options: [
+          { value: 'green', label: 'Зелений (Жовтий + Синій)' },
+          { value: 'orange', label: 'Помаранчевий (Жовтий + Червоний)' },
+          { value: 'purple', label: 'Фіолетовий (Червоний + Синій)' },
+          { value: 'sky_blue', label: 'Блакитний (Синій + Білий)' },
+          { value: 'pink', label: 'Рожевий (Червоний + Білий)' },
+          { value: 'gray', label: 'Сірий (Білий + Чорний)' },
+        ],
+      },
+      { key: 'targetHorizon', label: 'Лінія горизонту (%)', hint: 'Висота горизонту в перспективі (20–80%).', role: 'target_goal', controlType: 'number', min: 20, max: 80, unit: '%', defaultValue: 38, visibleWhenModes: ['perspective'] },
+      { key: 'targetVanishing', label: 'Точка сходу F (%)', hint: 'Позиція по горизонталі (15–85%).', role: 'target_goal', controlType: 'number', min: 15, max: 85, unit: '%', defaultValue: 50, visibleWhenModes: ['perspective'] },
+      { key: 'targetLightAngle', label: 'Кут падіння світла (°)', hint: 'Напрямок джерела світла для штрихування.', role: 'target_goal', controlType: 'number', min: 20, max: 160, unit: '°', defaultValue: 40, visibleWhenModes: ['shading'] },
+    ],
+  },
+
+  'timeline-compass-map': {
+    engineId: 'timeline-compass-map',
+    summaryHint: 'Хронологія та компас: події формату «Рік: Подія», цільовий азимут і допуск.',
+    params: [
+      {
+        key: 'mode',
+        label: 'Режим',
+        hint: 'Стрічка часу, орієнтування за компасом чи обидва.',
+        role: 'mode_behavior',
+        controlType: 'select',
+        defaultValue: 'timeline',
+        options: [
+          { value: 'both', label: 'Обидва інструменти' },
+          { value: 'timeline', label: '📜 Тільки хронологія' },
+          { value: 'compass', label: '🧭 Тільки компас' },
+        ],
+      },
+      { key: 'events', label: 'Історичні події (через кому)', hint: 'Формат: «988: Хрещення Русі, 1648: Гетьманщина».', role: 'target_goal', controlType: 'string_array', defaultValue: ['988: Хрещення Русі', '1648: Визвольна війна', '1991: Незалежність України'], visibleWhenModes: ['timeline', 'both'] },
+      { key: 'targetAzimuthDeg', label: 'Цільовий азимут (°)', hint: '0° — Північ, 90° — Схід, 180° — Південь, 270° — Захід.', role: 'target_goal', controlType: 'number', min: 0, max: 359, unit: '°', defaultValue: 90, visibleWhenModes: ['compass', 'both'] },
+      { key: 'azimuthToleranceDeg', label: 'Похибка азимута (°)', hint: 'Наскільки можна відхилитися.', role: 'difficulty_tolerance', controlType: 'number', min: 2, max: 30, unit: '°', defaultValue: 10, visibleWhenModes: ['compass', 'both'] },
+    ],
+  },
+
+  'thesis-outline-builder': {
+    engineId: 'thesis-outline-builder',
+    summaryHint: 'Конструктор тез: тема тексту та картки (Теза, Аргумент, Факт, Висновок).',
+    params: [
+      { key: 'topic', label: 'Тема висловлювання', hint: 'Надпис над схемою аргументації.', role: 'visual_labels', controlType: 'text', defaultValue: 'Вода у природі' },
+      {
+        key: 'cards',
+        label: 'Картки опорного плану',
+        hint: 'Ліворуч — роль (thesis, argument, fact, conclusion), праворуч — текст картки.',
+        role: 'target_goal',
+        controlType: 'pair_list',
+        itemLeftKey: 'role',
+        itemRightKey: 'text',
+        itemLeftLabel: 'Роль (thesis/argument/fact/conclusion)',
+        itemRightLabel: 'Текст речення',
+        defaultValue: [],
+      },
+    ],
+  },
+
+  'phonetic-transcription': {
+    engineId: 'phonetic-transcription',
+    summaryHint: 'Фонетика: слово, правильний поділ на склади, наголошена літера та транскрипція.',
+    params: [
+      { key: 'word', label: 'Слово для розбору', hint: 'Яке слово бачить учень.', role: 'initial_state', controlType: 'text', defaultValue: 'місто' },
+      { key: 'targetSyllables', label: 'Поділ на склади через дефіс', hint: 'Наприклад: міс-то або у-кра-ї-на.', role: 'target_goal', controlType: 'text', defaultValue: 'міс-то' },
+      { key: 'targetStressedIndex', label: 'Індекс наголошеної літери (з 0)', hint: 'Порядковий номер літери (0 — перша, 1 — друга тощо).', role: 'target_goal', controlType: 'number', min: 0, max: 20, defaultValue: 1 },
+      { key: 'targetTranscription', label: 'Еталонна транскрипція', hint: 'У квадратних дужках, напр. [місто].', role: 'target_goal', controlType: 'text', defaultValue: '[місто]' },
+      { key: 'phonemeBank', label: 'Набір звуків у банку (через кому)', hint: 'З яких фішок учень складає транскрипцію.', role: 'initial_state', controlType: 'string_array', defaultValue: ['м', "м'", 'і', 'с', 'т', 'о', 'а', 'у'] },
+    ],
+  },
+
+  'morpheme-syntax-builder': {
+    engineId: 'morpheme-syntax-builder',
+    summaryHint: 'Морфеми та члени речення: перемикач режиму і примітка про чергування.',
+    params: [
+      {
+        key: 'mode',
+        label: 'Розділ',
+        hint: 'Будова слова (морфеми), синтаксичний розбір або обидва.',
+        role: 'mode_behavior',
+        controlType: 'select',
+        defaultValue: 'both',
+        options: [
+          { value: 'both', label: 'Обидва розділи' },
+          { value: 'morpheme', label: '🧱 Будова слова (морфеми)' },
+          { value: 'syntax', label: '✍️ Члени речення' },
+        ],
+      },
+      { key: 'wordTitle', label: 'Слово-зразок (опц.)', hint: 'Підпис над морфемним конструктором.', role: 'visual_labels', controlType: 'text', defaultValue: '' },
+      { key: 'alternationNote', label: 'Примітка про чергування', hint: 'Коротке пояснення правила правопису в корені чи префіксі.', role: 'visual_labels', controlType: 'text', defaultValue: '' },
+    ],
+  },
+
+  'historical-atlas-bc-ad': {
+    engineId: 'historical-atlas-bc-ad',
+    summaryHint: 'Контурна карта України та стрічка «до н. е. ↔ н. е.» без нульового року.',
+    params: [
+      {
+        key: 'mode',
+        label: 'Режим атласу',
+        hint: 'Карта маршрутів, стрічка до н.е./н.е. чи обидва.',
+        role: 'mode_behavior',
+        controlType: 'select',
+        defaultValue: 'both',
+        options: [
+          { value: 'both', label: 'Карта + Стрічка часу' },
+          { value: 'atlas', label: '🗺️ Тільки контурна карта' },
+          { value: 'bc_ad', label: '⏳ Тільки лінія часу (до н. е. ↔ н. е.)' },
+        ],
+      },
+      { key: 'kmPerUnit', label: 'Масштаб (км в 1 клітинці)', hint: 'Скільки кілометрів відповідає одному поділу сітки.', role: 'initial_state', controlType: 'number', min: 1, max: 200, unit: 'км', defaultValue: 15, visibleWhenModes: ['atlas', 'both'] },
+      { key: 'targetDistanceKm', label: 'Цільова відстань маршруту (км)', hint: 'Якщо задано — перевіряється точність вимірювання.', role: 'target_goal', controlType: 'number', min: 10, max: 2000, unit: 'км', visibleWhenModes: ['atlas', 'both'] },
+    ],
+  },
+
+  'dialogue-phrase-builder': {
+    engineId: 'dialogue-phrase-builder',
+    summaryHint: 'Англійська / іноземна мова: порядок слів у репліці, дієслово-час або словникові пари.',
+    params: [
+      {
+        key: 'mode',
+        label: 'Вправа',
+        hint: 'Порядок слів у репліці, узгодження часу чи переклад пар.',
+        role: 'mode_behavior',
+        controlType: 'select',
+        defaultValue: 'all',
+        options: [
+          { value: 'all', label: 'Усі 3 вправи' },
+          { value: 'sentence_order', label: '🧩 Порядок слів у реченні' },
+          { value: 'tense_agreement', label: '⏳ Узгодження часу (do/does/did)' },
+          { value: 'vocab_match', label: '🔤 Пари слів (переклад)' },
+        ],
+      },
+      { key: 'langCode', label: 'Код озвучення (Speech API)', hint: 'Напр.: en-US, de-DE, fr-FR.', role: 'mode_behavior', controlType: 'text', defaultValue: 'en-US' },
+      { key: 'promptQuestion', label: 'Контекст діалогу', hint: 'Репліка-запитання або ситуація.', role: 'initial_state', controlType: 'text', defaultValue: '', visibleWhenModes: ['sentence_order', 'all'] },
+      { key: 'translationUa', label: 'Український переклад', hint: 'Яку думку має передати речення.', role: 'initial_state', controlType: 'text', defaultValue: '', visibleWhenModes: ['sentence_order', 'all'] },
+      { key: 'targetTokens', label: 'Правильні слова по порядку (через кому)', hint: 'Слова у правильному порядку — для конструктора.', role: 'target_goal', controlType: 'string_array', defaultValue: [], visibleWhenModes: ['sentence_order', 'all'] },
+      {
+        key: 'verbKey',
+        label: 'Базове дієслово (узгодження)',
+        hint: 'Дієслово для тренування форм.',
+        role: 'initial_state',
+        controlType: 'select',
+        defaultValue: 'study',
+        visibleWhenModes: ['tense_agreement', 'all'],
+        options: [
+          { value: 'study', label: 'study' },
+          { value: 'go', label: 'go' },
+          { value: 'play', label: 'play' },
+          { value: 'build', label: 'build' },
+        ],
+      },
+    ],
+  },
+
+  'story-arc-composer': {
+    engineId: 'story-arc-composer',
+    summaryHint: 'Література: композиційна дуга сюжету, зв’язки персонажів або визначення художніх засобів.',
+    params: [
+      {
+        key: 'mode',
+        label: 'Вправа з аналізу твору',
+        hint: 'Сюжетна лінія, карта героїв чи тропи (епітет, метафора…).',
+        role: 'mode_behavior',
+        controlType: 'select',
+        defaultValue: 'all',
+        options: [
+          { value: 'all', label: 'Усі 3 вкладки' },
+          { value: 'plot_arc', label: '📈 Композиційна дуга' },
+          { value: 'character_map', label: '🤝 Зв’язки між героями' },
+          { value: 'literary_devices', label: '✨ Художні засоби (тропи)' },
+        ],
+      },
+      { key: 'storyTitle', label: 'Назва твору', hint: 'Відображається над схемою сюжету.', role: 'visual_labels', controlType: 'text', defaultValue: '' },
+      {
+        key: 'excerpts',
+        label: 'Уривки і правильні тропи',
+        hint: 'Ліворуч: epithet / simile / metaphor / personification, праворуч: цитата.',
+        role: 'target_goal',
+        controlType: 'pair_list',
+        visibleWhenModes: ['literary_devices', 'all'],
+        itemLeftKey: 'expectedDevice',
+        itemRightKey: 'quote',
+        itemLeftLabel: 'Троп (epithet/simile/metaphor/personification)',
+        itemRightLabel: 'Цитата з твору',
+        defaultValue: [],
+      },
+    ],
+  },
+
+  'sandbox-game-bridge': {
+    engineId: 'sandbox-game-bridge',
+    summaryHint: 'Міні-ігровий бліц із темами комбайна: назва, прохідний відсоток та питання.',
+    params: [
+      { key: 'gameTitle', label: 'Назва міні-гри', hint: 'Заголовок на стартовій картці.', role: 'visual_labels', controlType: 'text', defaultValue: 'Тематичний бліц-міст' },
+      { key: 'targetScorePct', label: 'Поріг проходження (%)', hint: 'Скільки відсотків правильних відповідей треба набрати.', role: 'target_goal', controlType: 'number', min: 30, max: 100, step: 5, unit: '%', defaultValue: 60 },
+    ],
+  },
+
+  'ortho-punctuation-lab': {
+    engineId: 'ortho-punctuation-lab',
+    summaryHint: 'Грамота: вибір орфограм (е/и, з/с, апостроф), наголосів або розділових знаків.',
+    params: [
+      {
+        key: 'mode',
+        label: 'Розділ грамотності',
+        hint: 'Орфограми, наголоси у словах чи пунктуація в реченні.',
+        role: 'mode_behavior',
+        controlType: 'select',
+        defaultValue: 'all',
+        options: [
+          { value: 'all', label: 'Усі 3 тренажери' },
+          { value: 'orthogram', label: '✍️ Орфограми' },
+          { value: 'stress', label: '🗣️ Наголоси' },
+          { value: 'punctuation', label: '📌 Пунктуація' },
+        ],
+      },
+    ],
+  },
+
+  'historical-sources-lab': {
+    engineId: 'historical-sources-lab',
+    summaryHint: 'Історія: класифікація джерел, факт проти судження або переведення року в століття.',
+    params: [
+      {
+        key: 'mode',
+        label: 'Розділ лабораторії',
+        hint: 'Типи джерел, факт/судження чи обчислення століття.',
+        role: 'mode_behavior',
+        controlType: 'select',
+        defaultValue: 'all',
+        options: [
+          { value: 'all', label: 'Усі 3 вправи' },
+          { value: 'sources_classify', label: '🏺 Типи історичних джерел' },
+          { value: 'fact_vs_judgment', label: '⚖️ Факт ↔ Судження' },
+          { value: 'century_timeline', label: '🕰️ Рік ↔ Століття' },
+        ],
+      },
+    ],
+  },
+};

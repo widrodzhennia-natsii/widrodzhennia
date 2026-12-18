@@ -5,6 +5,7 @@ import { SomaticPauseModal } from '../../story-player/SomaticPauseModal';
 import { CopilotBar } from '../../story-player/CopilotBar';
 import { StoryBlockRenderer } from '../../story-player/blocks/StoryBlockRenderer';
 import { StoryBlock } from '../../../core/contracts/campaign.contract';
+import { getHumanBlockLabel } from './AuthorBlockPipelineBar';
 
 interface AuthorPreviewPaneProps {
   lessonId: string;
@@ -19,6 +20,7 @@ interface AuthorPreviewPaneProps {
   onChangeWidth: (w: 'desktop' | 'mobile') => void;
   onChangeTheme: (t: ThemeMode) => void;
   onSelectStep: (idx: number) => void;
+  onEditStepFromPreview?: (idx: number) => void;
   onBumpVariantNonce: () => void;
   onSetSomaticModalOpen: (open: boolean) => void;
   onNotify: (msg: string, level: 'info' | 'success' | 'warning' | 'error') => void;
@@ -39,6 +41,7 @@ export const AuthorPreviewPane: React.FC<AuthorPreviewPaneProps> = ({
   onChangeWidth,
   onChangeTheme,
   onSelectStep,
+  onEditStepFromPreview,
   onBumpVariantNonce,
   onSetSomaticModalOpen,
   onNotify,
@@ -88,21 +91,37 @@ export const AuthorPreviewPane: React.FC<AuthorPreviewPaneProps> = ({
                 </option>
               ))}
             </select>
+
+            {onEditStepFromPreview && draftBlocks.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onEditStepFromPreview(previewStepIdx)}
+                title="Перейти до редагування поточного кроку в конструкторі"
+              >
+                ✏️ Редагувати крок
+              </Button>
+            )}
           </div>
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          {draftBlocks.map((_, idx) => (
-            <Button
-              key={idx}
-              type="button"
-              variant={previewStepIdx === idx ? 'accent' : 'outline'}
-              size="sm"
-              onClick={() => onSelectStep(idx)}
-            >
-              Крок {idx + 1}
-            </Button>
-          ))}
+          {draftBlocks.map((blk, idx) => {
+            const label = getHumanBlockLabel(blk);
+            return (
+              <Button
+                key={idx}
+                type="button"
+                variant={previewStepIdx === idx ? 'accent' : 'outline'}
+                size="sm"
+                onClick={() => onSelectStep(idx)}
+                title={label}
+              >
+                {idx + 1}. {label}
+              </Button>
+            );
+          })}
         </div>
 
         <div className="flex justify-center p-2 bg-[var(--surface-alt)] rounded-[var(--radius-sm)] border border-[var(--border)] overflow-x-auto">

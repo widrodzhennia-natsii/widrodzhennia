@@ -4,6 +4,8 @@ import { Button } from '../../components/ui/Button';
 import type { PixelEmbroiderySpec } from './pixelEmbroidery.types';
 
 export interface PixelEmbroideryEngineConfig extends Partial<PixelEmbroiderySpec> {
+  size?: number;
+  enforceSymmetry?: 'vertical' | 'horizontal' | 'none';
   targetMinActiveCells?: number;
   instruction?: string;
 }
@@ -27,6 +29,13 @@ const createRhombusPreset = (rows: number, cols: number): StitchType[][] => {
   return g;
 };
 
+function resolveSymmetry(config: PixelEmbroideryEngineConfig): 'none' | 'mirror_x' | 'mirror_xy' {
+  if (config.symmetry) return config.symmetry;
+  if (config.enforceSymmetry === 'none') return 'none';
+  if (config.enforceSymmetry === 'vertical') return 'mirror_x';
+  return 'mirror_xy';
+}
+
 export const PixelEmbroideryGridEngine: React.FC<EngineProps<PixelEmbroideryEngineConfig>> = ({
   config,
   onStateChange,
@@ -34,13 +43,12 @@ export const PixelEmbroideryGridEngine: React.FC<EngineProps<PixelEmbroideryEngi
   onWrongAttempt,
   isReadOnly = false,
 }) => {
-  const rows = Math.max(4, Math.min(12, config.rows ?? 8));
-  const cols = Math.max(4, Math.min(12, config.cols ?? 8));
+  const rows = Math.max(4, Math.min(12, config.rows ?? config.size ?? 8));
+  const cols = Math.max(4, Math.min(12, config.cols ?? config.size ?? 8));
   const minCells = config.targetMinActiveCells ?? 8;
+  const initialSymmetry = resolveSymmetry(config);
 
-  const [symmetry, setSymmetry] = useState<'none' | 'mirror_x' | 'mirror_xy'>(
-    config.symmetry ?? 'mirror_xy'
-  );
+  const [symmetry, setSymmetry] = useState<'none' | 'mirror_x' | 'mirror_xy'>(initialSymmetry);
   const [brush, setBrush] = useState<StitchType>(1);
   const [grid, setGrid] = useState<StitchType[][]>(() => createEmptyGrid(rows, cols));
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -48,10 +56,10 @@ export const PixelEmbroideryGridEngine: React.FC<EngineProps<PixelEmbroideryEngi
 
   useEffect(() => {
     setGrid(createEmptyGrid(rows, cols));
-    setSymmetry(config.symmetry ?? 'mirror_xy');
+    setSymmetry(initialSymmetry);
     setFeedback(null);
     setIsDone(false);
-  }, [rows, cols, config.symmetry]);
+  }, [rows, cols, initialSymmetry]);
 
   const activeCount = useMemo(
     () => grid.reduce((sum, row) => sum + row.filter((v) => v > 0).length, 0),

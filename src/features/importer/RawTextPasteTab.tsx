@@ -74,8 +74,21 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
   } | null>(null);
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
   const [isCompiled, setIsCompiled] = useState(false);
+  const [showQuickPrompt, setShowQuickPrompt] = useState(false);
 
   const { notify } = useFeedbackStore();
+
+  const quickPrompt = composeTieredPrompt({
+    gradeBand: gradeIdToBand(selectedGradeId),
+    subject: normalizePromptSubject(selectedSubjectCategory),
+    outputFormat: 'shorthand',
+    selectedEngineIds: [],
+    includeVarsAndProfiles: false,
+    includeAntiGuessing: false,
+    includePedagogicalBridge: true,
+    developmentalMode: 'none',
+    includeFewShot: false,
+  });
 
   const sampleShorthand = `# title: Моделювання руху тіла під кутом
 ## Практичний урок із налаштування балістичної траєкторії
@@ -204,23 +217,19 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
       <div className="space-y-1.5">
         <div className="flex justify-between items-center flex-wrap gap-2">
           <label className="font-bold text-[var(--color-text)]">Текст або YAML сценарій уроку:</label>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setShowQuickPrompt((v) => !v)}
+              className="btn btn-outline text-[11px] font-bold px-2.5 py-1"
+            >
+              {showQuickPrompt ? '🙈 Сховати промт' : '👁️ Переглянути промт'}
+            </button>
             <button
               type="button"
               onClick={() => {
-                const { promptText, estimatedTokens } = composeTieredPrompt({
-                  gradeBand: gradeIdToBand(selectedGradeId),
-                  subject: normalizePromptSubject(selectedSubjectCategory),
-                  outputFormat: 'shorthand',
-                  selectedEngineIds: [],
-                  includeVarsAndProfiles: false,
-                  includeAntiGuessing: false,
-                  includePedagogicalBridge: true,
-                  developmentalMode: 'none',
-                  includeFewShot: false,
-                });
-                navigator.clipboard?.writeText(promptText);
-                notify(`Градований промт (~${estimatedTokens} ток.) скопійовано!`, 'success');
+                navigator.clipboard?.writeText(quickPrompt.promptText);
+                notify(`Градований промт (~${quickPrompt.estimatedTokens} ток.) скопійовано!`, 'success');
               }}
               className="btn btn-outline text-[11px] font-bold px-2.5 py-1"
             >
@@ -251,6 +260,17 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
             )}
           </div>
         </div>
+
+        {showQuickPrompt && (
+          <div className="p-2.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] space-y-1">
+            <div className="text-[11px] font-bold text-[var(--text-muted)]">
+              Попередній перегляд швидкого промту (~{quickPrompt.estimatedTokens} токенів):
+            </div>
+            <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words font-mono text-[11px] text-[var(--text)]">
+              {quickPrompt.promptText}
+            </pre>
+          </div>
+        )}
 
         <textarea
           rows={8}

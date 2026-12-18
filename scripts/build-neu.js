@@ -112,6 +112,7 @@ const neuConfig = fs.existsSync(neuConfigPath)
   ? JSON.parse(fs.readFileSync(neuConfigPath, 'utf8'))
   : {};
 const binaryName = String(neuConfig.cli?.binaryName || appSlug);
+const appDistDir = path.join(neuDistDir, binaryName);
 const cliReleaseZip = path.join(neuDistDir, `${binaryName}-release.zip`);
 const targetZip = path.join(neuDistDir, `${appSlug}-v${version}-neutralino.zip`);
 
@@ -122,9 +123,18 @@ if (fs.existsSync(cliReleaseZip)) {
   }
   console.log(`[Neutralino Build] Prepared portable archive from CLI release zip: ${targetZip}`);
 } else {
+  const sourceDir = fs.existsSync(appDistDir) ? appDistDir : neuDistDir;
   const zipEntries = {};
-  collectZipEntries(neuDistDir, neuDistDir, zipEntries);
+  collectZipEntries(sourceDir, sourceDir, zipEntries);
   const zipped = zipSync(zipEntries, { level: 6 });
   fs.writeFileSync(targetZip, Buffer.from(zipped));
   console.log(`[Neutralino Build] Created portable archive: ${targetZip}`);
+}
+
+// Keep neutralino-build/dist clean with only the single release archive
+for (const entry of fs.readdirSync(neuDistDir, { withFileTypes: true })) {
+  const fullPath = path.join(neuDistDir, entry.name);
+  if (path.resolve(fullPath) !== path.resolve(targetZip)) {
+    fs.rmSync(fullPath, { recursive: true, force: true });
+  }
 }
