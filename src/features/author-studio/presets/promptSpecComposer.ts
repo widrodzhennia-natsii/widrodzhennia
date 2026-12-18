@@ -16,12 +16,14 @@ import { PROMPT_FEW_SHOT_EXAMPLES } from './promptFewShotExamples';
 import {
   ComposedPromptResult,
   PEDAGOGICAL_FOCUS_OPTIONS,
+  PLATFORM_CONCEPT_INTRO_BLOCK,
   PromptComposeOptions,
   composeDevelopmentalPrompt,
   estimatePromptTokens,
   selectBlocksForLayer1,
 } from './promptSpecHelpers';
 import { composeExternalGamePrompt } from './promptExternalGameSpec';
+import { safeLoadYaml } from '../../../services/yaml/yamlSyntaxSanitizer';
 
 export * from './promptSpecHelpers';
 
@@ -33,7 +35,9 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
     return composeDevelopmentalPrompt(
       options.developmentalMode,
       options.gradeBand,
-      options.lessonTitle
+      options.lessonTitle,
+      Boolean(options.includePlatformConceptIntro),
+      options.outputFormat
     );
   }
 
@@ -102,16 +106,42 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
     ? PEDAGOGICAL_FOCUS_OPTIONS.find((f) => f.id === options.pedagogicalFocus)
     : undefined;
 
+  const isBookScope = options.promptScope === 'book';
   const contextMetadataParts = [
     options.bookTitle?.trim() ? `Підручник/курс: «${options.bookTitle.trim()}»` : '',
     options.authorLabel?.trim() ? `Автор/видавництво: ${options.authorLabel.trim()}` : '',
-    options.lessonTitle?.trim() ? `Тема уроку: «${options.lessonTitle.trim()}»` : '',
+    options.lessonTitle?.trim()
+      ? `${isBookScope ? 'Теми / обсяг курсу' : 'Тема уроку'}: «${options.lessonTitle.trim()}»`
+      : '',
   ].filter(Boolean);
 
   const sections: string[] = [];
+  if (options.includePlatformConceptIntro) {
+    sections.push(PLATFORM_CONCEPT_INTRO_BLOCK, '');
+  }
+
+  const scopeHeadline = isBookScope
+    ? `# СПЕЦИФІКАЦІЯ ЦІЛОГО ПІДРУЧНИКА / КУРСУ (${gradeMeta.label} · ${subjectDisplay})`
+    : `# СПЕЦИФІКАЦІЯ УРОКУ (${gradeMeta.label} · ${subjectDisplay})`;
+
+  const formatInstruction = isBookScope
+    ? options.outputFormat === 'json'
+      ? 'Поверни ОДИН чистий валідний JSON-об’єкт книги (`{"course":{...},"chapters":[...]}` без прози навколо, без коментарів і без хвостових ком; усі ключі та рядки в подвійних лапках, без HTML <font>/style=). Комбайн автоматично провалідує його й конвертує у YAML.'
+      : options.outputFormat === 'shorthand'
+      ? 'Формат (уся книга): розбивай уроки роздільниками `=== Урок 1: Назва ===`, `=== Урок 2: Назва ===` (всередині `> Факт`, `@Спікер: репліка`, `= Правило`, `? Питання` + `+`/`-`, `[Зошит: ... | відповідь: ...]`) АБО JSON/YAML нижче.'
+      : 'Поверни ОДИН YAML-пакет книги (`course:` + `chapters: [...]`, щоб можна було вставити одразу текстом) АБО набір окремих файлів `subject.yaml` + `01-*.yaml`, `02-*.yaml` для ZIP-імпорту. Відступи 2 пробіли, рядки з ":" бери в "...". Без HTML (<font>, style=).'
+    : options.outputFormat === 'json'
+    ? 'Поверни ОДИН чистий валідний JSON-об’єкт (без прози навколо, без коментарів і без хвостових ком; усі ключі та рядки в подвійних лапках, без HTML <font>/style= чи вигаданих полів). Комбайн автоматично провалідує його й конвертує у YAML.'
+    : options.outputFormat === 'shorthand'
+    ? 'Формат: текстові теги (`# Назва`, `> Факт`, `@Спікер: репліка`, `= Правило`, `? Питання` + `+`/`-`, `[Зошит: умова | відповідь: ...]`) АБО JSON/YAML нижче.'
+    : 'Поверни ОДИН чистий YAML-документ (відступи 2 пробіли, рядки з ":" бери в "..."). Не використовуй HTML (<font>, style=) чи вигадані поля.';
+
+  const rootStructureLine = isBookScope
+    ? `Структура книги: course: { id, title${options.bookTitle?.trim() ? `: "${options.bookTitle.trim()}"` : ''}, subjectId: "${resolvedSubjectId}", gradeId: "${gradeMeta.defaultGradeId}", description, authorLabel }, chapters: [ { id, title, estimatedMinutes: 15, description, blocks[] } ].`
+    : `Корінь уроку: id, title${options.lessonTitle?.trim() ? `: "${options.lessonTitle.trim()}"` : ''}, subjectId: "${resolvedSubjectId}", gradeId: "${gradeMeta.defaultGradeId}", gradeBand: "${gradeMeta.id}", estimatedMinutes: 15, description, blocks[].`;
 
   const layer1Lines: string[] = [
-    `# СПЕЦИФІКАЦІЯ УРОКУ (${gradeMeta.label} · ${subjectDisplay})`,
+    scopeHeadline,
     contextMetadataParts.length > 0 ? contextMetadataParts.join(' · ') : '',
     focusMeta && focusMeta.id !== 'balanced'
       ? `Педагогічний фокус (${focusMeta.label}): ${focusMeta.promptHint}`
@@ -119,12 +149,13 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
     `Правила ланки (${gradeMeta.id}): ${gradeMeta.pedagogicalNotes}`,
     '',
     '## Шар 1. Обов’язкова структура та правила валідності (ContentValidator)',
-    options.outputFormat === 'shorthand'
-      ? 'Формат: текстові теги (`# Назва`, `> Факт`, `@Спікер: репліка`, `= Правило`, `? Питання` + `+`/`-`, `[Зошит: умова | відповідь: ...]`) АБО YAML нижче.'
-      : 'Поверни ОДИН чистий YAML-документ (відступи 2 пробіли, рядки з ":" бери в "..."). Не використовуй HTML (<font>, style=) чи вигадані поля.',
-    `Корінь уроку: id, title${options.lessonTitle?.trim() ? `: "${options.lessonTitle.trim()}"` : ''}, subjectId: "${resolvedSubjectId}", gradeId: "${gradeMeta.defaultGradeId}", gradeBand: "${gradeMeta.id}", estimatedMinutes: 15, description, blocks[].`,
+    formatInstruction,
+    rootStructureLine,
+    isBookScope
+      ? 'Прогресія курсу: сплануй логічну серію уроків (розділів) від базових понять до практики й фінального узагальнення; у кожному уроці задай власний id, назву, 5–8 блоків, плавне ускладнення і зв’язок із попереднім розділом.'
+      : '',
     options.includePedagogicalBridge
-      ? 'Містки: додай у корінь уроку teacherHook (мотиваційне питання для класу) та familyMission (міні-дослідження вдома).'
+      ? `Містки: додай у ${isBookScope ? 'кожен урок (chapter)' : 'корінь уроку'} teacherHook (мотиваційне питання для класу) та familyMission (міні-дослідження вдома).`
       : '',
     'Допустимі типи blocks[] (використовуй ТОЧНО ці назви type):',
   ].filter(Boolean);
@@ -272,7 +303,18 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
 
   if (options.includeFewShot) {
     const ex = PROMPT_FEW_SHOT_EXAMPLES[options.gradeBand];
-    sections.push(['', `## Еталонний зразок YAML (${ex.label})`, '```yaml', ex.yaml, '```'].join('\n'));
+    if (options.outputFormat === 'json') {
+      const parsedEx = safeLoadYaml(ex.yaml);
+      if (parsedEx) {
+        sections.push(
+          ['', `## Еталонний зразок JSON (${ex.label})`, '```json', JSON.stringify(parsedEx, null, 2), '```'].join('\n')
+        );
+      } else {
+        sections.push(['', `## Еталонний зразок структури (${ex.label})`, '```yaml', ex.yaml, '```'].join('\n'));
+      }
+    } else {
+      sections.push(['', `## Еталонний зразок YAML (${ex.label})`, '```yaml', ex.yaml, '```'].join('\n'));
+    }
   }
 
   const promptText = sections.join('\n');

@@ -502,12 +502,11 @@ export function findEducationSubject(rawKey?: string): EducationSubjectDefinitio
     if (cleaned === entry.id) return entry;
   }
 
-  if (!/\s/.test(cleaned)) {
-    for (const [alias, id] of ALIAS_TO_SUBJECT_ID.entries()) {
-      if (alias.length >= 4 && !/\s/.test(alias) && cleaned.includes(alias)) {
-        return SUBJECT_BY_ID.get(id);
-      }
-    }
+  const tokens = cleaned.split(/[-_\s/]+/).filter(Boolean);
+  for (const token of tokens) {
+    if (token.length < 3) continue;
+    const tokenMatch = ALIAS_TO_SUBJECT_ID.get(token);
+    if (tokenMatch) return SUBJECT_BY_ID.get(tokenMatch);
   }
 
   return undefined;
@@ -575,7 +574,7 @@ export function getSubjectDisplayInfo(
     label,
     icon: domainMeta.icon || '📘',
     domain,
-    defaultBookTitle: hasHumanCyrillic ? `${trimmed}: авторський курс` : 'Авторський навчальний курс',
+    defaultBookTitle: '',
     defaultDescription: 'Власний навчальний курс із інтерактивними вправами.',
     isCatalogSubject: false,
   };

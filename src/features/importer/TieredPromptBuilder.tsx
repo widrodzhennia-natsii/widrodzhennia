@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import {
   EducationDomainId,
+  findEducationSubject,
   isOfficialSubjectId,
 } from '../../core/curriculum/educationSubjectCatalog';
 import {
@@ -12,6 +13,7 @@ import {
   PROMPT_PRESETS,
   PromptComposeOptions,
   PromptOutputFormat,
+  PromptScopeMode,
   composeTieredPrompt,
   estimatePromptTokens,
 } from '../author-studio/presets/promptSpecComposer';
@@ -29,6 +31,8 @@ interface TieredPromptBuilderProps {
   initialLessonTitle?: string;
   initialEngineIds?: string[];
   initialOutputFormat?: PromptOutputFormat;
+  initialPromptScope?: PromptScopeMode;
+  hideDestinationMetaFields?: boolean;
   defaultExpanded?: boolean;
   compactHeaderTitle?: string;
   onCopied?: () => void;
@@ -43,7 +47,9 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
   initialAuthorLabel,
   initialLessonTitle,
   initialEngineIds,
-  initialOutputFormat = 'yaml',
+  initialOutputFormat = 'json',
+  initialPromptScope = 'lesson',
+  hideDestinationMetaFields = false,
   defaultExpanded = false,
   compactHeaderTitle = '🤖 Конструктор розумного промту для ШІ',
   onCopied,
@@ -56,12 +62,16 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
           initialSubjectCategory !== 'all' &&
           !isOfficialSubjectId(initialSubjectCategory))
     );
+    const fallbackDomain =
+      initialSubjectDomain || findEducationSubject(initialSubjectCategory)?.domain || 'custom';
     return {
+      promptScope: initialPromptScope,
       gradeBand: gradeIdToBand(initialGradeId),
       subject: hasCustomText ? 'custom' : resolvedSubj,
       customSubjectLabel:
-        initialCustomSubjectLabel || (hasCustomText ? initialSubjectCategory : ''),
-      subjectDomain: initialSubjectDomain || 'math',
+        initialCustomSubjectLabel ||
+        (hasCustomText && initialSubjectCategory !== 'custom' ? initialSubjectCategory : ''),
+      subjectDomain: fallbackDomain,
       bookTitle: initialBookTitle || '',
       authorLabel: initialAuthorLabel || '',
       lessonTitle: initialLessonTitle || '',
@@ -72,6 +82,7 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
       includeLowerGradeEngines: false,
       includeAllInlinesWithHints: true,
       includeComplexityVariation: false,
+      includePlatformConceptIntro: false,
       includeVarsAndProfiles: false,
       includeAntiGuessing: false,
       includePedagogicalBridge: true,
@@ -99,18 +110,27 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
             initialSubjectCategory !== 'all' &&
             !isOfficialSubjectId(initialSubjectCategory)
         );
+      const nextCustomLabel = !isCustom
+        ? ''
+        : initialCustomSubjectLabel !== undefined
+        ? initialCustomSubjectLabel
+        : initialSubjectCategory && initialSubjectCategory !== 'custom'
+        ? initialSubjectCategory
+        : '';
+      const resolvedDomain =
+        initialSubjectDomain ||
+        (isCustom ? 'custom' : findEducationSubject(initialSubjectCategory)?.domain) ||
+        prev.subjectDomain;
       return {
         ...prev,
         gradeBand: initialGradeId ? gradeIdToBand(initialGradeId) : prev.gradeBand,
         subject: isCustom ? 'custom' : nextSubj,
-        customSubjectLabel:
-          initialCustomSubjectLabel !== undefined
-            ? initialCustomSubjectLabel
-            : prev.customSubjectLabel,
-        subjectDomain: initialSubjectDomain ?? prev.subjectDomain,
+        customSubjectLabel: nextCustomLabel,
+        subjectDomain: resolvedDomain,
         bookTitle: initialBookTitle !== undefined ? initialBookTitle : prev.bookTitle,
         authorLabel: initialAuthorLabel !== undefined ? initialAuthorLabel : prev.authorLabel,
         lessonTitle: initialLessonTitle !== undefined ? initialLessonTitle : prev.lessonTitle,
+        outputFormat: initialOutputFormat || prev.outputFormat,
         selectedEngineIds:
           initialEngineIds && initialEngineIds.length > 0
             ? initialEngineIds.slice(0, 3)
@@ -125,6 +145,7 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
     initialBookTitle,
     initialAuthorLabel,
     initialLessonTitle,
+    initialOutputFormat,
     initialEngineIds,
   ]);
 
@@ -232,7 +253,32 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
         </div>
       </div>
 
-      <PromptContextSelectors options={options} onUpdateOptions={updateOptions} />
+      {hideDestinationMetaFields && (
+        <div className="text-[11px] px-2.5 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text-muted)] flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="font-bold text-[var(--text)]">Контекст з кроку 1:</span>
+          <span>Класи {options.gradeBand}</span>
+          <span>·</span>
+          <span>
+            {options.subject === 'custom'
+              ? options.customSubjectLabel?.trim() || 'Новий предмет'
+              : options.subject === 'all'
+              ? 'Усі предмети'
+              : findEducationSubject(options.subject)?.label || options.subject}
+          </span>
+          {options.bookTitle?.trim() && (
+            <>
+              <span>·</span>
+              <span>Книга: «{options.bookTitle.trim()}»</span>
+            </>
+          )}
+        </div>
+      )}
+
+      <PromptContextSelectors
+        options={options}
+        hideDestinationMetaFields={hideDestinationMetaFields}
+        onUpdateOptions={updateOptions}
+      />
 
       <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
         {PROMPT_PRESETS.map((preset) => (

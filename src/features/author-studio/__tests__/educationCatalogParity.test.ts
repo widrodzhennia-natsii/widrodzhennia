@@ -59,6 +59,10 @@ describe('Unified Education Subject Catalog & Stage 1 Parity', () => {
     expect(customInfo.label).toBe('Фінансова грамотність на практиці');
     expect(customInfo.domain).toBe('social');
     expect(customInfo.isCatalogSubject).toBe(false);
+    expect(customInfo.defaultBookTitle).toBe('');
+
+    expect(getSubjectDisplayInfo('правопис_і_мовлення').isCatalogSubject).toBe(false);
+    expect(getSubjectDisplayInfo('правопис_і_мовлення').defaultBookTitle).toBe('');
   });
 
   it('provides domain-fallback widgets, inline tags, and engines for chemistry, geography, law, and custom subjects', () => {

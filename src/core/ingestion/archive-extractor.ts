@@ -258,21 +258,39 @@ export class ArchiveExtractor {
           }
         }
 
-        // 5. Detect Story Lesson Files
+        // 5. Detect Story Lesson or Multi-Chapter Book YAML Files
         try {
           if (ext === 'yaml' || ext === 'yml' || ext === 'json' || YamlCurriculumParser.looksLikeYaml(textContent)) {
-            const parsedQuest = YamlCurriculumParser.parseQuestYaml(textContent, fileNameOnly);
-            lessons.push({
-              fileName: fileNameOnly,
-              relativePath,
-              id: parsedQuest.id,
-              title: parsedQuest.title,
-              description: parsedQuest.description,
-              islandStageName: parsedQuest.islandStageName,
-              fileType: 'lesson',
-              pipeline: parsedQuest.pipeline as StoryBlockZod[],
-              mapData: parsedQuest.mapTopology,
-              textContent,
+            const parsedBook = YamlCurriculumParser.parseBookLessonsYaml(textContent, fileNameOnly);
+            if (parsedBook.courseMeta?.name && !lessons.some((l) => l.fileType === 'manifest')) {
+              lessons.push({
+                fileName: fileNameOnly,
+                relativePath,
+                id: parsedBook.courseMeta.id || TextShorthandParser.sanitizeId(fileNameOnly),
+                title: parsedBook.courseMeta.name,
+                description: parsedBook.courseMeta.description,
+                fileType: 'manifest',
+                pipeline: [],
+                manifestData: parsedBook.courseMeta as Record<string, any>,
+                textContent,
+              });
+            }
+            parsedBook.lessons.forEach((parsedQuest, idx) => {
+              lessons.push({
+                fileName: fileNameOnly,
+                relativePath:
+                  parsedBook.lessons.length > 1
+                    ? `${relativePath}#${String(idx + 1).padStart(2, '0')}`
+                    : relativePath,
+                id: parsedQuest.id,
+                title: parsedQuest.title,
+                description: parsedQuest.description,
+                islandStageName: parsedQuest.islandStageName,
+                fileType: 'lesson',
+                pipeline: parsedQuest.pipeline as StoryBlockZod[],
+                mapData: parsedQuest.mapTopology,
+                textContent,
+              });
             });
           } else if (ext === 'txt' || ext === 'md') {
             const chapterResults = TextShorthandParser.parseMultiChapterBook(textContent, fileNameOnly);

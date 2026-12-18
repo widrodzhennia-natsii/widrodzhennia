@@ -25,8 +25,8 @@ export function createInitialCourseDraft(): NewCourseDraft {
     category: 'ukrainian',
     customSubjectName: '',
     subjectDomain: 'languages',
-    bookTitle: 'Українська мова: авторський курс',
-    authorLabel: 'Авторський курс вчителя',
+    bookTitle: '',
+    authorLabel: '',
     description: '',
     iconName: '',
   };
@@ -58,15 +58,12 @@ export const NewCourseCreatorForm: React.FC<NewCourseCreatorFormProps> = ({
 
   const handleSubjectSelect = (nextCat: string) => {
     if (nextCat === 'custom') {
-      const nextCustomName = draft.customSubjectName.trim();
+      setTitleManuallyEdited(false);
       onChangeDraft({
         ...draft,
         category: 'custom',
-        subjectDomain: draft.subjectDomain === 'custom' ? 'math' : draft.subjectDomain,
-        bookTitle:
-          titleManuallyEdited || !nextCustomName
-            ? draft.bookTitle
-            : `${nextCustomName}: авторський курс`,
+        subjectDomain: 'custom',
+        bookTitle: '',
         iconName: '',
       });
       return;
@@ -74,11 +71,14 @@ export const NewCourseCreatorForm: React.FC<NewCourseCreatorFormProps> = ({
 
     const found = findEducationSubject(nextCat);
     const info = getSubjectDisplayInfo(nextCat);
+    const isStaleAutoTitle =
+      !draft.bookTitle.trim() ||
+      groupedDomains.some((g) => g.subjects.some((s) => s.defaultBookTitle === draft.bookTitle.trim()));
     onChangeDraft({
       ...draft,
       category: nextCat,
       subjectDomain: found?.domain || info.domain,
-      bookTitle: titleManuallyEdited ? draft.bookTitle : info.defaultBookTitle,
+      bookTitle: !titleManuallyEdited || isStaleAutoTitle ? info.defaultBookTitle : draft.bookTitle,
       iconName: '',
     });
   };
@@ -114,35 +114,40 @@ export const NewCourseCreatorForm: React.FC<NewCourseCreatorFormProps> = ({
                 ))}
               </optgroup>
             ))}
-            <optgroup label="Інше">
-              <option value="custom">✨ Власний предмет (ввести вручну)...</option>
+            <optgroup label="Новий предмет">
+              <option value="custom">✨ Власний предмет (без шаблону назви)...</option>
             </optgroup>
           </select>
         </div>
 
         <div>
-          <label className="block font-bold mb-1">2. Назва курсу / підручника:</label>
+          <label className="block font-bold mb-1">2. Назва книги або курсу:</label>
           <input
             type="text"
             value={draft.bookTitle}
             onChange={(e) => {
-              setTitleManuallyEdited(true);
-              onChangeDraft({ ...draft, bookTitle: e.target.value });
+              const val = e.target.value;
+              setTitleManuallyEdited(val.trim().length > 0);
+              onChangeDraft({ ...draft, bookTitle: val });
             }}
-            placeholder="Напр.: Хімія 7 клас (О. Григорович)"
+            placeholder={
+              isCustomSubject
+                ? 'Введіть назву вашої книги чи курсу...'
+                : 'Напр.: Хімія 7 клас (О. Григорович)'
+            }
             className="input-field py-1.5 text-xs w-full"
             required
           />
         </div>
 
         <div>
-          <label className="block font-bold mb-1">3. Автор / Видавництво:</label>
+          <label className="block font-bold mb-1">3. Автор / джерело (необов’язково):</label>
           <input
             type="text"
             list="author-studio-publisher-presets"
             value={draft.authorLabel}
             onChange={(e) => onChangeDraft({ ...draft, authorLabel: e.target.value })}
-            placeholder="Авторський курс або прізвище автора..."
+            placeholder="Прізвище автора або власний курс..."
             className="input-field py-1.5 text-xs w-full"
           />
           <datalist id="author-studio-publisher-presets">
@@ -156,19 +161,14 @@ export const NewCourseCreatorForm: React.FC<NewCourseCreatorFormProps> = ({
       {isCustomSubject && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-2.5 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)]">
           <div>
-            <label className="block font-bold mb-1">Назва власного предмета:</label>
+            <label className="block font-bold mb-1">Назва нового предмета:</label>
             <input
               type="text"
               value={draft.customSubjectName}
               onChange={(e) => {
-                const val = e.target.value;
                 onChangeDraft({
                   ...draft,
-                  customSubjectName: val,
-                  bookTitle:
-                    !titleManuallyEdited && val.trim()
-                      ? `${val.trim()}: авторський курс`
-                      : draft.bookTitle,
+                  customSubjectName: e.target.value,
                 });
               }}
               placeholder="Напр.: Фінансова грамотність, Робототехніка, Логіка..."

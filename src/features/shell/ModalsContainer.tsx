@@ -97,6 +97,7 @@ export const ModalsContainer: React.FC = () => {
     glossarySubjectId,
     glossaryInitialTab,
     closeGlossary,
+    selectedGradeId,
     selectedSubjectId,
     currentQuestId,
     isRewardGameOpen,
@@ -201,6 +202,8 @@ export const ModalsContainer: React.FC = () => {
         <Suspense fallback={null}>
           <DropZoneModal
             isOpen={nav.isYamlImporterOpen}
+            initialGradeId={selectedGradeId}
+            initialSubjectId={selectedSubjectId}
             onClose={() => nav.toggleYamlImporter(false)}
           />
         </Suspense>

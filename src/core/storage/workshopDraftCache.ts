@@ -249,11 +249,9 @@ export function loadImporterDraft(): ImporterDraft | null {
           ? (parsed.subjectDomain as EducationDomainId)
           : undefined,
       bookTitle:
-        typeof parsed.bookTitle === 'string' ? parsed.bookTitle : 'Авторський навчальний курс',
+        typeof parsed.bookTitle === 'string' ? parsed.bookTitle : '',
       authorLabel:
-        typeof parsed.authorLabel === 'string'
-          ? parsed.authorLabel
-          : 'Авторський курс вчителя',
+        typeof parsed.authorLabel === 'string' ? parsed.authorLabel : '',
       importMode:
         parsed.importMode === 'append' || parsed.importMode === 'extend_lesson'
           ? parsed.importMode

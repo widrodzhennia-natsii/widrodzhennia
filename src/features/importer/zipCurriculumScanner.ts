@@ -139,17 +139,35 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
             textContent: text,
           });
         } else {
-          const parsed = YamlCurriculumParser.parseQuestYaml(text, file.name);
-          collected.push({
-            fileName: file.name,
-            id: parsed.id,
-            title: parsed.title,
-            description: parsed.description,
-            islandStageName: parsed.islandStageName,
-            fileType: 'lesson',
-            pipeline: parsed.pipeline as StoryBlockZod[],
-            mapData: parsed.mapTopology,
-            textContent: text,
+          const parsedBook = YamlCurriculumParser.parseBookLessonsYaml(text, file.name);
+          if (parsedBook.courseMeta?.name) {
+            collected.push({
+              fileName: file.name,
+              id: parsedBook.courseMeta.id || TextShorthandParser.sanitizeId(file.name),
+              title: parsedBook.courseMeta.name,
+              description: parsedBook.courseMeta.description,
+              fileType: 'manifest',
+              pipeline: [],
+              manifestData: parsedBook.courseMeta as Record<string, any>,
+              textContent: text,
+            });
+          }
+          parsedBook.lessons.forEach((parsed, idx) => {
+            collected.push({
+              fileName: file.name,
+              relativePath:
+                parsedBook.lessons.length > 1
+                  ? `${file.name}#${String(idx + 1).padStart(2, '0')}`
+                  : undefined,
+              id: parsed.id,
+              title: parsed.title,
+              description: parsed.description,
+              islandStageName: parsed.islandStageName,
+              fileType: 'lesson',
+              pipeline: parsed.pipeline as StoryBlockZod[],
+              mapData: parsed.mapTopology,
+              textContent: text,
+            });
           });
         }
       } else if (ext === 'txt' || ext === 'md') {
@@ -181,17 +199,23 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
             textContent: text,
           });
         } else if (looksStructuredYaml) {
-          const parsed = YamlCurriculumParser.parseQuestYaml(text, file.name);
-          collected.push({
-            fileName: file.name,
-            id: parsed.id,
-            title: parsed.title,
-            description: parsed.description,
-            islandStageName: parsed.islandStageName,
-            fileType: 'lesson',
-            pipeline: parsed.pipeline as StoryBlockZod[],
-            mapData: parsed.mapTopology,
-            textContent: text,
+          const parsedBook = YamlCurriculumParser.parseBookLessonsYaml(text, file.name);
+          parsedBook.lessons.forEach((parsed, idx) => {
+            collected.push({
+              fileName: file.name,
+              relativePath:
+                parsedBook.lessons.length > 1
+                  ? `${file.name}#${String(idx + 1).padStart(2, '0')}`
+                  : undefined,
+              id: parsed.id,
+              title: parsed.title,
+              description: parsed.description,
+              islandStageName: parsed.islandStageName,
+              fileType: 'lesson',
+              pipeline: parsed.pipeline as StoryBlockZod[],
+              mapData: parsed.mapTopology,
+              textContent: text,
+            });
           });
         } else {
           const chapterResults = TextShorthandParser.parseMultiChapterBook(text, file.name);

@@ -20,7 +20,7 @@ import {
   RewardMosaicTargetSchema,
   VisualCaptchaPuzzleSchema,
 } from '../../core/contracts/developmental.schema';
-import { safeLoadYaml } from './yamlSyntaxSanitizer';
+import { looksLikeJson, safeLoadJson, safeLoadYaml } from './yamlSyntaxSanitizer';
 
 export function createEmptyDevelopmentalBundle(): DevelopmentalBundleData {
   return {
@@ -269,6 +269,43 @@ export class YamlDevelopmentalParser {
   public static looksLikeDevelopmentalYaml(rawText: string, fileName: string = ''): boolean {
     const lowerName = fileName.toLowerCase();
     const cleaned = String(rawText || '');
+
+    if (looksLikeJson(cleaned)) {
+      const parsed = safeLoadJson(cleaned);
+      if (parsed.error || !parsed.data || typeof parsed.data !== 'object' || Array.isArray(parsed.data)) {
+        return false;
+      }
+      const d = parsed.data;
+      const hasLessonKeys = Boolean(
+        d.blocks || d.pipeline || d.steps || d.chapters || d.lessons || d.course
+      );
+      if (hasLessonKeys) return false;
+      if (d.packType === 'developmental' || d.packType === 'life_cartridge') return true;
+      if (
+        typeof d.category === 'string' &&
+        /^(?:somatic_pause|somatic-pauses|voice_and_speech|voice-training|speech-development|eye_rest|brain_break|life_case)$/i.test(
+          d.category
+        )
+      ) {
+        return true;
+      }
+      return Boolean(
+        d.breathPhases ||
+          d.speechPlay ||
+          d.visualCaptchaPuzzles ||
+          d.matchDecks ||
+          d.patternTasks ||
+          d.sortDecks ||
+          d.tongueTwisters ||
+          d.mosaicTargets ||
+          d.memorySymbols ||
+          d.budgetRounds ||
+          d.cases ||
+          d.challenges ||
+          d.scenarios
+      );
+    }
+
     if (
       /(?:^|\n)\s*packType\s*:\s*["']?(?:developmental|life_cartridge)["']?/i.test(cleaned) ||
       /(?:^|\n)\s*category\s*:\s*["']?(?:somatic_pause|voice_and_speech|eye_rest|brain_break|life_case)["']?/i.test(
@@ -296,9 +333,15 @@ export class YamlDevelopmentalParser {
     bundle: DevelopmentalBundleData;
     itemCount: number;
   } {
+    if (looksLikeJson(rawText)) {
+      const jsonCheck = safeLoadJson(rawText);
+      if (jsonCheck.error) {
+        throw new Error(jsonCheck.error);
+      }
+    }
     const doc = safeLoadYaml(rawText);
     if (!doc || typeof doc !== 'object') {
-      throw new Error('Розвивальний YAML не містить коректного об’єкта.');
+      throw new Error('Розвивальний пакет (JSON/YAML) не містить коректного об’єкта.');
     }
 
     const packType: 'developmental' | 'life_cartridge' =

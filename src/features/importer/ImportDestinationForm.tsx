@@ -54,12 +54,12 @@ export const ImportDestinationForm: React.FC<ImportDestinationFormProps> = ({
   return (
     <div className="p-3 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-[var(--radius-sm)] space-y-2.5">
       <span className="font-extrabold text-[var(--color-primary-dark)] block">
-        ⚙️ 1. Куди інтегрувати матеріали:
+        ⚙️ 1. Куди додати матеріали:
       </span>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <div>
-          <label className="block font-bold text-[var(--color-text)] mb-1">Цільовий клас (1–12):</label>
+          <label className="block font-bold text-[var(--color-text)] mb-1">Клас (1–12):</label>
           <select
             value={selectedGrade}
             onChange={(e) => onChangeGrade(e.target.value)}
@@ -78,12 +78,23 @@ export const ImportDestinationForm: React.FC<ImportDestinationFormProps> = ({
           selectedSubjectCategory={selectedSubjectCategory}
           subjectDomain={subjectDomain}
           onSelectCategory={(nextCat, defaultBookTitle, nextDomain) => {
+            const isSwitchingToCustom = defaultBookTitle === '';
             onChangeSubjectCategory(nextCat);
             if (nextDomain) {
               onChangeSubjectDomain(nextDomain);
             }
-            if (!titleManuallyEdited && defaultBookTitle) {
-              onChangeBookTitle(defaultBookTitle);
+            if (isSwitchingToCustom) {
+              setTitleManuallyEdited(false);
+              onChangeBookTitle('');
+            } else if (defaultBookTitle !== undefined) {
+              const trimmed = bookTitle.trim();
+              const isGenericOrStale =
+                !trimmed ||
+                trimmed === 'Авторський навчальний курс' ||
+                !titleManuallyEdited;
+              if (isGenericOrStale) {
+                onChangeBookTitle(defaultBookTitle);
+              }
             }
           }}
           onChangeDomain={onChangeSubjectDomain}
@@ -93,16 +104,21 @@ export const ImportDestinationForm: React.FC<ImportDestinationFormProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <div>
           <label className="block font-bold text-[var(--color-text)] mb-1">
-            Назва підручника / курсу:
+            Назва книги або курсу (необов’язково):
           </label>
           <input
             type="text"
             value={bookTitle}
             onChange={(e) => {
-              setTitleManuallyEdited(true);
-              onChangeBookTitle(e.target.value);
+              const val = e.target.value;
+              setTitleManuallyEdited(val.trim().length > 0);
+              onChangeBookTitle(val);
             }}
-            placeholder="Напр.: Хімія 7 клас (О. Григорович)..."
+            placeholder={
+              !selectedSubjectCategory || selectedSubjectCategory === 'custom'
+                ? 'Введіть назву вашої книги чи курсу...'
+                : 'Напр.: Хімія 7 клас (О. Григорович)...'
+            }
             className="input-field text-xs py-1.5 w-full"
           />
         </div>

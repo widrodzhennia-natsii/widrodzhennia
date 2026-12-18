@@ -6,10 +6,21 @@ import {
   ParsedCharacterYaml,
   ParsedYamlQuest,
 } from './yaml/yamlTypes';
-import { looksLikeYaml, naturalCompare } from './yaml/yamlSyntaxSanitizer';
+import {
+  convertJsonToYaml,
+  looksLikeJson,
+  looksLikeYaml,
+  naturalCompare,
+  safeLoadJson,
+} from './yaml/yamlSyntaxSanitizer';
 import { normalizeBlockType } from './yaml/blockTypeClassifier';
 import { mapObjectBlock, mapObjectBlocks } from './yaml/blockNormalizer';
-import { parseCharacterYaml, parseQuestYaml, parseSubjectManifest } from './yaml/questAndManifestParser';
+import {
+  parseBookLessonsYaml,
+  parseCharacterYaml,
+  parseQuestYaml,
+  parseSubjectManifest,
+} from './yaml/questAndManifestParser';
 import { generateNonOverlappingMapLayout, parseWorldMapContent } from './yaml/worldMapParser';
 import { YamlBlueprintParser } from './yaml/blueprintParser';
 
@@ -19,6 +30,18 @@ export { YamlBlueprintParser };
 export class YamlCurriculumParser {
   public static looksLikeYaml(rawText: string): boolean {
     return looksLikeYaml(rawText);
+  }
+
+  public static looksLikeJson(rawText: string): boolean {
+    return looksLikeJson(rawText);
+  }
+
+  public static safeLoadJson(rawText: string): { data: any; error?: string } {
+    return safeLoadJson(rawText);
+  }
+
+  public static convertJsonToYaml(rawText: string): { yaml?: string; data?: any; error?: string } {
+    return convertJsonToYaml(rawText);
   }
 
   public static naturalCompare(a: string, b: string): number {
@@ -47,6 +70,13 @@ export class YamlCurriculumParser {
 
   public static parseQuestYaml(yamlContent: string, fallbackFileName: string = ''): ParsedYamlQuest {
     return parseQuestYaml(yamlContent, fallbackFileName);
+  }
+
+  public static parseBookLessonsYaml(
+    yamlContent: string,
+    fallbackFileName: string = ''
+  ): { courseMeta?: Partial<SubjectConfig>; lessons: ParsedYamlQuest[] } {
+    return parseBookLessonsYaml(yamlContent, fallbackFileName);
   }
 
   public static parseSubjectManifest(

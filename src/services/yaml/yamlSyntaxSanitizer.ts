@@ -5,10 +5,146 @@ export function stripCodeFence(rawText: string): string {
   const fullFence = noBom.match(/^```(?:ya?ml|json)?\s*\r?\n([\s\S]*?)\r?\n```\s*$/i);
   if (fullFence) return fullFence[1];
 
+  const embeddedJsonFence = noBom.match(/```(?:json)\s*\r?\n([\s\S]*?)\r?\n```/i);
+  if (embeddedJsonFence) return embeddedJsonFence[1];
+
   const embeddedYamlFence = noBom.match(/```(?:ya?ml)\s*\r?\n([\s\S]*?)\r?\n```/i);
   if (embeddedYamlFence) return embeddedYamlFence[1];
 
   return noBom;
+}
+
+function stripTrailingJsonCommas(input: string): string {
+  let out = '';
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (inString) {
+      out += ch;
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+      continue;
+    }
+    if (ch === ',') {
+      let j = i + 1;
+      while (j < input.length && /\s/.test(input[j])) j++;
+      if (input[j] === '}' || input[j] === ']') {
+        continue;
+      }
+    }
+    out += ch;
+  }
+  return out;
+}
+
+export function extractJsonString(rawText: string): string {
+  const noBom = String(rawText || '').replace(/^\uFEFF/, '').trim();
+  if (!noBom) return '';
+
+  const jsonFence = noBom.match(/```(?:json)\s*\r?\n([\s\S]*?)\r?\n```/i);
+  let candidate = jsonFence ? jsonFence[1].trim() : stripCodeFence(noBom).trim();
+
+  if (!candidate.startsWith('{') && !candidate.startsWith('[')) {
+    const firstObj = candidate.indexOf('{');
+    const firstArr = candidate.indexOf('[');
+    let start = -1;
+    let end = -1;
+    if (firstObj !== -1 && (firstArr === -1 || firstObj < firstArr)) {
+      start = firstObj;
+      end = candidate.lastIndexOf('}');
+    } else if (firstArr !== -1) {
+      start = firstArr;
+      end = candidate.lastIndexOf(']');
+    }
+    if (start !== -1 && end > start) {
+      candidate = candidate.slice(start, end + 1).trim();
+    }
+  } else {
+    const open = candidate[0];
+    const close = open === '{' ? '}' : ']';
+    const lastClose = candidate.lastIndexOf(close);
+    if (lastClose !== -1 && lastClose < candidate.length - 1) {
+      candidate = candidate.slice(0, lastClose + 1).trim();
+    }
+  }
+
+  return stripTrailingJsonCommas(candidate);
+}
+
+export function looksLikeJson(rawText: string): boolean {
+  const noBom = String(rawText || '').replace(/^\uFEFF/, '').trim();
+  if (!noBom) return false;
+  if (/```json\s*\r?\n/i.test(noBom)) return true;
+
+  const stripped = stripCodeFence(noBom).trim();
+  if (!stripped) return false;
+  if (/^\{\s*(?:"|\})/.test(stripped)) return true;
+  if (/^\[\s*(?:\{|\[|"|-?\d|true\b|false\b|null\b|\])/i.test(stripped)) return true;
+
+  const firstObj = stripped.indexOf('{');
+  if (firstObj !== -1) {
+    const lastObj = stripped.lastIndexOf('}');
+    if (lastObj > firstObj && /^\{\s*"[^"]+"\s*:/.test(stripped.slice(firstObj, lastObj + 1))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function safeLoadJson(rawText: string): { data: any; error?: string } {
+  const candidate = extractJsonString(rawText);
+  if (!candidate) {
+    return { data: null, error: 'Порожній JSON-рядок.' };
+  }
+  try {
+    return { data: JSON.parse(candidate) };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Невідома синтаксична помилка JSON';
+    const posMatch = msg.match(/position\s+(\d+)/i);
+    if (posMatch) {
+      const pos = Number(posMatch[1]);
+      if (Number.isFinite(pos) && pos >= 0 && pos <= candidate.length) {
+        const before = candidate.slice(0, pos);
+        const line = before.split('\n').length;
+        const col = pos - before.lastIndexOf('\n');
+        return {
+          data: null,
+          error: `Помилка синтаксису JSON (рядок ${line}, позиція ${col}): ${msg}`,
+        };
+      }
+    }
+    return { data: null, error: `Помилка синтаксису JSON: ${msg}` };
+  }
+}
+
+export function convertJsonToYaml(rawText: string): { yaml?: string; data?: any; error?: string } {
+  const parsed = safeLoadJson(rawText);
+  if (parsed.error || parsed.data === null || parsed.data === undefined) {
+    return { error: parsed.error || 'Не вдалося розібрати JSON для конвертації в YAML.' };
+  }
+  try {
+    const dumped = yaml.dump(parsed.data, {
+      indent: 2,
+      lineWidth: 100,
+      noRefs: true,
+    });
+    return { yaml: dumped.trimEnd(), data: parsed.data };
+  } catch (err) {
+    return {
+      error: `Помилка серіалізації в YAML: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
 }
 
 export function normalizeYamlSyntax(text: string): string {
@@ -104,6 +240,12 @@ function parseYamlDocuments(text: string): any {
 
 export function safeLoadYaml(rawText: string): any {
   if (!rawText) return null;
+  if (looksLikeJson(rawText)) {
+    const jsonResult = safeLoadJson(rawText);
+    if (!jsonResult.error && jsonResult.data !== null) {
+      return jsonResult.data;
+    }
+  }
   const cleaned = escapeBadDoubleQuoteBackslashes(normalizeYamlSyntax(stripCodeFence(rawText)));
   if (!cleaned) return null;
   try {

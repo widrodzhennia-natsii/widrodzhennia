@@ -24,9 +24,23 @@ import {
   validateLessonQueueItems,
 } from './importerQueueHelpers';
 
-export function useImporterState(onClose: () => void) {
+export function useImporterState(
+  onClose: () => void,
+  initialGradeId?: string,
+  initialSubjectId?: string
+) {
   const initialDraft = useMemo(() => loadImporterDraft(), []);
   const availableGrades = ContentLoaderService.getGrades();
+
+  const resolvedContext = useMemo(() => {
+    const grade =
+      availableGrades.find((g) => g.id === initialGradeId) ||
+      availableGrades[4] ||
+      availableGrades[0];
+    const subj =
+      (initialSubjectId && grade?.subjects.find((s) => s.id === initialSubjectId)) || undefined;
+    return { grade, subj };
+  }, [availableGrades, initialGradeId, initialSubjectId]);
 
   const [activeTab, setActiveTab] = useState<ImporterTabMode>(initialDraft?.activeTab || 'upload');
   const [isDragging, setIsDragging] = useState(false);
@@ -43,18 +57,23 @@ export function useImporterState(onClose: () => void) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [selectedGrade, setSelectedGrade] = useState(initialDraft?.selectedGrade || 'grade_5');
+  const [selectedGrade, setSelectedGrade] = useState(
+    initialDraft?.selectedGrade || resolvedContext.grade?.id || 'grade_5'
+  );
   const [selectedSubjectCategory, setSelectedSubjectCategory] = useState(
-    initialDraft?.selectedSubjectCategory || 'math'
+    initialDraft?.selectedSubjectCategory ||
+      resolvedContext.subj?.subjectCategory ||
+      'math'
   );
   const [subjectDomain, setSubjectDomain] = useState<EducationDomainId | undefined>(
-    initialDraft?.subjectDomain
+    initialDraft?.subjectDomain || resolvedContext.subj?.subjectDomain
   );
   const [bookTitle, setBookTitle] = useState(
-    initialDraft?.bookTitle || 'Авторський навчальний курс'
+    initialDraft?.bookTitle ??
+      (resolvedContext.subj?.isCustom ? resolvedContext.subj.name : '')
   );
   const [authorLabel, setAuthorLabel] = useState(
-    initialDraft?.authorLabel || 'Авторський курс вчителя'
+    initialDraft?.authorLabel ?? resolvedContext.subj?.authorLabel ?? ''
   );
   const [importMode, setImportMode] = useState<ImporterMode>(
     initialDraft?.importMode || 'create_new_book'
@@ -66,12 +85,16 @@ export function useImporterState(onClose: () => void) {
   const [targetSubjectId, setTargetSubjectId] = useState(() => {
     const draftSubj = initialDraft?.targetSubjectId;
     if (draftSubj && currentGrade.subjects.some((s) => s.id === draftSubj)) return draftSubj;
+    if (resolvedContext.subj && currentGrade.subjects.some((s) => s.id === resolvedContext.subj!.id)) {
+      return resolvedContext.subj.id;
+    }
     return currentGrade.subjects[0]?.id || '';
   });
   const [targetChapterId, setTargetChapterId] = useState(() => {
     const subj =
-      currentGrade.subjects.find((s) => s.id === (initialDraft?.targetSubjectId || '')) ||
-      currentGrade.subjects[0];
+      currentGrade.subjects.find(
+        (s) => s.id === (initialDraft?.targetSubjectId || resolvedContext.subj?.id || '')
+      ) || currentGrade.subjects[0];
     const draftChapter = initialDraft?.targetChapterId;
     if (draftChapter && subj?.chapters.some((c) => c.id === draftChapter)) return draftChapter;
     return subj?.chapters[0]?.id || '';
@@ -333,6 +356,53 @@ export function useImporterState(onClose: () => void) {
     onClose();
   };
 
+  const registerBookFromRawText = async (
+    lessons: Array<{
+      id?: string;
+      title: string;
+      description?: string;
+      blocks: StoryBlockZod[];
+    }>,
+    bookCourseTitle?: string
+  ) => {
+    if (lessons.length === 0) return;
+    const queueItems: ExtractedLessonItem[] = lessons.map((l, idx) => ({
+      fileName: `pasted_${String(idx + 1).padStart(2, '0')}.yaml`,
+      id: l.id || `lesson_${Date.now()}_${idx + 1}`,
+      title: l.title || `Урок ${idx + 1}`,
+      description: l.description,
+      fileType: 'lesson',
+      pipeline: l.blocks,
+    }));
+    const validationErr = validateLessonQueueItems(queueItems);
+    if (validationErr) {
+      setErrorMessage(validationErr);
+      return;
+    }
+    const result = await commitImportedQueue({
+      itemsToProcess: queueItems,
+      selectedGrade,
+      selectedSubjectCategory,
+      subjectDomain,
+      bookTitle: bookTitle.trim() || bookCourseTitle || '',
+      authorLabel,
+      importMode,
+      targetSubjectId,
+      targetChapterId,
+    });
+    if (!result.volumeId) return;
+    setSelectedGradeId(selectedGrade);
+    setSelectedSubjectId(result.volumeId);
+    if (importMode === 'create_new_book') {
+      useProfileStore.getState().setSubjectChapterIndex(result.volumeId, 0, 0);
+    }
+    if (result.firstQuestId) setQuest(result.firstQuestId, result.firstBlocks as any);
+    clearPasteDraftAfterCommit();
+    notify(`Книгу / серію з ${result.lessonCount} уроків інтегровано!`, 'success');
+    setActiveView('subject_hub');
+    onClose();
+  };
+
   const handleRegisterCustomDevPack = (rawText: string, title: string, itemCount: number) => {
     DevelopmentalContentService.registerCustomPack(rawText, 'pasted_developmental.yaml');
     setDevPacksTick((t) => t + 1);
@@ -388,6 +458,7 @@ export function useImporterState(onClose: () => void) {
     handleUpdateFileType,
     handleImportExecute,
     registerFromRawText,
+    registerBookFromRawText,
     handleRegisterCustomDevPack,
     handleRemoveDevPack,
   };

@@ -151,9 +151,29 @@ export const PromptCombinatorialPalette: React.FC<PromptCombinatorialPaletteProp
         </label>
       </div>
 
-      {/* Standalone composable module (does not alter existing presets) */}
-      <div className="p-2 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)]">
+      {/* Standalone composable modules (do not alter existing presets) */}
+      <div className="p-2 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] space-y-2">
         <label className="inline-flex items-start gap-2 font-bold cursor-pointer">
+          <input
+            type="checkbox"
+            className="mt-0.5 shrink-0"
+            checked={Boolean(options.includePlatformConceptIntro)}
+            onChange={(e) =>
+              onUpdateOptions((p) => ({
+                ...p,
+                includePlatformConceptIntro: e.target.checked,
+              }))
+            }
+          />
+          <span className="leading-snug">
+            🏛️ Додати на початку промту концепцію та філософію платформи
+            <span className="block font-normal text-[10px] text-[var(--text-muted)]">
+              Пояснює ШІ суть «Відродження Нації — Навчальний простір»: активна дія замість зазубрювання, анти-вгадування, нейрокомфорт і мотивація «за науку».
+            </span>
+          </span>
+        </label>
+
+        <label className="inline-flex items-start gap-2 font-bold cursor-pointer pt-1.5 border-t border-[var(--border)]">
           <input
             type="checkbox"
             className="mt-0.5 shrink-0"
@@ -217,8 +237,9 @@ export const PromptCombinatorialPalette: React.FC<PromptCombinatorialPaletteProp
               }
               className="input-field py-0.5 text-[11px] w-auto"
             >
+              <option value="json">Чистий JSON (рекомендовано — автоконвертація в YAML)</option>
               <option value="yaml">Готовий файл уроку (YAML)</option>
-              <option value="shorthand">Спрощений текст + YAML</option>
+              <option value="shorthand">Спрощений текст + JSON/YAML</option>
             </select>
           </label>
         )}

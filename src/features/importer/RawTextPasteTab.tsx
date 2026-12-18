@@ -6,15 +6,16 @@ import { YamlDevelopmentalParser } from '../../services/yaml/yamlDevelopmentalPa
 import { DevelopmentalContentService } from '../../services/developmentalContentService';
 import { ContentValidator, ValidationIssue } from '../../core/ingestion/content-validator';
 import { StoryBlockZod } from '../../core/contracts/blocks.schema';
-import { useFeedbackStore } from '../../core/state/useFeedbackStore';
-import { composeTieredPrompt } from '../author-studio/presets/promptSpecComposer';
-import { gradeIdToBand, normalizePromptSubject } from '../author-studio/presets/promptTagRegistry';
+import { downloadTextFile } from '../../core/export/course-exporter';
 
 interface RawTextPasteTabProps {
   onSuccess: (blocks: StoryBlockZod[], title: string, description: string, customQuestId?: string) => void;
+  onSuccessBook?: (
+    lessons: Array<{ id?: string; title: string; description?: string; blocks: StoryBlockZod[] }>,
+    courseTitle?: string
+  ) => void;
   onSuccessDevelopmental?: (rawText: string, title: string, itemCount: number) => void;
-  selectedGradeId?: string;
-  selectedSubjectCategory?: string;
+  onScrollToPrompt?: () => void;
   rawText?: string;
   onChangeRawText?: (nextText: string) => void;
 }
@@ -47,9 +48,9 @@ const getHumanBlockTypeLabel = (type: string): string => {
 
 export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
   onSuccess,
+  onSuccessBook,
   onSuccessDevelopmental,
-  selectedGradeId,
-  selectedSubjectCategory,
+  onScrollToPrompt,
   rawText: controlledRawText,
   onChangeRawText,
 }) => {
@@ -67,6 +68,9 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
   const [parsedTitle, setParsedTitle] = useState('');
   const [parsedDesc, setParsedDesc] = useState('');
   const [parsedId, setParsedId] = useState('');
+  const [parsedBookLessons, setParsedBookLessons] = useState<
+    Array<{ id?: string; title: string; description?: string; blocks: StoryBlockZod[] }>
+  >([]);
   const [parsedDevPack, setParsedDevPack] = useState<{
     packTitle: string;
     packType: 'developmental' | 'life_cartridge';
@@ -74,21 +78,43 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
   } | null>(null);
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
   const [isCompiled, setIsCompiled] = useState(false);
-  const [showQuickPrompt, setShowQuickPrompt] = useState(false);
+  const [convertedYaml, setConvertedYaml] = useState<string>('');
+  const [conversionNotice, setConversionNotice] = useState<string>('');
 
-  const { notify } = useFeedbackStore();
+  const inputLooksLikeJson = YamlCurriculumParser.looksLikeJson(rawText);
 
-  const quickPrompt = composeTieredPrompt({
-    gradeBand: gradeIdToBand(selectedGradeId),
-    subject: normalizePromptSubject(selectedSubjectCategory),
-    outputFormat: 'shorthand',
-    selectedEngineIds: [],
-    includeVarsAndProfiles: false,
-    includeAntiGuessing: false,
-    includePedagogicalBridge: true,
-    developmentalMode: 'none',
-    includeFewShot: false,
-  });
+  const handleConvertJsonToYaml = () => {
+    if (!rawText.trim()) return;
+    const conv = YamlCurriculumParser.convertJsonToYaml(rawText);
+    if (conv.error || !conv.yaml) {
+      setConversionNotice('');
+      setIssues([
+        {
+          path: 'Конвертація JSON → YAML',
+          message: conv.error || 'Не вдалося перетворити JSON у YAML.',
+          suggestion:
+            'Перевірте подвійні лапки, закриваючі дужки { } / [ ] та відсутність зайвих слів поза JSON.',
+        },
+      ]);
+      setIsCompiled(true);
+      return;
+    }
+    setRawText(conv.yaml);
+    setConvertedYaml(conv.yaml);
+    setIssues([]);
+    setIsCompiled(false);
+    setConversionNotice('✅ JSON успішно конвертовано у чистий YAML (2 пробіли). Натисніть «Скомпілювати», щоб перевірити структуру.');
+  };
+
+  const handleDownloadConvertedYaml = () => {
+    if (!convertedYaml) return;
+    const safeName = (parsedId || parsedTitle || 'curriculum_export')
+      .toLowerCase()
+      .replace(/[^a-z0-9а-яіїєґ_-]+/gi, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 60);
+    downloadTextFile(`${safeName || 'curriculum_export'}.yaml`, convertedYaml, 'text/yaml;charset=utf-8');
+  };
 
   const sampleShorthand = `# title: Моделювання руху тіла під кутом
 ## Практичний урок із налаштування балістичної траєкторії
@@ -107,10 +133,45 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
   const handleCompile = () => {
     if (!rawText.trim()) return;
     setParsedDevPack(null);
+    setParsedBookLessons([]);
+    setConvertedYaml('');
+    setConversionNotice('');
 
-    if (DevelopmentalContentService.isDevelopmentalPackYaml(rawText, 'pasted_developmental.yaml')) {
+    const isJsonInput = YamlCurriculumParser.looksLikeJson(rawText);
+    let sourceYamlForDownload = '';
+
+    if (isJsonInput) {
+      const conv = YamlCurriculumParser.convertJsonToYaml(rawText);
+      if (conv.error || !conv.yaml) {
+        setParsedBlocks([]);
+        setParsedTitle('Помилка синтаксису JSON');
+        setParsedDesc('');
+        setParsedId('');
+        setIssues([
+          {
+            path: 'JSON-сценарій',
+            message: conv.error || 'Не вдалося розібрати JSON-рядок.',
+            suggestion:
+              'Перевірте, чи всі ключі й рядки взяті в подвійні лапки " ", немає зайвих ком і коментарів.',
+          },
+        ]);
+        setIsCompiled(true);
+        return;
+      }
+      sourceYamlForDownload = conv.yaml;
+    }
+
+    if (
+      DevelopmentalContentService.isDevelopmentalPackYaml(
+        rawText,
+        isJsonInput ? 'pasted_developmental.json' : 'pasted_developmental.yaml'
+      )
+    ) {
       try {
-        const dev = YamlDevelopmentalParser.parseCustomPack(rawText, 'pasted_developmental.yaml');
+        const dev = YamlDevelopmentalParser.parseCustomPack(
+          rawText,
+          isJsonInput ? 'pasted_developmental.json' : 'pasted_developmental.yaml'
+        );
         setParsedBlocks([]);
         setParsedTitle(dev.packTitle);
         setParsedDesc(
@@ -124,19 +185,21 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
           packType: dev.packType,
           itemCount: dev.itemCount,
         });
+        setConvertedYaml(sourceYamlForDownload);
         setIssues([]);
         setIsCompiled(true);
         return;
       } catch (err) {
         setParsedBlocks([]);
-        setParsedTitle('Помилка розвивального YAML');
+        setParsedTitle(isJsonInput ? 'Помилка розвивального JSON' : 'Помилка розвивального YAML');
         setParsedDesc('');
         setParsedId('');
         setIssues([
           {
-            path: 'Розвивальний YAML',
+            path: isJsonInput ? 'Розвивальний JSON' : 'Розвивальний YAML',
             message: (err as Error).message || 'Не вдалося розібрати розвивальний пакет.',
-            suggestion: 'Перевірте структуру packType: "developmental" та масиви scenarios / cases / tongueTwisters.',
+            suggestion:
+              'Перевірте структуру packType: "developmental" та масиви scenarios / cases / tongueTwisters.',
           },
         ]);
         setIsCompiled(true);
@@ -145,33 +208,73 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
     }
 
     const looksStructuredYaml =
+      isJsonInput ||
       YamlCurriculumParser.looksLikeYaml(rawText) ||
-      /(?:^|\n)\s*(?:blocks|pipeline|steps|stages|scenes|tasks|sections|phases|parts|slides|episodes|activities|items|elements|lesson|chapter|scenario|quest|module|unit|course)\s*:/i.test(
+      /(?:^|\n)\s*(?:blocks|pipeline|steps|stages|scenes|tasks|sections|phases|parts|slides|episodes|activities|items|elements|lesson|chapter|chapters|lessons|scenario|quest|module|unit|course)\s*:/i.test(
         rawText
       ) ||
       /(?:^|\n)\s*-\s+(?:type|blockType|kind|theory|fact|rule|dialogue|quiz|task|boss)\s*:/i.test(rawText);
 
     if (looksStructuredYaml) {
       try {
-        const yamlResult = YamlCurriculumParser.parseQuestYaml(rawText, 'pasted_lesson.yaml');
+        const bookResult = YamlCurriculumParser.parseBookLessonsYaml(
+          rawText,
+          isJsonInput ? 'pasted_lesson.json' : 'pasted_lesson.yaml'
+        );
+        if (bookResult.lessons.length > 1) {
+          const allIssues: ValidationIssue[] = [];
+          const normalizedLessons = bookResult.lessons.map((l) => {
+            const val = ContentValidator.validateBlocks(l.pipeline);
+            if (val.issues.length > 0) {
+              allIssues.push(
+                ...val.issues.map((iss) => ({
+                  ...iss,
+                  path: `${l.title} · ${iss.path}`,
+                }))
+              );
+            }
+            return {
+              id: l.id,
+              title: l.title,
+              description: l.description,
+              blocks: val.data || (l.pipeline as StoryBlockZod[]),
+            };
+          });
+          setParsedBookLessons(normalizedLessons);
+          setParsedBlocks(normalizedLessons[0]?.blocks || []);
+          setParsedTitle(
+            bookResult.courseMeta?.name || `Серія уроків (${normalizedLessons.length})`
+          );
+          setParsedDesc(bookResult.courseMeta?.description || 'Курс із кількох уроків.');
+          setParsedId(bookResult.courseMeta?.id || '');
+          setConvertedYaml(sourceYamlForDownload);
+          setIssues(allIssues);
+          setIsCompiled(true);
+          return;
+        }
+
+        const yamlResult = bookResult.lessons[0];
         const validationResult = ContentValidator.validateBlocks(yamlResult.pipeline);
         setParsedBlocks(validationResult.data || (yamlResult.pipeline as StoryBlockZod[]));
         setParsedTitle(yamlResult.title);
         setParsedDesc(yamlResult.description || 'Навчальний урок із практичними вправами.');
         setParsedId(yamlResult.id);
+        setConvertedYaml(sourceYamlForDownload);
         setIssues(validationResult.issues);
         setIsCompiled(true);
         return;
       } catch (err) {
         setParsedBlocks([]);
-        setParsedTitle('Помилка структури YAML');
+        setParsedTitle(isJsonInput ? 'Помилка структури JSON' : 'Помилка структури YAML');
         setParsedDesc('');
         setParsedId('');
         setIssues([
           {
-            path: 'YAML-сценарій',
-            message: (err as Error).message || 'Не вдалося розібрати YAML-структуру.',
-            suggestion: 'Перевірте відступи (2 пробіли) та лапки біля рядків із двокрапкою.',
+            path: isJsonInput ? 'JSON-сценарій' : 'YAML-сценарій',
+            message: (err as Error).message || 'Не вдалося розібрати структуру.',
+            suggestion: isJsonInput
+              ? 'Перевірте структуру об’єкта (title, blocks[] або course + chapters[]).'
+              : 'Перевірте відступи (2 пробіли) та лапки біля рядків із двокрапкою (або генеруйте у JSON).',
           },
         ]);
         setIsCompiled(true);
@@ -179,7 +282,37 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
       }
     }
 
-    const shorthandResult = TextShorthandParser.parse(rawText);
+    const multiChapters = TextShorthandParser.parseMultiChapterBook(rawText);
+    if (multiChapters.length > 1) {
+      const allIssues: ValidationIssue[] = [];
+      const normalizedLessons = multiChapters.map((ch) => {
+        const val = ContentValidator.validateBlocks(ch.blocks);
+        if (val.issues.length > 0) {
+          allIssues.push(
+            ...val.issues.map((iss) => ({
+              ...iss,
+              path: `${ch.title} · ${iss.path}`,
+            }))
+          );
+        }
+        return {
+          id: ch.id,
+          title: ch.title,
+          description: ch.description,
+          blocks: val.data || [],
+        };
+      });
+      setParsedBookLessons(normalizedLessons);
+      setParsedBlocks(normalizedLessons[0]?.blocks || []);
+      setParsedTitle(`Серія уроків (${normalizedLessons.length})`);
+      setParsedDesc('Курс із кількох розділів.');
+      setParsedId('');
+      setIssues(allIssues);
+      setIsCompiled(true);
+      return;
+    }
+
+    const shorthandResult = multiChapters[0] || TextShorthandParser.parse(rawText);
     const validationResult = ContentValidator.validateBlocks(shorthandResult.blocks);
 
     setParsedBlocks(validationResult.data || []);
@@ -195,6 +328,10 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
       onSuccessDevelopmental(rawText, parsedDevPack.packTitle, parsedDevPack.itemCount);
       return;
     }
+    if (parsedBookLessons.length > 1 && onSuccessBook) {
+      onSuccessBook(parsedBookLessons, parsedTitle);
+      return;
+    }
     if (parsedBlocks.length > 0) {
       onSuccess(parsedBlocks, parsedTitle, parsedDesc, parsedId);
     }
@@ -204,41 +341,36 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
     <div className="space-y-4 text-xs">
       <div className="status-panel status-panel--success space-y-1">
         <span className="font-bold block">
-          ✍️ Розумний парсер сценаріїв (YAML або текстові теги):
+          ✍️ Розумний парсер сценаріїв (JSON → YAML, готовий YAML або текстові теги):
         </span>
         <p className="text-[11px] leading-relaxed font-medium">
-          Вставте YAML-сценарій або текст з тегами: <code className="code-inline">&gt; Факт</code>,{' '}
+          Рекомендовано вставляти чистий <strong>JSON</strong> від ШІ (без помилок відступів) — комбайн сам перевірить структуру й конвертує у YAML. Також підтримуються YAML (урок чи ціла книга з <code className="code-inline">chapters</code>) та текстові теги:{' '}
+          <code className="code-inline">&gt; Факт</code>,{' '}
           <code className="code-inline">@Персонаж: Текст</code>, <code className="code-inline">= Правило</code>,{' '}
           <code className="code-inline">? Тест</code>, <code className="code-inline">[Зошит: ...]</code>,{' '}
-          <code className="code-inline">[Рушій: ...]</code>, а також блоки коду <code className="code-inline">```</code>.
+          <code className="code-inline">[Рушій: ...]</code>.
         </p>
       </div>
 
       <div className="space-y-1.5">
         <div className="flex justify-between items-center flex-wrap gap-2">
-          <label className="font-bold text-[var(--color-text)]">Текст або YAML сценарій уроку:</label>
+          <label className="font-bold text-[var(--color-text)]">JSON, YAML або текстовий сценарій уроку / книги:</label>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setShowQuickPrompt((v) => !v)}
-              className="btn btn-outline text-[11px] font-bold px-2.5 py-1"
-            >
-              {showQuickPrompt ? '🙈 Сховати промт' : '👁️ Переглянути промт'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                navigator.clipboard?.writeText(quickPrompt.promptText);
-                notify(`Градований промт (~${quickPrompt.estimatedTokens} ток.) скопійовано!`, 'success');
-              }}
-              className="btn btn-outline text-[11px] font-bold px-2.5 py-1"
-            >
-              📋 Копіювати промт для ШІ
-            </button>
+            {onScrollToPrompt && (
+              <button
+                type="button"
+                onClick={onScrollToPrompt}
+                className="btn btn-outline text-[11px] font-bold px-2.5 py-1"
+              >
+                🤖 До конструктора промту вище
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
                 setRawText(sampleShorthand);
+                setConvertedYaml('');
+                setConversionNotice('');
                 setIsCompiled(false);
               }}
               className="text-[11px] text-[var(--color-primary-dark)] hover:underline font-bold cursor-pointer"
@@ -250,6 +382,8 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
                 type="button"
                 onClick={() => {
                   setRawText('');
+                  setConvertedYaml('');
+                  setConversionNotice('');
                   setIsCompiled(false);
                   setIssues([]);
                 }}
@@ -261,33 +395,35 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
           </div>
         </div>
 
-        {showQuickPrompt && (
-          <div className="p-2.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] space-y-1">
-            <div className="text-[11px] font-bold text-[var(--text-muted)]">
-              Попередній перегляд швидкого промту (~{quickPrompt.estimatedTokens} токенів):
-            </div>
-            <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words font-mono text-[11px] text-[var(--text)]">
-              {quickPrompt.promptText}
-            </pre>
-          </div>
-        )}
-
         <textarea
           rows={8}
           value={rawText}
           onChange={(e) => {
             setRawText(e.target.value);
+            setConvertedYaml('');
+            setConversionNotice('');
             setIsCompiled(false);
           }}
-          placeholder="Вставте YAML або текстовий сценарій уроку тут..."
+          placeholder="Вставте чистий JSON (рекомендовано), YAML (урок або цілу книгу) чи текстовий сценарій тут..."
           className="input-field font-mono text-xs p-3 leading-relaxed w-full"
         />
       </div>
 
-      <div className="flex gap-2">
-        <Button variant="primary" onClick={handleCompile} className="w-full font-bold">
+      {conversionNotice && (
+        <div className="status-panel status-panel--success text-[11px] font-semibold">
+          {conversionNotice}
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" onClick={handleCompile} className="flex-1 min-w-[220px] font-bold">
           ⚙️ Скомпілювати та перевірити структуру
         </Button>
+        {inputLooksLikeJson && (
+          <Button variant="outline" onClick={handleConvertJsonToYaml} className="font-bold">
+            🔄 JSON → YAML
+          </Button>
+        )}
       </div>
 
       {isCompiled && (
@@ -315,9 +451,49 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
                   </span>
                   <span className="text-[11px] opacity-90">{parsedDesc}</span>
                 </div>
-                <Button variant="accent" size="sm" onClick={handleLaunch} className="font-bold">
-                  🌿 Зберегти поза предметами
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {convertedYaml && (
+                    <Button variant="outline" size="sm" onClick={handleDownloadConvertedYaml} className="font-bold">
+                      💾 Завантажити .yaml
+                    </Button>
+                  )}
+                  <Button variant="accent" size="sm" onClick={handleLaunch} className="font-bold">
+                    🌿 Зберегти поза предметами
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : parsedBookLessons.length > 1 ? (
+            <div className="status-panel status-panel--success space-y-2">
+              <div className="flex flex-wrap justify-between items-center gap-2">
+                <span className="font-bold">
+                  📚 Книга &quot;{parsedTitle}&quot; готова ({parsedBookLessons.length} уроків)
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {convertedYaml && (
+                    <Button variant="outline" size="sm" onClick={handleDownloadConvertedYaml} className="font-bold">
+                      💾 Завантажити .yaml
+                    </Button>
+                  )}
+                  <Button variant="accent" size="sm" onClick={handleLaunch} className="font-bold">
+                    🚀 Інтегрувати всю книгу
+                  </Button>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 pt-1 max-h-48 overflow-y-auto">
+                {parsedBookLessons.map((ch, idx) => (
+                  <div
+                    key={ch.id || idx}
+                    className="p-2 bg-[var(--color-surface)] border border-[var(--color-border)] rounded text-[11px] flex justify-between items-center gap-2"
+                  >
+                    <span className="font-bold text-[var(--color-primary-dark)]">
+                      Урок {idx + 1}: {ch.title}
+                    </span>
+                    <span className="text-[var(--color-muted)] shrink-0">
+                      {ch.blocks.length} етапів
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
           ) : (
@@ -326,9 +502,16 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
                 <span className="font-bold">
                   ✅ Урок &quot;{parsedTitle}&quot; готовий ({parsedBlocks.length} етапів)
                 </span>
-                <Button variant="accent" size="sm" onClick={handleLaunch} className="font-bold">
-                  🚀 Інтегрувати урок
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {convertedYaml && (
+                    <Button variant="outline" size="sm" onClick={handleDownloadConvertedYaml} className="font-bold">
+                      💾 Завантажити .yaml
+                    </Button>
+                  )}
+                  <Button variant="accent" size="sm" onClick={handleLaunch} className="font-bold">
+                    🚀 Інтегрувати урок
+                  </Button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-1.5 pt-1 max-h-48 overflow-y-auto">

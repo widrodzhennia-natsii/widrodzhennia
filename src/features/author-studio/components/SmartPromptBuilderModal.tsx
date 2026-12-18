@@ -23,12 +23,25 @@ export const SmartPromptBuilderModal: React.FC<SmartPromptBuilderModalProps> = (
   draftBlocks,
   onNotify,
 }) => {
-  const initialSubjectCategory = activeSubject?.subjectCategory || activeSubject?.id || 'math';
+  const rawCategory = activeSubject?.subjectCategory || activeSubject?.id || 'math';
   const isCustomSubj = Boolean(
     activeSubject &&
       (!isOfficialSubjectId(activeSubject.subjectCategory) ||
         activeSubject.subjectCategory === 'custom')
   );
+  const resolvedCustomLabel = isCustomSubj
+    ? activeSubject?.subjectCategory &&
+      activeSubject.subjectCategory !== 'custom' &&
+      activeSubject.subjectCategory !== 'general'
+      ? activeSubject.subjectCategory
+      : activeSubject?.name
+    : undefined;
+  const resolvedBookTitle =
+    activeSubject?.name && activeSubject.name !== resolvedCustomLabel
+      ? activeSubject.name
+      : activeSubject?.isCustom
+      ? activeSubject.name
+      : undefined;
 
   const initialEngineIds = useMemo(() => {
     const ids: string[] = [];
@@ -45,30 +58,29 @@ export const SmartPromptBuilderModal: React.FC<SmartPromptBuilderModalProps> = (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="🤖 Розумний конструктор ШІ-промту для уроку"
+      title="🤖 Конструктор промту для ШІ (урок або ціла книга)"
       maxWidthClass="max-w-4xl"
     >
       <div className="space-y-3 text-xs">
         <p className="text-[var(--text-muted)] leading-relaxed">
-          Оберіть клас, предмет або власну книгу, потрібні формати завдань і тренажери. Промт
-          автоматично підкаже ШІ, які параметри можна змінювати в обраних симуляторах — готову
-          відповідь ШІ одразу вставте через <strong>«📥 Імпорт»</strong> або{' '}
-          <strong>«📄 Прямий YAML»</strong>.
+          Налаштуйте промт під один урок або одразу під цілу книгу чи курс. Готову відповідь ШІ
+          вставте через <strong>«📥 Імпорт (.yaml / .zip)»</strong> або у вкладку{' '}
+          <strong>«📄 Код YAML»</strong>.
         </p>
 
         <TieredPromptBuilder
           initialGradeId={activeGrade?.id}
-          initialSubjectCategory={isCustomSubj ? 'custom' : initialSubjectCategory}
-          initialCustomSubjectLabel={isCustomSubj ? activeSubject?.name : undefined}
+          initialSubjectCategory={isCustomSubj ? 'custom' : rawCategory}
+          initialCustomSubjectLabel={resolvedCustomLabel}
           initialSubjectDomain={activeSubject?.subjectDomain}
-          initialBookTitle={activeSubject?.name}
+          initialBookTitle={resolvedBookTitle}
           initialAuthorLabel={activeSubject?.authorLabel}
           initialLessonTitle={lessonTitle}
           initialEngineIds={initialEngineIds}
           defaultExpanded={true}
-          compactHeaderTitle="🤖 Налаштування промту під поточний урок"
+          compactHeaderTitle="🤖 Налаштування промту під урок або книгу"
           onCopied={() =>
-            onNotify('Промт скопійовано! Передайте його ШІ, а результат імпортуйте в урок.', 'success')
+            onNotify('Промт скопійовано! Передайте його ШІ, а результат імпортуйте в курс.', 'success')
           }
         />
       </div>

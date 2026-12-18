@@ -5,7 +5,7 @@ import {
 } from './promptTagRegistry';
 import { EducationDomainId } from '../../../core/curriculum/educationSubjectCatalog';
 
-export type PromptOutputFormat = 'yaml' | 'shorthand';
+export type PromptOutputFormat = 'json' | 'yaml' | 'shorthand';
 export type DevelopmentalPromptMode =
   | 'none'
   | 'developmental'
@@ -57,8 +57,19 @@ export const PEDAGOGICAL_FOCUS_OPTIONS: Array<{
 ];
 
 export type EngineSelectionMode = 'manual' | 'all_for_subject';
+export type PromptScopeMode = 'lesson' | 'book';
+
+export const PLATFORM_CONCEPT_INTRO_BLOCK = [
+  '# ПРО ПЛАТФОРМУ «ВІДРОДЖЕННЯ НАЦІЇ — НАВЧАЛЬНИЙ ПРОСТІР» (КОНЦЕПЦІЯ ТА ПІДХІД)',
+  'Ти створюєш матеріали для української модульної освітньої платформи (1–12 класи), де навчання побудоване як осмислена дія й дослідження, а не пасивне зазубрювання:',
+  '- Жива взаємодія замість «стін тексту»: теорія подається короткими концентрованими тезами (1–2 думки на картку/крок) і одразу підкріплюється діалогом, наочною SVG-схемою, реактивними змінними чи інтерактивним симулятором.',
+  '- Підтримка мислення замість покарання за помилку: завдання діагностують типові хибні уявлення, дають м’які підказки, диференціюються за рівнями (scaffold → core → extension) і варіюють дані (vars), щоб учень опанував спосіб дії.',
+  '- Нейрокомфорт і повна доступність: контент працює офлайн, поважає увагу дитини (соматичні паузи, жодного візуального шуму, сумісність із 12 темами — зокрема Ч/Б режимами зі штриховкою й подвійним кодуванням без опори лише на колір).',
+  '- Зв’язок із життям і мотивація «за науку»: кожна тема має місток до класу й родини, формує критичне мислення та життєві навички, а поглиблені лабораторії й ігри відкриваються як винагорода за реальні знання.',
+].join('\n');
 
 export interface PromptComposeOptions {
+  promptScope?: PromptScopeMode;
   gradeBand: GradeBandId;
   subject: PromptSubjectId;
   outputFormat: PromptOutputFormat;
@@ -67,6 +78,7 @@ export interface PromptComposeOptions {
   includeLowerGradeEngines?: boolean;
   includeAllInlinesWithHints?: boolean;
   includeComplexityVariation?: boolean;
+  includePlatformConceptIntro?: boolean;
   includeVarsAndProfiles: boolean;
   includeAntiGuessing: boolean;
   includePedagogicalBridge: boolean;
@@ -126,7 +138,7 @@ export const PROMPT_PRESETS: PromptPresetDefinition[] = [
     apply: (base) => ({
       ...base,
       subject: base.subject === 'all' ? 'math' : base.subject,
-      outputFormat: 'yaml',
+      outputFormat: 'json',
       selectedEngineIds:
         base.gradeBand === '1-4'
           ? ['multiplication-array-lab']
@@ -150,7 +162,7 @@ export const PROMPT_PRESETS: PromptPresetDefinition[] = [
     apply: (base) => ({
       ...base,
       subject: 'ukrainian',
-      outputFormat: 'yaml',
+      outputFormat: 'json',
       selectedEngineIds: ['morpheme-syntax-builder'],
       selectedEngineParamKeys: undefined,
       includeVarsAndProfiles: false,
@@ -168,7 +180,7 @@ export const PROMPT_PRESETS: PromptPresetDefinition[] = [
       ...base,
       gradeBand: base.gradeBand === '1-4' ? '5-6' : base.gradeBand,
       subject: base.subject === 'all' ? 'cybersecurity' : base.subject,
-      outputFormat: 'yaml',
+      outputFormat: 'json',
       selectedEngineIds: ['data-manipulator-xray'],
       selectedEngineParamKeys: undefined,
       includeVarsAndProfiles: false,
@@ -263,23 +275,83 @@ export function selectBlocksForLayer1(
 export function composeDevelopmentalPrompt(
   mode: 'developmental' | 'life_cartridge',
   gradeBand: GradeBandId,
-  lessonTitle?: string
+  lessonTitle?: string,
+  includePlatformConceptIntro = false,
+  outputFormat: PromptOutputFormat = 'json'
 ): ComposedPromptResult {
   const isLife = mode === 'life_cartridge';
+  const useJson = outputFormat === 'json';
+  const packId = isLife ? 'life-case-custom' : 'dev-pause-custom';
+  const packTitle = lessonTitle?.trim() || 'Назва пакета';
+
+  const jsonPayload = isLife
+    ? {
+        packId,
+        packTitle,
+        packType: mode,
+        domain: 'law',
+        cases: [
+          {
+            id: 'case-1',
+            title: 'Назва життєвої ситуації',
+            situation: 'Короткий опис реального виклику (2–3 речення).',
+            question: 'Який крок є безпечним і законним?',
+            options: [
+              { text: 'Правильний алгоритм дій', isCorrect: true, feedback: 'Пояснення.' },
+              { text: 'Ризикований варіант', isCorrect: false, feedback: 'Чому небезпечно.' },
+            ],
+          },
+        ],
+      }
+    : {
+        packId,
+        packTitle,
+        packType: mode,
+        category: 'somatic-pauses',
+        scenarios: [
+          {
+            id: 'pause-1',
+            title: 'Коротка вправа відновлення',
+            activityId: 'double_sigh',
+            durationSec: 25,
+            guideVoiceText: 'Спокійна інструкція на 1–2 речення.',
+          },
+        ],
+        tongueTwisters: [
+          {
+            id: 'tt-1',
+            text: 'Чистомовка або скоромовка для тренування дикції.',
+            focusSound: 'р / ш',
+          },
+        ],
+      };
+
   const lines = [
+    ...(includePlatformConceptIntro ? [PLATFORM_CONCEPT_INTRO_BLOCK, ''] : []),
     `# СПЕЦИФІКАЦІЯ ПОЗАПРОГРАМНОГО ПАКЕТА (${isLife ? 'ЖИТТЄВИЙ КАРТРИДЖ' : 'РОЗВИВАЛЬНИЙ КОНТУР'})`,
     `Вікова ланка: ${gradeBand} кл.${lessonTitle?.trim() ? ` · Тема: ${lessonTitle.trim()}` : ''} · НЕ змішувати зі шкільними blocks[]!`,
     '',
-    'Поверни валідний YAML без пояснень поза блоком:',
-    '```yaml',
-    `packId: "${isLife ? 'life-case-custom' : 'dev-pause-custom'}"`,
-    `packTitle: "${lessonTitle?.trim() || 'Назва пакета'}"`,
-    `packType: "${mode}"`,
-    isLife
-      ? 'domain: "law" # law | valeology | ecology | diction | resilience'
-      : 'category: "somatic-pauses" # somatic-pauses | voice-training | speech-development',
-    isLife
-      ? `cases:
+    ...(useJson
+      ? [
+          'Поверни ОДИН чистий валідний JSON без пояснень поза блоком, без коментарів і без хвостових ком (комбайн конвертує його у YAML):',
+          isLife
+            ? 'Допустимі domain: "law" | "valeology" | "ecology" | "diction" | "resilience".'
+            : 'Допустимі category: "somatic-pauses" | "voice-training" | "speech-development"; activityId: "double_sigh" | "eye_eight" | "muscle_squeeze" | "vocal_humming" | "vowel_sound_flow".',
+          '```json',
+          JSON.stringify(jsonPayload, null, 2),
+          '```',
+        ]
+      : [
+          'Поверни валідний YAML без пояснень поза блоком:',
+          '```yaml',
+          `packId: "${packId}"`,
+          `packTitle: "${packTitle}"`,
+          `packType: "${mode}"`,
+          isLife
+            ? 'domain: "law" # law | valeology | ecology | diction | resilience'
+            : 'category: "somatic-pauses" # somatic-pauses | voice-training | speech-development',
+          isLife
+            ? `cases:
   - id: "case-1"
     title: "Назва життєвої ситуації"
     situation: "Короткий опис реального виклику (2–3 речення)."
@@ -287,7 +359,7 @@ export function composeDevelopmentalPrompt(
     options:
       - { text: "Правильний алгоритм дій", isCorrect: true, feedback: "Пояснення." }
       - { text: "Ризикований варіант", isCorrect: false, feedback: "Чому небезпечно." }`
-      : `scenarios:
+            : `scenarios:
   - id: "pause-1"
     title: "Коротка вправа відновлення"
     activityId: "double_sigh" # double_sigh | eye_eight | muscle_squeeze | vocal_humming | vowel_sound_flow
@@ -297,7 +369,8 @@ tongueTwisters:
   - id: "tt-1"
     text: "Чистомовка або скоромовка для тренування дикції."
     focusSound: "р / ш"`,
-    '```',
+          '```',
+        ]),
   ];
   const promptText = lines.join('\n');
   return {

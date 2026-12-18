@@ -4,6 +4,7 @@ import {
 } from './promptTagRegistry';
 import {
   ComposedPromptResult,
+  PLATFORM_CONCEPT_INTRO_BLOCK,
   PromptComposeOptions,
   estimatePromptTokens,
 } from './promptSpecHelpers';
@@ -20,14 +21,25 @@ export function composeExternalGamePrompt(
   const isCustomSubject = options.subject === 'custom' || Boolean(customSubjectName);
   const subjectDisplay =
     isCustomSubject && customSubjectName ? `✨ ${customSubjectName}` : subjectMeta.label;
-  const topicText = options.lessonTitle?.trim() || 'Тема за обраним предметом';
+  const isBookScope = options.promptScope === 'book';
+  const topicText =
+    options.lessonTitle?.trim() ||
+    (isBookScope ? 'Рівні під усі розділи курсу/книги' : 'Тема за обраним предметом');
   const bookMeta = options.bookTitle?.trim()
     ? `Підручник/курс: «${options.bookTitle.trim()}»`
     : '';
 
   const lines: string[] = [
-    `# СПЕЦИФІКАЦІЯ АВТОНОМНОЇ CANVAS-ГРИ ДЛЯ ТЕСТУВАННЯ ТА ПОРТУВАННЯ`,
-    `Контекст: ${gradeMeta.label} · ${subjectDisplay}${bookMeta ? ` · ${bookMeta}` : ''} · Тема: «${topicText}»`,
+    ...(options.includePlatformConceptIntro ? [PLATFORM_CONCEPT_INTRO_BLOCK, ''] : []),
+    isBookScope
+      ? `# СПЕЦИФІКАЦІЯ АВТОНОМНОЇ CANVAS-ГРИ (КАМПАНІЯ ДЛЯ ВСЬОГО КУРСУ / КНИГИ)`
+      : `# СПЕЦИФІКАЦІЯ АВТОНОМНОЇ CANVAS-ГРИ ДЛЯ ТЕСТУВАННЯ ТА ПОРТУВАННЯ`,
+    `Контекст: ${gradeMeta.label} · ${subjectDisplay}${bookMeta ? ` · ${bookMeta}` : ''} · ${isBookScope ? 'Програма рівнів' : 'Тема'}: «${topicText}»`,
+    ...(isBookScope
+      ? [
+          '- Режим повної книги: опиши масив `levels[]` (кожен рівень відповідає розділу/темі курсу, відкривається послідовно або через `GAME_CONFIG.levelId`), щоб ту саму гру можна було вбудовувати і в окремі уроки, і як фінальний челендж книги.',
+        ]
+      : []),
     '',
     '## 1. Формат розробки (автономний запуск + легке перенесення в проєкт)',
     '- Створи ОДИН самодостатній HTML-файл (`<canvas>` + чистий JS/HUD без CDN, зовнішніх шрифтів, збірників чи мережевих запитів), щоб гру можна було одразу відкрити в браузері, поклацати й протестувати.',

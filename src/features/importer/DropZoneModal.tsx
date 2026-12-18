@@ -11,11 +11,18 @@ import { useImporterState } from './useImporterState';
 
 interface DropZoneModalProps {
   isOpen: boolean;
+  initialGradeId?: string;
+  initialSubjectId?: string;
   onClose: () => void;
 }
 
-export const DropZoneModal: React.FC<DropZoneModalProps> = ({ isOpen, onClose }) => {
-  const imp = useImporterState(onClose);
+export const DropZoneModal: React.FC<DropZoneModalProps> = ({
+  isOpen,
+  initialGradeId,
+  initialSubjectId,
+  onClose,
+}) => {
+  const imp = useImporterState(onClose, initialGradeId, initialSubjectId);
 
   return (
     <Modal
@@ -47,15 +54,6 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({ isOpen, onClose })
             </div>
           )}
 
-        <AiYamlPromptGuide
-          initialGradeId={imp.selectedGrade}
-          initialSubjectCategory={imp.selectedSubjectCategory}
-          initialSubjectDomain={imp.subjectDomain}
-          initialBookTitle={imp.bookTitle}
-          initialAuthorLabel={imp.authorLabel}
-          onCopied={() => imp.notify('Градований промт YAML скопійовано!', 'success')}
-        />
-
         <ImportDestinationForm
           availableGrades={imp.availableGrades}
           currentGrade={imp.currentGrade}
@@ -86,6 +84,19 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({ isOpen, onClose })
           }}
           onChangeTargetChapterId={imp.setTargetChapterId}
         />
+
+        <div id="dropzone-prompt-section">
+          <AiYamlPromptGuide
+            initialGradeId={imp.selectedGrade}
+            initialSubjectCategory={imp.selectedSubjectCategory}
+            initialSubjectDomain={imp.subjectDomain}
+            initialBookTitle={imp.bookTitle}
+            initialAuthorLabel={imp.authorLabel}
+            initialOutputFormat="json"
+            hideDestinationMetaFields={true}
+            onCopied={() => imp.notify('Промт для ШІ скопійовано!', 'success')}
+          />
+        </div>
 
         <div className="flex border-b border-[var(--color-border)] gap-2 text-xs font-extrabold pt-1 uppercase tracking-wide">
           <button
@@ -129,12 +140,18 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({ isOpen, onClose })
           />
         ) : (
           <RawTextPasteTab
-            selectedGradeId={imp.selectedGrade}
-            selectedSubjectCategory={imp.selectedSubjectCategory}
             rawText={imp.rawPasteText}
             onChangeRawText={imp.setRawPasteText}
+            onScrollToPrompt={() => {
+              document
+                .getElementById('dropzone-prompt-section')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
             onSuccess={(blocks, title, desc, customQuestId) => {
               imp.registerFromRawText(blocks, title, desc, customQuestId);
+            }}
+            onSuccessBook={(lessons, courseTitle) => {
+              void imp.registerBookFromRawText(lessons, courseTitle);
             }}
             onSuccessDevelopmental={imp.handleRegisterCustomDevPack}
           />

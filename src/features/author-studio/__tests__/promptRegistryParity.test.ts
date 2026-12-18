@@ -359,6 +359,257 @@ pipeline:
     expect(extRes.promptText).toContain('GAME_CONFIG.compact');
     expect(extRes.promptText).toContain('Складність і варіативність');
     expect(extRes.estimatedTokens).toBeLessThanOrEqual(1200);
+
+    const withConceptIntro = composeTieredPrompt({
+      gradeBand: '5-6',
+      subject: 'math',
+      outputFormat: 'yaml',
+      selectedEngineIds: [],
+      includePlatformConceptIntro: true,
+      includeVarsAndProfiles: false,
+      includeAntiGuessing: false,
+      includePedagogicalBridge: true,
+      developmentalMode: 'none',
+      includeFewShot: false,
+    });
+    expect(
+      withConceptIntro.promptText.startsWith(
+        '# ПРО ПЛАТФОРМУ «ВІДРОДЖЕННЯ НАЦІЇ — НАВЧАЛЬНИЙ ПРОСТІР»'
+      )
+    ).toBe(true);
+    expect(withConceptIntro.promptText).toContain('за науку');
+
+    const withConceptExternal = composeTieredPrompt({
+      gradeBand: '7-9',
+      subject: 'physics',
+      outputFormat: 'yaml',
+      selectedEngineIds: [],
+      includePlatformConceptIntro: true,
+      includeVarsAndProfiles: false,
+      includeAntiGuessing: false,
+      includePedagogicalBridge: false,
+      developmentalMode: 'external_game',
+      includeFewShot: false,
+    });
+    expect(
+      withConceptExternal.promptText.startsWith(
+        '# ПРО ПЛАТФОРМУ «ВІДРОДЖЕННЯ НАЦІЇ — НАВЧАЛЬНИЙ ПРОСТІР»'
+      )
+    ).toBe(true);
+  });
+
+  it('supports whole-book promptScope, parses multi-chapter YAML books, and keeps custom subjects free of forced titles', () => {
+    const bookPrompt = composeTieredPrompt({
+      promptScope: 'book',
+      gradeBand: '5-6',
+      subject: 'math',
+      bookTitle: 'Математика 5 клас',
+      lessonTitle: '4 уроки: Натуральні числа і дроби',
+      outputFormat: 'yaml',
+      selectedEngineIds: [],
+      includeVarsAndProfiles: false,
+      includeAntiGuessing: false,
+      includePedagogicalBridge: true,
+      developmentalMode: 'none',
+      includeFewShot: false,
+    });
+    expect(bookPrompt.promptText).toContain('СПЕЦИФІКАЦІЯ ЦІЛОГО ПІДРУЧНИКА / КУРСУ');
+    expect(bookPrompt.promptText).toContain('chapters:');
+    expect(bookPrompt.promptText).toContain('Математика 5 клас');
+    expect(bookPrompt.estimatedTokens).toBeLessThanOrEqual(1500);
+
+    const parsedBook = YamlCurriculumParser.parseBookLessonsYaml(
+      `
+course:
+  id: "math-book-5"
+  title: "Математика 5 клас"
+chapters:
+  - id: "ch1"
+    title: "Натуральні числа"
+    blocks:
+      - id: "b1"
+        type: "block_theory_rule"
+        title: "Рахунок"
+        ruleSummary: "Числа починаються з 1."
+  - id: "ch2"
+    title: "Звичайні дроби"
+    blocks:
+      - id: "b2"
+        type: "block_theory_rule"
+        title: "Частки"
+        ruleSummary: "Дріб має чисельник і знаменник."
+`,
+      'math-book.yaml'
+    );
+    expect(parsedBook.courseMeta?.name).toBe('Математика 5 клас');
+    expect(parsedBook.lessons).toHaveLength(2);
+    expect(parsedBook.lessons[0].title).toBe('Натуральні числа');
+    expect(parsedBook.lessons[1].title).toBe('Звичайні дроби');
+
+    const builderHtml = renderToStaticMarkup(
+      React.createElement(TieredPromptBuilder, {
+        initialGradeId: 'grade_5',
+        initialSubjectCategory: 'custom',
+        hideDestinationMetaFields: true,
+        defaultExpanded: false,
+      })
+    );
+    expect(builderHtml).toContain('Один урок');
+    expect(builderHtml).toContain('Ціла книга / курс (серія уроків)');
+    expect(builderHtml).toContain('Новий предмет');
+    expect(builderHtml).not.toContain('Образотворче мистецтво');
+    expect(builderHtml).not.toContain('Авторський навчальний курс');
+  });
+
+  it('defaults prompts to strict JSON, parses fenced/trailing-comma JSON, converts JSON to YAML, and separates developmental JSON', async () => {
+    const {
+      convertJsonToYaml,
+      extractJsonString,
+      looksLikeJson,
+      safeLoadJson,
+    } = await import('../../../services/yaml/yamlSyntaxSanitizer');
+    const { DevelopmentalContentService } = await import(
+      '../../../services/developmentalContentService'
+    );
+
+    // 1. Default JSON prompts stay bounded and instruct strict JSON output
+    const lessonJsonPrompt = composeTieredPrompt({
+      gradeBand: '5-6',
+      subject: 'math',
+      outputFormat: 'json',
+      selectedEngineIds: ['fraction-slicer'],
+      includeVarsAndProfiles: true,
+      includeAntiGuessing: true,
+      includePedagogicalBridge: true,
+      developmentalMode: 'none',
+      includeFewShot: false,
+    });
+    expect(lessonJsonPrompt.promptText).toContain('чистий валідний JSON');
+    expect(lessonJsonPrompt.estimatedTokens).toBeLessThanOrEqual(1500);
+
+    const bookJsonPrompt = composeTieredPrompt({
+      promptScope: 'book',
+      gradeBand: '7-9',
+      subject: 'physics',
+      bookTitle: 'Фізика 7 клас',
+      outputFormat: 'json',
+      selectedEngineIds: [],
+      includeVarsAndProfiles: false,
+      includeAntiGuessing: false,
+      includePedagogicalBridge: true,
+      developmentalMode: 'none',
+      includeFewShot: false,
+    });
+    expect(bookJsonPrompt.promptText).toContain('{"course":{...},"chapters":[...]}');
+    expect(bookJsonPrompt.estimatedTokens).toBeLessThanOrEqual(1500);
+
+    const devJsonPrompt = composeTieredPrompt({
+      gradeBand: '5-6',
+      subject: 'all',
+      outputFormat: 'json',
+      selectedEngineIds: [],
+      includeVarsAndProfiles: false,
+      includeAntiGuessing: false,
+      includePedagogicalBridge: false,
+      developmentalMode: 'life_cartridge',
+      includeFewShot: false,
+    });
+    expect(devJsonPrompt.promptText).toContain('```json');
+    expect(devJsonPrompt.promptText).toContain('"packType": "life_cartridge"');
+
+    // 2. Fenced JSON embedded in prose + trailing comma + string containing ", ]"
+    const noisyAiReply = [
+      'Ось готовий урок у форматі JSON:',
+      '```json',
+      '{',
+      '  "id": "math-json-1",',
+      '  "title": "Дроби, [тест], ]",',
+      '  "blocks": [',
+      '    {',
+      '      "id": "t1",',
+      '      "type": "block_theory_rule",',
+      '      "title": "Знаменник",',
+      '      "ruleSummary": "Показує, на скільки рівних частин поділили ціле.",',
+      '    },',
+      '  ],',
+      '}',
+      '```',
+      'Готово!',
+    ].join('\n');
+
+    expect(looksLikeJson(noisyAiReply)).toBe(true);
+    expect(extractJsonString(noisyAiReply)).toContain('"Дроби, [тест], ]"');
+    const jsonRes = safeLoadJson(noisyAiReply);
+    expect(jsonRes.error).toBeUndefined();
+    expect(jsonRes.data.title).toBe('Дроби, [тест], ]');
+
+    // Shorthand must NOT be misclassified as JSON
+    const shorthandSample = '[Рушій: ballistic-trajectory | targetDistanceMeters: 450]';
+    expect(looksLikeJson(shorthandSample)).toBe(false);
+
+    // Invalid JSON reports explicit JSON syntax error with line/column
+    const brokenJson = '{\n  "title": "Oops",\n  "blocks": [\n}';
+    expect(safeLoadJson(brokenJson).error).toContain('Помилка синтаксису JSON');
+
+    // 3. Round-trip JSON -> YAML -> parseQuestYaml & parseBookLessonsYaml
+    const conv = convertJsonToYaml(noisyAiReply);
+    expect(conv.error).toBeUndefined();
+    expect(conv.yaml).toContain('title: Дроби, [тест], ]');
+    const reparsedLesson = YamlCurriculumParser.parseQuestYaml(conv.yaml || '', 'roundtrip.yaml');
+    expect(reparsedLesson.title).toBe('Дроби, [тест], ]');
+    expect(reparsedLesson.pipeline).toHaveLength(1);
+    expect(ContentValidator.validateBlocks(reparsedLesson.pipeline).issues).toHaveLength(0);
+
+    const jsonBook = JSON.stringify({
+      course: { id: 'phys-book-7', title: 'Фізика 7 клас' },
+      chapters: [
+        {
+          id: 'ch1',
+          title: 'Механічний рух',
+          blocks: [
+            {
+              id: 'b1',
+              type: 'block_theory_rule',
+              title: 'Траєкторія',
+              ruleSummary: 'Лінія, уздовж якої рухається тіло.',
+            },
+          ],
+        },
+        {
+          id: 'ch2',
+          title: 'Швидкість',
+          blocks: [
+            {
+              id: 'b2',
+              type: 'block_theory_rule',
+              title: 'Формула',
+              ruleSummary: 'v = s / t.',
+            },
+          ],
+        },
+      ],
+    });
+    const parsedJsonBook = YamlCurriculumParser.parseBookLessonsYaml(jsonBook, 'book.json');
+    expect(parsedJsonBook.courseMeta?.name).toBe('Фізика 7 клас');
+    expect(parsedJsonBook.lessons).toHaveLength(2);
+
+    // 4. Developmental detection distinguishes JSON lesson vs developmental pack
+    expect(
+      DevelopmentalContentService.isDevelopmentalPackYaml(
+        jsonBook,
+        'pasted_developmental.yaml'
+      )
+    ).toBe(false);
+    expect(
+      DevelopmentalContentService.isDevelopmentalPackYaml(
+        JSON.stringify({
+          packId: 'dev-1',
+          packTitle: 'Паузи',
+          packType: 'developmental',
+          scenarios: [{ id: 's1', title: 'Вдих', activityId: 'double_sigh', durationSec: 20 }],
+        }),
+        'dev.json'
+      )
+    ).toBe(true);
   });
 });
-

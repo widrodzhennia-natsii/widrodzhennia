@@ -46,7 +46,7 @@ export const SubjectCategoryPicker: React.FC<SubjectCategoryPickerProps> = ({
     <div className="space-y-2">
       <div>
         <label className="block font-bold text-[var(--color-text)] mb-1">
-          Предмет (система освіти або власний):
+          Предмет:
         </label>
         <select
           value={selectValue}
@@ -57,8 +57,8 @@ export const SubjectCategoryPicker: React.FC<SubjectCategoryPickerProps> = ({
                 !isCustomMode ? '' : selectedSubjectCategory;
               onSelectCategory(
                 fallbackCustom || 'custom',
-                undefined,
-                effectiveDomain === 'custom' ? 'math' : effectiveDomain
+                '',
+                'custom'
               );
               return;
             }
@@ -76,8 +76,8 @@ export const SubjectCategoryPicker: React.FC<SubjectCategoryPickerProps> = ({
               ))}
             </optgroup>
           ))}
-          <optgroup label="Інше">
-            <option value="custom">✨ Власний предмет (ввести вручну)...</option>
+          <optgroup label="Новий предмет">
+            <option value="custom">✨ Власний предмет (без шаблону назви)...</option>
           </optgroup>
         </select>
       </div>
@@ -86,7 +86,7 @@ export const SubjectCategoryPicker: React.FC<SubjectCategoryPickerProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2 rounded-[var(--radius-sm)] bg-[var(--color-surface)] border border-[var(--color-border)]">
           <div>
             <label className="block font-bold text-[11px] text-[var(--color-text)] mb-1">
-              Назва власного предмета:
+              Назва нового предмета:
             </label>
             <input
               type="text"
