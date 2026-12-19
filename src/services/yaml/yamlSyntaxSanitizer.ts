@@ -14,6 +14,94 @@ export function stripCodeFence(rawText: string): string {
   return noBom;
 }
 
+/**
+ * Strips stray AI-generated comments outside JSON string literals:
+ * - `// ...` single-line comments
+ * - `/* ... *\/` block comments (preserving newlines for accurate error line numbers)
+ * - `/ ... /` slash-wrapped comments (e.g. `/ - примітка /` after `"blocks": [`)
+ */
+export function stripJsonComments(input: string): string {
+  if (!input || !input.includes('/')) return input;
+  let out = '';
+  let inString = false;
+  let escaped = false;
+  const len = input.length;
+
+  for (let i = 0; i < len; i++) {
+    const ch = input[i];
+    if (inString) {
+      out += ch;
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+      continue;
+    }
+
+    if (ch === '/') {
+      const next = input[i + 1];
+      if (next === '/') {
+        while (i < len && input[i] !== '\n' && input[i] !== '\r') i++;
+        if (i < len) out += input[i];
+        continue;
+      }
+      if (next === '*') {
+        const closeIdx = input.indexOf('*/', i + 2);
+        if (closeIdx !== -1) {
+          const segment = input.slice(i, closeIdx + 2);
+          for (let k = 0; k < segment.length; k++) {
+            if (segment[k] === '\n') out += '\n';
+          }
+          i = closeIdx + 1;
+          continue;
+        }
+        while (i < len && input[i] !== '\n' && input[i] !== '\r') i++;
+        if (i < len) out += input[i];
+        continue;
+      }
+      let lineEnd = i + 1;
+      while (lineEnd < len && input[lineEnd] !== '\n' && input[lineEnd] !== '\r') lineEnd++;
+      const restOfLine = input.slice(i + 1, lineEnd);
+      const lastSlashOffset = restOfLine.lastIndexOf('/');
+      if (lastSlashOffset !== -1) {
+        const afterLast = restOfLine.slice(lastSlashOffset + 1);
+        if (/^\s*$/.test(afterLast)) {
+          i = i + 1 + lastSlashOffset;
+          continue;
+        }
+        let closeOffset = -1;
+        for (let k = 0; k < restOfLine.length; k++) {
+          if (restOfLine[k] === '"') break;
+          if (restOfLine[k] === '/') {
+            const after = restOfLine[k + 1];
+            if (after === undefined || /[\s,{}\[\]]/.test(after)) {
+              closeOffset = k;
+              break;
+            }
+          }
+        }
+        if (closeOffset !== -1) {
+          i = i + 1 + closeOffset;
+          continue;
+        }
+      }
+    }
+
+    out += ch;
+  }
+
+  return out;
+}
+
 function stripTrailingJsonCommas(input: string): string {
   let out = '';
   let inString = false;
@@ -48,6 +136,10 @@ function stripTrailingJsonCommas(input: string): string {
   return out;
 }
 
+function sanitizeJsonChunk(input: string): string {
+  return stripTrailingJsonCommas(stripJsonComments(input));
+}
+
 /**
  * Extracts one or more JSON chunks from raw text:
  * - Multiple ```json ... ``` fenced blocks, OR
@@ -61,7 +153,7 @@ export function extractAllJsonChunks(rawText: string): string[] {
   const fenceRegex = /```(?:json)\s*\r?\n([\s\S]*?)\r?\n```/gi;
   let match: RegExpExecArray | null;
   while ((match = fenceRegex.exec(noBom)) !== null) {
-    const body = stripTrailingJsonCommas(match[1].trim());
+    const body = sanitizeJsonChunk(match[1].trim());
     if (body) fencedMatches.push(body);
   }
   if (fencedMatches.length > 0) {
@@ -103,7 +195,7 @@ export function extractAllJsonChunks(rawText: string): string[] {
         if (stack[stack.length - 1] === c) {
           stack.pop();
           if (stack.length === 0) {
-            chunks.push(stripTrailingJsonCommas(candidate.slice(i, j + 1).trim()));
+            chunks.push(sanitizeJsonChunk(candidate.slice(i, j + 1).trim()));
             i = j + 1;
             break;
           }
@@ -112,7 +204,7 @@ export function extractAllJsonChunks(rawText: string): string[] {
     }
     if (stack.length > 0) {
       // Unbalanced tail — keep slice so JSON.parse reports an accurate syntax error
-      chunks.push(stripTrailingJsonCommas(candidate.slice(i).trim()));
+      chunks.push(sanitizeJsonChunk(candidate.slice(i).trim()));
       break;
     }
   }
@@ -128,7 +220,7 @@ export function extractJsonString(rawText: string): string {
   if (!noBom) return '';
 
   const candidate = stripCodeFence(noBom).trim();
-  return stripTrailingJsonCommas(candidate);
+  return sanitizeJsonChunk(candidate);
 }
 
 export function looksLikeJson(rawText: string): boolean {
@@ -285,6 +377,80 @@ export function dumpObjectToYaml(data: any): string {
     .trimEnd();
 }
 
+const YAML_CONTAINER_KEYS_RE =
+  /^(\s*(?:-\s+)?(?:blocks|pipeline|steps|stages|scenes|tasks|sections|slides|episodes|activities|items|elements|chapters|lessons|options|pairs|choices|microAnchors|diagnosticTraps|reactionZones|distractors|vars|difficultyProfiles|engineConfig|course|meta|metadata)\s*:)\s*(?:\/\/.*|\/\*.*\*\/|\/.*\/)\s*$/;
+
+const YAML_BLOCK_SCALAR_START_RE =
+  /^(\s*)(?:(?:-\s+)?[a-zA-Z_][a-zA-Z0-9_-]*\s*:\s*|-\s+)[|>][-+\d]*\s*(?:#.*)?$/;
+
+/**
+ * Strips stray AI-generated comments from YAML documents outside block scalars (`|`/`>`):
+ * - standalone `// ...`, `/* ... *\/`, and `/ ... /` lines (e.g. `/ - примітка /`)
+ * - inline comments right after structural keys (`blocks: / - примітка /`, `blocks: // ...`)
+ */
+export function stripStrayYamlComments(text: string): string {
+  if (!text || !text.includes('/')) return text;
+  const lines = text.split('\n');
+  let blockScalarIndent = -1;
+  let inBlockComment = false;
+
+  return lines
+    .map((line) => {
+      const trimmed = line.trim();
+      const indent = line.length - line.trimStart().length;
+
+      if (blockScalarIndent !== -1) {
+        if (!trimmed) return line;
+        if (indent > blockScalarIndent) return line;
+        blockScalarIndent = -1;
+      }
+
+      if (inBlockComment) {
+        const closeIdx = trimmed.indexOf('*/');
+        if (closeIdx !== -1) {
+          inBlockComment = false;
+          const remainder = trimmed.slice(closeIdx + 2).trim();
+          return remainder ? `${line.slice(0, indent)}${remainder}` : '';
+        }
+        return '';
+      }
+
+      const scalarMatch = line.match(YAML_BLOCK_SCALAR_START_RE);
+      if (scalarMatch) {
+        blockScalarIndent = scalarMatch[1].length;
+        return line;
+      }
+
+      if (!trimmed) return line;
+
+      if (trimmed.startsWith('//')) {
+        return '';
+      }
+
+      if (trimmed.startsWith('/*')) {
+        const closeIdx = trimmed.indexOf('*/', 2);
+        if (closeIdx !== -1) {
+          const remainder = trimmed.slice(closeIdx + 2).trim();
+          return remainder ? `${line.slice(0, indent)}${remainder}` : '';
+        }
+        inBlockComment = true;
+        return '';
+      }
+
+      if (/^\/(?![/*]).+\/\s*$/.test(trimmed)) {
+        return '';
+      }
+
+      const containerMatch = line.match(YAML_CONTAINER_KEYS_RE);
+      if (containerMatch) {
+        return containerMatch[1];
+      }
+
+      return line;
+    })
+    .join('\n');
+}
+
 export function normalizeYamlSyntax(text: string): string {
   let out = text;
   if (out.charCodeAt(0) === 0xfeff) out = out.slice(1);
@@ -293,6 +459,7 @@ export function normalizeYamlSyntax(text: string): string {
   if (out.includes('\t')) {
     out = out.replace(/^[ \t]+/gm, (indent) => indent.replace(/\t/g, '  '));
   }
+  out = stripStrayYamlComments(out);
   return out;
 }
 

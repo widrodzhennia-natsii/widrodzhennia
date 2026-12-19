@@ -30,6 +30,21 @@ export function parseShorthandBodyLines(params: {
       continue;
     }
 
+    if (line.startsWith('//') || /^\/(?![/*]).+\/$/.test(line)) {
+      lineIndex++;
+      continue;
+    }
+
+    if (line.startsWith('/*')) {
+      if (!line.includes('*/')) {
+        while (lineIndex < lines.length && !lines[lineIndex].includes('*/')) {
+          lineIndex++;
+        }
+      }
+      lineIndex++;
+      continue;
+    }
+
     if (line.startsWith('```')) {
       const lang = line.slice(3).trim();
       const codeLines: string[] = [];

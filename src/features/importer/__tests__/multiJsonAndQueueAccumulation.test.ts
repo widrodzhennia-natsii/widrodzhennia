@@ -5,8 +5,11 @@ import {
   convertJsonToYaml,
   extractAllJsonChunks,
   safeLoadAllJson,
+  safeLoadYaml,
 } from '../../../services/yaml/yamlSyntaxSanitizer';
 import { YamlCurriculumParser } from '../../../services/yamlCurriculumParser';
+import { TextShorthandParser } from '../../../core/ingestion/text-shorthand-parser';
+import { composeTieredPrompt } from '../../author-studio/presets/promptSpecComposer';
 import {
   serializeLessonItemToYaml,
   serializeQueueLessonsToYaml,
@@ -176,5 +179,114 @@ describe('Multi-JSON conversion, queue accumulation, and YAML export', () => {
     expect(html).toContain('JSON→YAML');
     expect(html).toContain('Зберегти все (.yaml)');
     expect(html).toContain('.yaml');
+  });
+
+  it('ignores stray AI slash comments (/, //, /* */) in JSON, YAML, and shorthand without breaking URLs or code blocks', () => {
+    const jsonWithComments = [
+      '{',
+      '  "id": "commented_json",',
+      '  "title": "Дроби 1/2",',
+      '  "blocks": [ / - вступний блок /',
+      '    / - примітка з дробом 1/2 і символами! - /',
+      '    {',
+      '      "id": "t1",',
+      '      "type": "block_theory_rule",',
+      '      "title": "Правило",',
+      '      "ruleSummary": "Швидкість v = s / t, джерело https://example.com/a/b",',
+      '    }, // зайвий коментар після коми',
+      '    /* багаторядковий',
+      '       коментар */',
+      '    {',
+      '      "id": "q1",',
+      '      "type": "block_recognition_quiz",',
+      '      "question": "Перевірка?",',
+      '      "options": [',
+      '        { "text": "Так", "isCorrect": true },',
+      '        { "text": "Ні", "isCorrect": false }, // останній варіант',
+      '      ],',
+      '    },',
+      '  ]',
+      '}',
+    ].join('\n');
+
+    const jsonParsed = YamlCurriculumParser.parseQuestYaml(jsonWithComments, 'commented.json');
+    expect(jsonParsed.title).toBe('Дроби 1/2');
+    expect(jsonParsed.pipeline).toHaveLength(2);
+    expect((jsonParsed.pipeline[0] as any).ruleSummary).toBe(
+      'Швидкість v = s / t, джерело https://example.com/a/b'
+    );
+
+    const yamlWithComments = [
+      'id: commented_yaml',
+      'title: Геометрія',
+      'image: /assets/diagram.png',
+      'blocks: / - коментар одразу після тегу blocks /',
+      '  / - ще один коментар із символами 1/2 /',
+      '  // однорядковий коментар',
+      '  /* багаторядковий',
+      '     коментар ШІ */',
+      '  - id: b1',
+      '    type: block_theory_rule',
+      '    title: Код і шлях',
+      '    ruleSummary: "Джерело: https://example.com/path"',
+      '    codeSnippet: |',
+      '      // Цей коментар усередині коду має лишитися',
+      '      const half = 1 / 2;',
+    ].join('\n');
+
+    const yamlObj = safeLoadYaml(yamlWithComments);
+    expect(yamlObj.image).toBe('/assets/diagram.png');
+    expect(yamlObj.blocks).toHaveLength(1);
+    expect(yamlObj.blocks[0].codeSnippet).toContain('// Цей коментар усередині коду має лишитися');
+
+    const parsedYaml = YamlCurriculumParser.parseQuestYaml(yamlWithComments, 'commented.yaml');
+    expect(parsedYaml.pipeline).toHaveLength(1);
+
+    const shorthandWithComments = [
+      '# title: Тест коментарів',
+      '/ - зайвий коментар ШІ перед фактом /',
+      '// ще одна службова примітка',
+      '/* блок',
+      '   коментаря */',
+      '> Справжній факт уроку.',
+      '= Справжнє правило уроку.',
+    ].join('\n');
+
+    const parsedShorthand = TextShorthandParser.parse(shorthandWithComments, 'short.txt');
+    expect(parsedShorthand.blocks).toHaveLength(2);
+    expect(parsedShorthand.blocks[0].type).toBe('block_anchor_fact');
+    expect(parsedShorthand.blocks[1].type).toBe('block_theory_rule');
+  });
+
+  it('includes explicit anti-comment rules in JSON, YAML, shorthand, and developmental prompts', () => {
+    for (const outputFormat of ['json', 'yaml', 'shorthand'] as const) {
+      const prompt = composeTieredPrompt({
+        gradeBand: '5-6',
+        subject: 'math',
+        outputFormat,
+        selectedEngineIds: [],
+        includeVarsAndProfiles: false,
+        includeAntiGuessing: false,
+        includePedagogicalBridge: false,
+        developmentalMode: 'none',
+        includeFewShot: false,
+      });
+      expect(prompt.promptText).toContain('/ ... /');
+      expect(prompt.promptText).toContain('/ - ... /');
+    }
+
+    const devYamlPrompt = composeTieredPrompt({
+      gradeBand: '5-6',
+      subject: 'all',
+      outputFormat: 'yaml',
+      selectedEngineIds: [],
+      includeVarsAndProfiles: false,
+      includeAntiGuessing: false,
+      includePedagogicalBridge: false,
+      developmentalMode: 'developmental',
+      includeFewShot: false,
+    });
+    expect(devYamlPrompt.promptText).toContain('без коментарів');
+    expect(devYamlPrompt.promptText).not.toContain('activityId: "double_sigh" #');
   });
 });

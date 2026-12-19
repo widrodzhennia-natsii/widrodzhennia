@@ -126,15 +126,15 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
 
   const formatInstruction = isBookScope
     ? options.outputFormat === 'json'
-      ? 'Поверни ОДИН чистий валідний JSON-об’єкт книги (`{"course":{...},"chapters":[...]}` без прози навколо, без коментарів і без хвостових ком; усі ключі та рядки в подвійних лапках, без HTML <font>/style=). Комбайн автоматично провалідує його й конвертує у YAML.'
+      ? 'Поверни ОДИН чистий валідний JSON-об’єкт книги (`{"course":{...},"chapters":[...]}` без прози, коментарів `//`, `/* */`, `/ ... /`, `#` і хвостових ком; подвійні лапки, без HTML <font>/style=). Автоконвертація у YAML.'
       : options.outputFormat === 'shorthand'
-      ? 'Формат (уся книга): розбивай уроки роздільниками `=== Урок 1: Назва ===`, `=== Урок 2: Назва ===` (всередині `> Факт`, `@Спікер: репліка`, `= Правило`, `? Питання` + `+`/`-`, `[Зошит: ... | відповідь: ...]`) АБО JSON/YAML нижче.'
-      : 'Поверни ОДИН YAML-пакет книги (`course:` + `chapters: [...]`, щоб можна було вставити одразу текстом) АБО набір окремих файлів `subject.yaml` + `01-*.yaml`, `02-*.yaml` для ZIP-імпорту. Відступи 2 пробіли, рядки з ":" бери в "...". Без HTML (<font>, style=).'
+      ? 'Формат (уся книга): `=== Урок 1: Назва ===` (всередині `> Факт`, `@Спікер: репліка`, `= Правило`, `? Питання` + `+`/`-`, `[Зошит: ... | відповідь: ...]`) АБО JSON/YAML нижче. Без `//`, `/* */`, `/ ... /`.'
+      : 'Поверни ОДИН YAML-пакет книги (`course:` + `chapters: [...]`) АБО файли `subject.yaml` + `01-*.yaml`. Відступи 2 пробіли, рядки з ":" у "...", без HTML (<font>, style=) і коментарів `//`, `/* */`, `/ ... /`, `#`.'
     : options.outputFormat === 'json'
-    ? 'Поверни ОДИН чистий валідний JSON-об’єкт (без прози навколо, без коментарів і без хвостових ком; усі ключі та рядки в подвійних лапках, без HTML <font>/style= чи вигаданих полів). Комбайн автоматично провалідує його й конвертує у YAML.'
+    ? 'Поверни ОДИН чистий валідний JSON-об’єкт (без прози, коментарів `//`, `/* */`, `/ ... /`, `#` і хвостових ком; подвійні лапки, без HTML <font>/style=). Автоконвертація у YAML.'
     : options.outputFormat === 'shorthand'
-    ? 'Формат: текстові теги (`# Назва`, `> Факт`, `@Спікер: репліка`, `= Правило`, `? Питання` + `+`/`-`, `[Зошит: умова | відповідь: ...]`) АБО JSON/YAML нижче.'
-    : 'Поверни ОДИН чистий YAML-документ (відступи 2 пробіли, рядки з ":" бери в "..."). Не використовуй HTML (<font>, style=) чи вигадані поля.';
+    ? 'Формат: текстові теги (`# Назва`, `> Факт`, `@Спікер: репліка`, `= Правило`, `? Питання` + `+`/`-`, `[Зошит: умова | відповідь: ...]`) АБО JSON/YAML нижче. Без `//`, `/* */`, `/ ... /`.'
+    : 'Поверни ОДИН чистий YAML (відступи 2 пробіли, рядки з ":" у "..."). Без HTML (<font>, style=), вигаданих полів і коментарів `//`, `/* */`, `/ ... /`, `#`.';
 
   const rootStructureLine = isBookScope
     ? `Структура книги: course: { id, title${options.bookTitle?.trim() ? `: "${options.bookTitle.trim()}"` : ''}, subjectId: "${resolvedSubjectId}", gradeId: "${gradeMeta.defaultGradeId}", description, authorLabel }, chapters: [ { id, title, estimatedMinutes: 15, description, blocks[] } ].`
@@ -164,8 +164,9 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
     layer1Lines.push(`- ${blk.type}: ${blk.requiredFieldsSummary}`);
   }
   layer1Lines.push(
-    '- Правило тестів: у block_recognition_quiz задавай options[].isCorrect або correctIndex + explanation (варіанти пиши стисло).' ,
-    '- Ролі та формули: опційно вказуй blockRoleTag ("theory" | "practice_task" | "engine_module" | "sandbox_game"); формули пиши у `$...$`, граф — nextBlockId.'
+    '- Тести: у block_recognition_quiz задавай options[].isCorrect або correctIndex + explanation (стисло).',
+    '- Ролі й формули: blockRoleTag ("theory"|"practice_task"|"engine_module"|"sandbox_game"), формули `$...$`, граф — nextBlockId.',
+    '- Без приміток `//`, `/* */`, `/ - ... /`, `#` після `blocks:` і між блоками.'
   );
   sections.push(layer1Lines.join('\n'));
 

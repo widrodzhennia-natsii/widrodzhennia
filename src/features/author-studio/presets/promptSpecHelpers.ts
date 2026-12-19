@@ -333,7 +333,7 @@ export function composeDevelopmentalPrompt(
     '',
     ...(useJson
       ? [
-          'Поверни ОДИН чистий валідний JSON без пояснень поза блоком, без коментарів і без хвостових ком (комбайн конвертує його у YAML):',
+          'Поверни ОДИН чистий валідний JSON без пояснень поза блоком, без коментарів (`//`, `/* */`, `/ ... /`, `#`) і без хвостових ком (комбайн конвертує його у YAML):',
           isLife
             ? 'Допустимі domain: "law" | "valeology" | "ecology" | "diction" | "resilience".'
             : 'Допустимі category: "somatic-pauses" | "voice-training" | "speech-development"; activityId: "double_sigh" | "eye_eight" | "muscle_squeeze" | "vocal_humming" | "vowel_sound_flow".',
@@ -342,14 +342,15 @@ export function composeDevelopmentalPrompt(
           '```',
         ]
       : [
-          'Поверни валідний YAML без пояснень поза блоком:',
+          'Поверни валідний YAML без пояснень поза блоком і без коментарів (`//`, `/* */`, `/ ... /`, `#`):',
+          isLife
+            ? 'Допустимі domain: "law" | "valeology" | "ecology" | "diction" | "resilience".'
+            : 'Допустимі category: "somatic-pauses" | "voice-training" | "speech-development"; activityId: "double_sigh" | "eye_eight" | "muscle_squeeze" | "vocal_humming" | "vowel_sound_flow".',
           '```yaml',
           `packId: "${packId}"`,
           `packTitle: "${packTitle}"`,
           `packType: "${mode}"`,
-          isLife
-            ? 'domain: "law" # law | valeology | ecology | diction | resilience'
-            : 'category: "somatic-pauses" # somatic-pauses | voice-training | speech-development',
+          isLife ? 'domain: "law"' : 'category: "somatic-pauses"',
           isLife
             ? `cases:
   - id: "case-1"
@@ -362,7 +363,7 @@ export function composeDevelopmentalPrompt(
             : `scenarios:
   - id: "pause-1"
     title: "Коротка вправа відновлення"
-    activityId: "double_sigh" # double_sigh | eye_eight | muscle_squeeze | vocal_humming | vowel_sound_flow
+    activityId: "double_sigh"
     durationSec: 25
     guideVoiceText: "Спокійна інструкція на 1–2 речення."
 tongueTwisters:
