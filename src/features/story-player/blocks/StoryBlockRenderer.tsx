@@ -116,6 +116,7 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
     sandboxState,
     localFeedback,
     resolvedVars,
+    domainDistractors: variability.domainDistractors,
     hasBlockVars,
     variantNonce,
     recommendedTier: activeTier,

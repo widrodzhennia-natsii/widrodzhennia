@@ -103,6 +103,13 @@ function normalizeUnicodeDigitsAndOps(raw: string): string {
   // Comma decimal separator (only when not separating list items: `3,5` -> `3.5`)
   out = out.replace(/(\d),(\d)/g, '$1.$2');
 
+  // Space thousands separator (`1 200` -> `1200`, `10 500.5` -> `10500.5`),
+  // leaving mixed fractions (`1 1/2` already parenthesized) and division expressions intact.
+  out = out.replace(
+    /(^|[^\d.])(\d{1,3}(?:[\s\u00A0\u202F]\d{3})+)(?![\d/]|\s*\/\s*\d)/g,
+    (_, prefix: string, numGroup: string) => prefix + numGroup.replace(/[\s\u00A0\u202F]/g, '')
+  );
+
   // Math symbols
   out = out
     .replace(/[−–—]/g, '-')
@@ -459,6 +466,43 @@ function areSingleExpressionsEquivalent(
   return validSamples >= 3;
 }
 
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function stripExpectedUnit(raw: string, expectedUnit?: string): string {
+  const trimmed = raw.trim();
+  const unitClean = String(expectedUnit ?? '').trim();
+  if (!trimmed || !unitClean) return trimmed;
+
+  const baseUnit = unitClean.replace(/\.+$/, '');
+  const candidates = new Set<string>([unitClean]);
+  if (baseUnit) candidates.add(baseUnit);
+
+  const lowerUnit = unitClean.toLowerCase();
+  if (lowerUnit === '°' || lowerUnit.startsWith('град')) {
+    candidates.add('°');
+  }
+
+  for (const cand of candidates) {
+    if (!cand) continue;
+    const isSymbol = cand === '°';
+    const suffixRe = isSymbol
+      ? new RegExp(`\\s*${escapeRegex(cand)}\\s*$`, 'i')
+      : new RegExp(`(?:^|\\s)${escapeRegex(cand)}\\.?\\s*$`, 'i');
+    const attachedRe = new RegExp(`^(.+\\d)${escapeRegex(cand)}\\.?\\s*$`, 'i');
+
+    if (suffixRe.test(trimmed)) {
+      const stripped = trimmed.replace(suffixRe, '').trim();
+      if (stripped) return stripped;
+    } else if (attachedRe.test(trimmed)) {
+      const match = attachedRe.exec(trimmed);
+      if (match && match[1].trim()) return match[1].trim();
+    }
+  }
+  return trimmed;
+}
+
 /**
  * Checks if `actual` and `expected` represent the same mathematical, fractional,
  * percentage, chemical, or algebraic answer.
@@ -467,17 +511,26 @@ function areSingleExpressionsEquivalent(
 export function areMathAnswersEquivalent(
   actual: string | number | undefined | null,
   expected: string | number | undefined | null,
-  tolerance?: number
+  tolerance?: number,
+  expectedUnit?: string
 ): boolean {
-  const actualStr = String(actual ?? '').trim();
+  const rawActual = String(actual ?? '').trim();
   const expectedStr = String(expected ?? '').trim();
-  if (!actualStr || !expectedStr) return false;
+  if (!rawActual || !expectedStr) return false;
 
-  if (actualStr.toLowerCase() === expectedStr.toLowerCase()) return true;
+  if (rawActual.toLowerCase() === expectedStr.toLowerCase()) return true;
+
+  const actualStr = stripExpectedUnit(rawActual, expectedUnit);
 
   const alternatives = expectedStr.includes('|')
     ? expectedStr.split('|').map((s) => s.trim()).filter(Boolean)
     : [expectedStr];
 
-  return alternatives.some((alt) => areSingleExpressionsEquivalent(actualStr, alt, tolerance));
+  return alternatives.some((alt) => {
+    const cleanAlt = stripExpectedUnit(alt, expectedUnit);
+    return (
+      actualStr.toLowerCase() === cleanAlt.toLowerCase() ||
+      areSingleExpressionsEquivalent(actualStr, cleanAlt, tolerance)
+    );
+  });
 }

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/ui/Button';
 import { RichBlockText } from '../../components/ui/RichBlockText';
+import { MathExpressionInput } from '../../components/learning/MathExpressionInput';
 import { ContentLoaderService } from '../../services/contentLoaderService';
 import { useProfileStore } from '../../core/state/useProfileStore';
 import { useMasteryStore } from '../../core/state/useMasteryStore';
@@ -120,8 +121,9 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
 
   const handleCheckNumeric = (ex: BankExercise) => {
     const expected = reverseMode && ex.inverseAnswer ? ex.inverseAnswer : ex.answer || '';
+    const activeUnit = reverseMode && ex.inverseAnswer ? ex.inverseUnit || ex.unit : ex.unit;
     const actual = (drafts[ex.id] || '').trim();
-    const isRight = actual !== '' && areMathAnswersEquivalent(actual, expected);
+    const isRight = actual !== '' && areMathAnswersEquivalent(actual, expected, undefined, activeUnit);
     setCheckedStatus((prev) => ({ ...prev, [ex.id]: isRight ? 'correct' : 'wrong' }));
 
     const conceptId = ex.conceptId || `${activeCategory || 'subj'}.${ex.id}`;
@@ -409,14 +411,14 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                     {rule.title}
                   </h3>
                   {rule.formula && (
-                    <div className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] font-mono text-xs font-bold text-[var(--primary-dark)] inline-block">
-                      {rule.formula}
+                    <div className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] font-mono text-xs font-bold text-[var(--primary-dark)] inline-block whitespace-pre-line">
+                      <RichBlockText text={rule.formula} />
                     </div>
                   )}
                   {rule.summary && (
-                    <p className="text-xs sm:text-sm text-[var(--text)] leading-relaxed">
-                      {rule.summary}
-                    </p>
+                    <div className="text-xs sm:text-sm text-[var(--text)] leading-relaxed">
+                      <RichBlockText text={rule.summary} />
+                    </div>
                   )}
                 </div>
               ))
@@ -477,8 +479,8 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                   <h3 className="text-sm sm:text-base font-extrabold text-[var(--text)]">{ex.title}</h3>
 
                   {ex.formulaText && (
-                    <div className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] font-mono text-xs font-bold text-[var(--primary-dark)] inline-block">
-                      {ex.formulaText}
+                    <div className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] font-mono text-xs font-bold text-[var(--primary-dark)] inline-block whitespace-pre-line">
+                      <RichBlockText text={ex.formulaText} />
                     </div>
                   )}
 
@@ -493,30 +495,24 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                   )}
 
                   {ex.kind === 'numeric' ? (
-                    <div className="flex flex-col sm:flex-row gap-2 pt-1">
-                      <div className="flex items-center gap-2 flex-1">
-                        <input
-                          type="text"
-                          value={drafts[ex.id] || ''}
-                          onChange={(e) => {
-                            setDrafts((prev) => ({ ...prev, [ex.id]: e.target.value }));
-                            if (checkedStatus[ex.id]) {
-                              setCheckedStatus((prev) => {
-                                const next = { ...prev };
-                                delete next[ex.id];
-                                return next;
-                              });
-                            }
-                          }}
-                          placeholder="Введіть відповідь..."
-                          className="input-field py-2 px-3 text-sm font-mono flex-1"
-                        />
-                        {activeUnit && (
-                          <span className="text-xs font-bold text-[var(--text-muted)] shrink-0">
-                            {activeUnit}
-                          </span>
-                        )}
-                      </div>
+                    <div className="flex flex-col sm:flex-row sm:items-start gap-2 pt-1">
+                      <MathExpressionInput
+                        value={drafts[ex.id] || ''}
+                        unit={activeUnit}
+                        onChange={(next) => {
+                          setDrafts((prev) => ({ ...prev, [ex.id]: next }));
+                          if (checkedStatus[ex.id]) {
+                            setCheckedStatus((prev) => {
+                              const nextStatus = { ...prev };
+                              delete nextStatus[ex.id];
+                              return nextStatus;
+                            });
+                          }
+                        }}
+                        onEnter={() => handleCheckNumeric(ex)}
+                        placeholder="Введіть відповідь..."
+                        ariaLabel={`Відповідь до задачі ${ex.title}`}
+                      />
                       <Button type="button" variant="primary" size="sm" onClick={() => handleCheckNumeric(ex)}>
                         Перевірити
                       </Button>

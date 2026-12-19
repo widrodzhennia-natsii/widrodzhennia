@@ -181,7 +181,14 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
             (() => {
               const submitCalcBoss = () => {
                 const sub = bossBpState.activeCalcStep!;
-                if (areMathAnswersEquivalent(ctx.inputValue, sub.correctAnswer)) {
+                if (
+                  areMathAnswersEquivalent(
+                    ctx.inputValue,
+                    sub.correctAnswer,
+                    sub.answerTolerance ?? s.answerTolerance,
+                    sub.unit || s.unit
+                  )
+                ) {
                   const nextUnlocked = Array.from(new Set([...bossBpState.unlockedKeys, sub.fieldKey]));
                   ctx.onPlaySuccess();
                   ctx.onSetInputDraft(`${ctx.blockId}__unlocked`, nextUnlocked.join(','));
@@ -232,7 +239,7 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
                         ctx.onSetStepFeedback(null);
                       }}
                       onEnter={submitCalcBoss}
-                      unit={bossBpState.activeCalcStep.unit}
+                      unit={bossBpState.activeCalcStep.unit || s.unit}
                       placeholder={`Введіть значення (${bossBpState.activeCalcStep.label})...`}
                     />
                     <Button
@@ -265,7 +272,7 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
               if (
                 bossTargetAns === undefined ||
                 String(bossTargetAns).trim() === '' ||
-                areMathAnswersEquivalent(ctx.inputValue, bossTargetAns, s.answerTolerance)
+                areMathAnswersEquivalent(ctx.inputValue, bossTargetAns, s.answerTolerance, s.unit)
               ) {
                 ctx.onPlaySuccess();
                 ctx.onCorrectAttempt(ctx.blockId);
@@ -297,6 +304,7 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
                     ctx.onSetStepFeedback(null);
                   }}
                   onEnter={submitBossAnswer}
+                  unit={s.unit}
                   placeholder="Введіть підсумковий результат (число, дріб або вираз)..."
                 />
                 <Button

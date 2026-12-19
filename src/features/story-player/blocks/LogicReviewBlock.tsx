@@ -157,7 +157,14 @@ export const LogicReviewBlock: React.FC<LogicReviewBlockProps> = ({ step, ctx })
               )}
               {(() => {
                 const submitFollowUp = () => {
-                  if (areMathAnswersEquivalent(ctx.inputValue, s.followUpAnswer)) {
+                  if (
+                    areMathAnswersEquivalent(
+                      ctx.inputValue,
+                      s.followUpAnswer,
+                      s.answerTolerance,
+                      s.followUpUnit
+                    )
+                  ) {
                     ctx.onPlaySuccess();
                     ctx.onCorrectAttempt(ctx.blockId);
                     ctx.onAddResilienceXp(25);

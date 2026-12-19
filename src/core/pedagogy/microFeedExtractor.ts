@@ -452,18 +452,30 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
     if (block.type === 'block_recognition_quiz') {
       const qRaw = block.question || block.prompt || '';
       const qText = truncateRichTextSafely(interpolateVarTemplate(qRaw, vars), 135);
-      if (!qText || !Array.isArray(block.options) || block.options.length < 2) return;
+      const domainDistractorSpecs = Array.isArray(variability.domainDistractors)
+        ? variability.domainDistractors.map((d) => ({
+            labelTemplate: d.value,
+            misconceptionTag: d.misconceptionTag,
+            feedback: d.feedback,
+          }))
+        : [];
+      const combinedSpecs = [
+        ...(Array.isArray(block.distractorSpecs) ? block.distractorSpecs : []),
+        ...domainDistractorSpecs,
+      ];
+      if (!qText || !Array.isArray(block.options) || block.options.length + combinedSpecs.length < 2) return;
       const built = buildQuizOptionsWithAntiGuessing({
         rawOptions: block.options,
         correctIndex: block.correctIndex,
         correctIndices: block.correctIndices,
         multiSelect: block.multiSelect,
-        distractorSpecs: block.distractorSpecs,
+        distractorSpecs: combinedSpecs,
         vars,
         seed: `${input.chapter.id}::${block.id || stepIdx}::${nonce}`,
         defaultTheoryRefId: block.theoryRefId,
         maxWrongOptions: variability.maxWrongOptions,
       });
+      if (built.options.length < 2) return;
       const options = built.options
         .slice(0, 5)
         .map((o) => truncateRichTextSafely(o.text, 70));

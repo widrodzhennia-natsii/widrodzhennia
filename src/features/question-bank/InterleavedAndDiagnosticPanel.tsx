@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { RichBlockText } from '../../components/ui/RichBlockText';
+import { MathExpressionInput } from '../../components/learning/MathExpressionInput';
 import { areMathAnswersEquivalent } from '../../core/math/mathEquivalence';
 import { diagnoseTaskMisconception } from '../../core/pedagogy/conceptMasteryEngine';
 import { useMasteryStore } from '../../core/state/useMasteryStore';
@@ -9,6 +10,8 @@ import {
   resolveDisplaySubjectTitle,
 } from '../../core/pedagogy/microFeedDisplayLabels';
 import { BankExercise, BankTheoryRule } from './parametricTemplates';
+import { splitFormulaSegments } from '../../core/utils/formatMathAndNewlines';
+import { stripInlineMarkup } from '../../core/utils/stripInlineMarkup';
 
 interface InterleavingPracticePanelProps {
   exercises: BankExercise[];
@@ -52,10 +55,13 @@ function buildMethodChoices(
   const matchingRule = theoryRules.find(
     (r) => r.chapterTitle === target.chapterTitle && r.formula
   );
-  const correctLabel = target.formulaText
-    ? `${target.chapterTitle} (${target.formulaText.split('|')[0].trim()})`
+  const firstFormulaPart = target.formulaText
+    ? stripInlineMarkup(splitFormulaSegments(target.formulaText)[0] || '')
+    : '';
+  const correctLabel = firstFormulaPart
+    ? `${target.chapterTitle} (${firstFormulaPart})`
     : matchingRule?.formula
-    ? `${target.chapterTitle} (${matchingRule.formula})`
+    ? `${target.chapterTitle} (${stripInlineMarkup(matchingRule.formula)})`
     : target.chapterTitle;
 
   const distractors: string[] = [];
@@ -166,8 +172,10 @@ export const InterleavingPracticePanel: React.FC<InterleavingPracticePanelProps>
     }
 
     const expected = reverseMode && ex.inverseAnswer ? ex.inverseAnswer : ex.answer || '';
+    const activeUnit = reverseMode && ex.inverseAnswer ? ex.inverseUnit || ex.unit : ex.unit;
     const actual = (drafts[ex.id] || '').trim();
-    const isCorrect = actual !== '' && areMathAnswersEquivalent(actual, expected);
+    const isCorrect =
+      actual !== '' && areMathAnswersEquivalent(actual, expected, undefined, activeUnit);
 
     if (isCorrect) {
       setResults((prev) => ({
@@ -314,23 +322,17 @@ export const InterleavingPracticePanel: React.FC<InterleavingPracticePanelProps>
                   )}
 
                   {ex.kind === 'numeric' ? (
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <div className="flex items-center gap-2 flex-1">
-                        <input
-                          type="text"
-                          value={drafts[ex.id] || ''}
-                          onChange={(e) =>
-                            setDrafts((prev) => ({ ...prev, [ex.id]: e.target.value }))
-                          }
-                          placeholder="Введіть відповідь..."
-                          className="input-field py-2 px-3 text-sm font-mono flex-1"
-                        />
-                        {activeUnit && (
-                          <span className="text-xs font-bold text-[var(--text-muted)] shrink-0">
-                            {activeUnit}
-                          </span>
-                        )}
-                      </div>
+                    <div className="flex flex-col sm:flex-row sm:items-start gap-2">
+                      <MathExpressionInput
+                        value={drafts[ex.id] || ''}
+                        unit={activeUnit}
+                        onChange={(next) =>
+                          setDrafts((prev) => ({ ...prev, [ex.id]: next }))
+                        }
+                        onEnter={() => checkExercise(ex)}
+                        placeholder="Введіть відповідь..."
+                        ariaLabel={`Відповідь до задачі ${ex.title}`}
+                      />
                       <Button
                         type="button"
                         variant="primary"
@@ -598,13 +600,19 @@ export const DiagnosticCheckInPanel: React.FC<DiagnosticCheckInPanelProps> = ({
         </div>
 
         {current.kind === 'numeric' ? (
-          <div className="flex flex-col sm:flex-row gap-2">
-            <input
-              type="text"
+          <div className="flex flex-col sm:flex-row sm:items-start gap-2">
+            <MathExpressionInput
               value={numericDraft}
-              onChange={(e) => setNumericDraft(e.target.value)}
+              unit={current.unit}
+              onChange={(next) => setNumericDraft(next)}
+              onEnter={() => {
+                const ok =
+                  numericDraft.trim() !== '' &&
+                  areMathAnswersEquivalent(numericDraft, current.answer || '', undefined, current.unit);
+                recordOutcome(ok, false, numericDraft);
+              }}
               placeholder="Ваша відповідь..."
-              className="input-field py-2 px-3 text-sm font-mono flex-1"
+              ariaLabel="Відповідь на діагностичне завдання"
             />
             <Button
               type="button"
@@ -613,7 +621,7 @@ export const DiagnosticCheckInPanel: React.FC<DiagnosticCheckInPanelProps> = ({
               onClick={() => {
                 const ok =
                   numericDraft.trim() !== '' &&
-                  areMathAnswersEquivalent(numericDraft, current.answer || '');
+                  areMathAnswersEquivalent(numericDraft, current.answer || '', undefined, current.unit);
                 recordOutcome(ok, false, numericDraft);
               }}
             >

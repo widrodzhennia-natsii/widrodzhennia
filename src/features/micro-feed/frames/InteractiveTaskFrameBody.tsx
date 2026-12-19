@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { RichBlockText } from '../../../components/ui/RichBlockText';
+import { MathExpressionInput } from '../../../components/learning/MathExpressionInput';
+import { looksLikeNumericOrMathAnswer } from '../../../components/learning/mathKeypadLogic';
 import {
   MicroFeedCheckAttemptDetails,
   MicroFrame,
   MicroRecordedAction,
 } from '../../../core/contracts/microFeed.contract';
 import { useSessionStore } from '../../../core/state/useSessionStore';
+import { areMathAnswersEquivalent } from '../../../core/math/mathEquivalence';
 import { TouchMicroFrameBody } from './TouchMicroFrameBody';
 
 interface InteractiveTaskFrameBodyProps {
@@ -32,6 +35,14 @@ function normalizeTextAnswer(val: string): string {
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .replace(',', '.');
+}
+
+function isClozeAnswerCorrect(actual: string, expected: string): boolean {
+  const normA = normalizeTextAnswer(actual);
+  const normB = normalizeTextAnswer(expected);
+  if (!normA || !normB) return false;
+  if (normA === normB) return true;
+  return areMathAnswersEquivalent(actual, expected);
 }
 
 export const InteractiveTaskFrameBody: React.FC<InteractiveTaskFrameBodyProps> = ({
@@ -143,9 +154,7 @@ export const InteractiveTaskFrameBody: React.FC<InteractiveTaskFrameBodyProps> =
 
   if (frame.interaction.kind === 'micro_cloze_input') {
     const cloze = frame.interaction;
-    const isCorrect =
-      clozeSubmitted &&
-      normalizeTextAnswer(clozeInput) === normalizeTextAnswer(cloze.expectedAnswer);
+    const isCorrect = clozeSubmitted && isClozeAnswerCorrect(clozeInput, cloze.expectedAnswer);
 
     return (
       <div className="space-y-2 sm:space-y-2.5 min-w-0 max-w-full">
@@ -170,7 +179,7 @@ export const InteractiveTaskFrameBody: React.FC<InteractiveTaskFrameBodyProps> =
                   setAttemptsCount(nextAttempts);
                   setClozeInput(chip);
                   setClozeSubmitted(true);
-                  const ok = normalizeTextAnswer(chip) === normalizeTextAnswer(cloze.expectedAnswer);
+                  const ok = isClozeAnswerCorrect(chip, cloze.expectedAnswer);
                   onCheckResult(frame, ok, nextAttempts === 1, {
                     submittedRaw: chip,
                     expectedAnswer: cloze.expectedAnswer,
@@ -190,29 +199,20 @@ export const InteractiveTaskFrameBody: React.FC<InteractiveTaskFrameBodyProps> =
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-          <input
-            type="text"
+        <div className="flex flex-col sm:flex-row sm:items-start gap-2 min-w-0 max-w-full">
+          <MathExpressionInput
             value={clozeInput}
-            onChange={(e) => {
+            onChange={(next) => {
               onInteract();
-              setClozeInput(e.target.value);
+              setClozeInput(next);
               setClozeSubmitted(false);
             }}
-            placeholder="Впиши відповідь…"
-            aria-label={cloze.prompt}
-            className="flex-prose-safe min-h-[44px] px-3 py-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] text-[15px]"
-          />
-          <Button
-            type="button"
-            variant="primary"
-            onClick={() => {
+            onEnter={() => {
               onInteract();
               const nextAttempts = attemptsCount + 1;
               setAttemptsCount(nextAttempts);
               setClozeSubmitted(true);
-              const ok =
-                normalizeTextAnswer(clozeInput) === normalizeTextAnswer(cloze.expectedAnswer);
+              const ok = isClozeAnswerCorrect(clozeInput, cloze.expectedAnswer);
               onCheckResult(frame, ok, nextAttempts === 1, {
                 submittedRaw: clozeInput,
                 expectedAnswer: cloze.expectedAnswer,
@@ -224,7 +224,31 @@ export const InteractiveTaskFrameBody: React.FC<InteractiveTaskFrameBodyProps> =
                 passed: ok,
               });
             }}
-            className="min-h-[44px]"
+            autoOpenOnTouchFocus={looksLikeNumericOrMathAnswer(cloze.expectedAnswer)}
+            placeholder="Впиши відповідь…"
+            ariaLabel={cloze.prompt}
+          />
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => {
+              onInteract();
+              const nextAttempts = attemptsCount + 1;
+              setAttemptsCount(nextAttempts);
+              setClozeSubmitted(true);
+              const ok = isClozeAnswerCorrect(clozeInput, cloze.expectedAnswer);
+              onCheckResult(frame, ok, nextAttempts === 1, {
+                submittedRaw: clozeInput,
+                expectedAnswer: cloze.expectedAnswer,
+              });
+              onRecordAction?.(frame, {
+                actionType: 'cloze_submit',
+                label: `Введено: ${clozeInput}`,
+                value: clozeInput,
+                passed: ok,
+              });
+            }}
+            className="min-h-[44px] shrink-0"
           >
             Перевірити
           </Button>

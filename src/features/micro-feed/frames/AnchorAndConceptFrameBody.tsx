@@ -12,6 +12,7 @@ import { useMicroFeedStore } from '../../../core/state/useMicroFeedStore';
 import { MicroFeedIllustration, MicroIllustrationKind } from '../MicroFeedIllustrations';
 import { MicroFeedComicScene } from '../MicroFeedComicScene';
 import { toVisiblePlainText } from '../../../core/pedagogy/microFeedRichText';
+import { splitFormulaSegments } from '../../../core/utils/formatMathAndNewlines';
 
 interface AnchorAndConceptFrameBodyProps {
   frame: MicroFrame;
@@ -62,13 +63,18 @@ function resolveSeedIllustration(frameId: string): MicroIllustrationKind | null 
 }
 
 const FormulaSegmentView: React.FC<{ expr: string }> = ({ expr }) => {
-  if (expr.includes('$')) {
+  if (
+    expr.includes('$') ||
+    expr.includes('{{') ||
+    expr.includes('[[') ||
+    expr.includes('**')
+  ) {
     return <RichBlockText text={expr} />;
   }
   if (looksLikeLatexFormula(expr)) {
     return <MathFormulaRenderer latex={expr} displayMode />;
   }
-  return <span>{expr}</span>;
+  return <span className="whitespace-pre-line">{expr}</span>;
 };
 
 export const AnchorAndConceptFrameBody: React.FC<AnchorAndConceptFrameBodyProps> = ({
@@ -144,12 +150,7 @@ export const AnchorAndConceptFrameBody: React.FC<AnchorAndConceptFrameBodyProps>
         (normReveal !== normHook && normReveal !== normBody && normReveal !== normMain))) ||
       (hasSteps && !showStepsInline));
 
-  const formulaSegments = frame.formulaText
-    ? frame.formulaText
-        .split(/\s+\|\s+/)
-        .map((part) => part.trim())
-        .filter(Boolean)
-    : [];
+  const formulaSegments = frame.formulaText ? splitFormulaSegments(frame.formulaText) : [];
 
   return (
     <div className="space-y-2.5 sm:space-y-3 min-w-0 max-w-full">

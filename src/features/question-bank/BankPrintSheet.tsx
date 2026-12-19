@@ -69,13 +69,17 @@ export const BankPrintSheet: React.FC<BankPrintSheetProps> = ({
                   key={r.id}
                   className="p-2.5 border border-[var(--border)] rounded-[var(--radius-sm)] space-y-1 break-inside-avoid"
                 >
-                  <div className="text-xs font-extrabold">{r.title}</div>
+                  <div className="text-xs font-extrabold">{stripInlineMarkup(r.title)}</div>
                   {r.formula && (
-                    <div className="font-mono text-xs font-extrabold py-1 px-2 border border-[var(--border)] rounded">
-                      {r.formula}
+                    <div className="font-mono text-xs font-extrabold py-1 px-2 border border-[var(--border)] rounded whitespace-pre-line">
+                      {stripInlineMarkup(r.formula)}
                     </div>
                   )}
-                  {r.summary && <p className="text-[11px] leading-snug">{r.summary}</p>}
+                  {r.summary && (
+                    <p className="text-[11px] leading-snug whitespace-pre-line">
+                      {stripInlineMarkup(r.summary)}
+                    </p>
+                  )}
                 </div>
               ))}
             </div>

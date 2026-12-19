@@ -26,21 +26,31 @@ export const BalancePhysicsEngine: React.FC<EngineProps<BalancePhysicsConfig>> =
     config.unknownValue !== undefined ||
     config.leftConstant !== undefined;
 
-  const rightTarget = config.targetSum ?? config.targetValue ?? config.targetNumber ?? 14;
-  const leftConstant = isEquationMode ? (config.leftConstant ?? 0) : 0;
-  const expectedAnswer = isEquationMode
-    ? config.unknownValue ?? Math.max(0, rightTarget - leftConstant)
-    : rightTarget;
+  const toFiniteNum = (val: unknown, fallback: number): number => {
+    const n = Number(val);
+    return val !== undefined && val !== null && val !== '' && Number.isFinite(n) ? n : fallback;
+  };
 
-  const [tens, setTens] = useState(config.initialTens ?? 0);
-  const [ones, setOnes] = useState(config.initialOnes ?? 0);
+  const rightTarget = toFiniteNum(
+    config.targetSum ?? config.targetValue ?? config.targetNumber,
+    14
+  );
+  const leftConstant = isEquationMode ? toFiniteNum(config.leftConstant, 0) : 0;
+  const expectedAnswer = isEquationMode
+    ? toFiniteNum(config.unknownValue, Math.max(0, rightTarget - leftConstant))
+    : rightTarget;
+  const initialTens = toFiniteNum(config.initialTens, 0);
+  const initialOnes = toFiniteNum(config.initialOnes, 0);
+
+  const [tens, setTens] = useState(initialTens);
+  const [ones, setOnes] = useState(initialOnes);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
-    setTens(config.initialTens ?? 0);
-    setOnes(config.initialOnes ?? 0);
+    setTens(initialTens);
+    setOnes(initialOnes);
     setFeedback(null);
-  }, [config, rightTarget, leftConstant]);
+  }, [config, rightTarget, leftConstant, initialTens, initialOnes]);
 
   const studentWeight = tens * 10 + ones;
   const leftTotal = isEquationMode ? leftConstant + studentWeight : rightTarget;

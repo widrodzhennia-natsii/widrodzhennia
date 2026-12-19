@@ -390,6 +390,10 @@ export function resolveTypedVarsValue<T>(
           if (typeof rawVal === 'boolean') {
             return rawVal as unknown as T;
           }
+          if (typeof rawVal === 'string' && /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(rawVal.trim())) {
+            const parsedNum = Number(rawVal.trim());
+            if (Number.isFinite(parsedNum)) return parsedNum as unknown as T;
+          }
           return rawVal as unknown as T;
         } else if (looksLikeVarExpression(inner, vars)) {
           const num = evaluateSafeExpression(inner, vars);

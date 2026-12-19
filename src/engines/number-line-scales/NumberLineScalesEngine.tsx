@@ -25,24 +25,35 @@ export const NumberLineScalesEngine: React.FC<EngineProps<NumberLineScalesConfig
   const scaleType = config.scaleType || 'thermometer';
   const isClock = scaleType === 'clock';
 
-  const min = config.min ?? (scaleType === 'thermometer' ? -20 : 0);
-  const max = config.max ?? (scaleType === 'thermometer' ? 40 : scaleType === 'beaker' ? 200 : 15);
+  const toFinite = (val: unknown, fallback: number): number => {
+    const n = Number(val);
+    return val !== undefined && val !== null && val !== '' && Number.isFinite(n) ? n : fallback;
+  };
+
+  const min = toFinite(config.min, scaleType === 'thermometer' ? -20 : 0);
+  const max = toFinite(
+    config.max,
+    scaleType === 'thermometer' ? 40 : scaleType === 'beaker' ? 200 : 15
+  );
   const safeMax = max <= min ? min + 10 : max;
-  const step = Math.max(0.1, config.step ?? (scaleType === 'beaker' ? 10 : scaleType === 'ruler' ? 0.5 : 1));
+  const step = Math.max(
+    0.1,
+    toFinite(config.step, scaleType === 'beaker' ? 10 : scaleType === 'ruler' ? 0.5 : 1)
+  );
   const unit = config.unit ?? (scaleType === 'thermometer' ? '°C' : scaleType === 'beaker' ? 'мл' : 'см');
 
   const initialNumeric = useMemo(() => {
     const fallback = min <= 0 && safeMax >= 0 ? 0 : min;
-    const raw = config.initialValue ?? fallback;
+    const raw = toFinite(config.initialValue, fallback);
     return roundPrecision(Math.max(min, Math.min(safeMax, raw)));
   }, [config.initialValue, min, safeMax]);
 
   const targetNumeric = useMemo(() => {
-    const raw = config.targetValue ?? roundPrecision(min + (safeMax - min) * 0.6);
+    const raw = toFinite(config.targetValue, roundPrecision(min + (safeMax - min) * 0.6));
     return roundPrecision(Math.max(min, Math.min(safeMax, raw)));
   }, [config.targetValue, min, safeMax]);
 
-  const numericTolerance = config.tolerance ?? step * 0.05;
+  const numericTolerance = toFinite(config.tolerance, step * 0.05);
 
   const initH = normalizeHour(config.initialHour ?? 12);
   const initM = normalizeMinute(config.initialMinute ?? 0);

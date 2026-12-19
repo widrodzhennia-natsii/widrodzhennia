@@ -36,7 +36,15 @@ export async function commitImportedQueue(params: {
   } = params;
 
   const devPackItems = itemsToProcess.filter((i) => i.fileType === 'developmental_pack');
-  const lessonItems = itemsToProcess.filter((i) => i.fileType === 'lesson');
+  const rawLessonItems = itemsToProcess.filter((i) => i.fileType === 'lesson');
+  const seenLessonIds = new Set<string>();
+  const lessonItems = rawLessonItems.filter((item) => {
+    const key = String(item.id || item.title || item.fileName).trim().toLowerCase();
+    if (!key) return true;
+    if (seenLessonIds.has(key)) return false;
+    seenLessonIds.add(key);
+    return true;
+  });
   const blueprintItems = itemsToProcess.filter((i) => i.fileType === 'blueprint');
   const manifestItem = itemsToProcess.find((i) => i.fileType === 'manifest');
   const mapItem = itemsToProcess.find((i) => i.fileType === 'world_map');

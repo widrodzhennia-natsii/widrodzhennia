@@ -98,6 +98,7 @@ export interface BlueprintCalculationStep {
   prompt: string;
   correctAnswer: number | string;
   unit?: string;
+  answerTolerance?: number;
   hint?: string;
 }
 
@@ -224,6 +225,7 @@ export type StoryBlockRaw =
       engineConfig?: Record<string, any>;
       validation?: any;
       expected?: number | string;
+      unit?: string;
       correctAnswer?: number | string;
       answerTolerance?: number;
       hint?: string;

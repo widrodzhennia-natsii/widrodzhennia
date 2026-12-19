@@ -5,5 +5,5 @@ export interface VersionEntry {
   changes: string[];
 }
 
-export const CURRENT_APP_VERSION = "0.1.13";
-export const LAST_UPDATED_DATE = "2026-12-18";
+export const CURRENT_APP_VERSION = "0.1.14";
+export const LAST_UPDATED_DATE = "2026-12-19";

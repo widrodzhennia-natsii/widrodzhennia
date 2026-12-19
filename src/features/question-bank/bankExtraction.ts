@@ -317,12 +317,23 @@ export function extractQuestionBankData(params: {
           varsSpec: rawStep.vars,
         });
       } else if (step.type === 'block_recognition_quiz' && Array.isArray(step.options)) {
+        const domainDistractorSpecs = Array.isArray(variability.domainDistractors)
+          ? variability.domainDistractors.map((d) => ({
+              labelTemplate: d.value,
+              misconceptionTag: d.misconceptionTag,
+              feedback: d.feedback,
+            }))
+          : [];
+        const combinedSpecs = [
+          ...(Array.isArray(rawStep.distractorSpecs) ? rawStep.distractorSpecs : []),
+          ...domainDistractorSpecs,
+        ];
         const builtQuiz = buildQuizOptionsWithAntiGuessing({
           rawOptions: step.options,
           correctIndex: step.correctIndex,
           correctIndices: step.correctIndices,
           multiSelect: step.multiSelect,
-          distractorSpecs: rawStep.distractorSpecs,
+          distractorSpecs: combinedSpecs,
           vars,
           seed: seedStr,
           defaultTheoryRefId: rawStep.theoryRefId,

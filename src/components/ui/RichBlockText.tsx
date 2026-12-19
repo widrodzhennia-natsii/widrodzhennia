@@ -44,15 +44,35 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
   const safeRawCode = normalizeReadableText(codeSnippet).trim();
   const safeCode = vars ? interpolateVarTemplate(safeRawCode, vars) : safeRawCode;
 
-  const parts: Array<{ kind: 'text' | 'code'; content: string; lang?: string }> = [];
+  const parts: Array<{ kind: 'text' | 'code' | 'math'; content: string; lang?: string }> = [];
+  const pushProseWithBlockMath = (rawChunk: string) => {
+    const prose = sanitizeProseSegment(rawChunk);
+    if (!prose) return;
+    const blockMathRegex = /\$\$([\s\S]+?)\$\$/g;
+    let mLast = 0;
+    let mMatch: RegExpExecArray | null;
+    while ((mMatch = blockMathRegex.exec(prose)) !== null) {
+      if (mMatch.index > mLast) {
+        const before = prose.slice(mLast, mMatch.index).trim();
+        if (before) parts.push({ kind: 'text', content: before });
+      }
+      const expr = mMatch[1].trim();
+      if (expr) parts.push({ kind: 'math', content: expr });
+      mLast = blockMathRegex.lastIndex;
+    }
+    if (mLast < prose.length) {
+      const after = prose.slice(mLast).trim();
+      if (after) parts.push({ kind: 'text', content: after });
+    }
+  };
+
   const fenceRegex = /```([a-zA-Z0-9_-]*)\r?\n([\s\S]*?)```/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
   while ((match = fenceRegex.exec(safeText)) !== null) {
     if (match.index > lastIndex) {
-      const prose = sanitizeProseSegment(safeText.slice(lastIndex, match.index));
-      if (prose) parts.push({ kind: 'text', content: prose });
+      pushProseWithBlockMath(safeText.slice(lastIndex, match.index));
     }
     parts.push({
       kind: 'code',
@@ -63,8 +83,7 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
   }
 
   if (lastIndex < safeText.length) {
-    const tail = sanitizeProseSegment(safeText.slice(lastIndex));
-    if (tail) parts.push({ kind: 'text', content: tail });
+    pushProseWithBlockMath(safeText.slice(lastIndex));
   }
 
   if (safeCode) {
@@ -221,6 +240,13 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
   return (
     <div className={`space-y-3 ${className}`} onDoubleClick={handleProseDoubleClick}>
       {parts.map((part, idx) => {
+        if (part.kind === 'math') {
+          return (
+            <div key={`part_${idx}`} className="py-1 text-center overflow-x-auto">
+              <MathFormulaRenderer latex={part.content} displayMode />
+            </div>
+          );
+        }
         if (part.kind === 'code') {
           return (
             <div key={`part_${idx}`} className="code-block-wrapper">

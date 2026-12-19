@@ -1,4 +1,8 @@
 import { TextShorthandParser } from '../../../core/ingestion/text-shorthand-parser';
+import {
+  formatLatexToPlainText,
+  normalizeEscapedNewlines,
+} from '../../../core/utils/formatMathAndNewlines';
 
 export type InlineToken =
   | { kind: 'text'; value: string }
@@ -82,8 +86,15 @@ export function findMatchingDoubleBracketClose(line: string, openIdx: number): n
 }
 
 export function sanitizeProseSegment(rawProse: string): string {
+  // 0. Shield inline backtick code spans BEFORE normalizing `\n`/`/n` so code examples keep literal escapes
+  const codeSpans: string[] = [];
+  const rawWithShieldedCode = rawProse.replace(/`[^`]+`/g, (m) => `\uE002${codeSpans.push(m) - 1}\uE003`);
+
+  // 0b. Normalize literal `\n`, `\r\n`, `\t`, and standalone `/n` markers in prose (never runs on code blocks)
+  const normalized = normalizeEscapedNewlines(rawWithShieldedCode);
+
   // 1. Convert accidental inline HTML tags in prose (never runs on fenced code blocks)
-  const htmlCleaned = rawProse
+  const htmlCleaned = normalized
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/?(?:p|div|li|ul|ol|blockquote|section|article)\b[^>]*>/gi, '\n')
@@ -118,7 +129,30 @@ export function sanitizeProseSegment(rawProse: string): string {
     cleanedLines.push(candidate);
   }
 
-  return cleanedLines.join('\n').trim();
+  const joined = cleanedLines.join('\n').trim();
+  const restoreCode = (s: string) =>
+    s.replace(/\uE002(\d+)\uE003/g, (_m, idx: string) => codeSpans[Number(idx)] || '');
+
+  // 3. Clean stray raw LaTeX commands written in prose without `$...$` delimiters
+  //    while leaving `$...$`, `$$...$$`, inline code `` `...` ``, and `{{widget:...}}` untouched.
+  const STRAY_LATEX_RE =
+    /\\(?:d?frac|tfrac|sqrt|binom|cdot|times|div|pm|leq|le|geq|ge|neq|ne|approx|rho|alpha|beta|gamma|delta|Delta|pi|theta|mu|sigma|omega|Omega|infty|degree|circ|text|mathrm|left|right)\b/;
+  if (!STRAY_LATEX_RE.test(joined)) return restoreCode(joined);
+
+  const protectedSpans: string[] = [];
+  const stash = (m: string) => `\uE000${protectedSpans.push(m) - 1}\uE001`;
+  const shielded = joined
+    .replace(/\$\$[\s\S]+?\$\$/g, stash)
+    .replace(/\$[^$\n]+?\$/g, stash)
+    .replace(/\{\{(?:[^{}]|\{\{[^{}]*\}\})*\}\}/g, stash);
+
+  const cleanedProse = STRAY_LATEX_RE.test(shielded)
+    ? formatLatexToPlainText(shielded)
+    : shielded;
+
+  return restoreCode(
+    cleanedProse.replace(/\uE000(\d+)\uE001/g, (_m, idx: string) => protectedSpans[Number(idx)] || '')
+  );
 }
 
 /**

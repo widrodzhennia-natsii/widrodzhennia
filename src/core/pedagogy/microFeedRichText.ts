@@ -1,5 +1,9 @@
 import { findMatchingDoubleBracketClose, findMatchingDoubleBraceClose } from '../../components/ui/richtext/inlineTokenScanner';
 import { parseWidgetArgString, strArg } from '../../components/widgets/widget.types';
+import {
+  formatLatexToPlainText,
+  normalizeEscapedNewlines,
+} from '../utils/formatMathAndNewlines';
 
 /**
  * Widgets rendered inline inside a prose sentence (number scrubbers, live scope readouts),
@@ -122,15 +126,16 @@ function formatProseWidgetForVisiblePlain(widgetType: string, rawArgs: string): 
  */
 export function toVisiblePlainText(raw: unknown): string {
   if (typeof raw !== 'string' || !raw) return '';
+  const normalizedRaw = normalizeEscapedNewlines(raw);
 
   // Remove visual widgets while replacing inline prose widgets with compact human text
   let out = '';
   let i = 0;
-  while (i < raw.length) {
-    if (raw[i] === '{' && raw[i + 1] === '{') {
-      const close = findMatchingDoubleBraceClose(raw, i);
+  while (i < normalizedRaw.length) {
+    if (normalizedRaw[i] === '{' && normalizedRaw[i + 1] === '{') {
+      const close = findMatchingDoubleBraceClose(normalizedRaw, i);
       if (close > i + 2) {
-        const inner = raw.slice(i + 2, close).trim();
+        const inner = normalizedRaw.slice(i + 2, close).trim();
         const colonIdx = inner.indexOf(':');
         const widgetType = (colonIdx > 0 ? inner.slice(0, colonIdx) : inner).trim().toLowerCase();
         const rawArgs = colonIdx > 0 ? inner.slice(colonIdx + 1).trim() : '';
@@ -145,7 +150,7 @@ export function toVisiblePlainText(raw: unknown): string {
         }
       }
     }
-    out += raw[i];
+    out += normalizedRaw[i];
     i++;
   }
 
@@ -195,7 +200,10 @@ export function toVisiblePlainText(raw: unknown): string {
     .replace(/\*([^*\n]+)\*/g, '$1')
     .replace(/`([^`]+)`/g, '$1');
 
-  out = out.replace(/__MATH_TOK_(\d+)__/g, (_m, idxStr: string) => mathTokens[Number(idxStr)] || '');
+  out = out.replace(/__MATH_TOK_(\d+)__/g, (_m, idxStr: string) => {
+    const rawMath = mathTokens[Number(idxStr)] || '';
+    return formatLatexToPlainText(rawMath) || rawMath;
+  });
   return out.replace(/\s+/g, ' ').trim();
 }
 

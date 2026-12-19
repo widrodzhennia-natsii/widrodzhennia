@@ -85,11 +85,19 @@ export const GeoboardAreaLabEngine: React.FC<EngineProps<GeoboardAreaLabConfig>>
   isReadOnly = false,
 }) => {
   const visualThemeKey = useVisualThemeKey();
-  const cols = Math.min(10, Math.max(5, config.cols ?? 8));
-  const rows = Math.min(8, Math.max(4, config.rows ?? 6));
+  const colsRaw = Number(config.cols);
+  const rowsRaw = Number(config.rows);
+  const targetAreaRaw = Number(config.targetArea);
+  const targetPerimRaw = Number(config.targetPerimeter);
+  const cols = Math.min(10, Math.max(5, Number.isFinite(colsRaw) ? colsRaw : 8));
+  const rows = Math.min(8, Math.max(4, Number.isFinite(rowsRaw) ? rowsRaw : 6));
   const unitLabel = config.unitLabel || 'см';
-  const targetArea = config.targetArea ?? 12;
-  const targetPerimeter = config.targetPerimeter;
+  const targetArea =
+    config.targetArea !== undefined && Number.isFinite(targetAreaRaw) ? targetAreaRaw : 12;
+  const targetPerimeter =
+    config.targetPerimeter !== undefined && Number.isFinite(targetPerimRaw)
+      ? targetPerimRaw
+      : undefined;
 
   const [vertices, setVertices] = useState<GeoboardPoint[]>(
     config.initialVertices && config.initialVertices.length > 0

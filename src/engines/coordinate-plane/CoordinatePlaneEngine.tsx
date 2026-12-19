@@ -22,15 +22,27 @@ export const CoordinatePlaneEngine: React.FC<EngineProps<CoordinatePlaneConfig>>
   isReadOnly = false,
 }) => {
   const visualThemeKey = useVisualThemeKey();
-  const target = config.targetPoint || { x: 6, y: 4 };
+  const target = useMemo(() => {
+    const raw = config.targetPoint;
+    const x = Number(raw?.x);
+    const y = Number(raw?.y);
+    return {
+      x: raw && Number.isFinite(x) ? x : 6,
+      y: raw && Number.isFinite(y) ? y : 4,
+    };
+  }, [config.targetPoint]);
   const vesselSymbol = config.vesselSymbol || '📍';
   const targetLabel = config.targetLabel || 'Пункт призначення';
   const obstacles = useMemo(
     () =>
-      config.obstacles || [
+      (config.obstacles || [
         { x: 2, y: 3, label: '⚠️ Перешкода A' },
         { x: 5, y: 8, label: '⚠️ Перешкода B' },
-      ],
+      ]).map((obs) => ({
+        ...obs,
+        x: Number.isFinite(Number(obs.x)) ? Number(obs.x) : 0,
+        y: Number.isFinite(Number(obs.y)) ? Number(obs.y) : 0,
+      })),
     [config.obstacles]
   );
 

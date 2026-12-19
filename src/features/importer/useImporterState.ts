@@ -30,6 +30,10 @@ export function useImporterState(
   initialSubjectId?: string
 ) {
   const initialDraft = useMemo(() => loadImporterDraft(), []);
+  const activeDraft = useMemo(
+    () => (hasImporterWorkInProgress(initialDraft) ? initialDraft : null),
+    [initialDraft]
+  );
   const availableGrades = ContentLoaderService.getGrades();
 
   const resolvedContext = useMemo(() => {
@@ -42,48 +46,50 @@ export function useImporterState(
     return { grade, subj };
   }, [availableGrades, initialGradeId, initialSubjectId]);
 
-  const [activeTab, setActiveTab] = useState<ImporterTabMode>(initialDraft?.activeTab || 'upload');
+  const [activeTab, setActiveTab] = useState<ImporterTabMode>(activeDraft?.activeTab || 'upload');
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [fileQueue, setFileQueue] = useState<ExtractedLessonItem[]>(
-    () => initialDraft?.fileQueue || []
+    () => activeDraft?.fileQueue || []
   );
   const [rawPasteText, setRawPasteText] = useState<string>(
-    () => initialDraft?.rawPasteText || ''
+    () => activeDraft?.rawPasteText || ''
   );
   const [restoredDraftAt, setRestoredDraftAt] = useState<number | null>(() =>
-    hasImporterWorkInProgress(initialDraft) ? initialDraft?.updatedAt || Date.now() : null
+    activeDraft ? activeDraft.updatedAt || Date.now() : null
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [selectedGrade, setSelectedGrade] = useState(
-    initialDraft?.selectedGrade || resolvedContext.grade?.id || 'grade_5'
+    activeDraft?.selectedGrade || resolvedContext.grade?.id || 'grade_5'
   );
   const [selectedSubjectCategory, setSelectedSubjectCategory] = useState(
-    initialDraft?.selectedSubjectCategory ||
+    activeDraft?.selectedSubjectCategory ||
       resolvedContext.subj?.subjectCategory ||
       'math'
   );
   const [subjectDomain, setSubjectDomain] = useState<EducationDomainId | undefined>(
-    initialDraft?.subjectDomain || resolvedContext.subj?.subjectDomain
+    activeDraft?.subjectDomain || resolvedContext.subj?.subjectDomain
   );
   const [bookTitle, setBookTitle] = useState(
-    initialDraft?.bookTitle ??
+    activeDraft?.bookTitle ??
       (resolvedContext.subj?.isCustom ? resolvedContext.subj.name : '')
   );
   const [authorLabel, setAuthorLabel] = useState(
-    initialDraft?.authorLabel ?? resolvedContext.subj?.authorLabel ?? ''
+    activeDraft?.authorLabel ?? resolvedContext.subj?.authorLabel ?? ''
   );
+  // Default to 'append' when opened directly from inside an existing book/subject
+  // so adding a lesson doesn't accidentally spawn a brand-new duplicate book.
   const [importMode, setImportMode] = useState<ImporterMode>(
-    initialDraft?.importMode || 'create_new_book'
+    activeDraft?.importMode || (resolvedContext.subj ? 'append' : 'create_new_book')
   );
 
   const currentGrade =
     availableGrades.find((g) => g.id === selectedGrade) || availableGrades[4] || availableGrades[0];
 
   const [targetSubjectId, setTargetSubjectId] = useState(() => {
-    const draftSubj = initialDraft?.targetSubjectId;
+    const draftSubj = activeDraft?.targetSubjectId;
     if (draftSubj && currentGrade.subjects.some((s) => s.id === draftSubj)) return draftSubj;
     if (resolvedContext.subj && currentGrade.subjects.some((s) => s.id === resolvedContext.subj!.id)) {
       return resolvedContext.subj.id;
@@ -93,9 +99,9 @@ export function useImporterState(
   const [targetChapterId, setTargetChapterId] = useState(() => {
     const subj =
       currentGrade.subjects.find(
-        (s) => s.id === (initialDraft?.targetSubjectId || resolvedContext.subj?.id || '')
+        (s) => s.id === (activeDraft?.targetSubjectId || resolvedContext.subj?.id || '')
       ) || currentGrade.subjects[0];
-    const draftChapter = initialDraft?.targetChapterId;
+    const draftChapter = activeDraft?.targetChapterId;
     if (draftChapter && subj?.chapters.some((c) => c.id === draftChapter)) return draftChapter;
     return subj?.chapters[0]?.id || '';
   });
@@ -270,6 +276,11 @@ export function useImporterState(
       return;
     }
 
+    if (importMode !== 'create_new_book' && !targetSubjectId) {
+      setErrorMessage('Оберіть книгу / предмет у вибраному класі або перемкніться на «Новий предмет / книга».');
+      return;
+    }
+
     const result = await commitImportedQueue({
       itemsToProcess,
       selectedGrade,
@@ -284,12 +295,16 @@ export function useImporterState(
 
     if (result.developmentalCount > 0 && !result.volumeId) {
       setDevPacksTick((t) => t + 1);
-      clearQueueDraftAfterCommit();
+      if (singleItem) {
+        setFileQueue((prev) => prev.filter((item) => item !== singleItem));
+      } else {
+        clearQueueDraftAfterCommit();
+      }
       notify(
         `Розвивальні пакети (${result.developmentalCount}) збережено у контур пауз, мовлення та картриджів (поза предметами).`,
         'success'
       );
-      onClose();
+      if (!singleItem) onClose();
       return;
     }
 
@@ -312,6 +327,23 @@ export function useImporterState(
       notify(`Імпортовано уроків: ${result.lessonCount}.${devSuffix}`, 'success');
     }
 
+    if (singleItem) {
+      const nextQueue = latestDraftSnapshotRef.current.fileQueue.filter((item) => item !== singleItem);
+      const nextSnap = {
+        ...latestDraftSnapshotRef.current,
+        fileQueue: nextQueue,
+        targetSubjectId: result.volumeId,
+        importMode: 'append' as const,
+      };
+      latestDraftSnapshotRef.current = nextSnap;
+      setFileQueue(nextQueue);
+      setTargetSubjectId(result.volumeId);
+      setImportMode('append');
+      if (nextQueue.length > 0 || nextSnap.rawPasteText.trim()) saveImporterDraft(nextSnap);
+      else clearImporterDraft();
+      return;
+    }
+
     clearQueueDraftAfterCommit();
     setActiveView('subject_hub');
     onClose();
@@ -323,6 +355,10 @@ export function useImporterState(
     description?: string,
     customQuestId?: string
   ) => {
+    if (importMode !== 'create_new_book' && !targetSubjectId) {
+      setErrorMessage('Оберіть книгу / предмет у вибраному класі або перемкніться на «Новий предмет / книга».');
+      return;
+    }
     const res = persistRawTextLesson({
       blocks,
       title,
@@ -366,6 +402,10 @@ export function useImporterState(
     bookCourseTitle?: string
   ) => {
     if (lessons.length === 0) return;
+    if (importMode !== 'create_new_book' && !targetSubjectId) {
+      setErrorMessage('Оберіть книгу / предмет у вибраному класі або перемкніться на «Новий предмет / книга».');
+      return;
+    }
     const queueItems: ExtractedLessonItem[] = lessons.map((l, idx) => ({
       fileName: `pasted_${String(idx + 1).padStart(2, '0')}.yaml`,
       id: l.id || `lesson_${Date.now()}_${idx + 1}`,

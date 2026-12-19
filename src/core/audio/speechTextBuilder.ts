@@ -1,4 +1,5 @@
 import { MicroFrame } from '../contracts/microFeed.contract';
+import { normalizeEscapedNewlines } from '../utils/formatMathAndNewlines';
 import { stripInlineMarkup } from '../utils/stripInlineMarkup';
 
 const GREEK_AND_MATH_SYMBOLS: Record<string, string> = {
@@ -87,7 +88,7 @@ function replaceCommandWithArg(
  */
 export function latexToReadableUk(rawLatex: string): string {
   if (!rawLatex || typeof rawLatex !== 'string') return '';
-  let text = rawLatex.trim();
+  let text = normalizeEscapedNewlines(rawLatex).trim();
   if (!text) return '';
 
   // Handle pipe-separated formula variations (e.g. "ρ = m / V | m = ρ · V")
@@ -156,8 +157,8 @@ export function latexToReadableUk(rawLatex: string): string {
 export function normalizeTextForSpeech(raw: string): string {
   if (!raw || typeof raw !== 'string') return '';
 
-  // 1. Expand display & inline math before stripping markdown so `*` inside math is preserved
-  let text = raw
+  // 1. Normalize escaped newlines and expand display & inline math before stripping markdown
+  let text = normalizeEscapedNewlines(raw)
     .replace(/\$\$([\s\S]+?)\$\$/g, (_m, expr: string) => ` ${latexToReadableUk(expr)} `)
     .replace(/\$([^$\n]+?)\$/g, (_m, expr: string) => ` ${latexToReadableUk(expr)} `);
 

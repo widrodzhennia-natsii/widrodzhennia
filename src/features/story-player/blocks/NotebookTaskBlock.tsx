@@ -168,7 +168,14 @@ export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx 
             (() => {
               const submitCalcStep = () => {
                 const sub = bpState.activeCalcStep!;
-                if (areMathAnswersEquivalent(ctx.inputValue, sub.correctAnswer)) {
+                if (
+                  areMathAnswersEquivalent(
+                    ctx.inputValue,
+                    sub.correctAnswer,
+                    sub.answerTolerance ?? s.answerTolerance,
+                    sub.unit || s.unit
+                  )
+                ) {
                   const nextUnlocked = Array.from(new Set([...bpState.unlockedKeys, sub.fieldKey]));
                   ctx.onPlaySuccess();
                   ctx.onSetInputDraft(`${ctx.blockId}__unlocked`, nextUnlocked.join(','));
@@ -247,7 +254,9 @@ export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx 
         ) : singleTargetAns !== undefined && String(singleTargetAns).trim() !== '' ? (
           (() => {
             const submitSingleAns = () => {
-              if (areMathAnswersEquivalent(ctx.inputValue, singleTargetAns, s.answerTolerance)) {
+              if (
+                areMathAnswersEquivalent(ctx.inputValue, singleTargetAns, s.answerTolerance, s.unit)
+              ) {
                 ctx.onPlaySuccess();
                 ctx.onCorrectAttempt(ctx.blockId);
                 ctx.onAddResilienceXp(20);

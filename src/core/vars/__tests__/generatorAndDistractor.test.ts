@@ -10,6 +10,8 @@ import {
 import { buildInverseQuestion, validateGeneratorWhere } from '../inverseTaskBuilder';
 import { buildQuizOptionsWithAntiGuessing, seededShuffle } from '../distractorGenerator';
 import { resolveDomainGenerator } from '../domainGenerators';
+import { resolveBlockVariability } from '../variabilityStrategy';
+import { areMathAnswersEquivalent } from '../../math/mathEquivalence';
 import { evaluateZpdState } from '../../pedagogy/zpdRouter';
 import { getParametricBankTemplates } from '../../../features/question-bank/parametricTemplates';
 import { extractQuestionBankData } from '../../../features/question-bank/bankExtraction';
@@ -315,5 +317,163 @@ describe('Stage 4: Typed vars, difficultyProfiles, inverseVariants, anti-guessin
     expect(built?.inverseAnswer).toBe('20');
     expect(built?.inverseUnit).toBe('см');
     expect(built?.inverseHint).toBe('Додайте 12 та 8.');
+  });
+
+  it('4.7 regression: phys2-04-notebook (science_density) resolves prompt, numeric answer, and hint with zero unresolved tokens', () => {
+    const pipeline = ContentLoaderService.getPipelineForChapter('02-mass-volume-and-density', 'physics') || [];
+    const densityBlock = pipeline.find((b) => b.id === 'phys2-04-notebook');
+    expect(densityBlock).toBeDefined();
+
+    const res = resolveBlockVariability(densityBlock!, {
+      recommendedTier: 'core',
+      profileSeed: 'reg_test',
+      questId: '02-mass-volume-and-density',
+      blockId: 'phys2-04-notebook',
+      variantNonce: 0,
+    });
+    const step = res.step as any;
+    expect(step.notebookPrompt).not.toContain('{{');
+    expect(step.correctAnswer).not.toContain('{{');
+    expect(step.hint).not.toContain('{{');
+    const numericAns = Number(step.correctAnswer);
+    expect(Number.isFinite(numericAns)).toBe(true);
+    expect(areMathAnswersEquivalent(numericAns, step.correctAnswer, undefined, step.unit)).toBe(true);
+    expect(areMathAnswersEquivalent(`${numericAns} ${step.unit}`, step.correctAnswer, undefined, step.unit)).toBe(true);
+  });
+
+  it('4.7 regression: generative sandbox blocks preserve real number types in engineConfig', () => {
+    const cases: Array<{ subject: string; chapter: string; blockId: string; check: (cfg: any) => void }> = [
+      {
+        subject: 'math',
+        chapter: '02-decimals-equations-scales',
+        blockId: 'math2-03-balance-equation',
+        check: (cfg) => {
+          expect(typeof cfg.leftConstant).toBe('number');
+          expect(typeof cfg.unknownValue).toBe('number');
+          expect(typeof cfg.targetSum).toBe('number');
+          expect(cfg.leftConstant + cfg.unknownValue).toBe(cfg.targetSum);
+        },
+      },
+      {
+        subject: 'math',
+        chapter: '03-fractions-and-mixed-numbers',
+        blockId: 'm3-03-slicer',
+        check: (cfg) => {
+          expect(typeof cfg.targetNumerator).toBe('number');
+          expect(typeof cfg.targetDenominator).toBe('number');
+        },
+      },
+      {
+        subject: 'math',
+        chapter: '04-angles-and-protractor',
+        blockId: 'm4-03-protractor',
+        check: (cfg) => {
+          expect(typeof cfg.targetAngle).toBe('number');
+        },
+      },
+      {
+        subject: 'math',
+        chapter: '05-area-perimeter-geoboard',
+        blockId: 'm5-02-geoboard',
+        check: (cfg) => {
+          expect(typeof cfg.targetArea).toBe('number');
+        },
+      },
+      {
+        subject: 'math',
+        chapter: '06-coordinate-plane',
+        blockId: 'm6-02-coord-engine',
+        check: (cfg) => {
+          expect(typeof cfg.targetPoint?.x).toBe('number');
+          expect(typeof cfg.targetPoint?.y).toBe('number');
+        },
+      },
+      {
+        subject: 'science',
+        chapter: '02-measurements-thermometer-beaker',
+        blockId: 'sci2-03-beaker',
+        check: (cfg) => {
+          expect(typeof cfg.targetValue).toBe('number');
+          expect(typeof cfg.targetSum).toBe('number');
+        },
+      },
+    ];
+
+    for (const tc of cases) {
+      const pipeline = ContentLoaderService.getPipelineForChapter(tc.chapter, tc.subject) || [];
+      const block = pipeline.find((b) => b.id === tc.blockId);
+      expect(block, `Missing block ${tc.blockId}`).toBeDefined();
+      const res = resolveBlockVariability(block!, {
+        recommendedTier: 'core',
+        profileSeed: 'reg_test',
+        questId: tc.chapter,
+        blockId: tc.blockId,
+        variantNonce: 1,
+      });
+      tc.check((res.step as any).engineConfig);
+    }
+  });
+
+  it('4.7 regression: single-option dynamic quizzes drop bogus placeholder and include domain/spec distractors', () => {
+    const cases = [
+      { subject: 'math', chapter: '03-fractions-and-mixed-numbers', blockId: 'm3-04-quiz' },
+      { subject: 'math', chapter: '05-area-perimeter-geoboard', blockId: 'm5-03-quiz' },
+      { subject: 'physics', chapter: '03-simple-machines-and-circuits', blockId: 'phys3-05-quiz' },
+      { subject: 'history', chapter: '02-historical-time-bc-ad', blockId: 'hist2-04-bc-ad-quiz' },
+      { subject: 'informatics', chapter: '02-loops-spreadsheets-and-logic', blockId: 'inf2-05-loop-quiz' },
+    ];
+
+    for (const tc of cases) {
+      const pipeline = ContentLoaderService.getPipelineForChapter(tc.chapter, tc.subject) || [];
+      const block = pipeline.find((b) => b.id === tc.blockId);
+      expect(block, `Missing quiz ${tc.blockId}`).toBeDefined();
+      const res = resolveBlockVariability(block!, {
+        recommendedTier: 'core',
+        profileSeed: 'reg_test',
+        questId: tc.chapter,
+        blockId: tc.blockId,
+        variantNonce: 0,
+      });
+      const s = res.step as any;
+      const fromDomain = Array.isArray(res.domainDistractors)
+        ? res.domainDistractors.map((d) => ({
+            labelTemplate: d.value,
+            misconceptionTag: d.misconceptionTag,
+            feedback: d.feedback,
+          }))
+        : [];
+      const built = buildQuizOptionsWithAntiGuessing({
+        rawOptions: s.options,
+        correctIndex: s.correctIndex,
+        distractorSpecs: [...(s.distractorSpecs || []), ...fromDomain],
+        vars: res.resolvedVars,
+        seed: `${tc.chapter}::${tc.blockId}::0`,
+        maxWrongOptions: res.maxWrongOptions,
+      });
+      const labels = built.options.map((o) => o.text);
+      expect(labels, `${tc.blockId} should not contain placeholder`).not.toContain('Інший варіант');
+      expect(built.options.length, `${tc.blockId} needs >= 2 options`).toBeGreaterThanOrEqual(2);
+      expect(built.options.some((o) => o.isCorrect)).toBe(true);
+    }
+  });
+
+  it('4.7 regression: m6-04-boss preserves unit field from YAML', () => {
+    const pipeline = ContentLoaderService.getPipelineForChapter('06-coordinate-plane', 'math') || [];
+    const boss = pipeline.find((b) => b.id === 'm6-04-boss') as any;
+    expect(boss).toBeDefined();
+    expect(boss.unit).toBe('од.');
+  });
+
+  it('4.7 regression: areMathAnswersEquivalent supports space thousands separators and matching trailing units', () => {
+    expect(areMathAnswersEquivalent('1 200', 1200)).toBe(true);
+    expect(areMathAnswersEquivalent('10\u00A0500,5', '10500.5')).toBe(true);
+    expect(areMathAnswersEquivalent('1 1/2', 1.5)).toBe(true);
+    expect(areMathAnswersEquivalent('460 см', 460, undefined, 'см')).toBe(true);
+    expect(areMathAnswersEquivalent('460см', 460, undefined, 'см')).toBe(true);
+    expect(areMathAnswersEquivalent('460 м', 460, undefined, 'см')).toBe(false);
+    expect(areMathAnswersEquivalent('154°', 154, undefined, '°')).toBe(true);
+    expect(areMathAnswersEquivalent('2,7 г/см³', 2.7, undefined, 'г/см³')).toBe(true);
+    expect(areMathAnswersEquivalent('12 од', 12, undefined, 'од.')).toBe(true);
+    expect(areMathAnswersEquivalent('12 од.', 12, undefined, 'од.')).toBe(true);
   });
 });

@@ -187,7 +187,7 @@ export const BlockRecognitionQuizSchema = z
     id: z.string().optional(),
     type: z.literal('block_recognition_quiz'),
     question: z.string().min(1, 'Запитання тесту є обов’язковим'),
-    options: z.array(QuizOptionItemSchema).min(2, 'Мінімум 2 варіанти відповідей'),
+    options: z.array(QuizOptionItemSchema).min(1, 'Мінімум 1 правильний варіант відповіді'),
     correctIndex: z.number().int().nonnegative('Індекс правильної відповіді має бути >= 0').optional(),
     correctIndices: z.array(z.number().int().nonnegative()).optional(),
     multiSelect: z.boolean().optional(),
@@ -206,6 +206,18 @@ export const BlockRecognitionQuizSchema = z
     diagnosticTraps: z.array(DiagnosticTrapSchema).optional(),
     ...GraphMetaSchemaFields,
   })
+  .refine(
+    (data) => {
+      const hasDynamicDistractors =
+        (Array.isArray(data.distractorSpecs) && data.distractorSpecs.length > 0) ||
+        Boolean(data.domainGenerator);
+      return data.options.length >= 2 || hasDynamicDistractors;
+    },
+    {
+      message: 'Мінімум 2 варіанти відповідей (або 1 варіант разом із distractorSpecs / domainGenerator).',
+      path: ['options'],
+    }
+  )
   .refine(
     (data) => {
       const hasOptionCorrect = data.options.some(

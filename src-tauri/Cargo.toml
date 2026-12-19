@@ -1,6 +1,6 @@
 [package]
 name = "react-example"
-version = "0.1.13"
+version = "0.1.14"
 description = "Інтерактивна освітня платформа"
 authors = ["Study Space Platform Contributors"]
 license = "MPL-2.0"

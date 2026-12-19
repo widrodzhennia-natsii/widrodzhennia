@@ -1,6 +1,7 @@
 import { StoryBlock } from '../../../core/contracts/campaign.contract';
 import { MicroAnchorSpec } from '../../../core/contracts/microFeed.contract';
 import { VarMap } from '../../../core/vars/var-engine';
+import type { DomainGeneratedScope } from '../../../core/vars/domainGenerators';
 import { ResolvedDensityMode } from '../../../core/state/useLayoutPrefsStore';
 import { TextLensMode } from '../TextLensSwitch';
 
@@ -92,6 +93,7 @@ export interface ResolvedBlockContext {
   sandboxState: Record<string, any>;
   localFeedback: StepFeedbackState | null;
   resolvedVars: VarMap;
+  domainDistractors?: DomainGeneratedScope['generatedDistractors'];
   hasBlockVars: boolean;
   variantNonce: number;
   recommendedTier: 'scaffold' | 'core' | 'extension';

@@ -1,4 +1,13 @@
 import React from 'react';
+import {
+  looksLikeLatexFormula,
+  MathFormulaRenderer,
+} from '../../ui/richtext/MathFormulaRenderer';
+import {
+  formatLatexToPlainText,
+  normalizeEscapedNewlines,
+  splitFormulaSegments,
+} from '../../../core/utils/formatMathAndNewlines';
 import { SvgHatchDefs, useWidgetHatchIds } from '../SvgHatchDefs';
 import { WidgetDefinition, numArg, strArg } from '../widget.types';
 
@@ -195,20 +204,36 @@ export const BalanceSvg: React.FC<{ leftVal: number; rightVal: number; leftExpr:
   );
 };
 
-export const FormulaCard: React.FC<{ expr: string; legend: string }> = ({ expr, legend }) => (
-  <div className="inline-block surface-subtle rounded-[var(--radius-sm)] px-3.5 py-2.5 my-1 space-y-1.5 border border-[var(--border)]">
-    <div className="font-mono text-sm sm:text-base font-extrabold text-[var(--primary-dark)]">{expr}</div>
-    {legend && (
-      <div className="flex flex-wrap gap-1.5">
-        {legend.split(';').map((item, idx) => (
-          <span key={idx} className="code-inline">
-            {item.trim()}
-          </span>
-        ))}
+export const FormulaCard: React.FC<{ expr: string; legend: string }> = ({ expr, legend }) => {
+  const exprSegments = splitFormulaSegments(expr);
+  const legendItems = normalizeEscapedNewlines(legend || '')
+    .split(/[;\n]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  return (
+    <div className="inline-block surface-subtle rounded-[var(--radius-sm)] px-3.5 py-2.5 my-1 space-y-1.5 border border-[var(--border)]">
+      <div className="flex flex-col gap-1 font-mono text-sm sm:text-base font-extrabold text-[var(--primary-dark)]">
+        {exprSegments.map((seg, idx) =>
+          looksLikeLatexFormula(seg) ? (
+            <MathFormulaRenderer key={idx} latex={seg} displayMode={false} />
+          ) : (
+            <span key={idx}>{formatLatexToPlainText(seg) || seg}</span>
+          )
+        )}
       </div>
-    )}
-  </div>
-);
+      {legendItems.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {legendItems.map((item, idx) => (
+            <span key={idx} className="code-inline">
+              {formatLatexToPlainText(item) || item}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const FRACTIONS_AND_ALGEBRA_WIDGETS: Record<string, WidgetDefinition> = {
   fraction: {

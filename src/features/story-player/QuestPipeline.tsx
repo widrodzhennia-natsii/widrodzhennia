@@ -145,6 +145,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
   const [freshRetestBlocks, setFreshRetestBlocks] = useState<Record<string, boolean>>({});
   const [freshCleanEligible, setFreshCleanEligible] = useState<Record<string, boolean>>({});
   const [forcedTierOverrides, setForcedTierOverrides] = useState<Record<string, DifficultyTier>>({});
+  const pinnedTierRef = useRef<Record<string, DifficultyTier>>({});
   const stepEnteredAtRef = useRef<number>(Date.now());
   const graphTransitionCountsRef = useRef<Record<string, number>>({});
   const [viewportWidth, setViewportWidth] = useState<number>(() =>
@@ -175,6 +176,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
     setFreshRetestBlocks({});
     setFreshCleanEligible({});
     setForcedTierOverrides({});
+    pinnedTierRef.current = {};
     graphTransitionCountsRef.current = {};
     initLessonScope(questId, {});
     useBookReaderStore.getState().loadForLesson(questId);
@@ -737,10 +739,15 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
               stepFeedback={stepFeedback}
               profileSeed={profileSeed}
               variantNonce={variantNonce}
-              recommendedTier={
-                forcedTierOverrides[bId] ??
-                (idx === safeIndex ? zpd.recommendedDifficultyTier : 'core')
-              }
+              recommendedTier={(() => {
+                if (forcedTierOverrides[bId]) return forcedTierOverrides[bId];
+                if (idx !== safeIndex) return 'core';
+                const pinKey = `${bId}::${variantNonce}`;
+                if (!pinnedTierRef.current[pinKey]) {
+                  pinnedTierRef.current[pinKey] = zpd.recommendedDifficultyTier;
+                }
+                return pinnedTierRef.current[pinKey];
+              })()}
               needsFreshRetest={needsFresh}
               isFreshRetestActive={Boolean(freshRetestBlocks[bId])}
               matchedMicroAnchor={matchedMicroAnchor}

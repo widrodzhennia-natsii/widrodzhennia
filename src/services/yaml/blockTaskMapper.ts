@@ -126,11 +126,16 @@ export function mapTaskOrInteractiveBlock(
       }
     });
 
+    const hasDynamicDistractors =
+      (Array.isArray(raw.distractorSpecs) && raw.distractorSpecs.length > 0) ||
+      Boolean(raw.domainGenerator);
     const finalOpts =
       parsedOpts.length >= 2
         ? parsedOpts
         : parsedOpts.length === 1
-        ? [...parsedOpts, 'Інший варіант']
+        ? hasDynamicDistractors
+          ? parsedOpts
+          : [...parsedOpts, 'Інший варіант']
         : ['Так', 'Ні'];
 
     if (correctIdx === null) {
@@ -243,6 +248,7 @@ export function mapTaskOrInteractiveBlock(
       engineConfig: mergedEngineCfg,
       validation: raw.validation,
       expected: raw.expected,
+      unit: raw.unit,
       correctAnswer: ans,
       answerTolerance:
         raw.answerTolerance !== undefined && Number.isFinite(Number(raw.answerTolerance))

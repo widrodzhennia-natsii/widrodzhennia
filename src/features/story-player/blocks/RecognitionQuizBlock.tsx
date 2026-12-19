@@ -17,6 +17,18 @@ export const RecognitionQuizBlock: React.FC<RecognitionQuizBlockProps> = ({ step
     s.multiSelect && Array.isArray(s.correctIndices) && s.correctIndices.length > 1
   );
 
+  const combinedDistractorSpecs = useMemo(() => {
+    const base = Array.isArray(s.distractorSpecs) ? s.distractorSpecs : [];
+    const fromDomain = Array.isArray(ctx.domainDistractors)
+      ? ctx.domainDistractors.map((d) => ({
+          labelTemplate: d.value,
+          misconceptionTag: d.misconceptionTag,
+          feedback: d.feedback,
+        }))
+      : [];
+    return [...base, ...fromDomain];
+  }, [s.distractorSpecs, ctx.domainDistractors]);
+
   const builtQuiz = useMemo(
     () =>
       buildQuizOptionsWithAntiGuessing({
@@ -24,7 +36,7 @@ export const RecognitionQuizBlock: React.FC<RecognitionQuizBlockProps> = ({ step
         correctIndex: s.correctIndex,
         correctIndices: s.correctIndices,
         multiSelect: isMulti,
-        distractorSpecs: s.distractorSpecs,
+        distractorSpecs: combinedDistractorSpecs,
         vars: ctx.resolvedVars,
         seed: `${ctx.questId}::${ctx.blockId}::${ctx.variantNonce}`,
         defaultTheoryRefId: s.theoryRefId,
@@ -34,7 +46,7 @@ export const RecognitionQuizBlock: React.FC<RecognitionQuizBlockProps> = ({ step
       s.options,
       s.correctIndex,
       s.correctIndices,
-      s.distractorSpecs,
+      combinedDistractorSpecs,
       s.theoryRefId,
       isMulti,
       ctx.resolvedVars,

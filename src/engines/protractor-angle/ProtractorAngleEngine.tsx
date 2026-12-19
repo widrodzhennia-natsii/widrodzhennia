@@ -20,8 +20,12 @@ export const ProtractorAngleEngine: React.FC<EngineProps<ProtractorAngleConfig>>
   isReadOnly = false,
 }) => {
   const visualThemeKey = useVisualThemeKey();
-  const targetAngle = config.targetAngle || 60;
-  const tolerance = config.toleranceDegrees || 3;
+  const targetAngleRaw = Number(config.targetAngle);
+  const toleranceRaw = Number(config.toleranceDegrees);
+  const targetAngle =
+    config.targetAngle !== undefined && Number.isFinite(targetAngleRaw) ? targetAngleRaw : 60;
+  const tolerance =
+    config.toleranceDegrees !== undefined && Number.isFinite(toleranceRaw) ? toleranceRaw : 3;
 
   const [angle, setAngle] = useState<number>(30);
   const [feedback, setFeedback] = useState<string | null>(null);

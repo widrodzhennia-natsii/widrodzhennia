@@ -317,6 +317,14 @@ export class ContentLoaderService {
       return null;
     };
 
+    const customVolumes = getStoredCustomVolumes();
+    if (subjectId) {
+      const specificVol = customVolumes.find((v) => v.id === subjectId);
+      if (specificVol?.pipelines?.[chapterId]) {
+        return specificVol.pipelines[chapterId];
+      }
+    }
+
     const bundledQuest = bundledQuests.get(chapterId);
     if (bundledQuest && bundledQuest.pipeline.length > 0) {
       const ext = findOverlayExtension();
@@ -330,13 +338,6 @@ export class ContentLoaderService {
       }
     }
 
-    const customVolumes = getStoredCustomVolumes();
-    if (subjectId) {
-      const specificVol = customVolumes.find((v) => v.id === subjectId);
-      if (specificVol?.pipelines?.[chapterId]) {
-        return specificVol.pipelines[chapterId];
-      }
-    }
     for (const vol of customVolumes) {
       if (vol.pipelines && vol.pipelines[chapterId]) {
         return vol.pipelines[chapterId];

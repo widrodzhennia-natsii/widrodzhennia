@@ -73,6 +73,37 @@ export function saveLessonDraft(params: {
   }
 
   const newCourseTitle = `${activeSubject.name} (Авторська версія)`;
+  const existingCopy = ContentLoaderService.getStoredCustomVolumes().find(
+    (v) =>
+      ContentLoaderService.normalizeGradeId(v.gradeId) ===
+        ContentLoaderService.normalizeGradeId(activeGrade.id) &&
+      v.name.trim().toLowerCase() === newCourseTitle.trim().toLowerCase()
+  );
+
+  if (existingCopy) {
+    const targetLessonId = lessonId.trim() || `lesson_${Date.now()}`;
+    const ok = ContentLoaderService.upsertChapterInVolume(
+      existingCopy.id,
+      {
+        id: targetLessonId,
+        title: lessonTitle.trim() || 'Відредагований урок',
+        description: lessonDesc || 'Авторський варіант уроку.',
+        islandStageName: lessonStage,
+        estimatedMinutes: lessonEstimatedMinutes,
+        teacherHook: lessonTeacherHook?.trim() || undefined,
+        familyMission: lessonFamilyMission?.trim() || undefined,
+        microAnchors: lessonMicroAnchors?.length ? lessonMicroAnchors : undefined,
+      },
+      draftBlocks
+    );
+    if (ok) {
+      onRefresh();
+      onSelectVolumeAndChapter(existingCopy.id, targetLessonId);
+      notify(`Зміни збережено в авторській версії «${newCourseTitle}».`, 'success');
+      return true;
+    }
+  }
+
   const res = ContentLoaderService.registerCustomVolume({
     gradeId: activeGrade.id,
     subjectCategory: activeSubject.subjectCategory || activeSubject.id,
@@ -81,7 +112,7 @@ export function saveLessonDraft(params: {
     description: activeSubject.description,
     iconName: activeSubject.iconName,
     quest: {
-      id: `${lessonId || 'lesson'}_custom_${Date.now()}`,
+      id: lessonId.trim() || `lesson_${Date.now()}`,
       title: lessonTitle.trim() || 'Відредагований урок',
       description: lessonDesc || 'Авторський варіант уроку.',
       islandStageName: lessonStage,

@@ -5,6 +5,7 @@ import {
   scanInlineTokens,
 } from '../../components/ui/richtext/inlineTokenScanner';
 import { numArg, parseWidgetArgString, strArg } from '../../components/widgets/widget.types';
+import { normalizeEscapedNewlines } from '../../core/utils/formatMathAndNewlines';
 import {
   buildStandaloneWidgetSvg,
   buildWidgetStoryboardFrames,
@@ -700,11 +701,15 @@ const LATEX_SYMBOL_MAP: Record<string, string> = {
 };
 
 export function formatLatexMathToExportHtml(rawLatex: string): string {
-  let expr = escapeHtml(String(rawLatex || '').trim());
+  let expr = escapeHtml(normalizeEscapedNewlines(String(rawLatex || '')).trim());
   if (!expr) return '';
 
   // Remove \left and \right sizing directives and \text{...} wrapper
   expr = expr
+    .replace(/\\begin\{(?:aligned|align\*?|gathered|gather\*?|cases|array|matrix|pmatrix|bmatrix)\}(?:\{[^}]*\})?/g, '')
+    .replace(/\\end\{(?:aligned|align\*?|gathered|gather\*?|cases|array|matrix|pmatrix|bmatrix)\}/g, '')
+    .replace(/\\\\(?:\[[^\]]*\])?/g, '<br />')
+    .replace(/\r?\n/g, '<br />')
     .replace(/\\(?:left|right)\s*/g, '')
     .replace(/\\text\{([^{}]*)\}/g, '$1')
     .replace(/\\mathrm\{([^{}]*)\}/g, '$1')
@@ -722,7 +727,7 @@ export function formatLatexMathToExportHtml(rawLatex: string): string {
   // Simple nested-free \frac{a}{b} -> inline typographic fraction
   for (let pass = 0; pass < 3; pass += 1) {
     expr = expr.replace(
-      /\\(?:d?frac)\{([^{}]+)\}\{([^{}]+)\}/g,
+      /\\(?:d?frac|tfrac)\{([^{}]+)\}\{([^{}]+)\}/g,
       '<span class="export-frac"><span class="export-frac-num">$1</span><span class="export-frac-den">$2</span></span>'
     );
     expr = expr.replace(/\\sqrt\{([^{}]+)\}/g, '√($1)');

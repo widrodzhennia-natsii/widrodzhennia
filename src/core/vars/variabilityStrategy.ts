@@ -7,10 +7,11 @@ import {
   applyVarsToValue,
   generateVarScope,
   hashSeedString,
+  resolveTypedVarsValue,
   VarDefinition,
   VarMap,
 } from './var-engine';
-import { resolveDomainGenerator } from './domainGenerators';
+import { DomainGeneratedScope, resolveDomainGenerator } from './domainGenerators';
 import { buildInverseQuestion } from './inverseTaskBuilder';
 
 export interface BlockVariabilityOptions {
@@ -24,6 +25,7 @@ export interface BlockVariabilityOptions {
 
 export interface ExactScienceVariationResult {
   resolvedVars: VarMap;
+  domainDistractors?: DomainGeneratedScope['generatedDistractors'];
   hasParametricVars: boolean;
   effectiveTier: DifficultyTier;
   isSyntheticTier: boolean;
@@ -45,6 +47,7 @@ export interface HumanitiesPoolVariationResult {
 export interface UnifiedBlockVariabilityResult {
   step: StoryBlock;
   resolvedVars: VarMap;
+  domainDistractors?: DomainGeneratedScope['generatedDistractors'];
   hasVariability: boolean;
   effectiveTier: DifficultyTier;
   isSyntheticTier: boolean;
@@ -233,6 +236,7 @@ export function resolveExactScienceVariation(
 
   return {
     resolvedVars,
+    domainDistractors: domainScope.generatedDistractors,
     hasParametricVars: hasAnyVars,
     effectiveTier,
     isSyntheticTier: canSynthesize,
@@ -310,9 +314,23 @@ export function resolveBlockVariability(
   const exact = resolveExactScienceVariation(humanities.pooledStep, options);
 
   const hasExactVars = exact.hasParametricVars;
+  const rawStepWithInverse = exact.stepWithInverse as any;
   const finalStep =
     Object.keys(exact.resolvedVars).length > 0 || hasExactVars
-      ? applyVarsToValue(exact.stepWithInverse, exact.resolvedVars)
+      ? ({
+          ...applyVarsToValue(rawStepWithInverse, exact.resolvedVars),
+          ...(rawStepWithInverse.config !== undefined
+            ? { config: resolveTypedVarsValue(rawStepWithInverse.config, exact.resolvedVars) }
+            : {}),
+          ...(rawStepWithInverse.engineConfig !== undefined
+            ? {
+                engineConfig: resolveTypedVarsValue(
+                  rawStepWithInverse.engineConfig,
+                  exact.resolvedVars
+                ),
+              }
+            : {}),
+        } as StoryBlock)
       : exact.stepWithInverse;
 
   const strategyUsed: UnifiedBlockVariabilityResult['strategyUsed'] =
@@ -327,6 +345,7 @@ export function resolveBlockVariability(
   return {
     step: finalStep,
     resolvedVars: exact.resolvedVars,
+    domainDistractors: exact.domainDistractors,
     hasVariability: humanities.hasPool || hasExactVars,
     effectiveTier: exact.effectiveTier,
     isSyntheticTier: exact.isSyntheticTier,

@@ -237,6 +237,8 @@ export function resolveDomainGenerator(
         DEFAULT_DENSITY_SUBSTANCES[Math.floor(rng() * DEFAULT_DENSITY_SUBSTANCES.length)];
       const volumeCm3 = pickInt(2, 10) * 10;
       const massG = Number((item.density * volumeCm3).toFixed(1));
+      const generatedPrompt = `Зливок (${item.name}) має масу m = ${massG} г і займає об’єм V = ${volumeCm3} см³. Обчисліть густину речовини ρ = m / V (у г/см³).`;
+      const generatedHint = `Поділіть масу на об’єм: ρ = m / V = ${massG} / ${volumeCm3} (г/см³).`;
       return {
         vars: {
           substance: item.name,
@@ -244,6 +246,9 @@ export function resolveDomainGenerator(
           density: item.density,
           volumeCm3,
           massG,
+          generatedPrompt,
+          generatedAnswer: item.density,
+          generatedHint,
         },
         generatedDistractors: [
           {

@@ -10,6 +10,8 @@ import {
   looksLikeLatexFormula,
   MathFormulaRenderer,
 } from '../../../components/ui/richtext/MathFormulaRenderer';
+import { splitFormulaSegments } from '../../../core/utils/formatMathAndNewlines';
+import { stripInlineMarkup } from '../../../core/utils/stripInlineMarkup';
 
 interface TheoryFactProps {
   step: StoryBlock;
@@ -20,13 +22,18 @@ const FormulaExpressionPart: React.FC<{
   expr: string;
   vars?: Record<string, any>;
 }> = ({ expr, vars }) => {
-  if (expr.includes('$')) {
+  if (
+    expr.includes('$') ||
+    expr.includes('{{') ||
+    expr.includes('[[') ||
+    expr.includes('**')
+  ) {
     return <RichBlockText text={expr} vars={vars} />;
   }
   if (looksLikeLatexFormula(expr)) {
     return <MathFormulaRenderer latex={expr} displayMode />;
   }
-  return <>{expr}</>;
+  return <span className="whitespace-pre-line">{expr}</span>;
 };
 
 const FormulaTextBox: React.FC<{
@@ -34,13 +41,8 @@ const FormulaTextBox: React.FC<{
   vars?: Record<string, any>;
   variant?: 'fact' | 'rule';
 }> = ({ formulaText, vars, variant = 'fact' }) => {
-  const raw = String(formulaText || '').trim();
-  if (!raw) return null;
-
-  const segments = raw
-    .split(/\s+\|\s+/)
-    .map((part) => part.trim())
-    .filter(Boolean);
+  const segments = splitFormulaSegments(formulaText);
+  if (segments.length === 0) return null;
 
   const containerCls =
     variant === 'rule'
@@ -66,7 +68,7 @@ const FormulaTextBox: React.FC<{
 
   return (
     <div className={`${containerCls} ${variant === 'rule' ? 'text-xl' : 'text-lg'}`}>
-      <FormulaExpressionPart expr={raw} vars={vars} />
+      <FormulaExpressionPart expr={segments[0]} vars={vars} />
     </div>
   );
 };
@@ -97,7 +99,9 @@ export const AnchorFactBlock: React.FC<TheoryFactProps> = ({ step, ctx }) => {
       </div>
 
       {s.headline && (
-        <h3 className="text-base font-extrabold text-[var(--hl-text)]">{s.headline}</h3>
+        <h3 className="text-base font-extrabold text-[var(--hl-text)]">
+          {stripInlineMarkup(String(s.headline))}
+        </h3>
       )}
 
       <div className="reading-focus-item text-[14px] text-[var(--color-text)] leading-relaxed font-medium p-3.5 bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)] shadow-xs space-y-3">
@@ -181,7 +185,9 @@ export const TheoryRuleBlock: React.FC<TheoryFactProps> = ({ step, ctx }) => {
               .join('. ')}
           />
         </div>
-        <h3 className="text-xl font-extrabold text-[var(--color-text)] mt-1">{s.title}</h3>
+        <h3 className="text-xl font-extrabold text-[var(--color-text)] mt-1">
+          {stripInlineMarkup(String(s.title || ''))}
+        </h3>
       </div>
 
       <div className="reading-focus-item p-4 sm:p-5 bg-[var(--color-theory-accent)] border border-[var(--color-fact-border)] rounded-[var(--radius-sm)] space-y-3">

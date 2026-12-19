@@ -26,8 +26,14 @@ export const FractionSlicerEngine: React.FC<EngineProps<FractionSlicerConfig>> =
   isReadOnly = false,
 }) => {
   const visualThemeKey = useVisualThemeKey();
-  const targetNum = config.targetNumerator ?? 3;
-  const targetDen = config.targetDenominator ?? 4;
+  const targetNumRaw = Number(config.targetNumerator);
+  const targetDenRaw = Number(config.targetDenominator);
+  const targetNum =
+    config.targetNumerator !== undefined && Number.isFinite(targetNumRaw) ? targetNumRaw : 3;
+  const targetDen =
+    config.targetDenominator !== undefined && Number.isFinite(targetDenRaw) && targetDenRaw >= 1
+      ? targetDenRaw
+      : 4;
 
   const [denominator, setDenominator] = useState<number>(targetDen);
   const [selectedSlices, setSelectedSlices] = useState<number[]>([]);

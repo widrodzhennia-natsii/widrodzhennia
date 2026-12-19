@@ -3,6 +3,8 @@ import { StoredBookReaderMark, StoredStudentNote } from '../../core/storage/db';
 import { applyVarsToValue, generateVarScope } from '../../core/vars/var-engine';
 import { resolveDomainGenerator } from '../../core/vars/domainGenerators';
 import { saveExportFileAcrossRuntimes } from '../../core/runtime/platformBridge';
+import { splitFormulaSegments } from '../../core/utils/formatMathAndNewlines';
+import { stripInlineMarkup } from '../../core/utils/stripInlineMarkup';
 import {
   extractAnchorFactSummary,
   extractFallbackBodyText,
@@ -122,12 +124,9 @@ function renderFormulaBlockHtml(
   const trimmed = String(rawFormula || '').trim();
   if (!trimmed) return '';
 
-  // Split multi-rule formula summaries separated by ` | ` (with spaces around pipe so LaTeX `|x|` is untouched)
-  if (!trimmed.includes('{{') && /\s+\|\s+/.test(trimmed)) {
-    const parts = trimmed
-      .split(/\s+\|\s+/)
-      .map((part) => part.trim())
-      .filter(Boolean);
+  // Split multi-rule formula summaries separated by ` | ` or real/escaped newlines (`\n`, `/n`)
+  if (!trimmed.includes('{{')) {
+    const parts = splitFormulaSegments(trimmed);
     if (parts.length > 1) {
       return `<div class="export-formula-grid">${parts
         .map(
@@ -139,6 +138,13 @@ function renderFormulaBlockHtml(
             )}</span>`
         )
         .join('')}</div>`;
+    }
+    if (parts.length === 1) {
+      return `<div class="export-formula-box">${renderSingleFormulaSegment(
+        parts[0],
+        palette,
+        includeWidgetStoryboards
+      )}</div>`;
     }
   }
 
@@ -673,7 +679,7 @@ function renderStepMarkdown(
   } else if (t === 'block_anchor_fact') {
     parts.push(`### 📜 ${s.headline || s.locationLabel || `Етап ${stepIdx + 1}`}`);
     parts.push(renderExportRichMarkdown(extractAnchorFactSummary(s), s.codeSnippet, s.codeLanguage, includeWidgetStoryboards));
-    if (s.formulaText) parts.push(`\n**Формула:** \`${s.formulaText}\``);
+    if (s.formulaText) parts.push(`\n**Формула:** ${stripInlineMarkup(splitFormulaSegments(s.formulaText).join(' | '))}`);
     const bpMd = buildBlueprintMarkdown(s.blueprint || s.geometry);
     if (bpMd) parts.push(bpMd);
     if (Array.isArray(s.stepByStepBreakdown) && s.stepByStepBreakdown.length > 0) {
@@ -682,7 +688,7 @@ function renderStepMarkdown(
   } else if (t === 'block_theory_rule') {
     parts.push(`### 📖 ${s.title || `Опорний конспект ${stepIdx + 1}`}`);
     parts.push(renderExportRichMarkdown(extractTheoryRuleSummary(s), s.codeSnippet, s.codeLanguage, includeWidgetStoryboards));
-    if (s.formulaText) parts.push(`\n**Формула:** \`${s.formulaText}\``);
+    if (s.formulaText) parts.push(`\n**Формула:** ${stripInlineMarkup(splitFormulaSegments(s.formulaText).join(' | '))}`);
     const bpMd = buildBlueprintMarkdown(s.blueprint || s.geometry);
     if (bpMd) parts.push(bpMd);
     if (Array.isArray(s.stepByStepBreakdown) && s.stepByStepBreakdown.length > 0) {
