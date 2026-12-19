@@ -169,7 +169,7 @@ export function sanitizeQueueForDraft(
         ((item.fileType === 'avatar' || item.fileType === 'voice_config') &&
           Boolean(item.characterData));
       if (hasParsedPayload) {
-        const { textContent: _ignoredText, ...withoutText } = rest;
+        const { textContent: _ignoredText, convertedYaml: _ignoredYaml, ...withoutText } = rest;
         return withoutText as ExtractedLessonItem;
       }
     }

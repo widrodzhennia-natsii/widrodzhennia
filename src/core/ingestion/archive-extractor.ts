@@ -7,6 +7,12 @@ import { YamlDevelopmentalParser } from '../../services/yaml/yamlDevelopmentalPa
 import { DevelopmentalContentService } from '../../services/developmentalContentService';
 import { TextShorthandParser } from './text-shorthand-parser';
 import { db } from '../storage/db';
+import type { CanvasGamePassport } from '../contracts/canvasGame.contract';
+import {
+  extractOrSynthesizeGamePassport,
+  looksLikeCanvasGameHtml,
+  parsePassportDescriptor,
+} from './canvasGamePassportParser';
 
 const ALLOWED_EXTENSIONS = new Set([
   'yaml', 'yml', 'json', 'txt', 'md',
@@ -25,7 +31,7 @@ export interface ExtractedLessonItem {
   title: string;
   description?: string;
   islandStageName?: string;
-  fileType: 'lesson' | 'world_map' | 'manifest' | 'avatar' | 'voice_config' | 'blueprint' | 'media' | 'developmental_pack';
+  fileType: 'lesson' | 'world_map' | 'manifest' | 'avatar' | 'voice_config' | 'blueprint' | 'media' | 'developmental_pack' | 'canvas_game';
   pipeline: StoryBlockZod[];
   mapData?: any;
   blueprintData?: Blueprint;
@@ -37,9 +43,12 @@ export interface ExtractedLessonItem {
     packType: 'developmental' | 'life_cartridge';
     itemCount: number;
   };
+  canvasGameMeta?: CanvasGamePassport;
   mediaBlob?: Blob;
   mediaMimeType?: string;
   textContent?: string;
+  sourceFormat?: 'json' | 'yaml' | 'shorthand';
+  convertedYaml?: string;
 }
 
 export interface ExtractedArchiveResult {
@@ -60,6 +69,7 @@ export class ArchiveExtractor {
 
     let manifest: CampaignManifest | undefined = undefined;
     const lessons: ExtractedLessonItem[] = [];
+    const gameDescriptorsByDir = new Map<string, CanvasGamePassport>();
     let assetsCount = 0;
     const ignoredFiles: string[] = [];
 
@@ -91,10 +101,26 @@ export class ArchiveExtractor {
       if (ext === 'yaml' || ext === 'yml' || ext === 'json' || ext === 'txt' || ext === 'md') {
         const textContent = strFromU8(contentBytes);
         const lowerName = fileNameOnly.toLowerCase();
+        const isGameDir = lowerPath.includes('/games/') || lowerPath.startsWith('games/');
 
+        // -1. Detect game passport descriptor (games/**/game.json|game.yaml|game.yml)
+        if (
+          isGameDir &&
+          (lowerName === 'game.json' || lowerName === 'game.yaml' || lowerName === 'game.yml')
+        ) {
+          const parsedPassport = parsePassportDescriptor(textContent, relativePath);
+          if (parsedPassport) {
+            const normPath = relativePath.replace(/\\/g, '/');
+            const dir = normPath.includes('/') ? normPath.slice(0, normPath.lastIndexOf('/')) : '';
+            gameDescriptorsByDir.set(dir, parsedPassport);
+          }
+          continue;
+        }
+
+        const isJsonExt = ext === 'json' || YamlCurriculumParser.looksLikeJson(textContent);
         const hasLessonStructure =
-          /(?:^|\n)\s*(?:blocks|pipeline|steps|stages|scenes|tasks|sections|slides|episodes|activities|items|elements)\s*:/i.test(textContent) ||
-          /(?:^|\n)\s*(?:lesson|chapter|scenario|quest|module|unit|course)\s*:/i.test(textContent) ||
+          /(?:^|\n|[{,])\s*"?(?:blocks|pipeline|steps|stages|scenes|tasks|sections|slides|episodes|activities|items|elements|chapters|lessons)"?\s*:/i.test(textContent) ||
+          /(?:^|\n|[{,])\s*"?(?:lesson|chapter|scenario|quest|module|unit|course)"?\s*:/i.test(textContent) ||
           /(?:^|\n)\s*-\s+(?:type|id|theory|fact|rule|dialogue|quiz|task|question)\s*:/i.test(textContent);
 
         // 0. Detect Developmental / Life-Cartridge Pack (isolated from school subjects)
@@ -262,6 +288,7 @@ export class ArchiveExtractor {
         try {
           if (ext === 'yaml' || ext === 'yml' || ext === 'json' || YamlCurriculumParser.looksLikeYaml(textContent)) {
             const parsedBook = YamlCurriculumParser.parseBookLessonsYaml(textContent, fileNameOnly);
+            const jsonConv = isJsonExt ? YamlCurriculumParser.convertJsonToYaml(textContent) : null;
             if (parsedBook.courseMeta?.name && !lessons.some((l) => l.fileType === 'manifest')) {
               lessons.push({
                 fileName: fileNameOnly,
@@ -273,6 +300,8 @@ export class ArchiveExtractor {
                 pipeline: [],
                 manifestData: parsedBook.courseMeta as Record<string, any>,
                 textContent,
+                sourceFormat: isJsonExt ? 'json' : 'yaml',
+                convertedYaml: jsonConv?.yaml,
               });
             }
             parsedBook.lessons.forEach((parsedQuest, idx) => {
@@ -290,6 +319,8 @@ export class ArchiveExtractor {
                 pipeline: parsedQuest.pipeline as StoryBlockZod[],
                 mapData: parsedQuest.mapTopology,
                 textContent,
+                sourceFormat: isJsonExt ? 'json' : 'yaml',
+                convertedYaml: parsedBook.lessons.length === 1 ? jsonConv?.yaml : undefined,
               });
             });
           } else if (ext === 'txt' || ext === 'md') {
@@ -314,10 +345,35 @@ export class ArchiveExtractor {
         }
       }
 
-      // Handle Media & HTML5 Sandbox Assets
+      // Handle Media & HTML5/Canvas Game Assets
       if (['svg', 'webp', 'png', 'jpg', 'jpeg', 'gif', 'html', 'css', 'js'].includes(ext)) {
         const mimeType = this.getMimeType(ext);
         const blob = new Blob([contentBytes], { type: mimeType });
+
+        if (ext === 'html') {
+          const htmlText = strFromU8(contentBytes);
+          if (looksLikeCanvasGameHtml(htmlText, relativePath)) {
+            const passport = extractOrSynthesizeGamePassport(htmlText, relativePath);
+            lessons.push({
+              fileName: fileNameOnly,
+              relativePath,
+              id: passport.engineId,
+              title: passport.title,
+              description:
+                passport.description ||
+                `Canvas-гра (${passport.sandboxPalette === 'game_native' ? 'власна тема' : 'тема комбайна'}).`,
+              fileType: 'canvas_game',
+              pipeline: [],
+              canvasGameMeta: passport,
+              mediaBlob: blob,
+              mediaMimeType: 'text/html',
+              textContent: htmlText,
+            });
+            assetsCount++;
+            continue;
+          }
+        }
+
         await db.saveAssetBlob(relativePath, blob, mimeType, manifest?.id);
         lessons.push({
           fileName: fileNameOnly,
@@ -331,6 +387,29 @@ export class ArchiveExtractor {
           mediaMimeType: mimeType,
         });
         assetsCount++;
+      }
+    }
+
+    // Merge standalone game.json / game.yaml descriptors with matching HTML games in the same directory
+    if (gameDescriptorsByDir.size > 0) {
+      for (const item of lessons) {
+        if (item.fileType !== 'canvas_game' || !item.relativePath) continue;
+        const normPath = item.relativePath.replace(/\\/g, '/');
+        const dir = normPath.includes('/') ? normPath.slice(0, normPath.lastIndexOf('/')) : '';
+        const desc = gameDescriptorsByDir.get(dir);
+        if (desc) {
+          const merged: CanvasGamePassport = {
+            ...(item.canvasGameMeta || desc),
+            ...desc,
+            entryFile: desc.entryFile || item.canvasGameMeta?.entryFile || item.fileName,
+          };
+          item.canvasGameMeta = merged;
+          item.id = merged.engineId;
+          item.title = merged.title;
+          item.description =
+            merged.description ||
+            `Canvas-гра (${merged.sandboxPalette === 'game_native' ? 'власна тема' : 'тема комбайна'}).`;
+        }
       }
     }
 

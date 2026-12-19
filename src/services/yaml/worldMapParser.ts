@@ -149,9 +149,9 @@ export function generateNonOverlappingMapLayout(
   const nodes: WorldMapSchema['nodes'] = [];
   const itemsPerRow = 3;
   const startX = 160;
-  const colSpacing = 260;
-  const rowStepY = 148;
-  const startY = 100;
+  const colSpacing = 270;
+  const rowStepY = 152;
+  const startY = 96;
 
   let prevId: string | undefined;
 
@@ -160,25 +160,18 @@ export function generateNonOverlappingMapLayout(
     const colIndex = idx % itemsPerRow;
     const isEvenRow = rowIndex % 2 === 0;
     const actualCol = isEvenRow ? colIndex : itemsPerRow - 1 - colIndex;
-
-    const laneOffsets: Array<{ dy: number; lane: 'upper' | 'spine' | 'lower' }> = [
-      { dy: 0, lane: 'spine' },
-      { dy: -28, lane: 'upper' },
-      { dy: 28, lane: 'lower' },
-    ];
-    const lanePick = laneOffsets[colIndex % 3];
     const nodeId = `node_${ch.id}`;
 
     nodes.push({
       id: nodeId,
       title: ch.title,
-      type: idx % 3 === 0 ? 'region_main' : 'quest_episode',
+      type: idx === 0 || idx === chapters.length - 1 ? 'region_main' : 'quest_episode',
       x: Math.round(startX + actualCol * colSpacing),
-      y: Math.round(startY + rowIndex * rowStepY + lanePick.dy),
+      y: Math.round(startY + rowIndex * rowStepY),
       regionId: ch.id,
       questId: ch.id,
       parentId: prevId,
-      lane: lanePick.lane,
+      lane: 'spine',
       isUnlocked: true,
       isCompleted: false,
     });

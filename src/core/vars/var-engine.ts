@@ -4,13 +4,15 @@
  */
 
 import {
+  ExpressionTraceResult,
   VarPrimitive,
   evaluateBooleanCondition,
   evaluateSafeExpression,
+  evaluateSafeExpressionWithTrace,
 } from './varExpressionEvaluator';
 
-export type { VarPrimitive };
-export { evaluateBooleanCondition, evaluateSafeExpression };
+export type { ExpressionTraceResult, VarPrimitive };
+export { evaluateBooleanCondition, evaluateSafeExpression, evaluateSafeExpressionWithTrace };
 
 export type VarMap = Record<string, VarPrimitive>;
 
@@ -70,15 +72,84 @@ function sampleRange(
   return Number(Math.min(max, raw).toFixed(decimals));
 }
 
-function looksLikeVarExpression(rawStr: string, resolved: VarMap): boolean {
+function parsePickCall(rawStr: string): VarPrimitive[] | null {
+  const m = /^=?\s*pick\s*\(([\s\S]+)\)\s*$/i.exec(rawStr.trim());
+  if (!m) return null;
+  const inner = m[1].trim();
+  if (!inner) return null;
+
+  const args: VarPrimitive[] = [];
+  let i = 0;
+  while (i < inner.length) {
+    while (i < inner.length && /\s/.test(inner[i])) i++;
+    if (i >= inner.length) break;
+    const ch = inner[i];
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      i++;
+      let strVal = '';
+      while (i < inner.length && inner[i] !== quote) {
+        if (inner[i] === '\\' && i + 1 < inner.length) {
+          i++;
+        }
+        strVal += inner[i++];
+      }
+      if (i < inner.length && inner[i] === quote) i++;
+      args.push(strVal);
+    } else {
+      let token = '';
+      while (i < inner.length && inner[i] !== ',') {
+        token += inner[i++];
+      }
+      const trimmed = token.trim();
+      if (trimmed) {
+        const numericStr = trimmed.replace(/(\d),(\d)/g, '$1.$2');
+        if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(numericStr)) {
+          args.push(Number(numericStr));
+        } else if (trimmed === 'true') {
+          args.push(true);
+        } else if (trimmed === 'false') {
+          args.push(false);
+        } else {
+          args.push(trimmed);
+        }
+      }
+    }
+    while (i < inner.length && /\s/.test(inner[i])) i++;
+    if (i < inner.length && inner[i] === ',') i++;
+  }
+  return args.length > 0 ? args : null;
+}
+
+function hasIdentifierToken(expr: string, name: string): boolean {
+  if (!name) return false;
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(
+    `(^|[^0-9a-zA-Z_а-яА-ЯіІїЇєЄґҐ])${escaped}($|[^0-9a-zA-Z_а-яА-ЯіІїЇєЄґҐ])`
+  ).test(expr);
+}
+
+function looksLikeVarExpression(rawStr: string, knownKeys: Set<string>): boolean {
   const s = rawStr.trim();
   if (!s) return false;
   if (s.startsWith('=')) return true;
-  if (/^(?:randInt|rand|round|floor|ceil|abs|min|max|sqrt)\s*\(/i.test(s)) return true;
-  if (/^[0-9a-zA-Z_().+\-*/%^<>=!&|?:\s]+$/.test(s)) {
-    const hasOperator = /[+\-*/%^()]/.test(s);
-    const hasKnownVar = Object.keys(resolved).some((k) => new RegExp(`\\b${k}\\b`).test(s));
-    if (hasOperator || hasKnownVar) return true;
+  if (/^(?:randInt|rand|pick|round|floor|ceil|abs|min|max|sqrt|pow)\s*\(/i.test(s)) return true;
+  if (/^[0-9a-zA-Z_а-яА-ЯіІїЇєЄґҐ().+\-*/%^<>=!&|?:,\s]+$/.test(s)) {
+    const fnCallMatch = /^[a-zA-Z_][a-zA-Z0-9_]*\(([^()]*)\)$/.exec(s);
+    if (fnCallMatch) {
+      const argText = fnCallMatch[1].trim();
+      const hasDigit = /\d/.test(argText);
+      const hasKnownVar = Array.from(knownKeys).some((k) => hasIdentifierToken(argText, k));
+      if (hasDigit || hasKnownVar || /[+\-*/%^]/.test(argText)) return true;
+    }
+    const hasBinaryOp = /[+*/%^<>=!&|?:]|\s-\s/.test(s);
+    const hasAnyHyphen = s.includes('-');
+    const hasDigit = /\d/.test(s);
+    const hasKnownVar = Array.from(knownKeys).some((k) => hasIdentifierToken(s, k));
+    if (hasKnownVar && (hasBinaryOp || hasAnyHyphen || knownKeys.has(s))) {
+      return true;
+    }
+    if (hasBinaryOp && (hasDigit || hasKnownVar)) return true;
   }
   return false;
 }
@@ -106,10 +177,17 @@ const TEXTUAL_FIELD_KEYS = new Set([
   'scaffoldTemplate',
 ]);
 
-function resolveSingleVarsPass(
+export interface VarsTraceReport {
+  vars: VarMap;
+  traceLines: string[];
+  undefinedVars: Array<{ key: string; expr: string; missing: string[] }>;
+  unknownFunctions: Array<{ key: string; expr: string; fns: string[] }>;
+}
+
+function resolveSingleVarsPassWithTrace(
   varsSpec: Record<string, VarDefinition>,
   seedStr: string
-): VarMap {
+): VarsTraceReport {
   const rng = createMulberry32(seedStr);
 
   const seededFns: Record<string, (...args: number[]) => number> = {
@@ -123,42 +201,155 @@ function resolveSingleVarsPass(
       const hi = Math.max(min, max);
       return lo + rng() * (hi - lo);
     },
+    pick: (...args: number[]) => {
+      if (args.length === 0) return 0;
+      const idx = Math.floor(rng() * args.length);
+      return args[idx];
+    },
   };
 
   const resolved: VarMap = {};
+  const knownKeys = new Set(Object.keys(varsSpec));
+  const deferredFormulas: Array<{ key: string; rawExpr: string }> = [];
+  const traceLines: string[] = [];
 
+  // Pass 1: independent values (literals, ranges, pick arrays/calls, randInt/rand)
   for (const [key, def] of Object.entries(varsSpec)) {
     if (Array.isArray(def)) {
-      resolved[key] = sampleRange(def, rng);
+      const val = sampleRange(def, rng);
+      resolved[key] = val;
+      traceLines.push(`${key} ∈ [${def.join(', ')}] → ${val}`);
     } else if (def !== null && typeof def === 'object') {
       if (Array.isArray(def.range)) {
-        resolved[key] = sampleRange(def.range, rng);
+        const val = sampleRange(def.range, rng);
+        resolved[key] = val;
+        traceLines.push(`${key} ∈ [${def.range.join(', ')}] → ${val}`);
       } else if (Array.isArray(def.pick) && def.pick.length > 0) {
         const idx = Math.floor(rng() * def.pick.length);
         resolved[key] = def.pick[idx];
+        traceLines.push(`${key} ∈ pick(${def.pick.length}) → ${String(def.pick[idx])}`);
       } else if (typeof def.expr === 'string' || typeof def.formula === 'string') {
         const rawExpr = (def.expr || def.formula)!.trim();
-        resolved[key] = evaluateSafeExpression(
-          rawExpr.startsWith('=') ? rawExpr.slice(1) : rawExpr,
-          resolved,
-          seededFns
-        );
+        const cleaned = rawExpr.startsWith('=') ? rawExpr.slice(1).trim() : rawExpr;
+        deferredFormulas.push({ key, rawExpr: cleaned });
       } else if (def.value !== undefined) {
         resolved[key] = def.value;
+        traceLines.push(`${key} = ${String(def.value)}`);
       }
-    } else if (typeof def === 'string' && looksLikeVarExpression(def, resolved)) {
-      const rawExpr = def.trim();
-      resolved[key] = evaluateSafeExpression(
-        rawExpr.startsWith('=') ? rawExpr.slice(1) : rawExpr,
-        resolved,
-        seededFns
-      );
+    } else if (typeof def === 'string') {
+      const pickArgs = parsePickCall(def);
+      if (pickArgs) {
+        const idx = Math.floor(rng() * pickArgs.length);
+        resolved[key] = pickArgs[idx];
+        traceLines.push(`${key} = pick(${pickArgs.map(String).join(', ')}) → ${String(pickArgs[idx])}`);
+      } else if (/^=?\s*(?:randInt|rand)\s*\(/i.test(def.trim())) {
+        const cleaned = def.trim().startsWith('=') ? def.trim().slice(1).trim() : def.trim();
+        const tr = evaluateSafeExpressionWithTrace(cleaned, resolved, seededFns);
+        resolved[key] = tr.value;
+        traceLines.push(`${key} = ${cleaned} → ${tr.value}`);
+      } else if (looksLikeVarExpression(def, knownKeys)) {
+        const cleaned = def.trim().startsWith('=') ? def.trim().slice(1).trim() : def.trim();
+        deferredFormulas.push({ key, rawExpr: cleaned });
+      } else {
+        resolved[key] = def;
+        traceLines.push(`${key} = ${JSON.stringify(def)}`);
+      }
     } else if (typeof def === 'number' || typeof def === 'string' || typeof def === 'boolean') {
       resolved[key] = def;
+      traceLines.push(`${key} = ${String(def)}`);
     }
   }
 
-  return resolved;
+  // Pass 2+: resolve dependent formulas (supports forward references & chained formulas)
+  const pending = [...deferredFormulas];
+  const finalUndefined = new Map<string, { expr: string; missing: string[] }>();
+  const finalUnknownFns = new Map<string, { expr: string; fns: string[] }>();
+
+  for (let pass = 0; pass < 3 && pending.length > 0; pass++) {
+    const nextPending: Array<{ key: string; rawExpr: string }> = [];
+    for (const entry of pending) {
+      const exprText = entry.rawExpr.includes('{{')
+        ? interpolateVarTemplate(entry.rawExpr, resolved)
+        : entry.rawExpr;
+      const tr = evaluateSafeExpressionWithTrace(exprText, resolved, seededFns);
+      if (tr.undefinedVars.length > 0 && pass < 2) {
+        nextPending.push(entry);
+        continue;
+      }
+      resolved[entry.key] = tr.value;
+      if (tr.undefinedVars.length > 0) {
+        finalUndefined.set(entry.key, { expr: entry.rawExpr, missing: tr.undefinedVars });
+      }
+      if (tr.unknownFunctions.length > 0) {
+        finalUnknownFns.set(entry.key, { expr: entry.rawExpr, fns: tr.unknownFunctions });
+      }
+      traceLines.push(`${entry.key} = ${entry.rawExpr} → ${tr.value}`);
+    }
+    if (nextPending.length === pending.length) {
+      // Force remaining entries to finalize on last attempt so diagnostics are populated
+      if (pass < 2) continue;
+    }
+    pending.length = 0;
+    pending.push(...nextPending);
+  }
+
+  return {
+    vars: resolved,
+    traceLines,
+    undefinedVars: Array.from(finalUndefined.entries()).map(([key, info]) => ({
+      key,
+      expr: info.expr,
+      missing: info.missing,
+    })),
+    unknownFunctions: Array.from(finalUnknownFns.entries()).map(([key, info]) => ({
+      key,
+      expr: info.expr,
+      fns: info.fns,
+    })),
+  };
+}
+
+/**
+ * Resolves a `vars` specification deterministically and returns both the resolved map
+ * and a step-by-step mathematical trace with any undefined variables/functions.
+ */
+export function resolveVarsSpecWithTrace(
+  varsSpec: Record<string, VarDefinition> | undefined,
+  seedContext: {
+    profileSeed?: string;
+    lessonId?: string;
+    chapterId?: string;
+    variantNonce?: number;
+    where?: string;
+  } = {}
+): VarsTraceReport {
+  if (!varsSpec || typeof varsSpec !== 'object') {
+    return { vars: {}, traceLines: [], undefinedVars: [], unknownFunctions: [] };
+  }
+
+  const baseSeed = `${seedContext.profileSeed || 'guest'}::${seedContext.lessonId || 'lesson'}::${
+    seedContext.chapterId || 'chapter'
+  }::${seedContext.variantNonce ?? 0}`;
+
+  const whereExpr = seedContext.where?.trim();
+  const maxAttempts = whereExpr ? 40 : 1;
+  let lastReport: VarsTraceReport = {
+    vars: {},
+    traceLines: [],
+    undefinedVars: [],
+    unknownFunctions: [],
+  };
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const attemptSeed = attempt === 0 ? baseSeed : `${baseSeed}::where_${attempt}`;
+    const candidate = resolveSingleVarsPassWithTrace(varsSpec, attemptSeed);
+    lastReport = candidate;
+    if (!whereExpr || evaluateBooleanCondition(whereExpr, candidate.vars)) {
+      return candidate;
+    }
+  }
+
+  return lastReport;
 }
 
 /**
@@ -176,26 +367,7 @@ export function resolveVarsSpec(
     where?: string;
   } = {}
 ): VarMap {
-  if (!varsSpec || typeof varsSpec !== 'object') return {};
-
-  const baseSeed = `${seedContext.profileSeed || 'guest'}::${seedContext.lessonId || 'lesson'}::${
-    seedContext.chapterId || 'chapter'
-  }::${seedContext.variantNonce ?? 0}`;
-
-  const whereExpr = seedContext.where?.trim();
-  const maxAttempts = whereExpr ? 40 : 1;
-  let lastResolved: VarMap = {};
-
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const attemptSeed = attempt === 0 ? baseSeed : `${baseSeed}::where_${attempt}`;
-    const candidate = resolveSingleVarsPass(varsSpec, attemptSeed);
-    lastResolved = candidate;
-    if (!whereExpr || evaluateBooleanCondition(whereExpr, candidate)) {
-      return candidate;
-    }
-  }
-
-  return lastResolved;
+  return resolveVarsSpecWithTrace(varsSpec, seedContext).vars;
 }
 
 function roundToStep(value: number, step: number, decimals: number): number {
@@ -307,8 +479,22 @@ export function generateVarScope(
   } = {}
 ): VarMap {
   const tier = options.tier || 'core';
-  const tierOverrides =
+  const rawTierOverrides =
     (options.difficultyProfiles && options.difficultyProfiles[tier]) || {};
+  // Support both `{ scaffold: { a: [1, 5] } }` AND `{ scaffold: { vars: { a: [1, 5] } } }`
+  const tierOverrides =
+    rawTierOverrides &&
+    typeof rawTierOverrides === 'object' &&
+    rawTierOverrides.vars &&
+    typeof rawTierOverrides.vars === 'object' &&
+    !Array.isArray(rawTierOverrides.vars)
+      ? {
+          ...Object.fromEntries(
+            Object.entries(rawTierOverrides).filter(([k]) => k !== 'vars')
+          ),
+          ...rawTierOverrides.vars,
+        }
+      : rawTierOverrides;
   const hasExplicitProfile = Boolean(options.difficultyProfiles && options.difficultyProfiles[tier]);
   const scaledBase =
     !hasExplicitProfile && tier !== 'core' && baseVars
@@ -331,15 +517,27 @@ export function generateVarScope(
  */
 export function interpolateVarTemplate(text: string, vars: VarMap): string {
   if (!text || typeof text !== 'string') return text;
-  const hasVars = vars && Object.keys(vars).length > 0;
-  if (!hasVars && !text.includes('{{=') && !text.includes('{{expr:')) return text;
+  const varKeys = vars ? Object.keys(vars) : [];
+  const varKeySet = new Set(varKeys);
+  const hasVars = varKeys.length > 0;
+  if (!hasVars && !text.includes('{{')) return text;
+
+  const findCaseInsensitiveKey = (target: string): string | null => {
+    const lower = target.toLowerCase();
+    const matches = varKeys.filter((k) => k.toLowerCase() === lower);
+    return matches.length === 1 ? matches[0] : null;
+  };
 
   let current = text;
   for (let pass = 0; pass < 2; pass++) {
     const next = current.replace(
-      /\{\{\s*(=\s*[^{}]+|expr:\s*[^{}]+|[a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}/g,
+      /\{\{\s*([^{}]+)\s*\}\}/g,
       (full, exprBody: string) => {
         const trimmed = exprBody.trim();
+        // Leave widget tokens (e.g. `rect_geo:...`, `formula:...`) intact
+        if (/^[a-zA-Z_][a-zA-Z0-9_-]*\s*:/.test(trimmed) && !trimmed.startsWith('expr:')) {
+          return full;
+        }
         if (trimmed.startsWith('=')) {
           return String(evaluateSafeExpression(trimmed.slice(1), vars));
         }
@@ -348,6 +546,20 @@ export function interpolateVarTemplate(text: string, vars: VarMap): string {
         }
         if (Object.prototype.hasOwnProperty.call(vars, trimmed)) {
           return String(vars[trimmed]);
+        }
+        if (/^[a-zA-Z_а-яА-ЯіІїЇєЄґҐ][a-zA-Z0-9_а-яА-ЯіІїЇєЄґҐ]*$/.test(trimmed)) {
+          const ciKey = findCaseInsensitiveKey(trimmed);
+          if (ciKey !== null) {
+            return String(vars[ciKey]);
+          }
+          return full;
+        }
+        // Unprefixed inline arithmetic/formula expression like `{{a + b}}` or `{{2 * (a + b)}}`
+        if (hasVars && looksLikeVarExpression(trimmed, varKeySet)) {
+          const tr = evaluateSafeExpressionWithTrace(trimmed, vars);
+          if (tr.undefinedVars.length === 0 && tr.unknownFunctions.length === 0) {
+            return String(tr.value);
+          }
         }
         return full;
       }
@@ -395,7 +607,7 @@ export function resolveTypedVarsValue<T>(
             if (Number.isFinite(parsedNum)) return parsedNum as unknown as T;
           }
           return rawVal as unknown as T;
-        } else if (looksLikeVarExpression(inner, vars)) {
+        } else if (looksLikeVarExpression(inner, new Set(Object.keys(vars)))) {
           const num = evaluateSafeExpression(inner, vars);
           if (Number.isFinite(num)) return num as unknown as T;
         }

@@ -240,6 +240,55 @@ export function parseQuestYaml(yamlContent: string, fallbackFileName: string = '
   }
 }
 
+function isLessonObjectLike(entry: any): boolean {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+  if (
+    Array.isArray(entry.blocks) ||
+    Array.isArray(entry.pipeline) ||
+    Array.isArray(entry.steps) ||
+    Array.isArray(entry.stages) ||
+    Array.isArray(entry.scenes) ||
+    Array.isArray(entry.tasks) ||
+    Array.isArray(entry.chapters) ||
+    Array.isArray(entry.lessons)
+  ) {
+    return true;
+  }
+  return Boolean(
+    (entry.title || entry.name) &&
+      !entry.type &&
+      !entry.blockType &&
+      !entry.kind &&
+      !entry.question &&
+      !entry.dialogue
+  );
+}
+
+function extractCourseMetaFromObject(courseRaw: any): Partial<SubjectConfig> {
+  return {
+    id: courseRaw.id ? String(courseRaw.id) : undefined,
+    name: courseRaw.title ? String(courseRaw.title) : courseRaw.name ? String(courseRaw.name) : undefined,
+    description: courseRaw.description ? String(courseRaw.description) : undefined,
+    subjectCategory: courseRaw.subjectId
+      ? String(courseRaw.subjectId)
+      : courseRaw.subjectCategory
+      ? String(courseRaw.subjectCategory)
+      : courseRaw.subject
+      ? String(courseRaw.subject)
+      : undefined,
+    authorLabel: courseRaw.authorLabel
+      ? String(courseRaw.authorLabel)
+      : courseRaw.author
+      ? String(courseRaw.author)
+      : undefined,
+    gradeId: courseRaw.gradeId
+      ? String(courseRaw.gradeId)
+      : courseRaw.grade
+      ? String(courseRaw.grade)
+      : undefined,
+  };
+}
+
 export function parseBookLessonsYaml(
   yamlContent: string,
   fallbackFileName: string = ''
@@ -250,6 +299,30 @@ export function parseBookLessonsYaml(
   const isJsonInput = looksLikeJson(yamlContent);
   try {
     const loaded = loadStructuredDocument(yamlContent);
+
+    if (Array.isArray(loaded) && loaded.length > 0 && loaded.every(isLessonObjectLike)) {
+      let courseMeta: Partial<SubjectConfig> | undefined;
+      const lessons: ParsedYamlQuest[] = [];
+      loaded.forEach((entry, idx) => {
+        const nestedChapters = Array.isArray(entry?.chapters)
+          ? entry.chapters
+          : Array.isArray(entry?.lessons)
+          ? entry.lessons
+          : null;
+        if (nestedChapters && nestedChapters.length > 0) {
+          if (!courseMeta) {
+            courseMeta = extractCourseMetaFromObject(entry);
+          }
+          nestedChapters.forEach((ch: any, chIdx: number) => {
+            lessons.push(parseQuestObject(ch, `lesson_${lessons.length + chIdx + 1}.yaml`));
+          });
+        } else {
+          lessons.push(parseQuestObject(entry, `lesson_${idx + 1}.yaml`));
+        }
+      });
+      return { courseMeta, lessons };
+    }
+
     if (loaded && typeof loaded === 'object' && !Array.isArray(loaded)) {
       const rawChapters = Array.isArray(loaded.chapters)
         ? loaded.chapters
@@ -261,28 +334,7 @@ export function parseBookLessonsYaml(
 
       if (rawChapters && rawChapters.length > 0) {
         const courseRaw = loaded.course && typeof loaded.course === 'object' ? loaded.course : loaded;
-        const courseMeta: Partial<SubjectConfig> = {
-          id: courseRaw.id ? String(courseRaw.id) : undefined,
-          name: courseRaw.title ? String(courseRaw.title) : courseRaw.name ? String(courseRaw.name) : undefined,
-          description: courseRaw.description ? String(courseRaw.description) : undefined,
-          subjectCategory: courseRaw.subjectId
-            ? String(courseRaw.subjectId)
-            : courseRaw.subjectCategory
-            ? String(courseRaw.subjectCategory)
-            : courseRaw.subject
-            ? String(courseRaw.subject)
-            : undefined,
-          authorLabel: courseRaw.authorLabel
-            ? String(courseRaw.authorLabel)
-            : courseRaw.author
-            ? String(courseRaw.author)
-            : undefined,
-          gradeId: courseRaw.gradeId
-            ? String(courseRaw.gradeId)
-            : courseRaw.grade
-            ? String(courseRaw.grade)
-            : undefined,
-        };
+        const courseMeta = extractCourseMetaFromObject(courseRaw);
         const lessons = rawChapters.map((ch: any, idx: number) =>
           parseQuestObject(ch, `lesson_${idx + 1}.yaml`)
         );

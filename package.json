@@ -1,7 +1,7 @@
 {
   "name": "widrodzhennia",
   "private": true,
-  "version": "0.1.14",
+  "version": "0.1.15",
   "license": "MPL-2.0",
   "type": "module",
   "scripts": {
@@ -13,6 +13,7 @@
     "test": "vitest run",
     "audit:ui": "node scripts/audit-ui-bounds.mjs",
     "audit:content": "tsx scripts/audit-content.ts",
+    "content:ensure-dirs": "node scripts/ensure-subject-folders.mjs",
     "bump": "node scripts/bump-version.js",
     "bump-version": "node scripts/bump-version.js",
     "version:bump": "node scripts/bump-version.js",

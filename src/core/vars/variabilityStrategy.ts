@@ -5,12 +5,15 @@ import type {
 } from '../contracts/campaign.contract';
 import {
   applyVarsToValue,
+  evaluateSafeExpressionWithTrace,
   generateVarScope,
   hashSeedString,
+  interpolateVarTemplate,
   resolveTypedVarsValue,
   VarDefinition,
   VarMap,
 } from './var-engine';
+import { areMathAnswersEquivalent } from '../math/mathEquivalence';
 import { DomainGeneratedScope, resolveDomainGenerator } from './domainGenerators';
 import { buildInverseQuestion } from './inverseTaskBuilder';
 
@@ -303,6 +306,70 @@ export function resolveHumanitiesPoolVariation(
 }
 
 /**
+ * Evaluates answer fields that may contain `= expr`, `expr: expr`, an unbraced math expression
+ * referencing resolved `vars`, or an exact ASCII numeric variable identifier.
+ * Plain text/units/algebraic expressions with unbound variables are returned untouched.
+ */
+export function resolveAnswerField(rawVal: unknown, vars: VarMap): unknown {
+  if (rawVal === undefined || rawVal === null) return rawVal;
+  if (typeof rawVal === 'number') return rawVal;
+  if (typeof rawVal !== 'string') return rawVal;
+
+  const trimmed = rawVal.trim();
+  if (!trimmed) return rawVal;
+
+  const hasVars = vars && Object.keys(vars).length > 0;
+  if (!hasVars) return rawVal;
+
+  const interpolated = trimmed.includes('{{') ? interpolateVarTemplate(trimmed, vars).trim() : trimmed;
+  if (!interpolated) return interpolated;
+
+  // Explicit formula prefix: `= expr` or `expr: expr`
+  if (interpolated.startsWith('=') || interpolated.toLowerCase().startsWith('expr:')) {
+    const expr = interpolated.startsWith('=') ? interpolated.slice(1).trim() : interpolated.slice(5).trim();
+    if (!expr) return interpolated;
+    const tr = evaluateSafeExpressionWithTrace(expr, vars);
+    if (tr.undefinedVars.length === 0 && tr.unknownFunctions.length === 0 && Number.isFinite(tr.value)) {
+      return tr.value;
+    }
+    return interpolated;
+  }
+
+  // Exact ASCII numeric variable identifier written without braces (e.g. `correctAnswer: ans`)
+  if (
+    /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(interpolated) &&
+    Object.prototype.hasOwnProperty.call(vars, interpolated) &&
+    typeof vars[interpolated] === 'number' &&
+    Number.isFinite(vars[interpolated] as number)
+  ) {
+    return vars[interpolated];
+  }
+
+  // Pure unbraced arithmetic expression referencing ONLY defined vars (e.g. `a * b` or `2 * (a + b)`)
+  if (
+    /^[0-9a-zA-Z_а-яА-ЯіІїЇєЄґҐ().+\-*/%^<>=!&|?:\s]+$/.test(interpolated) &&
+    /[+*/%^]|\s-\s/.test(interpolated) &&
+    !interpolated.includes('{{')
+  ) {
+    const tr = evaluateSafeExpressionWithTrace(interpolated, vars);
+    if (
+      tr.usedVars.length > 0 &&
+      tr.undefinedVars.length === 0 &&
+      tr.unknownFunctions.length === 0 &&
+      Number.isFinite(tr.value)
+    ) {
+      return tr.value;
+    }
+  }
+
+  return interpolated;
+}
+
+function isEmptyAnswerValue(val: unknown): boolean {
+  return val === undefined || val === null || String(val).trim() === '';
+}
+
+/**
  * Unified Variability Entry Point shared across QuestPipeline/StoryBlockRenderer,
  * QuestionBank extraction, and Micro-Feed extraction.
  */
@@ -315,7 +382,7 @@ export function resolveBlockVariability(
 
   const hasExactVars = exact.hasParametricVars;
   const rawStepWithInverse = exact.stepWithInverse as any;
-  const finalStep =
+  let finalStep =
     Object.keys(exact.resolvedVars).length > 0 || hasExactVars
       ? ({
           ...applyVarsToValue(rawStepWithInverse, exact.resolvedVars),
@@ -332,6 +399,88 @@ export function resolveBlockVariability(
             : {}),
         } as StoryBlock)
       : exact.stepWithInverse;
+
+  if (Object.keys(exact.resolvedVars).length > 0) {
+    const fs = { ...(finalStep as any) };
+    const vars = exact.resolvedVars;
+
+    // Evaluate generatorSpecs.answerFormula when no explicit answer is set (and not inverse mode)
+    const answerFormula =
+      typeof rawStepWithInverse.generatorSpecs?.answerFormula === 'string'
+        ? rawStepWithInverse.generatorSpecs.answerFormula.trim()
+        : '';
+    if (
+      !exact.isInverseActive &&
+      answerFormula &&
+      isEmptyAnswerValue(fs.correctAnswer) &&
+      isEmptyAnswerValue(fs.expectedValue) &&
+      isEmptyAnswerValue(fs.expected)
+    ) {
+      const cleanedFormula = answerFormula.startsWith('=')
+        ? answerFormula.slice(1).trim()
+        : answerFormula;
+      const formulaExpr = cleanedFormula.includes('{{')
+        ? interpolateVarTemplate(cleanedFormula, vars)
+        : cleanedFormula;
+      const tr = evaluateSafeExpressionWithTrace(formulaExpr, vars);
+      if (
+        tr.undefinedVars.length === 0 &&
+        tr.unknownFunctions.length === 0 &&
+        Number.isFinite(tr.value)
+      ) {
+        fs.correctAnswer = tr.value;
+        if (fs.type === 'block_notebook_task' && isEmptyAnswerValue(fs.expectedValue)) {
+          fs.expectedValue = tr.value;
+        }
+        if (fs.type === 'block_boss_challenge' && isEmptyAnswerValue(fs.expected)) {
+          fs.expected = tr.value;
+        }
+      }
+    }
+
+    // Resolve unbraced formula expressions in answer fields
+    if (fs.correctAnswer !== undefined) {
+      fs.correctAnswer = resolveAnswerField(fs.correctAnswer, vars);
+    }
+    if (fs.expectedValue !== undefined) {
+      fs.expectedValue = resolveAnswerField(fs.expectedValue, vars);
+    }
+    if (fs.expected !== undefined) {
+      fs.expected = resolveAnswerField(fs.expected, vars);
+    }
+    if (fs.followUpAnswer !== undefined) {
+      fs.followUpAnswer = resolveAnswerField(fs.followUpAnswer, vars);
+    }
+    if (Array.isArray(fs.calculationSteps)) {
+      fs.calculationSteps = fs.calculationSteps.map((cs: any) =>
+        cs && typeof cs === 'object' && cs.correctAnswer !== undefined
+          ? { ...cs, correctAnswer: resolveAnswerField(cs.correctAnswer, vars) }
+          : cs
+      );
+    }
+
+    // For quizzes with templated options + correctAnswer, re-match correctIndex after interpolation
+    if (
+      fs.type === 'block_recognition_quiz' &&
+      Array.isArray(fs.options) &&
+      fs.options.length > 0 &&
+      !isEmptyAnswerValue(fs.correctAnswer)
+    ) {
+      const targetAns = String(fs.correctAnswer).trim();
+      const matchedIdx = fs.options.findIndex((opt: any) => {
+        const label = String(typeof opt === 'string' ? opt : opt?.text ?? '').trim();
+        return (
+          label.toLowerCase() === targetAns.toLowerCase() ||
+          areMathAnswersEquivalent(label, targetAns)
+        );
+      });
+      if (matchedIdx !== -1) {
+        fs.correctIndex = matchedIdx;
+      }
+    }
+
+    finalStep = fs as StoryBlock;
+  }
 
   const strategyUsed: UnifiedBlockVariabilityResult['strategyUsed'] =
     humanities.hasPool && hasExactVars

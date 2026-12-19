@@ -8,6 +8,7 @@ import { resolveBlueprintProgression } from '../blueprintProgression';
 import { ResolvedBlockContext } from './blockProps';
 import { MathExpressionInput } from '../../../components/learning/MathExpressionInput';
 import { areMathAnswersEquivalent } from '../../../core/math/mathEquivalence';
+import { evaluateSafeExpressionWithTrace } from '../../../core/vars/var-engine';
 
 interface NotebookTaskBlockProps {
   step: StoryBlock;
@@ -16,7 +17,20 @@ interface NotebookTaskBlockProps {
 
 export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx }) => {
   const s = step as any;
-  const singleTargetAns = s.correctAnswer !== undefined ? s.correctAnswer : s.expectedValue;
+  let singleTargetAns = s.correctAnswer !== undefined && String(s.correctAnswer).trim() !== ''
+    ? s.correctAnswer
+    : s.expectedValue;
+  if (
+    (singleTargetAns === undefined || String(singleTargetAns).trim() === '') &&
+    typeof s.generatorSpecs?.answerFormula === 'string' &&
+    s.generatorSpecs.answerFormula.trim() !== ''
+  ) {
+    const rawF = s.generatorSpecs.answerFormula.trim().replace(/^=\s*/, '');
+    const tr = evaluateSafeExpressionWithTrace(rawF, ctx.resolvedVars || {});
+    if (tr.undefinedVars.length === 0 && tr.unknownFunctions.length === 0 && Number.isFinite(tr.value)) {
+      singleTargetAns = tr.value;
+    }
+  }
   const bpState = resolveBlueprintProgression(s, singleTargetAns, ctx.unlockedKeysRaw, ctx.isCompleted);
   const activeHintStep = bpState.activeCalcStep?.hint
     ? ({ ...step, hint: bpState.activeCalcStep.hint } as StoryBlock)

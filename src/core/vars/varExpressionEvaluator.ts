@@ -21,6 +21,13 @@ function tokenizeExpression(input: string): ExprToken[] {
       continue;
     }
 
+    const three = input.slice(i, i + 3);
+    if (three === '===' || three === '!==') {
+      tokens.push({ type: 'op', value: three === '===' ? '==' : '!=' });
+      i += 3;
+      continue;
+    }
+
     const two = input.slice(i, i + 2);
     if (['==', '!=', '<=', '>=', '&&', '||'].includes(two)) {
       tokens.push({ type: 'op', value: two });
@@ -98,12 +105,21 @@ const MATH_FUNCTIONS: Record<string, (...args: number[]) => number> = {
   min: (...args) => (args.length ? Math.min(...args) : 0),
   max: (...args) => (args.length ? Math.max(...args) : 0),
   sqrt: (x) => (x >= 0 ? Math.sqrt(x) : 0),
+  pow: (x, y) => Math.pow(x, y),
 };
+
+export interface ExpressionTraceResult {
+  value: number;
+  usedVars: string[];
+  undefinedVars: string[];
+  unknownFunctions: string[];
+}
 
 function toNum(v: VarPrimitive): number {
   if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
   if (typeof v === 'boolean') return v ? 1 : 0;
-  const parsed = Number(v);
+  const cleaned = String(v).trim().replace(/(\d),(\d)/g, '$1.$2').replace(/\s+/g, '');
+  const parsed = Number(cleaned);
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
@@ -113,18 +129,31 @@ function toBool(v: VarPrimitive): boolean {
   return String(v).trim() !== '' && v !== 'false' && v !== '0';
 }
 
+function lookupEnvKey(env: Record<string, VarPrimitive>, name: string): string | null {
+  if (Object.prototype.hasOwnProperty.call(env, name)) return name;
+  const lower = name.toLowerCase();
+  const ciMatches = Object.keys(env).filter((k) => k.toLowerCase() === lower);
+  return ciMatches.length === 1 ? ciMatches[0] : null;
+}
+
 /**
- * Recursive-descent safe expression evaluator.
- * Supports arithmetic (+ - * / % ^), comparisons (< <= > >= == !=),
+ * Recursive-descent safe expression evaluator with diagnostic tracing.
+ * Supports arithmetic (+ - * / % ^), comparisons (< <= > >= == != === !==),
  * logic (&& || !), ternary (?:), parentheses, variables, and safe math functions.
  */
-export function evaluateSafeExpression(
+export function evaluateSafeExpressionWithTrace(
   expression: string,
   env: Record<string, VarPrimitive> = {},
   extraFunctions?: Record<string, (...args: number[]) => number>
-): number {
+): ExpressionTraceResult {
+  const usedVarsSet = new Set<string>();
+  const undefinedVarsSet = new Set<string>();
+  const unknownFunctionsSet = new Set<string>();
+
   const tokens = tokenizeExpression(String(expression || ''));
-  if (tokens.length === 0) return 0;
+  if (tokens.length === 0) {
+    return { value: 0, usedVars: [], undefinedVars: [], unknownFunctions: [] };
+  }
   let pos = 0;
 
   const peek = () => tokens[pos];
@@ -271,7 +300,15 @@ export function evaluateSafeExpression(
           const out = fn(...args);
           return Number.isFinite(out) ? out : 0;
         }
+        unknownFunctionsSet.add(name);
         return 0;
+      }
+
+      // Check user-defined variables BEFORE constants so a variable named `e` or `pi` isn't shadowed!
+      const envKey = lookupEnvKey(env, name);
+      if (envKey !== null) {
+        usedVarsSet.add(envKey);
+        return toNum(env[envKey]);
       }
 
       if (name === 'pi' || name === 'PI') return Math.PI;
@@ -279,9 +316,7 @@ export function evaluateSafeExpression(
       if (name === 'true') return 1;
       if (name === 'false') return 0;
 
-      if (Object.prototype.hasOwnProperty.call(env, name)) {
-        return toNum(env[name]);
-      }
+      undefinedVarsSet.add(name);
       return 0;
     }
 
@@ -291,11 +326,29 @@ export function evaluateSafeExpression(
 
   try {
     const result = parseTernary();
-    if (!Number.isFinite(result)) return 0;
-    return Number(result.toPrecision(12));
+    const safeResult = Number.isFinite(result) ? Number(result.toPrecision(12)) : 0;
+    return {
+      value: safeResult,
+      usedVars: Array.from(usedVarsSet),
+      undefinedVars: Array.from(undefinedVarsSet),
+      unknownFunctions: Array.from(unknownFunctionsSet),
+    };
   } catch {
-    return 0;
+    return {
+      value: 0,
+      usedVars: Array.from(usedVarsSet),
+      undefinedVars: Array.from(undefinedVarsSet),
+      unknownFunctions: Array.from(unknownFunctionsSet),
+    };
   }
+}
+
+export function evaluateSafeExpression(
+  expression: string,
+  env: Record<string, VarPrimitive> = {},
+  extraFunctions?: Record<string, (...args: number[]) => number>
+): number {
+  return evaluateSafeExpressionWithTrace(expression, env, extraFunctions).value;
 }
 
 export function evaluateBooleanCondition(
@@ -303,5 +356,5 @@ export function evaluateBooleanCondition(
   env: Record<string, VarPrimitive> = {}
 ): boolean {
   if (!conditionExpr || !conditionExpr.trim()) return false;
-  return evaluateSafeExpression(conditionExpr, env) !== 0;
+  return evaluateSafeExpressionWithTrace(conditionExpr, env).value !== 0;
 }

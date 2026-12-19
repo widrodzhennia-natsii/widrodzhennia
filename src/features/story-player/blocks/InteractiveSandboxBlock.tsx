@@ -14,6 +14,9 @@ import { RichBlockText } from '../../../components/ui/RichBlockText';
 import { ReadAloudBar } from '../../../components/comfort/ReadAloudBar';
 import { resolveBlockRoleTag } from './blockCapabilities';
 import { ResolvedBlockContext } from './blockProps';
+import { ExternalCanvasGameHost } from '../../../engines/external-canvas/ExternalCanvasGameHost';
+import { useResolvedCanvasGame } from '../../../engines/external-canvas/useResolvedCanvasGame';
+import { resolveEffectivePaletteMode } from '../../../engines/external-canvas/themeBridge';
 
 interface InteractiveSandboxBlockProps {
   step: StoryBlock;
@@ -24,15 +27,29 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
   const s = step as any;
   const EngineAdapter = EngineRegistry.getEngine(s.engineId);
   const EngineComp = EngineAdapter ? EngineAdapter.component : null;
+  const { resolvedGame: externalGame, isLoading: isLoadingExternalGame } = useResolvedCanvasGame(
+    s.engineId,
+    ctx.subjectId || s.subjectId,
+    Boolean(EngineComp)
+  );
   const roleTag = resolveBlockRoleTag(step);
   const engineRole: EngineRole =
-    roleTag === 'sandbox_game' || EngineAdapter?.meta?.role === 'sandbox_game'
+    roleTag === 'sandbox_game' ||
+    EngineAdapter?.meta?.role === 'sandbox_game' ||
+    externalGame?.passport.engineRole === 'sandbox_game'
       ? 'sandbox_game'
-      : EngineAdapter?.meta?.role || 'practice_verify';
+      : EngineAdapter?.meta?.role || externalGame?.passport.engineRole || 'practice_verify';
 
+  const initialSandboxPalette =
+    s.sandboxPalette || externalGame?.sandboxPalette || 'combine_theme';
   const [paletteMode, setPaletteMode] = useState<EnginePaletteMode>(
-    s.sandboxPalette === 'game_native' ? 'native_game' : 'combine_theme'
+    initialSandboxPalette === 'game_native' ? 'native_game' : 'combine_theme'
   );
+  const effectiveThemePolicy = externalGame?.themePolicy || 'user_toggle';
+  const effectivePaletteMode = resolveEffectivePaletteMode(effectiveThemePolicy, paletteMode);
+  const canTogglePalette =
+    (engineRole === 'sandbox_game' || Boolean(externalGame)) &&
+    effectiveThemePolicy === 'user_toggle';
 
   const rawMergedConfig = {
     ...(s.engineConfig || {}),
@@ -82,7 +99,7 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
               text={[s.title, s.instruction].filter(Boolean).join('. ')}
             />
           )}
-          {isSandboxGame && (
+          {canTogglePalette && (
             <button
               type="button"
               onClick={() =>
@@ -93,7 +110,7 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
               className="px-2 py-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] text-[11px] font-bold cursor-pointer"
               title="Перемкнути кольорову гаму гри між палітрою комбайна та власною палітрою гри"
             >
-              {paletteMode === 'combine_theme'
+              {effectivePaletteMode === 'combine_theme'
                 ? '🎨 Палітра комбайна'
                 : '🎮 Палітра гри'}
             </button>
@@ -111,9 +128,40 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
         </div>
       </div>
 
-      {!EngineComp ? (
+      {!EngineComp && isLoadingExternalGame ? (
+        <div className="p-4 text-center text-xs font-bold text-[var(--text-muted)]">
+          Завантаження Canvas-гри…
+        </div>
+      ) : !EngineComp && externalGame ? (
+        <ExternalCanvasGameHost
+          htmlContent={externalGame.htmlContent}
+          passport={externalGame.passport}
+          config={mergedConfig}
+          topicPayload={topicPayload}
+          paletteMode={effectivePaletteMode}
+          isReadOnly={ctx.previewMode}
+          resetSignal={ctx.resetSignal}
+          onHintRequest={() => ctx.onStepHint()}
+          onWrongAttempt={handleEngineWrongAttempt}
+          onSubmitAnswer={() => {
+            if (ctx.previewMode) return;
+            ctx.onPlaySuccess();
+            ctx.onCorrectAttempt(ctx.blockId);
+            ctx.onAddResilienceXp(15);
+            ctx.onAddTraitPoints('engineering', 15);
+            ctx.onAddTraitPoints('spatial', 10);
+            ctx.onCompleteTask(
+              ctx.blockId,
+              { wood: 10, stone: 5, energy: 10 },
+              s.instruction,
+              { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
+            );
+            ctx.onStepAdvance();
+          }}
+        />
+      ) : !EngineComp ? (
         <div className="p-4 bg-[var(--color-guidance-bg)] text-[var(--color-guidance-text)] rounded text-xs font-bold border border-[var(--color-guidance-border)]">
-          Інтерактивний рушій для цього етапу не знайдено у реєстрі.
+          Інтерактивний рушій для цього етапу не знайдено у реєстрі або папці ігор предмета.
         </div>
       ) : (
         <Suspense
@@ -126,7 +174,7 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
           <EngineComp
             config={mergedConfig}
             engineRole={engineRole}
-            paletteMode={paletteMode}
+            paletteMode={effectivePaletteMode}
             resolvedVars={ctx.resolvedVars}
             topicPayload={topicPayload}
             onHintRequest={() => ctx.onStepHint()}

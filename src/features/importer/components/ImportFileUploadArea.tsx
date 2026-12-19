@@ -17,6 +17,7 @@ interface ImportFileUploadAreaProps {
   onUpdateFileType: (idx: number, newType: ExtractedLessonItem['fileType']) => void;
   onSetFileQueue: React.Dispatch<React.SetStateAction<ExtractedLessonItem[]>>;
   onExecuteImport: () => void;
+  hideQueue?: boolean;
 }
 
 export const ImportFileUploadArea: React.FC<ImportFileUploadAreaProps> = ({
@@ -32,6 +33,7 @@ export const ImportFileUploadArea: React.FC<ImportFileUploadAreaProps> = ({
   onUpdateFileType,
   onSetFileQueue,
   onExecuteImport,
+  hideQueue = false,
 }) => {
   return (
     <div className="space-y-3">
@@ -75,10 +77,10 @@ export const ImportFileUploadArea: React.FC<ImportFileUploadAreaProps> = ({
         <div className="space-y-2">
           <span className="text-4xl block">📦</span>
           <h3 className="font-extrabold text-xs text-[var(--color-text)]">
-            Перетягніть архів (.zip/.edupack) або кілька файлів (.yaml, .txt, блупрінти, медіа)
+            Перетягніть архів (.zip/.edupack) або кілька файлів (.json, .yaml, .txt, блупрінти, медіа)
           </h3>
           <p className="text-[11px] text-[var(--color-muted)] max-w-sm mx-auto leading-relaxed">
-            Файли будуть розпізнані за типом та додані у «{currentGradeName}».
+            Усі файли (включно з кількома JSON — з автоконвертацією у YAML) додаються до спільної черги для «{currentGradeName}».
           </p>
           <Button
             variant="outline"
@@ -103,37 +105,39 @@ export const ImportFileUploadArea: React.FC<ImportFileUploadAreaProps> = ({
 
       {errorMessage && <div className="status-panel status-panel--danger">{errorMessage}</div>}
 
-      <ImportQueuePanel
-        fileQueue={fileQueue}
-        currentGradeName={currentGradeName}
-        onDeduplicate={onDeduplicate}
-        onUpdateFileType={onUpdateFileType}
-        onMoveUp={(idx) => {
-          if (idx === 0) return;
-          onSetFileQueue((prev) => {
-            const copy = [...prev];
-            [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
-            return copy;
-          });
-        }}
-        onMoveDown={(idx) => {
-          onSetFileQueue((prev) => {
-            if (idx >= prev.length - 1) return prev;
-            const copy = [...prev];
-            [copy[idx], copy[idx + 1]] = [copy[idx + 1], copy[idx]];
-            return copy;
-          });
-        }}
-        onRemoveItem={(idx) => onSetFileQueue((prev) => prev.filter((_, i) => i !== idx))}
-        onUpdateItemId={(idx, newId) =>
-          onSetFileQueue((prev) => {
-            const copy = [...prev];
-            copy[idx] = { ...copy[idx], id: TextShorthandParser.sanitizeId(newId) };
-            return copy;
-          })
-        }
-        onExecuteImport={onExecuteImport}
-      />
+      {!hideQueue && (
+        <ImportQueuePanel
+          fileQueue={fileQueue}
+          currentGradeName={currentGradeName}
+          onDeduplicate={onDeduplicate}
+          onUpdateFileType={onUpdateFileType}
+          onMoveUp={(idx) => {
+            if (idx === 0) return;
+            onSetFileQueue((prev) => {
+              const copy = [...prev];
+              [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
+              return copy;
+            });
+          }}
+          onMoveDown={(idx) => {
+            onSetFileQueue((prev) => {
+              if (idx >= prev.length - 1) return prev;
+              const copy = [...prev];
+              [copy[idx], copy[idx + 1]] = [copy[idx + 1], copy[idx]];
+              return copy;
+            });
+          }}
+          onRemoveItem={(idx) => onSetFileQueue((prev) => prev.filter((_, i) => i !== idx))}
+          onUpdateItemId={(idx, newId) =>
+            onSetFileQueue((prev) => {
+              const copy = [...prev];
+              copy[idx] = { ...copy[idx], id: TextShorthandParser.sanitizeId(newId) };
+              return copy;
+            })
+          }
+          onExecuteImport={onExecuteImport}
+        />
+      )}
     </div>
   );
 };

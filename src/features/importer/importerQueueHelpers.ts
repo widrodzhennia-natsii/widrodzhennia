@@ -5,13 +5,64 @@ import type { EducationDomainId } from '../../core/curriculum/educationSubjectCa
 import { ContentLoaderService } from '../../services/contentLoaderService';
 import { YamlBlueprintParser, YamlCurriculumParser } from '../../services/yamlCurriculumParser';
 import { YamlDevelopmentalParser } from '../../services/yaml/yamlDevelopmentalParser';
+import { dumpObjectToYaml } from '../../services/yaml/yamlSyntaxSanitizer';
+import { extractOrSynthesizeGamePassport } from '../../core/ingestion/canvasGamePassportParser';
+
+export function serializeLessonItemToYaml(item: ExtractedLessonItem): string {
+  if (item.convertedYaml && item.convertedYaml.trim()) {
+    return item.convertedYaml.trim();
+  }
+  const payload: Record<string, any> = {
+    id: item.id,
+    title: item.title,
+  };
+  if (item.description) payload.description = item.description;
+  if (item.islandStageName) payload.islandStageName = item.islandStageName;
+  if (item.mapData) payload.mapTopology = item.mapData;
+  payload.blocks = item.pipeline || [];
+  return dumpObjectToYaml(payload);
+}
+
+export function serializeQueueLessonsToYaml(
+  items: ExtractedLessonItem[],
+  courseTitle?: string
+): string {
+  const lessons = items.filter((i) => i.fileType === 'lesson');
+  if (lessons.length === 0) return '';
+  if (lessons.length === 1) {
+    return serializeLessonItemToYaml(lessons[0]);
+  }
+  const manifestItem = items.find((i) => i.fileType === 'manifest');
+  const payload: Record<string, any> = {
+    title: courseTitle?.trim() || manifestItem?.title || `Курс (${lessons.length} уроків)`,
+  };
+  if (manifestItem?.description) payload.description = manifestItem.description;
+  payload.chapters = lessons.map((lesson) => {
+    const ch: Record<string, any> = {
+      id: lesson.id,
+      title: lesson.title,
+    };
+    if (lesson.description) ch.description = lesson.description;
+    if (lesson.islandStageName) ch.islandStageName = lesson.islandStageName;
+    if (lesson.mapData) ch.mapTopology = lesson.mapData;
+    ch.blocks = lesson.pipeline || [];
+    return ch;
+  });
+  return dumpObjectToYaml(payload);
+}
 
 export function resolveUpdatedQueueItem(
   item: ExtractedLessonItem,
   newType: ExtractedLessonItem['fileType']
 ): { nextItem: ExtractedLessonItem; error?: string } {
-  let { mapData, blueprintData, characterData, developmentalMeta } = item;
+  let { mapData, blueprintData, characterData, developmentalMeta, canvasGameMeta } = item;
 
+  if (newType === 'canvas_game' && !canvasGameMeta) {
+    canvasGameMeta = extractOrSynthesizeGamePassport(
+      item.textContent || '',
+      item.relativePath || item.fileName
+    );
+  }
   if (newType === 'world_map' && !mapData && item.textContent) {
     mapData = YamlCurriculumParser.parseWorldMapContent(item.textContent, item.title);
   }
@@ -32,18 +83,39 @@ export function resolveUpdatedQueueItem(
       };
     } catch (err) {
       return {
-        nextItem: { ...item, fileType: newType, mapData, blueprintData, characterData, developmentalMeta },
+        nextItem: {
+          ...item,
+          fileType: newType,
+          mapData,
+          blueprintData,
+          characterData,
+          developmentalMeta,
+          canvasGameMeta,
+        },
         error: (err as Error).message || 'Помилка розбору розвивального YAML.',
       };
     }
   }
 
   return {
-    nextItem: { ...item, fileType: newType, mapData, blueprintData, characterData, developmentalMeta },
+    nextItem: {
+      ...item,
+      fileType: newType,
+      mapData,
+      blueprintData,
+      characterData,
+      developmentalMeta,
+      canvasGameMeta,
+    },
   };
 }
 
 export function validateLessonQueueItems(items: ExtractedLessonItem[]): string | null {
+  const extraEngineIds = items
+    .filter((i) => i.fileType === 'canvas_game')
+    .map((i) => String(i.id || i.canvasGameMeta?.engineId || '').trim().toLowerCase())
+    .filter(Boolean);
+
   const broken = items
     .filter((item) => item.fileType === 'lesson')
     .map((item) => ({
@@ -51,6 +123,7 @@ export function validateLessonQueueItems(items: ExtractedLessonItem[]): string |
       result: ScenarioContractValidator.validateLessonContract({
         blocks: item.pipeline || [],
         title: item.title,
+        extraEngineIds,
       }),
     }))
     .filter((entry) => entry.result.errors.length > 0);

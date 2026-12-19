@@ -9,6 +9,10 @@ import { DevelopmentalContentService } from '../../services/developmentalContent
 import { YamlDevelopmentalParser } from '../../services/yaml/yamlDevelopmentalParser';
 import { StoryBlockZod } from '../../core/contracts/blocks.schema';
 import { db } from '../../core/storage/db';
+import {
+  extractOrSynthesizeGamePassport,
+  looksLikeCanvasGameHtml,
+} from '../../core/ingestion/canvasGamePassportParser';
 
 export { commitImportedQueue } from './zipCurriculumCommitter';
 
@@ -17,6 +21,7 @@ const MEDIA_EXTENSIONS = new Set([
   'jpg',
   'jpeg',
   'webp',
+  'avif',
   'svg',
   'gif',
   'mp3',
@@ -43,11 +48,12 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
         collected.push(...result.lessons);
       } else if (ext === 'yaml' || ext === 'yml' || ext === 'json') {
         const text = await file.text();
+        const isJsonFile = ext === 'json' || YamlCurriculumParser.looksLikeJson(text);
         const hasLessonStructure =
-          /(?:^|\n)\s*(?:blocks|pipeline|steps|stages|scenes|tasks|sections|slides|episodes|activities|items|elements)\s*:/i.test(
+          /(?:^|\n|[{,])\s*"?(?:blocks|pipeline|steps|stages|scenes|tasks|sections|slides|episodes|activities|items|elements|chapters|lessons)"?\s*:/i.test(
             text
           ) ||
-          /(?:^|\n)\s*(?:lesson|chapter|scenario|quest|module|unit|course)\s*:/i.test(text) ||
+          /(?:^|\n|[{,])\s*"?(?:lesson|chapter|scenario|quest|module|unit|course)"?\s*:/i.test(text) ||
           /(?:^|\n)\s*-\s+(?:type|id|theory|fact|rule|dialogue|quiz|task|question)\s*:/i.test(text);
 
         if (DevelopmentalContentService.isDevelopmentalPackYaml(text, file.name)) {
@@ -140,6 +146,7 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
           });
         } else {
           const parsedBook = YamlCurriculumParser.parseBookLessonsYaml(text, file.name);
+          const jsonConv = isJsonFile ? YamlCurriculumParser.convertJsonToYaml(text) : null;
           if (parsedBook.courseMeta?.name) {
             collected.push({
               fileName: file.name,
@@ -150,6 +157,8 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
               pipeline: [],
               manifestData: parsedBook.courseMeta as Record<string, any>,
               textContent: text,
+              sourceFormat: isJsonFile ? 'json' : 'yaml',
+              convertedYaml: jsonConv?.yaml,
             });
           }
           parsedBook.lessons.forEach((parsed, idx) => {
@@ -167,14 +176,18 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
               pipeline: parsed.pipeline as StoryBlockZod[],
               mapData: parsed.mapTopology,
               textContent: text,
+              sourceFormat: isJsonFile ? 'json' : 'yaml',
+              convertedYaml: parsedBook.lessons.length === 1 ? jsonConv?.yaml : undefined,
             });
           });
         }
       } else if (ext === 'txt' || ext === 'md') {
         const text = await file.text();
+        const isJsonText = YamlCurriculumParser.looksLikeJson(text);
         const looksStructuredYaml =
+          isJsonText ||
           YamlCurriculumParser.looksLikeYaml(text) ||
-          /(?:^|\n)\s*(?:blocks|pipeline|steps|stages|scenes|tasks|sections|phases|parts|slides|episodes|activities|items|elements|lesson|chapter|scenario|quest|module|unit|course)\s*:/i.test(
+          /(?:^|\n|[{,])\s*"?(?:blocks|pipeline|steps|stages|scenes|tasks|sections|phases|parts|slides|episodes|activities|items|elements|chapters|lessons|lesson|chapter|scenario|quest|module|unit|course)"?\s*:/i.test(
             text
           ) ||
           /(?:^|\n)\s*-\s+(?:type|blockType|kind|theory|fact|rule|dialogue|quiz|task|boss)\s*:/i.test(
@@ -197,9 +210,11 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
               itemCount: parsedDev.itemCount,
             },
             textContent: text,
+            sourceFormat: isJsonText ? 'json' : 'yaml',
           });
         } else if (looksStructuredYaml) {
           const parsedBook = YamlCurriculumParser.parseBookLessonsYaml(text, file.name);
+          const jsonConv = isJsonText ? YamlCurriculumParser.convertJsonToYaml(text) : null;
           parsedBook.lessons.forEach((parsed, idx) => {
             collected.push({
               fileName: file.name,
@@ -215,6 +230,8 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
               pipeline: parsed.pipeline as StoryBlockZod[],
               mapData: parsed.mapTopology,
               textContent: text,
+              sourceFormat: isJsonText ? 'json' : 'yaml',
+              convertedYaml: parsedBook.lessons.length === 1 ? jsonConv?.yaml : undefined,
             });
           });
         } else {
@@ -230,6 +247,37 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
               pipeline: parsed.blocks,
               textContent: text,
             });
+          });
+        }
+      } else if (ext === 'html' || ext === 'htm') {
+        const htmlText = await file.text();
+        if (looksLikeCanvasGameHtml(htmlText, file.name)) {
+          const passport = extractOrSynthesizeGamePassport(htmlText, file.name);
+          collected.push({
+            fileName: file.name,
+            relativePath: `games/${passport.engineId}.html`,
+            id: passport.engineId,
+            title: passport.title,
+            description:
+              passport.description ||
+              `Canvas-гра (${passport.sandboxPalette === 'game_native' ? 'власна тема' : 'тема комбайна'}).`,
+            fileType: 'canvas_game',
+            pipeline: [],
+            canvasGameMeta: passport,
+            mediaBlob: file,
+            mediaMimeType: 'text/html',
+            textContent: htmlText,
+          });
+        } else {
+          await db.saveAssetBlob(file.name, file, 'text/html');
+          collected.push({
+            fileName: file.name,
+            id: TextShorthandParser.sanitizeId(file.name),
+            title: file.name,
+            fileType: 'media',
+            pipeline: [],
+            mediaBlob: file,
+            mediaMimeType: 'text/html',
           });
         }
       } else if (MEDIA_EXTENSIONS.has(ext)) {

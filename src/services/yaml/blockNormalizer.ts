@@ -150,6 +150,13 @@ export function mapObjectBlock(
   if (typeof raw.microSummary === 'string' && raw.microSummary.trim()) {
     mapped.microSummary = raw.microSummary.trim();
   }
+  const mergedVars = {
+    ...(defaults.vars && typeof defaults.vars === 'object' ? defaults.vars : {}),
+    ...(raw.vars && typeof raw.vars === 'object' && !Array.isArray(raw.vars) ? raw.vars : {}),
+  };
+  if (Object.keys(mergedVars).length > 0) {
+    mapped.vars = mergedVars;
+  }
 
   return mapped;
 }

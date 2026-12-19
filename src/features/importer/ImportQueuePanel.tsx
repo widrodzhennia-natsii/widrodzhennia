@@ -18,6 +18,9 @@ interface ImportQueuePanelProps {
   onRemoveItem: (index: number) => void;
   onUpdateItemId: (index: number, newId: string) => void;
   onExecuteImport: () => void;
+  onDownloadItemYaml?: (item: ExtractedLessonItem) => void;
+  onDownloadAllYaml?: () => void;
+  onClearQueue?: () => void;
 }
 
 export const ImportQueuePanel: React.FC<ImportQueuePanelProps> = ({
@@ -30,7 +33,19 @@ export const ImportQueuePanel: React.FC<ImportQueuePanelProps> = ({
   onRemoveItem,
   onUpdateItemId,
   onExecuteImport,
+  onDownloadItemYaml,
+  onDownloadAllYaml,
+  onClearQueue,
 }) => {
+  const queuedGameEngineIds = useMemo(
+    () =>
+      fileQueue
+        .filter((i) => i.fileType === 'canvas_game')
+        .map((i) => String(i.id || i.canvasGameMeta?.engineId || '').trim().toLowerCase())
+        .filter(Boolean),
+    [fileQueue]
+  );
+
   const lessonValidations = useMemo(() => {
     const map = new Map<number, ScenarioContractResult>();
     fileQueue.forEach((item, idx) => {
@@ -40,12 +55,13 @@ export const ImportQueuePanel: React.FC<ImportQueuePanelProps> = ({
           ScenarioContractValidator.validateLessonContract({
             blocks: item.pipeline || [],
             title: item.title,
+            extraEngineIds: queuedGameEngineIds,
           })
         );
       }
     });
     return map;
-  }, [fileQueue]);
+  }, [fileQueue, queuedGameEngineIds]);
 
   const totalCriticalErrors = useMemo(() => {
     let sum = 0;
@@ -64,14 +80,40 @@ export const ImportQueuePanel: React.FC<ImportQueuePanelProps> = ({
           📄 Черга імпорту ({fileQueue.length}):
         </span>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onDeduplicate}
-          className="text-[10px] font-extrabold py-1 px-3"
-        >
-          🧹 Очистити дублікати
-        </Button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {onDownloadAllYaml && fileQueue.some((i) => i.fileType === 'lesson') && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onDownloadAllYaml}
+              className="text-[10px] font-extrabold py-1 px-2.5"
+              title="Об’єднати всі уроки черги в один чистий YAML-файл"
+            >
+              💾 Зберегти все (.yaml)
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onDeduplicate}
+            className="text-[10px] font-extrabold py-1 px-2.5"
+          >
+            🧹 Очистити дублікати
+          </Button>
+          {onClearQueue && fileQueue.length > 1 && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onClearQueue}
+              className="text-[10px] font-extrabold py-1 px-2.5 text-[var(--color-danger-text)]"
+            >
+              🗑️ Очистити
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="max-h-72 overflow-y-auto space-y-2 border border-[var(--color-border)] rounded p-2 bg-[var(--color-bg)]">
@@ -98,11 +140,30 @@ export const ImportQueuePanel: React.FC<ImportQueuePanelProps> = ({
                   <option value="manifest">📜 Маніфест предмета</option>
                   <option value="avatar">🎭 Персонаж / Аватар</option>
                   <option value="voice_config">🔊 Профіль голосу</option>
+                  <option value="canvas_game">🎮 Canvas-гра</option>
                   <option value="media">🖼️ Медіаресурс</option>
                 </select>
               </div>
 
               <div className="flex flex-wrap items-center gap-1 min-w-0 max-w-full">
+                {item.sourceFormat === 'json' && (
+                  <span
+                    className="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-[var(--ok-bg)] border border-[var(--ok-border)] text-[var(--ok-text)]"
+                    title="Розпізнано з JSON та готово до експорту у YAML"
+                  >
+                    JSON→YAML
+                  </span>
+                )}
+                {onDownloadItemYaml && (item.fileType === 'lesson' || Boolean(item.convertedYaml)) && (
+                  <button
+                    type="button"
+                    onClick={() => onDownloadItemYaml(item)}
+                    className="px-2 py-1 text-[10px] font-bold bg-[var(--color-bg)] border border-[var(--color-border)] hover:border-[var(--accent)] rounded cursor-pointer"
+                    title="Завантажити цей елемент як чистий .yaml"
+                  >
+                    💾 .yaml
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onMoveUp(idx)}
@@ -157,6 +218,20 @@ export const ImportQueuePanel: React.FC<ImportQueuePanelProps> = ({
                     ? ` · 📐 Креслення (${Object.keys(item.blueprintData.geometry || {}).length} параметрів)`
                     : ''}
                 </div>
+                {item.fileType === 'canvas_game' && (
+                  <div className="text-[11px] font-sans font-semibold text-[var(--color-primary-dark)] pt-0.5">
+                    🎮 Canvas-гра ·{' '}
+                    {item.canvasGameMeta?.sandboxPalette === 'game_native'
+                      ? 'Власна тема'
+                      : 'Тема комбайна'}
+                    {' · '}
+                    {item.canvasGameMeta?.themePolicy === 'combine_theme'
+                      ? 'лише системна'
+                      : item.canvasGameMeta?.themePolicy === 'game_native'
+                      ? 'лише власна'
+                      : 'перемикання теми'}
+                  </div>
+                )}
                 {item.fileType === 'developmental_pack' && (
                   <div className="text-[11px] font-sans font-semibold text-[var(--color-primary-dark)] pt-0.5">
                     🌿 Позапредметний розвивальний контур
@@ -209,25 +284,52 @@ export const ImportQueuePanel: React.FC<ImportQueuePanelProps> = ({
                         )}
                       </div>
 
-                      {contractRes && (contractRes.errors.length > 0 || contractRes.warnings.length > 0) && (
-                        <details className="font-sans text-[11px]">
-                          <summary className="cursor-pointer font-bold text-[var(--primary-dark)] select-none">
-                            Переглянути деталі перевірки ({contractRes.errors.length} критич. · {contractRes.warnings.length} порад)
-                          </summary>
-                          <div className="mt-1.5 space-y-1 max-h-32 overflow-y-auto">
-                            {contractRes.errors.map((e, eIdx) => (
-                              <div key={`e-${eIdx}`} className="text-[var(--err-text)]">
-                                ⛔ <strong>{e.path}:</strong> {e.message}
-                              </div>
-                            ))}
-                            {contractRes.warnings.map((w, wIdx) => (
-                              <div key={`w-${wIdx}`} className="text-[var(--color-warning-text)]">
-                                💡 <strong>{w.path}:</strong> {w.message}
-                              </div>
-                            ))}
-                          </div>
-                        </details>
-                      )}
+                      {contractRes &&
+                        (contractRes.errors.length > 0 ||
+                          contractRes.warnings.length > 0 ||
+                          (contractRes.formulaTraces && contractRes.formulaTraces.length > 0)) && (
+                          <details className="font-sans text-[11px]">
+                            <summary className="cursor-pointer font-bold text-[var(--primary-dark)] select-none">
+                              Переглянути деталі перевірки ({contractRes.errors.length} критич. · {contractRes.warnings.length} порад
+                              {contractRes.formulaTraces && contractRes.formulaTraces.length > 0
+                                ? ` · ${contractRes.formulaTraces.length} формул`
+                                : ''}
+                              )
+                            </summary>
+                            <div className="mt-1.5 space-y-1 max-h-40 overflow-y-auto">
+                              {contractRes.errors.map((e, eIdx) => (
+                                <div key={`e-${eIdx}`} className="text-[var(--err-text)]">
+                                  ⛔ <strong>{e.path}:</strong> {e.message}
+                                </div>
+                              ))}
+                              {contractRes.warnings.map((w, wIdx) => (
+                                <div key={`w-${wIdx}`} className="text-[var(--color-warning-text)]">
+                                  💡 <strong>{w.path}:</strong> {w.message}
+                                </div>
+                              ))}
+                              {contractRes.formulaTraces && contractRes.formulaTraces.length > 0 && (
+                                <div className="pt-1 mt-1 border-t border-[var(--color-border)] space-y-1 font-mono text-[10px] text-[var(--color-muted)]">
+                                  <div className="font-sans font-bold text-[var(--color-text)]">
+                                    ∑ Трасування генеративних формул:
+                                  </div>
+                                  {contractRes.formulaTraces.map((ft, ftIdx) => (
+                                    <div key={`ft-${ftIdx}`} className="space-y-0.5 pl-1">
+                                      <div className="font-sans font-semibold text-[var(--color-text)]">
+                                        Блок #{ft.blockIndex + 1}
+                                        {ft.title ? ` (${ft.title})` : ''}
+                                      </div>
+                                      {ft.lines.map((line, lIdx) => (
+                                        <div key={`ftl-${lIdx}`} className="break-all">
+                                          {line}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </details>
+                        )}
                     </div>
                   );
                 })()}

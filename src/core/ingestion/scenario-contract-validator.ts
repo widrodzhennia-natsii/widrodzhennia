@@ -3,6 +3,8 @@ import { isInteractiveTaskBlockType } from '../../features/story-player/blocks/b
 import { isBlockOverloadedForAutoMicro } from '../pedagogy/microFeedExtractor';
 import { ContentValidator, ValidationIssue } from './content-validator';
 import { StoryBlock } from '../contracts/campaign.contract';
+import { verifyGenerativeBlock } from '../vars/generativeVerifier';
+import { hasBundledCanvasGame } from './bundledCanvasGamesIndex';
 
 export type ContractIssueSeverity = 'error' | 'warning';
 
@@ -12,11 +14,19 @@ export interface ContractValidationIssue extends ValidationIssue {
   blockIndex?: number;
 }
 
+export interface FormulaTraceEntry {
+  blockIndex: number;
+  blockId: string;
+  title?: string;
+  lines: string[];
+}
+
 export interface ScenarioContractResult {
   isValid: boolean;
   errors: ContractValidationIssue[];
   warnings: ContractValidationIssue[];
   issues: ContractValidationIssue[];
+  formulaTraces?: FormulaTraceEntry[];
 }
 
 export interface ScenarioContractInput {
@@ -24,6 +34,7 @@ export interface ScenarioContractInput {
   title?: string;
   subjectId?: string;
   gradeId?: string;
+  extraEngineIds?: string[];
 }
 
 function getEffectiveEngineConfig(block: Record<string, any>): Record<string, any> {
@@ -148,6 +159,7 @@ export class ScenarioContractValidator {
     let practiceCount = 0;
     let hasScaffoldOrExtension = false;
     let hasSyntheticVariability = false;
+    const formulaTraces: FormulaTraceEntry[] = [];
 
     blocks.forEach((rawBlock, idx) => {
       if (!rawBlock || typeof rawBlock !== 'object') return;
@@ -155,20 +167,27 @@ export class ScenarioContractValidator {
       const bType = String(blk.type || 'unknown');
       const blockPathPrefix = `Блок #${idx + 1} (${bType})`;
 
+      const extraEngineIdSet = new Set(
+        (input.extraEngineIds || []).map((id) => String(id || '').trim().toLowerCase()).filter(Boolean)
+      );
+
       // 2. Engine contract validation (unknown engineId or missing requiredConfigKeys)
       if (typeof blk.engineId === 'string' && blk.engineId.trim().length > 0) {
         const engId = blk.engineId.trim();
+        const engIdLower = engId.toLowerCase();
         const adapter = EngineRegistry.getEngine(engId);
-        if (!adapter) {
+        const isKnownExternalGame =
+          extraEngineIdSet.has(engIdLower) || hasBundledCanvasGame(engIdLower);
+        if (!adapter && !isKnownExternalGame) {
           errors.push({
             severity: 'error',
             code: 'UNKNOWN_ENGINE_ID',
             blockIndex: idx,
             path: `${blockPathPrefix}: engineId`,
             message: `Невідомий інтерактивний рушій «${engId}».`,
-            suggestion: 'Оберіть зареєстрований engineId із EngineRegistry (див. Довідник автора).',
+            suggestion: 'Оберіть зареєстрований engineId із EngineRegistry або додайте Canvas-гру в games/.',
           });
-        } else if (adapter.meta?.requiredConfigKeys && adapter.meta.requiredConfigKeys.length > 0) {
+        } else if (adapter?.meta?.requiredConfigKeys && adapter.meta.requiredConfigKeys.length > 0) {
           const cfg = getEffectiveEngineConfig(blk);
           const missingKeys = adapter.meta.requiredConfigKeys.filter(
             (key) => !hasEngineConfigKeyOrAlias(engId, key, cfg)
@@ -351,6 +370,38 @@ export class ScenarioContractValidator {
           suggestion: 'Додайте стислий microSummary (1–2 тези) або встановіть microEligible: false.',
         });
       }
+      // 5b. Generative formula & answer trace verification
+      const genCheck = verifyGenerativeBlock(blk, { blockPathPrefix });
+      if (genCheck.hasGenerativeSpec) {
+        genCheck.errors.forEach((ge) => {
+          errors.push({
+            severity: 'error',
+            code: ge.code,
+            blockIndex: idx,
+            path: ge.path,
+            message: ge.message,
+            suggestion: ge.suggestion,
+          });
+        });
+        genCheck.warnings.forEach((gw) => {
+          warnings.push({
+            severity: 'warning',
+            code: gw.code,
+            blockIndex: idx,
+            path: gw.path,
+            message: gw.message,
+            suggestion: gw.suggestion,
+          });
+        });
+        if (genCheck.formulaTraceLines.length > 0) {
+          formulaTraces.push({
+            blockIndex: idx,
+            blockId: String(blk.id || `block_${idx + 1}`),
+            title: typeof blk.title === 'string' ? blk.title : undefined,
+            lines: genCheck.formulaTraceLines,
+          });
+        }
+      }
     });
 
     if (practiceCount > 0 && !hasScaffoldOrExtension && !hasSyntheticVariability) {
@@ -368,6 +419,7 @@ export class ScenarioContractValidator {
       errors,
       warnings,
       issues: [...errors, ...warnings],
+      formulaTraces: formulaTraces.length > 0 ? formulaTraces : undefined,
     };
   }
 }

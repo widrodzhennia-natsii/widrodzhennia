@@ -21,8 +21,11 @@ import {
   deduplicateQueueItems,
   persistRawTextLesson,
   resolveUpdatedQueueItem,
+  serializeLessonItemToYaml,
+  serializeQueueLessonsToYaml,
   validateLessonQueueItems,
 } from './importerQueueHelpers';
+import { downloadTextFile } from '../../core/export/course-exporter';
 
 export function useImporterState(
   onClose: () => void,
@@ -254,6 +257,72 @@ export function useImporterState(
 
   const handleDeduplicate = () => setFileQueue((prev) => deduplicateQueueItems(prev));
 
+  const handleAppendToQueue = (items: ExtractedLessonItem[]) => {
+    if (items.length === 0) return;
+    setErrorMessage(null);
+    const nextQueue = [...latestDraftSnapshotRef.current.fileQueue, ...items];
+    const nextSnap = {
+      ...latestDraftSnapshotRef.current,
+      fileQueue: nextQueue,
+      rawPasteText: '',
+    };
+    latestDraftSnapshotRef.current = nextSnap;
+    setFileQueue(nextQueue);
+    setRawPasteText('');
+    saveImporterDraft(nextSnap);
+    const lessonsAdded = items.filter((i) => i.fileType === 'lesson').length;
+    const totalLessons = nextQueue.filter((i) => i.fileType === 'lesson').length;
+    if (lessonsAdded > 0) {
+      notify(
+        `Додано до списку: ${lessonsAdded} урок(ів) (усього уроків у черзі: ${totalLessons}). Можна вставити ще текст або імпортувати все.`,
+        'success'
+      );
+    } else {
+      notify(
+        `Додано до списку: ${items.length} елемент(ів) (усього в черзі: ${nextQueue.length}).`,
+        'success'
+      );
+    }
+  };
+
+  const handleClearQueue = () => {
+    const remainingPaste = latestDraftSnapshotRef.current.rawPasteText.trim();
+    const nextSnap = { ...latestDraftSnapshotRef.current, fileQueue: [] };
+    latestDraftSnapshotRef.current = nextSnap;
+    setFileQueue([]);
+    setErrorMessage(null);
+    if (remainingPaste) saveImporterDraft(nextSnap);
+    else clearImporterDraft();
+    notify('Чергу імпорту очищено.', 'info');
+  };
+
+  const sanitizeExportBaseName = (raw: string): string =>
+    raw
+      .toLowerCase()
+      .replace(/[^a-z0-9а-яіїєґ_-]+/gi, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 60) || 'curriculum_export';
+
+  const handleDownloadItemYaml = (item: ExtractedLessonItem) => {
+    const yamlContent = serializeLessonItemToYaml(item);
+    if (!yamlContent) return;
+    const fileName = `${sanitizeExportBaseName(item.id || item.title)}.yaml`;
+    downloadTextFile(fileName, yamlContent, 'text/yaml;charset=utf-8');
+    notify(`Збережено ${fileName}`, 'success');
+  };
+
+  const handleDownloadAllYaml = () => {
+    const yamlContent = serializeQueueLessonsToYaml(fileQueue, bookTitle);
+    if (!yamlContent) {
+      notify('У черзі немає уроків для збереження у YAML.', 'info');
+      return;
+    }
+    const base = bookTitle.trim() || fileQueue.find((i) => i.fileType === 'lesson')?.title || 'course_bundle';
+    const fileName = `${sanitizeExportBaseName(base)}.yaml`;
+    downloadTextFile(fileName, yamlContent, 'text/yaml;charset=utf-8');
+    notify(`Усю структуру збережено у ${fileName}`, 'success');
+  };
+
   const handleUpdateFileType = (index: number, newType: ExtractedLessonItem['fileType']) => {
     let parseErr: string | null = null;
     setFileQueue((prev) => {
@@ -293,17 +362,24 @@ export function useImporterState(
       targetChapterId,
     });
 
-    if (result.developmentalCount > 0 && !result.volumeId) {
-      setDevPacksTick((t) => t + 1);
+    const gamesCount = result.canvasGameCount || 0;
+    const gameSuffix = gamesCount > 0 ? ` Canvas-ігор додано: ${gamesCount}.` : '';
+
+    if ((result.developmentalCount > 0 || gamesCount > 0) && !result.volumeId) {
+      if (result.developmentalCount > 0) setDevPacksTick((t) => t + 1);
       if (singleItem) {
         setFileQueue((prev) => prev.filter((item) => item !== singleItem));
       } else {
         clearQueueDraftAfterCommit();
       }
-      notify(
-        `Розвивальні пакети (${result.developmentalCount}) збережено у контур пауз, мовлення та картриджів (поза предметами).`,
-        'success'
-      );
+      if (result.developmentalCount > 0) {
+        notify(
+          `Розвивальні пакети (${result.developmentalCount}) збережено у контур пауз, мовлення та картриджів (поза предметами).${gameSuffix}`,
+          'success'
+        );
+      } else {
+        notify(`Імпортовано Canvas-ігор: ${gamesCount}. Вони готові до запуску в уроках.`, 'success');
+      }
       if (!singleItem) onClose();
       return;
     }
@@ -318,13 +394,16 @@ export function useImporterState(
         : '';
 
     if (result.lessonCount === 0) {
-      notify(`Матеріали пакета (${itemsToProcess.length} файлів) успішно додано до предмета.${devSuffix}`, 'success');
+      notify(
+        `Матеріали пакета (${itemsToProcess.length} файлів) успішно додано до предмета.${devSuffix}${gameSuffix}`,
+        'success'
+      );
     } else {
       if (importMode === 'create_new_book') {
         useProfileStore.getState().setSubjectChapterIndex(result.volumeId, 0, 0);
       }
       if (result.firstQuestId) setQuest(result.firstQuestId, result.firstBlocks as any);
-      notify(`Імпортовано уроків: ${result.lessonCount}.${devSuffix}`, 'success');
+      notify(`Імпортовано уроків: ${result.lessonCount}.${devSuffix}${gameSuffix}`, 'success');
     }
 
     if (singleItem) {
@@ -495,6 +574,10 @@ export function useImporterState(
     handleClearAllImporterDrafts,
     processFiles,
     handleDeduplicate,
+    handleAppendToQueue,
+    handleClearQueue,
+    handleDownloadItemYaml,
+    handleDownloadAllYaml,
     handleUpdateFileType,
     handleImportExecute,
     registerFromRawText,

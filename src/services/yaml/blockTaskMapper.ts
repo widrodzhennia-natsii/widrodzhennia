@@ -138,6 +138,7 @@ export function mapTaskOrInteractiveBlock(
           : [...parsedOpts, 'Інший варіант']
         : ['Так', 'Ні'];
 
+    let unresolvedQuizAnswer: string | number | undefined;
     if (correctIdx === null) {
       const expectedRaw = raw.correctAnswer ?? raw.answer ?? raw.correct ?? raw.expected;
       if (typeof expectedRaw === 'number' && expectedRaw >= 0 && expectedRaw < finalOpts.length) {
@@ -148,7 +149,12 @@ export function mapTaskOrInteractiveBlock(
           const label = typeof o === 'string' ? o : o.text;
           return label.trim().toLowerCase() === targetStr;
         });
-        if (matchedIdx !== -1) correctIdx = matchedIdx;
+        if (matchedIdx !== -1) {
+          correctIdx = matchedIdx;
+        } else if (String(expectedRaw).trim() !== '') {
+          unresolvedQuizAnswer =
+            typeof expectedRaw === 'number' ? expectedRaw : String(expectedRaw);
+        }
       }
     }
 
@@ -163,6 +169,7 @@ export function mapTaskOrInteractiveBlock(
         'Оберіть правильну відповідь:',
       options: finalOpts,
       correctIndex: safeCorrectIdx,
+      ...(unresolvedQuizAnswer !== undefined ? { correctAnswer: unresolvedQuizAnswer } : {}),
       correctIndices:
         correctIndices.length > 1
           ? correctIndices

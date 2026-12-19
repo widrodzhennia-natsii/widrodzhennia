@@ -1,13 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { RawTextPasteTab } from './RawTextPasteTab';
 import { formatDraftTime } from '../../core/storage/workshopDraftCache';
-import { AiYamlPromptGuide } from './AiYamlPromptGuide';
 import { ImportDestinationForm } from './ImportDestinationForm';
 import { CustomDevPacksList } from './components/CustomDevPacksList';
 import { ImportFileUploadArea } from './components/ImportFileUploadArea';
+import { ImportQueuePanel } from './ImportQueuePanel';
+import { TieredPromptBuilder } from './TieredPromptBuilder';
+import { TextShorthandParser } from '../../core/ingestion/text-shorthand-parser';
 import { useImporterState } from './useImporterState';
+import { downloadSubjectScaffoldZip } from './subjectScaffoldZip';
 
 interface DropZoneModalProps {
   isOpen: boolean;
@@ -23,6 +26,53 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({
   onClose,
 }) => {
   const imp = useImporterState(onClose, initialGradeId, initialSubjectId);
+  const [isPromptBuilderOpen, setIsPromptBuilderOpen] = useState(false);
+
+  if (isPromptBuilderOpen) {
+    return (
+      <Modal
+        isOpen={isOpen}
+        onClose={() => setIsPromptBuilderOpen(false)}
+        title="🤖 Конструктор промту для ШІ"
+        maxWidthClass="max-w-4xl"
+      >
+        <div className="space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--color-border)]">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setIsPromptBuilderOpen(false)}
+              className="font-bold"
+            >
+              ← Повернутися до імпорту
+            </Button>
+            <span className="text-[11px] text-[var(--color-muted)]">
+              Окреме вікно для складання промту. Контекст підтягнуто з меню імпорту.
+            </span>
+          </div>
+
+          <TieredPromptBuilder
+            initialGradeId={imp.selectedGrade}
+            initialSubjectCategory={imp.selectedSubjectCategory}
+            initialSubjectDomain={imp.subjectDomain}
+            initialBookTitle={imp.bookTitle}
+            initialAuthorLabel={imp.authorLabel}
+            initialOutputFormat="json"
+            hideDestinationMetaFields={true}
+            defaultExpanded={true}
+            compactHeaderTitle="🤖 Налаштування промту для ШІ (урок, серія тем або книга)"
+            onCopied={() =>
+              imp.notify(
+                'Промт для ШІ скопійовано! Поверніться до імпорту та вставте відповідь у список.',
+                'success'
+              )
+            }
+          />
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal
@@ -31,16 +81,54 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({
         imp.flushImporterDraftNow();
         onClose();
       }}
-      title="Імпорт навчальних матеріалів (YAML / ZIP / Текст)"
+      title="Імпорт навчальних матеріалів (JSON / YAML / ZIP / Текст)"
       maxWidthClass="max-w-3xl"
     >
       <div className="space-y-4 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+          <span className="text-[11px] text-[var(--color-muted)]">
+            Завантажуйте кілька файлів або вставляйте теми по черзі — усе накопичується в одному списку нижче.
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                downloadSubjectScaffoldZip({
+                  gradeId: imp.selectedGrade,
+                  subjectId: imp.selectedSubjectCategory,
+                  subjectTitle: imp.bookTitle.trim() || imp.selectedSubjectCategory,
+                  authorLabel: imp.authorLabel,
+                });
+                imp.notify(
+                  'Завантажено шаблон папок предмета (subject.yaml, chapters, blueprints, assets, games).',
+                  'success'
+                );
+              }}
+              className="font-bold"
+              title="Завантажити готову структуру папок предмета у .zip для наповнення"
+            >
+              📁 Шаблон предмета (.zip)
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setIsPromptBuilderOpen(true)}
+              className="font-bold"
+            >
+              🤖 Конструктор промтів
+            </Button>
+          </div>
+        </div>
+
         {imp.restoredDraftAt &&
           (imp.fileQueue.length > 0 || imp.rawPasteText.trim().length > 0) && (
             <div className="status-panel status-panel--success flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-bold">
                 💾 Відновлено незавершений імпорт ({formatDraftTime(imp.restoredDraftAt)})
-                {imp.fileQueue.length > 0 ? ` · файлів у черзі: ${imp.fileQueue.length}` : ''}
+                {imp.fileQueue.length > 0 ? ` · у списку: ${imp.fileQueue.length}` : ''}
                 {imp.rawPasteText.trim().length > 0 ? ' · вставлений текст' : ''}.
               </span>
               <Button
@@ -85,19 +173,6 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({
           onChangeTargetChapterId={imp.setTargetChapterId}
         />
 
-        <div id="dropzone-prompt-section">
-          <AiYamlPromptGuide
-            initialGradeId={imp.selectedGrade}
-            initialSubjectCategory={imp.selectedSubjectCategory}
-            initialSubjectDomain={imp.subjectDomain}
-            initialBookTitle={imp.bookTitle}
-            initialAuthorLabel={imp.authorLabel}
-            initialOutputFormat="json"
-            hideDestinationMetaFields={true}
-            onCopied={() => imp.notify('Промт для ШІ скопійовано!', 'success')}
-          />
-        </div>
-
         <div className="flex border-b border-[var(--color-border)] gap-2 text-xs font-extrabold pt-1 uppercase tracking-wide">
           <button
             type="button"
@@ -119,7 +194,7 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({
                 : 'border-transparent text-[var(--color-muted)] hover:text-[var(--color-text)]'
             }`}
           >
-            📝 Вставити текстом
+            📝 Вставити текстом (накопичення)
           </button>
         </div>
 
@@ -137,16 +212,15 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({
             onUpdateFileType={imp.handleUpdateFileType}
             onSetFileQueue={imp.setFileQueue}
             onExecuteImport={() => imp.handleImportExecute()}
+            hideQueue={true}
           />
         ) : (
           <RawTextPasteTab
             rawText={imp.rawPasteText}
             onChangeRawText={imp.setRawPasteText}
-            onScrollToPrompt={() => {
-              document
-                .getElementById('dropzone-prompt-section')
-                ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }}
+            queuedCount={imp.fileQueue.length}
+            onAddToQueue={imp.handleAppendToQueue}
+            onOpenPromptBuilder={() => setIsPromptBuilderOpen(true)}
             onSuccess={(blocks, title, desc, customQuestId) => {
               imp.registerFromRawText(blocks, title, desc, customQuestId);
             }}
@@ -156,6 +230,41 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({
             onSuccessDevelopmental={imp.handleRegisterCustomDevPack}
           />
         )}
+
+        <ImportQueuePanel
+          fileQueue={imp.fileQueue}
+          currentGradeName={imp.currentGrade.name}
+          onDeduplicate={imp.handleDeduplicate}
+          onUpdateFileType={imp.handleUpdateFileType}
+          onMoveUp={(idx) => {
+            if (idx === 0) return;
+            imp.setFileQueue((prev) => {
+              const copy = [...prev];
+              [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
+              return copy;
+            });
+          }}
+          onMoveDown={(idx) => {
+            imp.setFileQueue((prev) => {
+              if (idx >= prev.length - 1) return prev;
+              const copy = [...prev];
+              [copy[idx], copy[idx + 1]] = [copy[idx + 1], copy[idx]];
+              return copy;
+            });
+          }}
+          onRemoveItem={(idx) => imp.setFileQueue((prev) => prev.filter((_, i) => i !== idx))}
+          onUpdateItemId={(idx, newId) =>
+            imp.setFileQueue((prev) => {
+              const copy = [...prev];
+              copy[idx] = { ...copy[idx], id: TextShorthandParser.sanitizeId(newId) };
+              return copy;
+            })
+          }
+          onDownloadItemYaml={imp.handleDownloadItemYaml}
+          onDownloadAllYaml={imp.handleDownloadAllYaml}
+          onClearQueue={imp.handleClearQueue}
+          onExecuteImport={() => imp.handleImportExecute()}
+        />
 
         <CustomDevPacksList
           packs={imp.customDevPacks}

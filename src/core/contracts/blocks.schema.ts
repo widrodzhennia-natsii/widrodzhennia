@@ -190,6 +190,7 @@ export const BlockRecognitionQuizSchema = z
     options: z.array(QuizOptionItemSchema).min(1, 'Мінімум 1 правильний варіант відповіді'),
     correctIndex: z.number().int().nonnegative('Індекс правильної відповіді має бути >= 0').optional(),
     correctIndices: z.array(z.number().int().nonnegative()).optional(),
+    correctAnswer: z.union([z.string(), z.number()]).optional(),
     multiSelect: z.boolean().optional(),
     explanation: z.string().default('Чудово! Відповідь вірна.'),
     feedbackSuccess: z.string().optional(),

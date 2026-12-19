@@ -8,6 +8,9 @@ import { ContentValidator, ValidationIssue } from '../../core/ingestion/content-
 import { StoryBlockZod } from '../../core/contracts/blocks.schema';
 import { downloadTextFile } from '../../core/export/course-exporter';
 
+import { ExtractedLessonItem } from '../../core/ingestion/archive-extractor';
+import { dumpObjectToYaml } from '../../services/yaml/yamlSyntaxSanitizer';
+
 interface RawTextPasteTabProps {
   onSuccess: (blocks: StoryBlockZod[], title: string, description: string, customQuestId?: string) => void;
   onSuccessBook?: (
@@ -15,7 +18,9 @@ interface RawTextPasteTabProps {
     courseTitle?: string
   ) => void;
   onSuccessDevelopmental?: (rawText: string, title: string, itemCount: number) => void;
-  onScrollToPrompt?: () => void;
+  onAddToQueue?: (items: ExtractedLessonItem[]) => void;
+  queuedCount?: number;
+  onOpenPromptBuilder?: () => void;
   rawText?: string;
   onChangeRawText?: (nextText: string) => void;
 }
@@ -50,7 +55,9 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
   onSuccess,
   onSuccessBook,
   onSuccessDevelopmental,
-  onScrollToPrompt,
+  onAddToQueue,
+  queuedCount = 0,
+  onOpenPromptBuilder,
   rawText: controlledRawText,
   onChangeRawText,
 }) => {
@@ -80,6 +87,7 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
   const [isCompiled, setIsCompiled] = useState(false);
   const [convertedYaml, setConvertedYaml] = useState<string>('');
   const [conversionNotice, setConversionNotice] = useState<string>('');
+  const [parsedSourceFormat, setParsedSourceFormat] = useState<'json' | 'yaml' | 'shorthand'>('yaml');
 
   const inputLooksLikeJson = YamlCurriculumParser.looksLikeJson(rawText);
 
@@ -101,9 +109,12 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
     }
     setRawText(conv.yaml);
     setConvertedYaml(conv.yaml);
+    setParsedSourceFormat('json');
     setIssues([]);
     setIsCompiled(false);
-    setConversionNotice('✅ JSON успішно конвертовано у чистий YAML (2 пробіли). Натисніть «Скомпілювати», щоб перевірити структуру.');
+    setConversionNotice(
+      '✅ JSON конвертовано у чистий YAML (2 пробіли). Натисніть «Скомпілювати», а потім «➕ Додати до списку», щоб накопичити теми.'
+    );
   };
 
   const handleDownloadConvertedYaml = () => {
@@ -132,13 +143,16 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
 
   const handleCompile = () => {
     if (!rawText.trim()) return;
+    const prevConvertedYaml = convertedYaml;
+    const wasManualJsonConversion = Boolean(prevConvertedYaml) && parsedSourceFormat === 'json';
     setParsedDevPack(null);
     setParsedBookLessons([]);
     setConvertedYaml('');
     setConversionNotice('');
 
     const isJsonInput = YamlCurriculumParser.looksLikeJson(rawText);
-    let sourceYamlForDownload = '';
+    let sourceYamlForDownload = wasManualJsonConversion ? prevConvertedYaml : '';
+    setParsedSourceFormat(isJsonInput || wasManualJsonConversion ? 'json' : 'yaml');
 
     if (isJsonInput) {
       const conv = YamlCurriculumParser.convertJsonToYaml(rawText);
@@ -319,8 +333,112 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
     setParsedTitle(shorthandResult.title);
     setParsedDesc(shorthandResult.description || 'Навчальний урок із практичними вправами.');
     setParsedId(shorthandResult.id);
+    setParsedSourceFormat('shorthand');
     setIssues(validationResult.issues);
     setIsCompiled(true);
+  };
+
+  const resetCompiledState = () => {
+    setParsedBlocks([]);
+    setParsedBookLessons([]);
+    setParsedDevPack(null);
+    setParsedTitle('');
+    setParsedDesc('');
+    setParsedId('');
+    setConvertedYaml('');
+    setConversionNotice('');
+    setIssues([]);
+    setIsCompiled(false);
+  };
+
+  const buildQueueItemsFromCompiled = (): ExtractedLessonItem[] => {
+    const stamp = Date.now();
+    if (parsedDevPack) {
+      return [
+        {
+          fileName: `pasted_dev_${stamp}.${parsedSourceFormat === 'json' ? 'json' : 'yaml'}`,
+          id: parsedId || `dev_pack_${stamp}`,
+          title: parsedDevPack.packTitle,
+          description: parsedDesc,
+          fileType: 'developmental_pack',
+          pipeline: [],
+          developmentalMeta: {
+            packId: parsedId || `dev_pack_${stamp}`,
+            packTitle: parsedDevPack.packTitle,
+            packType: parsedDevPack.packType,
+            itemCount: parsedDevPack.itemCount,
+          },
+          textContent: convertedYaml || rawText,
+          sourceFormat: parsedSourceFormat,
+          convertedYaml: convertedYaml || undefined,
+        },
+      ];
+    }
+
+    if (parsedBookLessons.length > 1) {
+      return parsedBookLessons.map((lesson, idx) => {
+        const lessonId =
+          lesson.id && !/^lesson_\d+$/i.test(lesson.id)
+            ? lesson.id
+            : TextShorthandParser.sanitizeId(lesson.title || `lesson_${stamp}_${idx + 1}`) ||
+              `lesson_${stamp}_${idx + 1}`;
+        return {
+          fileName: `pasted_${String(queuedCount + idx + 1).padStart(2, '0')}.${
+            parsedSourceFormat === 'json' ? 'json' : 'yaml'
+          }`,
+          id: lessonId,
+          title: lesson.title || `Урок ${idx + 1}`,
+          description: lesson.description,
+          fileType: 'lesson',
+          pipeline: lesson.blocks,
+          sourceFormat: parsedSourceFormat,
+          convertedYaml: dumpObjectToYaml({
+            id: lessonId,
+            title: lesson.title,
+            description: lesson.description,
+            blocks: lesson.blocks,
+          }),
+        };
+      });
+    }
+
+    if (parsedBlocks.length > 0) {
+      const lessonId =
+        parsedId ||
+        TextShorthandParser.sanitizeId(parsedTitle || `lesson_${stamp}`) ||
+        `lesson_${stamp}`;
+      return [
+        {
+          fileName: `pasted_${String(queuedCount + 1).padStart(2, '0')}.${
+            parsedSourceFormat === 'json' ? 'json' : 'yaml'
+          }`,
+          id: lessonId,
+          title: parsedTitle || 'Новий урок',
+          description: parsedDesc,
+          fileType: 'lesson',
+          pipeline: parsedBlocks,
+          sourceFormat: parsedSourceFormat,
+          convertedYaml:
+            convertedYaml ||
+            dumpObjectToYaml({
+              id: lessonId,
+              title: parsedTitle,
+              description: parsedDesc,
+              blocks: parsedBlocks,
+            }),
+        },
+      ];
+    }
+
+    return [];
+  };
+
+  const handleAddCompiledToQueue = () => {
+    if (!onAddToQueue) return;
+    const items = buildQueueItemsFromCompiled();
+    if (items.length === 0) return;
+    onAddToQueue(items);
+    resetCompiledState();
   };
 
   const handleLaunch = () => {
@@ -341,14 +459,10 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
     <div className="space-y-4 text-xs">
       <div className="status-panel status-panel--success space-y-1">
         <span className="font-bold block">
-          ✍️ Розумний парсер сценаріїв (JSON → YAML, готовий YAML або текстові теги):
+          ✍️ Накопичувальний парсер (1–2 теми JSON / YAML / теги → список → імпорт):
         </span>
         <p className="text-[11px] leading-relaxed font-medium">
-          Рекомендовано вставляти чистий <strong>JSON</strong> від ШІ (без помилок відступів) — комбайн сам перевірить структуру й конвертує у YAML. Також підтримуються YAML (урок чи ціла книга з <code className="code-inline">chapters</code>) та текстові теги:{' '}
-          <code className="code-inline">&gt; Факт</code>,{' '}
-          <code className="code-inline">@Персонаж: Текст</code>, <code className="code-inline">= Правило</code>,{' '}
-          <code className="code-inline">? Тест</code>, <code className="code-inline">[Зошит: ...]</code>,{' '}
-          <code className="code-inline">[Рушій: ...]</code>.
+          Вставте <strong>JSON</strong> (одну тему, масив тем або кілька JSON-блоків підряд), готовий <strong>YAML</strong> чи теги (<code className="code-inline">&gt;</code>, <code className="code-inline">@</code>, <code className="code-inline">=</code>, <code className="code-inline">?</code>). Натисніть <strong>«Скомпілювати»</strong> → <strong>«➕ Додати до списку»</strong> — і поле очиститься, щоб додати ще наступні теми!
         </p>
       </div>
 
@@ -356,13 +470,13 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
         <div className="flex justify-between items-center flex-wrap gap-2">
           <label className="font-bold text-[var(--color-text)]">JSON, YAML або текстовий сценарій уроку / книги:</label>
           <div className="flex flex-wrap gap-2">
-            {onScrollToPrompt && (
+            {onOpenPromptBuilder && (
               <button
                 type="button"
-                onClick={onScrollToPrompt}
+                onClick={onOpenPromptBuilder}
                 className="btn btn-outline text-[11px] font-bold px-2.5 py-1"
               >
-                🤖 До конструктора промту вище
+                🤖 Конструктор промтів
               </button>
             )}
             <button
@@ -452,12 +566,22 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
                   <span className="text-[11px] opacity-90">{parsedDesc}</span>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  {onAddToQueue && (
+                    <Button variant="accent" size="sm" onClick={handleAddCompiledToQueue} className="font-bold">
+                      ➕ Додати до списку
+                    </Button>
+                  )}
                   {convertedYaml && (
                     <Button variant="outline" size="sm" onClick={handleDownloadConvertedYaml} className="font-bold">
                       💾 Завантажити .yaml
                     </Button>
                   )}
-                  <Button variant="accent" size="sm" onClick={handleLaunch} className="font-bold">
+                  <Button
+                    variant={onAddToQueue ? 'outline' : 'accent'}
+                    size="sm"
+                    onClick={handleLaunch}
+                    className="font-bold"
+                  >
                     🌿 Зберегти поза предметами
                   </Button>
                 </div>
@@ -467,16 +591,26 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
             <div className="status-panel status-panel--success space-y-2">
               <div className="flex flex-wrap justify-between items-center gap-2">
                 <span className="font-bold">
-                  📚 Книга &quot;{parsedTitle}&quot; готова ({parsedBookLessons.length} уроків)
+                  📚 Знайдено уроків: {parsedBookLessons.length} («{parsedTitle}»)
                 </span>
                 <div className="flex flex-wrap gap-2">
+                  {onAddToQueue && (
+                    <Button variant="accent" size="sm" onClick={handleAddCompiledToQueue} className="font-bold">
+                      ➕ Додати до списку ({parsedBookLessons.length})
+                    </Button>
+                  )}
                   {convertedYaml && (
                     <Button variant="outline" size="sm" onClick={handleDownloadConvertedYaml} className="font-bold">
                       💾 Завантажити .yaml
                     </Button>
                   )}
-                  <Button variant="accent" size="sm" onClick={handleLaunch} className="font-bold">
-                    🚀 Інтегрувати всю книгу
+                  <Button
+                    variant={onAddToQueue ? 'outline' : 'accent'}
+                    size="sm"
+                    onClick={handleLaunch}
+                    className="font-bold"
+                  >
+                    🚀 Імпортувати одразу
                   </Button>
                 </div>
               </div>
@@ -500,16 +634,26 @@ export const RawTextPasteTab: React.FC<RawTextPasteTabProps> = ({
             <div className="status-panel status-panel--success space-y-2">
               <div className="flex flex-wrap justify-between items-center gap-2">
                 <span className="font-bold">
-                  ✅ Урок &quot;{parsedTitle}&quot; готовий ({parsedBlocks.length} етапів)
+                  ✅ Урок «{parsedTitle}» готовий ({parsedBlocks.length} етапів)
                 </span>
                 <div className="flex flex-wrap gap-2">
+                  {onAddToQueue && (
+                    <Button variant="accent" size="sm" onClick={handleAddCompiledToQueue} className="font-bold">
+                      ➕ Додати до списку
+                    </Button>
+                  )}
                   {convertedYaml && (
                     <Button variant="outline" size="sm" onClick={handleDownloadConvertedYaml} className="font-bold">
                       💾 Завантажити .yaml
                     </Button>
                   )}
-                  <Button variant="accent" size="sm" onClick={handleLaunch} className="font-bold">
-                    🚀 Інтегрувати урок
+                  <Button
+                    variant={onAddToQueue ? 'outline' : 'accent'}
+                    size="sm"
+                    onClick={handleLaunch}
+                    className="font-bold"
+                  >
+                    🚀 Імпортувати одразу
                   </Button>
                 </div>
               </div>

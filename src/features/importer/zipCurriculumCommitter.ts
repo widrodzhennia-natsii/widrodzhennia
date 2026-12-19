@@ -5,6 +5,7 @@ import { DevelopmentalContentService } from '../../services/developmentalContent
 import { StoryBlockZod } from '../../core/contracts/blocks.schema';
 import type { EducationDomainId } from '../../core/curriculum/educationSubjectCatalog';
 import { db } from '../../core/storage/db';
+import { extractOrSynthesizeGamePassport } from '../../core/ingestion/canvasGamePassportParser';
 
 export async function commitImportedQueue(params: {
   itemsToProcess: ExtractedLessonItem[];
@@ -22,6 +23,7 @@ export async function commitImportedQueue(params: {
   firstBlocks: StoryBlockZod[];
   lessonCount: number;
   developmentalCount: number;
+  canvasGameCount?: number;
 }> {
   const {
     itemsToProcess,
@@ -52,6 +54,7 @@ export async function commitImportedQueue(params: {
     (i) => i.fileType === 'avatar' || i.fileType === 'voice_config'
   );
   const mediaItems = itemsToProcess.filter((i) => i.fileType === 'media');
+  const canvasGameItems = itemsToProcess.filter((i) => i.fileType === 'canvas_game');
 
   let developmentalCount = 0;
   for (const devItem of devPackItems) {
@@ -98,6 +101,60 @@ export async function commitImportedQueue(params: {
   let firstQuestId = '';
   let firstBlocks: StoryBlockZod[] = [];
 
+  const sanitizeGameAssetPath = (rawPath: string, fallbackId: string): string => {
+    const clean = rawPath
+      .replace(/\\/g, '/')
+      .replace(/^\.\//, '')
+      .replace(/^\/+/, '')
+      .split('/')
+      .filter((seg) => seg && seg !== '.' && seg !== '..')
+      .join('/');
+    return clean || `games/${fallbackId}.html`;
+  };
+
+  const persistCanvasGames = async (campaignId?: string): Promise<number> => {
+    let saved = 0;
+    for (const g of canvasGameItems) {
+      const htmlText =
+        typeof g.textContent === 'string' && g.textContent.length > 0
+          ? g.textContent
+          : g.mediaBlob
+          ? await g.mediaBlob.text()
+          : '';
+      if (!htmlText) continue;
+      const basePassport =
+        g.canvasGameMeta || extractOrSynthesizeGamePassport(htmlText, g.relativePath || g.fileName);
+      const engineId = String(g.id || basePassport.engineId).trim().toLowerCase();
+      if (!engineId) continue;
+      const passport = { ...basePassport, engineId, title: g.title || basePassport.title };
+      const assetPath = sanitizeGameAssetPath(
+        g.relativePath || `games/${engineId}.html`,
+        engineId
+      );
+      const blob =
+        g.mediaBlob && g.mediaBlob.size > 0
+          ? g.mediaBlob
+          : new Blob([htmlText], { type: 'text/html' });
+      await db.saveAssetBlob(assetPath, blob, 'text/html', campaignId);
+      await db.saveCanvasGame({
+        engineId,
+        title: passport.title,
+        subjectId: passport.subject || selectedSubjectCategory,
+        campaignId,
+        sourceKind: 'imported',
+        assetPath,
+        entryFile: passport.entryFile || g.fileName,
+        sandboxPalette: passport.sandboxPalette || 'combine_theme',
+        themePolicy: passport.themePolicy || 'user_toggle',
+        supportsCompactCard: passport.supportsCompactCard !== false,
+        passport,
+        updatedAt: Date.now(),
+      });
+      saved++;
+    }
+    return saved;
+  };
+
   const hasSchoolMaterials =
     lessonItems.length > 0 ||
     blueprintItems.length > 0 ||
@@ -106,12 +163,14 @@ export async function commitImportedQueue(params: {
     collectedCharacters.length > 0;
 
   if (!hasSchoolMaterials) {
+    const canvasGameCount = await persistCanvasGames(currentVolumeId);
     return {
-      volumeId: undefined,
+      volumeId: currentVolumeId,
       firstQuestId: '',
       firstBlocks: [],
       lessonCount: 0,
       developmentalCount,
+      canvasGameCount,
     };
   }
 
@@ -153,12 +212,15 @@ export async function commitImportedQueue(params: {
       }
     }
 
+    const canvasGameCount = await persistCanvasGames(res.volumeId);
+
     return {
       volumeId: res.volumeId,
       firstQuestId: '',
       firstBlocks: [],
       lessonCount: 0,
       developmentalCount,
+      canvasGameCount,
     };
   }
 
@@ -212,11 +274,14 @@ export async function commitImportedQueue(params: {
     }
   }
 
+  const canvasGameCount = await persistCanvasGames(currentVolumeId);
+
   return {
     volumeId: currentVolumeId,
     firstQuestId,
     firstBlocks,
     lessonCount: lessonItems.length,
     developmentalCount,
+    canvasGameCount,
   };
 }

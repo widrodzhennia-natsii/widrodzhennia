@@ -7,7 +7,8 @@ import type {
   StoredMicroFeedProgress,
 } from '../contracts/microFeed.contract';
 import { canonicalizeSubjectRef } from '../pedagogy/subjectIdentity';
-export type { MicroCardPack, StoredDictionaryEntry, StoredMicroFeedProgress };
+import type { StoredCanvasGame } from '../contracts/canvasGame.contract';
+export type { MicroCardPack, StoredCanvasGame, StoredDictionaryEntry, StoredMicroFeedProgress };
 
 export interface StoredCampaign {
   id: string;
@@ -205,6 +206,7 @@ export class EduCombineDatabase extends Dexie {
   microFeedProgress!: Table<StoredMicroFeedProgress, string>;
   microCardPacks!: Table<MicroCardPack, string>;
   dictionaryEntries!: Table<StoredDictionaryEntry, string>;
+  canvasGames!: Table<StoredCanvasGame, string>;
 
   constructor() {
     super('EduCombineDatabase');
@@ -278,6 +280,44 @@ export class EduCombineDatabase extends Dexie {
       microCardPacks: 'id, category, scope, langCode, gradeId, subjectId, isEnabled, updatedAt',
       dictionaryEntries: 'id, packId, kind, langCode, category, normalizedWord, [kind+normalizedWord], updatedAt',
     });
+    this.version(7).stores({
+      campaigns: 'id, title, grade, subject, version',
+      lessons: 'id, campaignId, title, order',
+      assets: 'path, campaignId, mimeType, createdAt',
+      glossaryTerms: 'id, term, subjectId, category, updatedAt',
+      srsCards: 'id, termId, subjectId, intervalDays, nextReviewAt',
+      studentNotes: 'id, noteType, updatedAt, createdAt',
+      bookReaderMarks: 'id, lessonId, stepIndex, kind, updatedAt',
+      diaryEntries: 'id, dateKey, kind, subjectId, lessonId, createdAt',
+      studyScheduleBlocks: 'id, dayOfWeek, status, order, createdAt',
+      audiobookCache: 'id, trackId, updatedAt',
+      conceptMastery: 'conceptId, subjectId, masteryScore, lastPracticedAt',
+      misconceptionLogs: 'id, misconceptionTag, subjectId, resolved, occurrences, lastSeenAt',
+      microFeedProgress: 'frameId, gradeId, subjectId, chapterId, conceptId, chainId, lastSeenAt, cooldownUntil',
+      microCardPacks: 'id, category, scope, langCode, gradeId, subjectId, isEnabled, updatedAt',
+      dictionaryEntries: 'id, packId, kind, langCode, category, normalizedWord, [kind+normalizedWord], updatedAt',
+      canvasGames: 'engineId, subjectId, campaignId, sourceKind, updatedAt',
+    });
+  }
+
+  public async saveCanvasGame(game: StoredCanvasGame): Promise<void> {
+    const cleanId = String(game.engineId || '').trim().toLowerCase();
+    await this.canvasGames.put({ ...game, engineId: cleanId, updatedAt: Date.now() });
+  }
+
+  public async getCanvasGame(engineId: string): Promise<StoredCanvasGame | null> {
+    const cleanId = String(engineId || '').trim().toLowerCase();
+    if (!cleanId) return null;
+    return (await this.canvasGames.get(cleanId)) || null;
+  }
+
+  public async listCanvasGames(subjectId?: string): Promise<StoredCanvasGame[]> {
+    if (!subjectId) return this.canvasGames.toArray();
+    return this.canvasGames.where('subjectId').equals(subjectId).toArray();
+  }
+
+  public async deleteCanvasGamesByCampaign(campaignId: string): Promise<void> {
+    await this.canvasGames.where('campaignId').equals(campaignId).delete();
   }
 
   public async saveAssetBlob(path: string, blob: Blob, mimeType: string, campaignId?: string): Promise<string> {
