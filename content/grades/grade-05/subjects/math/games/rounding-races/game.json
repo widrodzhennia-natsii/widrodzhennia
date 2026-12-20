@@ -1,0 +1,15 @@
+{
+  "engineId": "rounding-races",
+  "title": "Перегони округлення",
+  "subject": "math",
+  "gradeBands": [
+    "5-6"
+  ],
+  "engineRole": "sandbox_game",
+  "sandboxPalette": "game_native",
+  "themePolicy": "user_toggle",
+  "supportsCompactCard": true,
+  "accessTier": "free_card",
+  "entryFile": "index.html",
+  "description": "Округли число до вказаного розряду (десятків або сотень)."
+}

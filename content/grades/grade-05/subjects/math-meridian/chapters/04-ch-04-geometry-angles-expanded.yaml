@@ -1,0 +1,157 @@
+id: ch-04-geometry-angles-expanded
+title: 'Сонячна печера: Світловий лабіринт'
+estimatedMinutes: 110
+teacherHook: >-
+  Ви помічали, як сонячні промені падають на підлогу вранці та ввечері під різними кутами? Сьогодні ми навчимося
+  керувати цим світлом за допомогою геометрії.
+familyMission: >-
+  Знайдіть вдома три предмети з прямим кутом (90°) і один з гострим (менше 90°). Спробуйте показати їх батькам і
+  пояснити, чому вони так називаються.
+description: Поняття кута. Види кутів. Вимірювання кутів транспортиром. Бісектриса кута.
+blocks:
+  - id: n4-intro-1
+    type: block_dialogue
+    speaker: Тая
+    avatar: taya_scout
+    text: >-
+      Тихо... ми в Сонячній печері. Бачите ці кристали? Якщо правильно налаштувати дзеркала, світло прокладе нам шлях до
+      виходу. Але тут потрібна аптечна точність!
+    emote: idea
+  - id: n4-intro-2
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: Світло відбивається під певними кутами. Таю, ти знаєш, на скільки градусів треба повернути це дзеркало?
+    emote: question
+  - id: n4-intro-3
+    type: block_dialogue
+    speaker: Тая
+    avatar: taya_scout
+    text: Я відчуваю, що кут має бути 'гострішим', ніж край мого блокнота, але я не вмію виміряти це точно. Допоможете мені?
+    emote: joy
+  - id: n4-theory-1
+    type: block_theory_rule
+    title: Анатомія кута
+    ruleSummary: 'Кут — це дві промені, що виходять з однієї точки. Залежно від величини, кути бувають: {{angle:deg=45}}'
+    stepByStepBreakdown:
+      - 'Гострий кут: менше за 90° (як відкритий дзьоб пташки)'
+      - 'Прямий кут: рівно 90° [[thesis:Еталонний кут]] (як кут листа паперу)'
+      - 'Тупий кут: більше за 90°, але менше 180° (як розкрита книга)'
+    formulaText: $\text{Гострий} < 90^\circ < \text{Тупий}$
+    microSummary: Кут — це дві промені, що виходять з однієї точки.
+  - id: n4-visual-1
+    type: block_anchor_fact
+    headline: 'Транспортир: Око Геометра'
+    contentSummary: >-
+      Щоб допомогти Таї, ми використовуємо [[thesis:транспортир]]. Головне — правильно прикласти його центр до вершини
+      кута, а одну сторону — до лінії 0°. Тепер ми бачимо точний градус!
+    locationLabel: Кристалева зала
+    microSummary: Щоб допомогти Таї, ми використовуємо транспортир.
+  - id: n4-sandbox-1
+    type: block_interactive_sandbox
+    engineId: protractor-angle
+    instruction: >-
+      Тая каже, що промінь має відбитися під кутом 60°. Використай транспортир, щоб встановити дзеркало точно під цим
+      кутом.
+    engineConfig:
+      mode: build
+      targetAngle: 60
+      toleranceDegrees: 2
+    conceptId: math_angles_geometry
+    copilotAdvice: >-
+      Тая каже, що промінь має відбитися під кутом 60°. Використай транспортир, щоб встановити дзеркало точно під цим
+      кутом.
+  - id: mer4-game-mirror-light
+    type: block_interactive_sandbox
+    blockRoleTag: sandbox_game
+    sandboxPalette: game_native
+    title: 'Мінігра: Дзеркало світла'
+    engineId: mirror-light
+    instruction: Поверни дзеркало так, щоб світловий промінь влучив у кристал печери.
+    theoryRefId: n4-theory-1
+    conceptId: math_angles_reflection
+    difficultyTier: core
+    copilotAdvice: Кут відбиття дорівнює куту падіння.
+  - id: n4-theory-2
+    type: block_theory_rule
+    title: 'Бісектриса: Рівний поділ світла'
+    ruleSummary: >-
+      Якщо нам треба розділити один промінь на два абсолютно рівних, ми будуємо [[thesis:бісектрису]]. Це промінь, що
+      ділить кут навпіл.
+    stepByStepBreakdown:
+      - Вимірюємо загальний кут (наприклад, 80°).
+      - 'Ділимо його на 2: $80 : 2 = 40$.'
+      - Проводимо лінію точно через 40°.
+    formulaText: $\text{Кут бісектриси} = \frac{\text{Загальний кут}}{2}$
+    microSummary: Якщо нам треба розділити один промінь на два абсолютно рівних, ми будуємо бісектрису.
+  - id: q4-quest-1
+    type: block_dialogue
+    speaker: Румб
+    avatar: rumb_lemur
+    text: >-
+      *Смішно нахиляє голову, намагаючись помістити свій ніс у кут між кристалами.* (Переклад: «Цей кут виглядає як 120
+      градусів! Чи це правда?»)
+    emote: question
+  - id: q4-quest-task-1
+    type: block_recognition_quiz
+    question: Румб каже, що кут 120° є гострим. Чи правильний він?
+    options:
+      - text: Так, він правий
+        isCorrect: false
+        feedbackFail: Ні, гострі кути завжди менші за 90°.
+      - text: Ні, це тупий кут
+        isCorrect: true
+        feedbackSuccess: Правильно! 120° більше за 90°, отже він тупий.
+      - text: Ні, це прямий кут
+        isCorrect: false
+        feedbackFail: Прямий кут — це рівно 90°.
+    explanation: Оскільки 120° > 90°, кут є тупим.
+    conceptId: math_angles_geometry
+  - id: q4-quest-task-2
+    type: block_notebook_task
+    title: Помічник Таї
+    vars:
+      angleValue: pick(40, 60, 80, 110, 140)
+    notebookPrompt: >-
+      Тая знайшла кристальний розлом під кутом {{angleValue}}°. Під яким кутом треба провести бісектрису, щоб розділити
+      світло на дві рівні частини?
+    correctAnswer: '{{angleValue / 2}}'
+    unit: °
+    conceptId: math_angles_geometry
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l4-lab-header
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: Тепер перевіримо вашу геометричну інтуїцію в Лабораторії. Тут жодних підказок, тільки ви і транспортир!
+    emote: idea
+  - id: l4-lab-scaffold-1
+    type: block_notebook_task
+    title: 'Базовий рівень: Визначення типу'
+    difficultyTier: scaffold
+    notebookPrompt: Яким є кут, якщо його величина дорівнює 89°?
+    correctAnswer: гострий
+    unit: ''
+    conceptId: math_angles_geometry
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l4-lab-core-1
+    type: block_notebook_task
+    title: 'Стандарт: Розрахунок бісектриси'
+    difficultyTier: core
+    notebookPrompt: Кут $\angle ABC = 156^\circ$. Знайдіть величину кутів, на які бісектриса ділить цей кут.
+    correctAnswer: '78'
+    unit: °
+    conceptId: math_angles_geometry
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l4-lab-extension-1
+    type: block_notebook_task
+    title: 'Просунутий рівень: Сума кутів'
+    difficultyTier: extension
+    notebookPrompt: Два кути разом утворюють прямий кут (90°). Один із них у 2 рази більший за інший. Знайдіть величину кожного кута.
+    correctAnswer: 30 і 60
+    unit: °
+    hint: Спробуйте представити менший кут як $x$, а більший як $2x$. Тоді $x + 2x = 90$.
+    conceptId: math_angles_geometry
+subjectId: math-meridian
+gradeId: grade-05
+gradeBand: 5-6

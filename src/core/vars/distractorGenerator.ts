@@ -1,3 +1,7 @@
+import {
+  normalizeMathExpressionDecimals,
+  normalizeNumericDecimalInput,
+} from '../math/decimalNormalization';
 import type { DistractorSpec, QuizOptionObj } from '../contracts/campaign.contract';
 import {
   createMulberry32,
@@ -32,11 +36,10 @@ export function seededShuffle<T>(items: readonly T[], seed: string): T[] {
 }
 
 function normalizeAnswerKey(raw: string): string {
-  return String(raw || '')
+  return normalizeMathExpressionDecimals(raw)
     .trim()
     .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .replace(',', '.');
+    .replace(/\s+/g, ' ');
 }
 
 function formatNumericValue(n: number): string {
@@ -149,7 +152,7 @@ export function buildQuizOptionsWithAntiGuessing(params: {
 
     // Collision auto-step correction when a misconception formula evaluates equal to a correct/seen option
     if (seenKeys.has(norm) || correctKeys.has(norm)) {
-      const numeric = Number(candidate.replace(',', '.'));
+      const numeric = Number(normalizeNumericDecimalInput(candidate));
       if (Number.isFinite(numeric)) {
         const offsets = [1, -1, 2, -2, 5, -5, 10];
         let resolvedUnique: string | null = null;

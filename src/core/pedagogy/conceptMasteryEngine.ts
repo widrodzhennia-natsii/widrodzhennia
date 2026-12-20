@@ -1,4 +1,5 @@
 import { DiagnosticTrap, StoryBlock } from '../contracts/campaign.contract';
+import { normalizeNumericDecimalInput } from '../math/decimalNormalization';
 import { areMathAnswersEquivalent } from '../math/mathEquivalence';
 import { VarMap } from '../vars/var-engine';
 import { looksLikeTechnicalId } from './microFeedDisplayLabels';
@@ -87,7 +88,7 @@ export function computeNextMasteryScore(input: MasteryAttemptInput): number {
 
 function parseNum(raw: string | number | undefined): number | null {
   if (raw === undefined || raw === null) return null;
-  const normalized = String(raw).trim().replace(',', '.');
+  const normalized = normalizeNumericDecimalInput(String(raw));
   if (!normalized || /[^0-9.-]/.test(normalized)) return null;
   const n = Number(normalized);
   return Number.isFinite(n) ? n : null;
@@ -103,8 +104,8 @@ function extractTwoDimensions(promptText: string, vars?: VarMap): [number, numbe
   }
   const matches = promptText.match(/\d+(?:[.,]\d+)?/g);
   if (matches && matches.length >= 2) {
-    const n1 = Number(matches[0].replace(',', '.'));
-    const n2 = Number(matches[1].replace(',', '.'));
+    const n1 = Number(normalizeNumericDecimalInput(matches[0]));
+    const n2 = Number(normalizeNumericDecimalInput(matches[1]));
     if (Number.isFinite(n1) && Number.isFinite(n2) && n1 > 0 && n2 > 0) {
       return [n1, n2];
     }

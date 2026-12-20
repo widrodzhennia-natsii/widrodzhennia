@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { RecognitionQuestion } from '../../curriculum/types';
 import { Button } from '../ui/Button';
+import { RichBlockText } from '../ui/RichBlockText';
 
 interface MultipleChoiceTaskProps {
   task: RecognitionQuestion;
@@ -37,7 +38,7 @@ export const MultipleChoiceTask: React.FC<MultipleChoiceTaskProps> = ({
   return (
     <div className="p-4 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-[var(--radius-sm)] space-y-3">
       <h4 className="font-extrabold text-sm text-[var(--color-text)]">
-        {task.question}
+        <RichBlockText text={task.question} />
       </h4>
 
       <div className="space-y-2">
@@ -59,7 +60,7 @@ export const MultipleChoiceTask: React.FC<MultipleChoiceTaskProps> = ({
                   : 'bg-[var(--color-surface)] text-[var(--color-text)] border-[var(--color-border)] hover:border-[var(--color-primary)]'
               }`}
             >
-              {option}
+              <RichBlockText text={option} />
             </button>
           );
         })}
@@ -73,7 +74,14 @@ export const MultipleChoiceTask: React.FC<MultipleChoiceTaskProps> = ({
               : 'bg-[var(--color-guidance-bg)] text-[var(--color-guidance-text)] border-[var(--color-guidance-border)]'
           }`}
         >
-          {isCorrect ? `✓ Правильно! ${task.explanation}` : '💡 Випробуйте іншу гіпотезу!'}
+          {isCorrect ? (
+            <div className="flex flex-wrap items-start gap-1">
+              <span>✓ Правильно!</span>
+              <RichBlockText text={task.explanation} />
+            </div>
+          ) : (
+            '💡 Випробуйте іншу гіпотезу!'
+          )}
         </div>
       )}
 

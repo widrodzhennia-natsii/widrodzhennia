@@ -1,3 +1,5 @@
+import { normalizeNumericDecimalInput } from '../../core/math/decimalNormalization';
+
 /**
  * Safe recursive-descent spreadsheet formula evaluator (zero eval / zero new Function).
  * Supports cell coordinates A1:E6, ranges B2:B5, arithmetic (+ - * / ^),
@@ -138,7 +140,7 @@ function tokenizeFormula(expr: string): SheetToken[] {
 function toNumber(v: CellValue): number {
   if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
   if (typeof v === 'boolean') return v ? 1 : 0;
-  const trimmed = String(v).trim().replace(',', '.');
+  const trimmed = normalizeNumericDecimalInput(String(v));
   if (!trimmed) return 0;
   const n = Number(trimmed);
   if (!Number.isFinite(n)) throw new Error(`Очікувалося число замість "${v}"`);
@@ -155,8 +157,8 @@ export function evaluateCell(
   const raw = (cells[key] ?? '').trim();
   if (!raw) return '';
   if (!raw.startsWith('=')) {
-    const normalized = raw.replace(',', '.');
-    if (/^-?\d+(\.\d+)?$/.test(normalized)) {
+    const normalized = normalizeNumericDecimalInput(raw);
+    if (/^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalized)) {
       return Number(normalized);
     }
     return raw;

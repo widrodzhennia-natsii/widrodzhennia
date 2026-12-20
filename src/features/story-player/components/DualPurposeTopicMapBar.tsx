@@ -5,6 +5,7 @@ import { extractMicroFramesFromChapter } from '../../../core/pedagogy/microFeedE
 import { useMicroFeedStore } from '../../../core/state/useMicroFeedStore';
 import { Button } from '../../../components/ui/Button';
 import { extractStepLabel } from '../blocks/blockCapabilities';
+import { stripInlineMarkup } from '../../../core/utils/stripInlineMarkup';
 
 export interface DualPurposeTopicNode {
   id: string;
@@ -167,7 +168,7 @@ export const DualPurposeTopicMapBar: React.FC<DualPurposeTopicMapBarProps> = ({
               variant={isCurrent ? 'primary' : 'outline'}
               size="sm"
               disabled={!isJumpable}
-              title={node.hookText || node.title}
+              title={stripInlineMarkup(node.hookText || node.title)}
               onClick={() => {
                 if (node.stepIndex !== null) {
                   onJumpToStep(node.stepIndex);

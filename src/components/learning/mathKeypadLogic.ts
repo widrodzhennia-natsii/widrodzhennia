@@ -116,8 +116,8 @@ export function looksLikeNumericOrMathAnswer(expected: unknown): boolean {
   if (!s) return false;
   // Pure/signed numbers, decimals, fractions, or short formulas with digits/operators
   return (
-    /^-?\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?$/.test(s) ||
-    /^-?\d+(?:[.,]\d+)?\s*[а-яА-ЯїієґЇІЄҐa-zA-Z°%²³]+$/.test(s) ||
+    /^-?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:\s*\/\s*\d+)?$/.test(s) ||
+    /^-?(?:\d+(?:[.,]\d+)?|[.,]\d+)\s*[а-яА-ЯїієґЇІЄҐa-zA-Z°%²³]+$/.test(s) ||
     /[=^√≤≥≠≈π∞±·]/.test(s)
   );
 }

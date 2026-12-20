@@ -1,3 +1,5 @@
+import { normalizeNumericDecimalInput } from '../../core/math/decimalNormalization';
+
 export function getStepDecimals(step: number): number {
   if (!Number.isFinite(step) || step <= 0) return 0;
   const s = String(step);
@@ -17,7 +19,7 @@ export function roundPrecisionValue(value: number, decimals = 2): number {
 }
 
 export function parsePrecisionDraft(raw: string, allowDecimals = true): number | null {
-  const normalized = raw.trim().replace(/\s+/g, '').replace(',', '.');
+  const normalized = normalizeNumericDecimalInput(raw);
   if (
     !normalized ||
     normalized === '-' ||

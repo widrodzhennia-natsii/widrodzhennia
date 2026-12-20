@@ -1,182 +1,257 @@
-id: "01-numbers-and-operations"
-title: "Числа та Одиниці Вимірювання"
-subjectId: "math"
-gradeId: "grade-05"
-description: "Практичні обчислення довжин, периметрів, площ прямокутників та побудови будівельних елементів за кресленням."
-speaker: "Будівельний майстер"
-speakerAvatar: "📐"
-islandStageName: "Будівельний майданчик"
+id: 01-numbers-and-operations
+title: Числа та Одиниці Вимірювання
+subjectId: math
+gradeId: grade-05
+description: Практичні обчислення довжин, периметрів, площ прямокутників та побудови будівельних елементів за кресленням.
+speaker: Будівельний майстер
+speakerAvatar: 📐
+islandStageName: Будівельний майданчик
 estimatedMinutes: 16
-gradeBand: "5-6"
-teacherHook: "Чому будівельники завжди переводять метри й сантиметри в єдині одиниці перед замовленням балок?"
-familyMission: "Виміряйте разом удома ширину й висоту дверного отвору або столу в сантиметрах та обчисліть його периметр."
-
+gradeBand: 5-6
+teacherHook: Чому будівельники завжди переводять метри й сантиметри в єдині одиниці перед замовленням балок?
+familyMission: Виміряйте разом удома ширину й висоту дверного отвору або столу в сантиметрах та обчисліть його периметр.
 mapTopology:
-  mapTitle: "Маршрут Будівельної Експедиції"
+  mapTitle: Маршрут Будівельної Експедиції
   nodes:
-    - id: "node-math-01"
-      title: "Заготовка матеріалів"
-      type: "region_main"
+    - id: node-math-01
+      title: Заготовка матеріалів
+      type: region_main
       x: 150
-      y: 110
+      'y': 110
       isUnlocked: true
       isCompleted: true
-    - id: "node-math-02"
-      title: "Розрахунок Брами"
-      type: "quest_episode"
+    - id: node-math-02
+      title: Розрахунок Брами
+      type: quest_episode
       x: 390
-      y: 170
-      questId: "quest-timber-gate"
+      'y': 170
+      questId: quest-timber-gate
       isUnlocked: true
       isCompleted: false
-
 blocks:
-  - id: "math-01-fact"
-    type: "block_anchor_fact"
-    headline: "Одиниці вимірювання довжини"
-    contentSummary: |
-      У 1 метрі міститься 100 сантиметрів (`1 м = 100 см`). Загальна ширина конструкції дорівнює сумі ширин усіх її складових елементів.
+  - id: math-01-fact
+    type: block_anchor_fact
+    headline: Одиниці вимірювання довжини
+    contentSummary: >
+      У 1 метрі міститься 100 сантиметрів (`1 м = 100 см`). Загальна ширина конструкції дорівнює сумі ширин усіх її
+      складових елементів.
+
 
       {{compare:a=480;b=540;labelA="Ширина брами (см)";labelB="Висота арки (см)"}}
-    locationLabel: "Будівельний майданчик"
-    speaker: "Будівельний майстер"
-    speakerAvatar: "📐"
+    locationLabel: Будівельний майданчик
+    speaker: Будівельний майстер
+    speakerAvatar: 📐
     hints:
-      - question: "Скільки сантиметрів у 4 метрах 80 сантиметрах?"
-        correctAnswer: "480"
-        explanation: "4 м = 400 см. Разом: 400 см + 80 см = 480 см."
+      - question: Скільки сантиметрів у 4 метрах 80 сантиметрах?
+        correctAnswer: '480'
+        explanation: '4 м = 400 см. Разом: 400 см + 80 см = 480 см.'
+  - id: m1-game-sorting-mayhem
+    type: block_interactive_sandbox
+    blockRoleTag: sandbox_game
+    sandboxPalette: game_native
+    title: 'Мінігра: Сортувальний переполох Румба'
+    engineId: sorting-mayhem-rumb
+    instruction: Розкладай кристали у контейнери по 10 та в лоток одиниць, щоб точно виконати накладну.
+    theoryRefId: math-01-fact
+    conceptId: math_place_value_tens_ones
+    difficultyTier: core
+    copilotAdvice: Десятки набирай великими контейнерами по +10, а остачу — одиничними кристалами +1.
+  - id: math-02-theory-rect
+    type: block_theory_rule
+    title: Периметр і площа прямокутної стулки
+    ruleSummary: >
+      Щоб замовити правильну кількість дощок для стулки брами зі сторонами
+      {{tangle:var=rectW;label="a";min=2;max=14;value=8;unit="м"}} та
+      {{tangle:var=rectH;label="b";min=2;max=10;value=5;unit="м"}}, обчислюємо її периметр
+      {{scope_expr:expr="2*(rectW+rectH)";label="P";unit="м"}} і площу
+      {{scope_expr:expr="rectW*rectH";label="S";unit="м²"}}. Потягніть будь-яке число прямо в тексті або скористайтесь
+      кнопкою «Змінити» під кресленням!
 
-  - id: "math-02-theory-rect"
-    type: "block_theory_rule"
-    title: "Периметр і площа прямокутної стулки"
-    ruleSummary: |
-      Щоб замовити правильну кількість дощок для стулки брами зі сторонами {{tangle:var=rectW;label="a";min=2;max=14;value=8;unit="м"}} та {{tangle:var=rectH;label="b";min=2;max=10;value=5;unit="м"}}, обчислюємо її периметр {{scope_expr:expr="2*(rectW+rectH)";label="P";unit="м"}} і площу {{scope_expr:expr="rectW*rectH";label="S";unit="м²"}}. Потягніть будь-яке число прямо в тексті або скористайтесь кнопкою «Змінити» під кресленням!
 
       {{rect_geo:w=8;h=5;varW=rectW;varH=rectH;unit="м"}}
 
-      {{tape:parts="160|160|160";labels="Ліва (160 см)|Стовпи/зазор (160 см)|Права (160 см)";whole="Повна ширина 480 см"}}
+
+      {{tape:parts="160|160|160";labels="Ліва (160 см)|Стовпи/зазор (160 см)|Права (160 см)";whole="Повна ширина 480
+      см"}}
+
 
       {{axis:min=0;max=10;start=2;jump=5}} {{grid:rows=3;cols=4;points="1:2|3:1"}}
-    formulaText: "P = 2 · (a + b)   |   S = a · b"
+    formulaText: P = 2 · (a + b)   |   S = a · b
     stepByStepBreakdown:
-      - "Переведіть метри у сантиметри (1 м = 100 см), щоб усі виміри були в одних одиницях."
-      - "Для прямокутника зі сторонами a та b: P = 2 · (a + b), S = a · b."
-    copilotHint: "Скористайтеся повзунками під прямокутником, щоб перевірити, як зміна ширини впливає на площу S і периметр P."
-
-  - id: "math-03-vars-warmup"
-    type: "block_notebook_task"
-    title: "Розминка майстра (індивідуальний розрахунок)"
-    conceptId: "math_perimeter_length_sum"
-    conceptLabel: "Довжина конструкції та складені величини"
-    difficultyTier: "core"
-    theoryRefId: "math-02-theory-rect"
+      - Переведіть метри у сантиметри (1 м = 100 см), щоб усі виміри були в одних одиницях.
+      - 'Для прямокутника зі сторонами a та b: P = 2 · (a + b), S = a · b.'
+    copilotHint: Скористайтеся повзунками під прямокутником, щоб перевірити, як зміна ширини впливає на площу S і периметр P.
+  - id: math-03-vars-warmup
+    type: block_notebook_task
+    title: Розминка майстра (індивідуальний розрахунок)
+    conceptId: math_perimeter_length_sum
+    conceptLabel: Довжина конструкції та складені величини
+    difficultyTier: core
+    theoryRefId: math-02-theory-rect
     diagnosticTraps:
-      - misconceptionTag: "single_leaf_forgot_double"
-        misconceptionTitle: "Забули подвоїти ширину однієї стулки"
-        diagnosticFeedback: "У конструкції дві однакові стулки по {{leafCm}} см, а не одна."
+      - misconceptionTag: single_leaf_forgot_double
+        misconceptionTitle: Забули подвоїти ширину однієї стулки
+        diagnosticFeedback: У конструкції дві однакові стулки по {{leafCm}} см, а не одна.
     vars:
-      leafCm: "randInt(14, 18) * 10"
-      frameCm: "randInt(8, 12) * 10"
-      totalCm: "leafCm * 2 + frameCm"
+      leafCm: randInt(14, 18) * 10
+      frameCm: randInt(8, 12) * 10
+      totalCm: leafCm * 2 + frameCm
     difficultyProfiles:
       scaffold:
-        leafCm: "randInt(10, 14) * 10"
-        frameCm: [50, 100, 10]
-        totalCm: "leafCm * 2 + frameCm"
+        leafCm: randInt(10, 14) * 10
+        frameCm:
+          - 50
+          - 100
+          - 10
+        totalCm: leafCm * 2 + frameCm
       core:
-        leafCm: "randInt(14, 18) * 10"
-        frameCm: "randInt(8, 12) * 10"
-        totalCm: "leafCm * 2 + frameCm"
+        leafCm: randInt(14, 18) * 10
+        frameCm: randInt(8, 12) * 10
+        totalCm: leafCm * 2 + frameCm
       extension:
-        leafCm: [125, 195, 5]
-        frameCm: [75, 145, 5]
-        totalCm: "leafCm * 2 + frameCm"
+        leafCm:
+          - 125
+          - 195
+          - 5
+        frameCm:
+          - 75
+          - 145
+          - 5
+        totalCm: leafCm * 2 + frameCm
     inverseVariants:
-      - id: "gate-find-leaf"
-        targetVar: "leafCm"
-        promptTemplate: "Обернена задача: Повна ширина хвіртки становить {{totalCm}} см, а центральний просвіт і бічні опори додають {{frameCm}} см. Знайдіть ширину однієї з двох однакових стулок:"
-        answerFormula: "{{leafCm}}"
-        unit: "см"
-        hintTemplate: "Відніміть {{frameCm}} см від повної ширини {{totalCm}} см і поділіть на 2 стулки."
-      - id: "gate-find-frame"
-        targetVar: "frameCm"
-        promptTemplate: "Обернена задача: Повна ширина хвіртки — {{totalCm}} см, а кожна з двох однакових стулок має ширину {{leafCm}} см. Яку ширину додають просвіт і опори?"
-        answerFormula: "{{frameCm}}"
-        unit: "см"
-        hintTemplate: "Обчисліть ширину двох стулок (2 · {{leafCm}} см) та відніміть її від {{totalCm}} см."
+      - id: gate-find-leaf
+        targetVar: leafCm
+        promptTemplate: >-
+          Обернена задача: Повна ширина хвіртки становить {{totalCm}} см, а центральний просвіт і бічні опори додають
+          {{frameCm}} см. Знайдіть ширину однієї з двох однакових стулок:
+        answerFormula: '{{leafCm}}'
+        unit: см
+        hintTemplate: Відніміть {{frameCm}} см від повної ширини {{totalCm}} см і поділіть на 2 стулки.
+      - id: gate-find-frame
+        targetVar: frameCm
+        promptTemplate: >-
+          Обернена задача: Повна ширина хвіртки — {{totalCm}} см, а кожна з двох однакових стулок має ширину {{leafCm}}
+          см. Яку ширину додають просвіт і опори?
+        answerFormula: '{{frameCm}}'
+        unit: см
+        hintTemplate: Обчисліть ширину двох стулок (2 · {{leafCm}} см) та відніміть її від {{totalCm}} см.
     regenerateOnRetry: true
-    notebookPrompt: |
-      Для додаткової хвіртки кожна з двох однакових стулок має ширину **{{leafCm}} см**, а центральний просвіт і бічні опори разом додають **{{frameCm}} см**.
+    notebookPrompt: >
+      Для додаткової хвіртки кожна з двох однакових стулок має ширину **{{leafCm}} см**, а центральний просвіт і бічні
+      опори разом додають **{{frameCm}} см**.
+
 
       Обчисліть повну ширину конструкції в сантиметрах:
-    unit: "см"
-    correctAnswer: "{{totalCm}}"
-    hint: "Помножте ширину однієї стулки ({{leafCm}} см) на 2 та додайте {{frameCm}} см."
-    copilotHint: "Запишіть дію в чернетку: {{leafCm}} · 2 + {{frameCm}}."
-
-  - id: "quest-timber-gate"
-    type: "block_notebook_task"
-    blueprintId: "timber-gate"
-    blueprintMode: "progressive"
-    title: "Поетапний розрахунок Захисної Брами"
-    conceptId: "math_blueprint_composite_width"
-    conceptLabel: "Послідовний розрахунок креслення"
-    difficultyTier: "core"
-    theoryRefId: "math-02-theory-rect"
+    unit: см
+    correctAnswer: '{{totalCm}}'
+    hint: Помножте ширину однієї стулки ({{leafCm}} см) на 2 та додайте {{frameCm}} см.
+    copilotHint: 'Запишіть дію в чернетку: {{leafCm}} · 2 + {{frameCm}}.'
+  - id: m1-game-rumb-escape
+    type: block_interactive_sandbox
+    blockRoleTag: sandbox_game
+    sandboxPalette: game_native
+    title: 'Мінігра: Велика втеча Румба'
+    engineId: rumb-great-escape
+    instruction: Порівняй відстані чисел до цілі та обери або обчисли найменшу відстань.
+    theoryRefId: math-02-theory-rect
+    conceptId: math_number_comparison_distance
+    difficultyTier: core
+    copilotAdvice: Знайди різницю |число − ціль| для кожного варіанта — менша різниця веде до перемоги.
+  - id: quest-timber-gate
+    type: block_notebook_task
+    blueprintId: timber-gate
+    blueprintMode: progressive
+    title: Поетапний розрахунок Захисної Брами
+    conceptId: math_blueprint_composite_width
+    conceptLabel: Послідовний розрахунок креслення
+    difficultyTier: core
+    theoryRefId: math-02-theory-rect
     diagnosticTraps:
-      - matchAnswer: "420"
-        misconceptionTag: "omitted_side_beams"
-        misconceptionTitle: "Пропущено бічні балки"
-        diagnosticFeedback: "До двох стулок (160+160) і просвіту (100) потрібно додати обидві бічні балки по 30 см."
-    notebookPrompt: |
-      На кресленні приховані два підсумкові виміри (`? см`). Розкрийте їх послідовно: спочатку обчисліть повну ширину брами з відомих сегментів, а на основі отриманого результату — висоту арки.
+      - matchAnswer: '420'
+        misconceptionTag: omitted_side_beams
+        misconceptionTitle: Пропущено бічні балки
+        diagnosticFeedback: До двох стулок (160+160) і просвіту (100) потрібно додати обидві бічні балки по 30 см.
+    notebookPrompt: >
+      На кресленні приховані два підсумкові виміри (`? см`). Розкрийте їх послідовно: спочатку обчисліть повну ширину
+      брами з відомих сегментів, а на основі отриманого результату — висоту арки.
     calculationSteps:
-      - id: "step-total-width"
-        fieldKey: "totalWidthCm"
-        label: "Повна ширина брами"
-        prompt: "Крок 1 із 2. Додайте всі нижні сегменти креслення: дві бічні балки (по 30 см), ліву стулку (160 см), центральний просвіт (100 см) і праву стулку (160 см). Яка загальна ширина брами?"
-        correctAnswer: "480"
-        unit: "см"
-        hint: "Складіть усі п’ять горизонтальних відрізків: 30 + 160 + 100 + 160 + 30."
-      - id: "step-arch-height"
-        fieldKey: "archHeightCm"
-        label: "Висота арки"
-        prompt: "Крок 2 із 2. Повна ширина брами (480 см) тепер відкрита на кресленні! За технічним завданням висота арки перевищує повну ширину рівно на 60 см. Обчисліть висоту арки:"
-        correctAnswer: "540"
-        unit: "см"
-        hint: "Додайте 60 см до відкритої на кресленні повної ширини (480 см): 480 + 60."
-    correctAnswer: "480"
-    copilotHint: "Розкривайте параметри крок за кроком: знайдене значення одразу з’явиться на кресленні і стане основою для наступного розрахунку."
+      - id: step-total-width
+        fieldKey: totalWidthCm
+        label: Повна ширина брами
+        prompt: >-
+          Крок 1 із 2. Додайте всі нижні сегменти креслення: дві бічні балки (по 30 см), ліву стулку (160 см),
+          центральний просвіт (100 см) і праву стулку (160 см). Яка загальна ширина брами?
+        correctAnswer: '480'
+        unit: см
+        hint: 'Складіть усі п’ять горизонтальних відрізків: 30 + 160 + 100 + 160 + 30.'
+      - id: step-arch-height
+        fieldKey: archHeightCm
+        label: Висота арки
+        prompt: >-
+          Крок 2 із 2. Повна ширина брами (480 см) тепер відкрита на кресленні! За технічним завданням висота арки
+          перевищує повну ширину рівно на 60 см. Обчисліть висоту арки:
+        correctAnswer: '540'
+        unit: см
+        hint: 'Додайте 60 см до відкритої на кресленні повної ширини (480 см): 480 + 60.'
+    correctAnswer: '480'
+    copilotHint: >-
+      Розкривайте параметри крок за кроком: знайдене значення одразу з’явиться на кресленні і стане основою для
+      наступного розрахунку.
     hints:
-      - question: "Чому дорівнює сума двох бічних балок (по 30 см) та аркового просвіту (100 см)?"
-        correctAnswer: "160"
-        explanation: "30 + 30 + 100 = 160 см. Додавши дві стулки по 160 см, отримаємо 480 см."
+      - question: Чому дорівнює сума двох бічних балок (по 30 см) та аркового просвіту (100 см)?
+        correctAnswer: '160'
+        explanation: 30 + 30 + 100 = 160 см. Додавши дві стулки по 160 см, отримаємо 480 см.
+  - id: m1-game-order-ops
+    type: block_interactive_sandbox
+    blockRoleTag: sandbox_game
+    sandboxPalette: game_native
+    title: 'Мінігра: Вежа порядку дій'
+    engineId: order-of-ops-tower
+    instruction: Зведи вежу, правильно виконуючи дії з дужками, множенням, діленням і додаванням.
+    theoryRefId: math-02-theory-rect
+    conceptId: math_order_of_operations
+    difficultyTier: core
+    copilotAdvice: Спершу обчислюй вираз у дужках, потім множення/ділення, і лише тоді додавання/віднімання.
+  - id: math-05-logic-audit
+    type: block_logic_review
+    blueprintId: timber-gate
+    title: 'Логічний аудит: перевірка запису підмайстра'
+    conceptId: math_blueprint_audit
+    conceptLabel: Критична перевірка кошторису
+    difficultyTier: extension
+    theoryRefId: math-02-theory-rect
+    claimedLabel: Запис підмайстра у журналі
+    claimedValue: Повна ширина брами = 420 см
+    scenarioPrompt: >
+      На цьому кресленні **всі розміри відкриті** перед вами. Підмайстер вніс у кошторис, що загальна ширина брами
+      становить **420 см**, і просить погодити закупівлю балок під цей розмір.
 
-  - id: "math-05-logic-audit"
-    type: "block_logic_review"
-    blueprintId: "timber-gate"
-    title: "Логічний аудит: перевірка запису підмайстра"
-    conceptId: "math_blueprint_audit"
-    conceptLabel: "Критична перевірка кошторису"
-    difficultyTier: "extension"
-    theoryRefId: "math-02-theory-rect"
-    claimedLabel: "Запис підмайстра у журналі"
-    claimedValue: "Повна ширина брами = 420 см"
-    scenarioPrompt: |
-      На цьому кресленні **всі розміри відкриті** перед вами. Підмайстер вніс у кошторис, що загальна ширина брами становить **420 см**, і просить погодити закупівлю балок під цей розмір.
 
       Уважно звірте запис із кресленням та ухваліть рішення:
-    expectedVerdict: "error_found"
+    expectedVerdict: error_found
     verdictOptions:
-      - id: "already_solved"
-        label: "✅ Запис точний (420 см) — додаткові обчислення не потрібні"
-      - id: "error_found"
-        label: "⚠️ У записі є суперечність/помилка — дані на кресленні інші"
-      - id: "missing_data"
-        label: "❓ На кресленні бракує розмірів, перевірити запис неможливо"
-    followUpQuestion: "Вкажіть правильну загальну ширину брами, зафіксовану на кресленні:"
-    followUpAnswer: "480"
-    followUpUnit: "см"
-    explanation: "Критична перевірка врятувала замовлення! На кресленні чітко видно: 30 + 160 + 100 + 160 + 30 = 480 см, тож запис «420 см» містить помилку."
-    hint: "Порівняйте верхній габаритний розмір та суму нижніх сегментів креслення із записом «420 см»."
-    copilotHint: "Спочатку перевіряйте, чи справді дані узгоджуються між собою, і не приймайте помилковий запис без аудиту."
+      - id: already_solved
+        label: ✅ Запис точний (420 см) — додаткові обчислення не потрібні
+      - id: error_found
+        label: ⚠️ У записі є суперечність/помилка — дані на кресленні інші
+      - id: missing_data
+        label: ❓ На кресленні бракує розмірів, перевірити запис неможливо
+    followUpQuestion: 'Вкажіть правильну загальну ширину брами, зафіксовану на кресленні:'
+    followUpAnswer: '480'
+    followUpUnit: см
+    explanation: >-
+      Критична перевірка врятувала замовлення! На кресленні чітко видно: 30 + 160 + 100 + 160 + 30 = 480 см, тож запис
+      «420 см» містить помилку.
+    hint: Порівняйте верхній габаритний розмір та суму нижніх сегментів креслення із записом «420 см».
+    copilotHint: Спочатку перевіряйте, чи справді дані узгоджуються між собою, і не приймайте помилковий запис без аудиту.
+  - id: m1-game-rounding-races
+    type: block_interactive_sandbox
+    blockRoleTag: sandbox_game
+    sandboxPalette: game_native
+    title: 'Мінігра: Перегони округлення'
+    engineId: rounding-races
+    instruction: Допоможи Архі округлити числа до десятків чи сотень для перемоги у перегонах.
+    theoryRefId: math-01-fact
+    conceptId: math_rounding_numbers
+    difficultyTier: extension
+    copilotAdvice: 'Дивися на цифру праворуч від потрібного розряду: 0–4 — вниз, 5–9 — вгору.'

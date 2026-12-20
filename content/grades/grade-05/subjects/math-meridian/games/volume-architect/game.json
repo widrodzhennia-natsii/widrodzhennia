@@ -1,0 +1,15 @@
+{
+  "engineId": "volume-architect",
+  "title": "Архітектор об’єму",
+  "subject": "math-meridian",
+  "gradeBands": [
+    "5-6"
+  ],
+  "engineRole": "sandbox_game",
+  "sandboxPalette": "game_native",
+  "themePolicy": "user_toggle",
+  "supportsCompactCard": true,
+  "accessTier": "free_card",
+  "entryFile": "index.html",
+  "description": "Розрахуй об’єм прямокутного паралелепіпеда за трьома вимірами."
+}

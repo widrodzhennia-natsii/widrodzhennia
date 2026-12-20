@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { validateTextAnswer } from '../../services/validationService';
 import { Button } from '../ui/Button';
+import { RichBlockText } from '../ui/RichBlockText';
 import { HintGateQuestion } from '../../hooks/useHintGate';
 
 interface HistoryQuestionProps {
@@ -51,9 +52,9 @@ export const HistoryQuestion: React.FC<HistoryQuestionProps> = ({
         {question.era && <span>{question.era}</span>}
       </div>
 
-      <p className="text-sm font-bold text-[var(--color-text)]">
-        {question.question}
-      </p>
+      <div className="text-sm font-bold text-[var(--color-text)]">
+        <RichBlockText text={question.question} />
+      </div>
 
       <form onSubmit={handleSubmit} className="space-y-2">
         <input
@@ -70,12 +71,12 @@ export const HistoryQuestion: React.FC<HistoryQuestionProps> = ({
       </form>
 
       {feedbackText && (
-        <p
+        <div
           className="text-xs font-bold mt-2"
           style={{ color: isSuccess ? 'var(--color-success-text)' : 'var(--color-muted)' }}
         >
-          {feedbackText}
-        </p>
+          <RichBlockText text={feedbackText} />
+        </div>
       )}
     </div>
   );

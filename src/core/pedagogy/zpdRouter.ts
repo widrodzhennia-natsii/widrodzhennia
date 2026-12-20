@@ -2,6 +2,7 @@ import { StoryBlock } from '../contracts/campaign.contract';
 import { StoredConceptMastery } from '../storage/db';
 import { BlockAttemptStats } from '../../hooks/useAttemptTracker';
 import { deriveConceptId, normalizeSubjectKey } from './conceptMasteryEngine';
+import { limitToRichThesisBudget } from './microFeedRichText';
 import { blockSupportsSyntheticVariability } from '../vars/variabilityStrategy';
 
 export interface ZpdFastTrackOffer {
@@ -91,7 +92,7 @@ export function evaluateZpdState(params: {
       if (theory.formulaText) {
         derivedSteps.push(`Опорна формула: ${theory.formulaText}`);
       } else if (theory.ruleSummary) {
-        derivedSteps.push(`Головне правило: ${String(theory.ruleSummary).slice(0, 140)}`);
+        derivedSteps.push(`Головне правило: ${limitToRichThesisBudget(theory.ruleSummary, 140, 2)}`);
       }
     }
 

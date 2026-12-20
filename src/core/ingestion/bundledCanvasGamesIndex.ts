@@ -39,23 +39,21 @@ function buildBundledIndex(): BundledCanvasGameEntry[] {
   let yamlDescModules: Record<string, string> = {};
 
   try {
-    if (typeof import.meta !== 'undefined' && typeof import.meta.glob === 'function') {
-      htmlModules = import.meta.glob<string>('/content/grades/**/games/**/*.html', {
-        query: '?raw',
-        import: 'default',
-        eager: true,
-      });
-      jsonDescModules = import.meta.glob<string>('/content/grades/**/games/**/game.json', {
-        query: '?raw',
-        import: 'default',
-        eager: true,
-      });
-      yamlDescModules = import.meta.glob<string>('/content/grades/**/games/**/game.{yaml,yml}', {
-        query: '?raw',
-        import: 'default',
-        eager: true,
-      });
-    }
+    htmlModules = import.meta.glob<string>('/content/grades/**/games/**/*.html', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    });
+    jsonDescModules = import.meta.glob<string>('/content/grades/**/games/**/game.json', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    });
+    yamlDescModules = import.meta.glob<string>('/content/grades/**/games/**/game.{yaml,yml}', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    });
   } catch {
     return [];
   }

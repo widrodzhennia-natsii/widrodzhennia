@@ -152,6 +152,7 @@ export const ModalsContainer: React.FC = () => {
             subjectId={hintGate.subjectId || selectedSubjectId}
             questId={currentQuestId}
             hintText={hintGate.activeHintText || currentQuestion.explanation || 'Перевірте умову та формулу уроку.'}
+            vars={hintGate.activeVars}
             question={currentQuestion}
             isUnlocked={isHintUnlockedForTask}
             onUnlock={() => {

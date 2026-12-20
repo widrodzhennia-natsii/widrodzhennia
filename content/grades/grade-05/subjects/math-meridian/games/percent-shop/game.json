@@ -1,0 +1,15 @@
+{
+  "engineId": "percent-shop",
+  "title": "Магазин знижок",
+  "subject": "math-meridian",
+  "gradeBands": [
+    "5-6"
+  ],
+  "engineRole": "sandbox_game",
+  "sandboxPalette": "game_native",
+  "themePolicy": "user_toggle",
+  "supportsCompactCard": true,
+  "accessTier": "free_card",
+  "entryFile": "index.html",
+  "description": "Обчисли розмір знижки у відсотках і точну ціну після знижки."
+}

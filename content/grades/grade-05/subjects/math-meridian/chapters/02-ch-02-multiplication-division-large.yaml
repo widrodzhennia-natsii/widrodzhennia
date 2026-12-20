@@ -1,0 +1,142 @@
+id: ch-02-multiplication-division-large
+title: 'Логістичний центр: Запаси експедиції'
+estimatedMinutes: 100
+teacherHook: >-
+  Як розрахувати їжу на місяць для цілого табору, щоб ніхто не залишився голодним? Сьогодні ми опануємо мистецтво
+  множення та ділення великих чисел.
+familyMission: >-
+  Порахуйте, скільки всього продуктів у вашому холодильнику певного типу (наприклад, яєць або яблук), і уявіть, скільки
+  б їх було, якби ваша родина збільшилася в 10 разів.
+description: Множення та ділення багатоцифрових чисел. Властивості дій. Практичні розрахунки.
+blocks:
+  - id: n2-intro-1
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: >-
+      Нам потрібно організувати склад. Якщо ми не розрахуємо запаси води та їжі точно, експедиція закінчиться, не
+      дійшовши до середини острова!
+    emote: sweat
+  - id: n2-intro-2
+    type: block_dialogue
+    speaker: Тая
+    avatar: taya_scout
+    text: >-
+      Не хвилюйтеся! Я допоможу. Тільки треба згадати, як швидко множити великі числа, щоб не рахувати на пальцях весь
+      день.
+    emote: joy
+  - id: n2-theory-1
+    type: block_theory_rule
+    title: 'Множення: Алгоритм ''Стовпчик'''
+    ruleSummary: >-
+      Множення великих чисел найзручніше робити в стовпчик. [[thesis:Головне — стежити за розрядами]], щоб кожна цифра
+      множника перемножилася з усіма цифрами першого числа.
+    stepByStepBreakdown:
+      - 'Крок 1: Множимо одиниці другого числа на все перше число.'
+      - 'Крок 2: Множимо десятки (зміщуючи результат на один розряд вліво).'
+      - 'Крок 3: Додаємо отримані результати.'
+    formulaText: $\text{Число А} \times \text{Число Б} = \text{Добуток}$
+    microSummary: Множення великих чисел найзручніше робити в стовпчик.
+  - id: n2-visual-1
+    type: block_anchor_fact
+    headline: Швидке множення на 10, 100, 1000
+    contentSummary: >-
+      Це найпростіша магія в математиці! Щоб помножити число на 10, просто [[thesis:допишіть один нуль в кінці]]. Для
+      100 — два нулі, для 1000 — три.
+    locationLabel: Склад запасів
+    microSummary: Це найпростіша магія в математиці!
+  - id: mer2-game-rounding-races
+    type: block_interactive_sandbox
+    blockRoleTag: sandbox_game
+    sandboxPalette: game_native
+    title: 'Мінігра: Перегони округлення'
+    engineId: rounding-races
+    instruction: Округли числа до десятків чи сотень для швидкого підрахунку запасів.
+    theoryRefId: n2-theory-1
+    conceptId: math_rounding_numbers
+    difficultyTier: core
+    copilotAdvice: 'Цифра праворуч від розряду: 0–4 — вниз, 5–9 — вгору.'
+  - id: n2-theory-2
+    type: block_theory_rule
+    title: 'Ділення: Пошук частки'
+    ruleSummary: >-
+      Ділення — це дія, обернена до множення. Ми шукаємо, скільки разів одне число 'вміщується' в інше. Використовуємо
+      метод [[thesis:ділення 'куточком']].
+    stepByStepBreakdown:
+      - Виділяємо перше число, яке більше за дільник.
+      - Шукаємо, скільки разів дільник поміщається в ньому.
+      - Записуємо частку і знаходимо остачу.
+    formulaText: '$\text{Ділеме} : \text{Дільник} = \text{Частка}$'
+    microSummary: Ділення — це дія, обернена до множення.
+  - id: q2-quest-1
+    type: block_dialogue
+    speaker: Румб
+    avatar: rumb_lemur
+    text: >-
+      *Тримає в лапках список продуктів і дуже серйозно дивиться на учня.* (Переклад: «Допоможи мені порахувати
+      консерви, а я поділюся з тобою блискучими камінцями!»)
+    emote: joy
+  - id: q2-quest-task-1
+    type: block_notebook_task
+    title: Запаси консервів
+    vars:
+      boxes: randInt(12, 25)
+      cans: randInt(24, 48)
+    notebookPrompt: У нас є {{boxes}} коробок, у кожній по {{cans}} банок консервів. Скільки всього банок на складі?
+    correctAnswer: '{{boxes * cans}}'
+    unit: банок
+    conceptId: math_mult_div_large
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: q2-quest-task-2
+    type: block_notebook_task
+    title: Розподіл води
+    vars:
+      totalWater: randInt(1000, 5000)
+      teamSize: pick(5, 8, 12)
+      perMember: floor(totalWater / teamSize)
+    notebookPrompt: >-
+      На складі є {{totalWater}} літрів води. Потрібно порівну розділити її між {{teamSize}} членами експедиції. Скільки
+      літрів отримає кожен?
+    correctAnswer: '{{perMember}}'
+    unit: л
+    conceptId: math_mult_div_large
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l2-lab-header
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: Тепер перевіримо твої навички в реальних умовах. Жодних героїв, тільки точні розрахунки!
+    emote: idea
+  - id: l2-lab-scaffold-1
+    type: block_notebook_task
+    title: 'Базовий рівень: Множення на 100'
+    difficultyTier: scaffold
+    notebookPrompt: 'Обчисли: $458 \times 100 = ?$'
+    correctAnswer: '45800'
+    unit: ''
+    conceptId: math_mult_div_large
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l2-lab-core-1
+    type: block_notebook_task
+    title: 'Стандарт: Фінансовий розрахунок'
+    difficultyTier: core
+    vars:
+      price: randInt(15, 45)
+      qty: randInt(120, 200)
+    notebookPrompt: Одна одиниця обладнання коштує {{price}} грн. Скільки коштуватимуть {{qty}} таких одиниць?
+    correctAnswer: '{{price * qty}}'
+    unit: грн
+    conceptId: math_mult_div_large
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l2-lab-extension-1
+    type: block_notebook_task
+    title: 'Просунутий рівень: Логістичний ланцюг'
+    difficultyTier: extension
+    notebookPrompt: Завод виготовляє 125 деталей за годину. Скільки деталей він виготовить за 24 години роботи протягом 5 днів?
+    correctAnswer: '15000'
+    unit: деталей
+    hint: Спочатку знайди кількість деталей за один день (125 * 24), а потім помнож результат на 5 днів.
+    conceptId: math_mult_div_large
+subjectId: math-meridian
+gradeId: grade-05
+gradeBand: 5-6

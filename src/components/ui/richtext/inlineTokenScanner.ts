@@ -352,6 +352,34 @@ export function scanInlineTokens(line: string): InlineToken[] {
         plainStart = i;
         continue;
       }
+
+      // Recover gracefully from truncated/unclosed `[[tag:body` at end of line
+      const unclosedMatch = line
+        .slice(i + 2)
+        .match(
+          /^(subj|pred|attr|obj|adv|ortho|key_term|term|highlight|quote|citation|cite|thesis|note|important|fact|rule|tip|law_warn|warn|warning|attention|hint):([\s\S]*)$/i
+        );
+      if (unclosedMatch) {
+        const tag = unclosedMatch[1].toLowerCase();
+        const body = unclosedMatch[2].trimStart();
+        flushPlain(i);
+        if (tag === 'subj' || tag === 'pred' || tag === 'attr' || tag === 'obj' || tag === 'adv') {
+          tokens.push({ kind: 'syntax', role: tag, value: body });
+        } else if (tag === 'ortho' || tag === 'key_term' || tag === 'term' || tag === 'highlight') {
+          tokens.push({ kind: 'ortho', value: body });
+        } else {
+          const role: 'quote' | 'thesis' | 'warn' =
+            tag === 'quote' || tag === 'citation' || tag === 'cite'
+              ? 'quote'
+              : tag === 'law_warn' || tag === 'warn' || tag === 'warning' || tag === 'attention' || tag === 'hint'
+              ? 'warn'
+              : 'thesis';
+          tokens.push({ kind: 'callout', role, value: body });
+        }
+        i = line.length;
+        plainStart = i;
+        continue;
+      }
     }
 
     // 4. Widget / template tags: {{type:args}} or {{type}}

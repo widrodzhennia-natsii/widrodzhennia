@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { BlockHintItem } from '../core/contracts/campaign.contract';
 import { HistoryHintQuestion } from '../curriculum/types';
 import { BruteForceReason } from './useAttemptTracker';
+import type { VarMap } from '../core/vars/var-engine';
 
 export type HintGateQuestion = HistoryHintQuestion | BlockHintItem;
 export type HintGateMode = 'standard' | 'captcha' | 'alternatives';
@@ -19,6 +20,7 @@ interface HintGateStoreState {
   mode: HintGateMode;
   activeBlockId: string;
   activeHintText: string;
+  activeVars?: VarMap;
   activeHints: HintGateQuestion[];
   currentQuestionIndex: number;
   userAnswer: string;
@@ -29,6 +31,7 @@ interface HintGateStoreState {
   openGate: (params?: {
     blockId?: string;
     hintText?: string;
+    vars?: VarMap;
     hints?: HintGateQuestion[];
     mode?: HintGateMode;
     theoryStepIndex?: number | null;
@@ -47,6 +50,7 @@ export const useHintGate = create<HintGateStoreState>((set, get) => ({
   mode: 'standard',
   activeBlockId: '',
   activeHintText: '',
+  activeVars: undefined,
   activeHints: [defaultNeutralHint],
   currentQuestionIndex: 0,
   userAnswer: '',
@@ -67,6 +71,7 @@ export const useHintGate = create<HintGateStoreState>((set, get) => ({
       mode: params?.mode || 'standard',
       activeBlockId: params?.blockId || '',
       activeHintText: hintText,
+      activeVars: params?.vars,
       activeHints: rawHints,
       currentQuestionIndex: 0,
       userAnswer: '',

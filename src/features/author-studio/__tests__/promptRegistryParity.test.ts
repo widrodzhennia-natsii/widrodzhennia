@@ -358,7 +358,63 @@ pipeline:
     expect(extRes.promptText).toContain('unlockCostInvestment');
     expect(extRes.promptText).toContain('GAME_CONFIG.compact');
     expect(extRes.promptText).toContain('Складність і варіативність');
+    expect(extRes.promptText).toContain('game-passport');
+    expect(extRes.promptText).toContain('GAME_SUBMIT');
+    expect(extRes.promptText).toContain('COMBINE_THEME');
+    expect(extRes.promptText).toContain('Мікро-аркада під слайд');
     expect(extRes.estimatedTokens).toBeLessThanOrEqual(1200);
+
+    const featuredRes = composeTieredPrompt({
+      gradeBand: '5-6',
+      subject: 'math',
+      lessonTitle: 'Сортування розрядів',
+      outputFormat: 'json',
+      selectedEngineIds: [],
+      externalGameTier: 'featured_boss',
+      narrativeMode: 'story_bible',
+      includeVarsAndProfiles: false,
+      includeAntiGuessing: true,
+      includePedagogicalBridge: false,
+      developmentalMode: 'external_game',
+      includeFewShot: false,
+    });
+    expect(featuredRes.promptText).toContain('Вітринна / фінальна гра');
+    expect(featuredRes.promptText).toContain('BIBLE');
+    expect(featuredRes.estimatedTokens).toBeLessThanOrEqual(1200);
+
+    const storyBookRes = composeTieredPrompt({
+      promptScope: 'book',
+      gradeBand: '5-6',
+      subject: 'math',
+      bookTitle: 'Експедиція Мерідіан',
+      narrativeMode: 'story_bible',
+      outputFormat: 'json',
+      selectedEngineIds: ['fraction-slicer'],
+      includeVarsAndProfiles: true,
+      includeAntiGuessing: true,
+      includePedagogicalBridge: true,
+      developmentalMode: 'none',
+      includeFewShot: false,
+    });
+    expect(storyBookRes.promptText).toContain('Канон BIBLE для курсу');
+    expect(storyBookRes.promptText).toContain('ЗАБОРОНЕНО `Math.floor`');
+    expect(storyBookRes.estimatedTokens).toBeLessThanOrEqual(1500);
+
+    const practicalRes = composeTieredPrompt({
+      promptScope: 'lesson',
+      gradeBand: '5-6',
+      subject: 'math',
+      narrativeMode: 'practical',
+      outputFormat: 'json',
+      selectedEngineIds: [],
+      includeVarsAndProfiles: true,
+      includeAntiGuessing: true,
+      includePedagogicalBridge: true,
+      developmentalMode: 'none',
+      includeFewShot: false,
+    });
+    expect(practicalRes.promptText).toContain('Без сюжету');
+    expect(practicalRes.estimatedTokens).toBeLessThanOrEqual(1500);
 
     const withConceptIntro = composeTieredPrompt({
       gradeBand: '5-6',

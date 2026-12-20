@@ -9,6 +9,7 @@ import {
   MicroRecordedAction,
 } from '../../../core/contracts/microFeed.contract';
 import { useSessionStore } from '../../../core/state/useSessionStore';
+import { normalizeMathExpressionDecimals } from '../../../core/math/decimalNormalization';
 import { areMathAnswersEquivalent } from '../../../core/math/mathEquivalence';
 import { TouchMicroFrameBody } from './TouchMicroFrameBody';
 
@@ -30,11 +31,10 @@ interface InteractiveTaskFrameBodyProps {
 }
 
 function normalizeTextAnswer(val: string): string {
-  return String(val || '')
+  return normalizeMathExpressionDecimals(val)
     .trim()
     .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .replace(',', '.');
+    .replace(/\s+/g, ' ');
 }
 
 function isClozeAnswerCorrect(actual: string, expected: string): boolean {

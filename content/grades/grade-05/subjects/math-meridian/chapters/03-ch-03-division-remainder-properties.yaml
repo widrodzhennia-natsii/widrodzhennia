@@ -1,0 +1,160 @@
+id: ch-03-division-remainder-properties
+title: 'Табір Дослідників: Справедливий Розподіл'
+estimatedMinutes: 90
+teacherHook: >-
+  Чи бувало так, що ви ділили цукерки з друзями, і одна залишалася зайвою? Ця 'зайва' цукерка в математиці називається
+  остачею, і вона має свої дуже цікаві правила.
+familyMission: >-
+  Візьміть будь-яку кількість дрібних предметів (гудзики, монети, макарони) і спробуйте розділити їх на 3 рівні купи.
+  Скільки предметів залишилося? А якщо розділити на 4? Запишіть свої спостереження.
+description: Ділення з остачею. Властивості додавання, віднімання, множення та ділення натуральних чисел.
+blocks:
+  - id: n3-intro-1
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: >-
+      Так, запаси на складі ми порахували. Тепер найскладніше — розподілити їх між трьома дослідницькими групами так,
+      щоб ніхто не відчував себе ображеним!
+    emote: idea
+  - id: n3-intro-2
+    type: block_dialogue
+    speaker: Румб
+    avatar: rumb_lemur
+    text: >-
+      *Швидко хапає одну банку консервів, що залишилася після розподілу, і радісно ховає її за спину.* (Переклад: «О, ця
+      зайва баночка тепер моя!»)
+    emote: joy
+  - id: n3-theory-1
+    type: block_theory_rule
+    title: 'Ділення з остачею: Що це таке?'
+    ruleSummary: >-
+      Не завжди число ділиться на інше націло. Якщо після рівного розподілу щось залишається, ми називаємо це
+      [[thesis:остачею]].
+    stepByStepBreakdown:
+      - Ділеме $\rightarrow$ те, що ми ділимо.
+      - Дільник $\rightarrow$ на скільки частин ділимо.
+      - Частка $\rightarrow$ скільки одиниць отримала кожна частина.
+      - Остача $\rightarrow$ те, що залишилося (вона завжди [[law_warn:менша за дільник]]!).
+    formulaText: $\text{Ділеме} = (\text{Дільник} \cdot \text{Частка}) + \text{Остача}$
+    microSummary: Не завжди число ділиться на інше націло.
+  - id: n3-visual-1
+    type: block_anchor_fact
+    headline: Логіка Румба
+    contentSummary: >-
+      Якщо у нас є 17 кристалів і ми ділимо їх між 5 дослідниками, кожен отримає по 3 кристали, а 2 залишаться Румбу.
+      Запис: $17 : 5 = 3$ (ост. 2). {{axis:min=0;max=20;start=0;jump=5}}
+    locationLabel: Розподільчий центр
+    microSummary: Якщо у нас є 17 кристалів і ми ділимо їх між 5 дослідниками, кожен отримає по 3 кристали, а 2 залишаться Румбу.
+  - id: n3-theory-2
+    type: block_theory_rule
+    title: 'Властивості дій: Математичні скорочення'
+    ruleSummary: >-
+      Щоб рахувати швидше, використовуйте властивості: [[thesis:перемісне]] (від перестановки доданків сума не
+      змінюється) та [[thesis:розподільне]] (множення суми на число).
+    stepByStepBreakdown:
+      - 'Перемісне: $a + b = b + a$ та $a \cdot b = b \cdot a$'
+      - 'Сполучне: $(a + b) + c = a + (b + c)$'
+      - 'Розподільне: $a \cdot (b + c) = a \cdot b + a \cdot c$'
+    formulaText: '$\text{Приклад: } 5 \cdot (10 + 2) = 5 \cdot 10 + 5 \cdot 2 = 50 + 10 = 60$'
+    microSummary: >-
+      Щоб рахувати швидше, використовуйте властивості: перемісне (від перестановки доданків сума не змінюється) та
+      розподільне (множення суми на ч
+  - id: mer3-game-order-ops
+    type: block_interactive_sandbox
+    blockRoleTag: sandbox_game
+    sandboxPalette: game_native
+    title: 'Мінігра: Вежа порядку дій'
+    engineId: order-of-ops-tower
+    instruction: Зведи вежу, правильно виконуючи дії з дужками, множенням і діленням.
+    theoryRefId: n3-theory-2
+    conceptId: math_order_of_operations
+    difficultyTier: core
+    copilotAdvice: Спочатку дужки, далі × та :, потім + та − зліва направо.
+  - id: q3-quest-1
+    type: block_dialogue
+    speaker: Тая
+    avatar: taya_scout
+    text: Румб знову намагається 'оптимізувати' запаси! Допоможіть мені перевірити, чи правильно він розподілив інструменти.
+    emote: idea
+  - id: q3-quest-task-1
+    type: block_recognition_quiz
+    question: >-
+      Румб ділить 43 ліхтарики між 6 командами. Він каже, що кожен отримає по 7 штук і залишиться остача 1. Чи
+      правильний його розрахунок?
+    options:
+      - text: Так, усе правильно
+        isCorrect: true
+        feedbackSuccess: Точно! $6 \cdot 7 = 42$, і $43 - 42 = 1$.
+      - text: Ні, остача має бути 5
+        isCorrect: false
+        feedbackFail: 'Перевір розрахунок ще раз: $6 \cdot 7 = 42$.'
+      - text: Ні, частка має бути 8
+        isCorrect: false
+        feedbackFail: Якщо взяти по 8, то знадобиться 48 ліхтариків, а у нас тільки 43.
+    explanation: 'Ділення $43 : 6 = 7$ (ост. 1).'
+    conceptId: math_order_division_remainder
+  - id: q3-quest-task-2
+    type: block_notebook_task
+    title: Загадка з розподільником
+    vars:
+      totalItems: randInt(50, 100)
+      divisors: pick(4, 6, 7)
+      boxes: floor(totalItems / divisors)
+      rem: totalItems % divisors
+    notebookPrompt: >-
+      У нас є {{totalItems}} батарейок. Потрібно розкласти їх у коробки по {{divisors}} штук. Скільки цілих коробок
+      вийде і скільки батарейок залишиться як остача?
+    correctAnswer: '{{boxes}} та {{rem}}'
+    unit: коробки та шт.
+    conceptId: math_order_division_remainder
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l3-lab-header
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: >-
+      Тепер переходимо до універсальної лабораторії. Тут ми тренуємо мозок на різних ситуаціях, щоб автоматизм став
+      вашою суперсилою!
+    emote: idea
+  - id: l3-lab-scaffold-1
+    type: block_notebook_task
+    title: 'Базовий рівень: Знаходження остачі'
+    difficultyTier: scaffold
+    notebookPrompt: Знайдіть остачу від ділення числа 57 на 8.
+    correctAnswer: '1'
+    unit: ''
+    conceptId: math_order_division_remainder
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l3-lab-core-1
+    type: block_notebook_task
+    title: 'Стандарт: Шкільний розклад'
+    difficultyTier: core
+    vars:
+      totalLessons: randInt(40, 60)
+      fullWeeks: floor(200 / totalLessons)
+      remLessons: 200 % totalLessons
+    notebookPrompt: >-
+      За один навчальний тиждень у школі проводиться по {{totalLessons}} уроків. Скільки повних тижнів вийде, якщо
+      всього в семестрі 200 уроків, і скільки уроків залишиться в останньому, неповному тижні?
+    correctAnswer: '{{fullWeeks}} та {{remLessons}}'
+    unit: тижнів та уроків
+    conceptId: math_order_division_remainder
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l3-lab-extension-1
+    type: block_notebook_task
+    title: 'Просунутий рівень: Логіка пакування'
+    difficultyTier: extension
+    notebookPrompt: >-
+      У підприємця є 145 кг цукру. Він хоче розфасувати його в пакети по 3 кг та по 5 кг так, щоб не залишилося жодного
+      грама цукру. Чи можливо це зробити, використовуючи тільки пакети одного типу (або тільки по 3, або тільки по 5)?
+      Обґрунтуйте відповідь через остачу.
+    correctAnswer: Ні
+    unit: ''
+    hint: >-
+      Перевір, чи ділиться 145 на 3 без остачі та чи ділиться на 5 без остачі. (Підказка: 145 : 3 = 48 ост. 1; 145 : 5 =
+      29 ост. 0. Отже, тільки пакетами по 5 кг це можливо).
+    conceptId: math_order_division_remainder
+subjectId: math-meridian
+gradeId: grade-05
+gradeBand: 5-6

@@ -10,6 +10,7 @@ import {
   normalizeSubjectCategory,
 } from '../../services/pedagogy/curriculumContextBridge';
 import { useSessionStore } from '../../core/state/useSessionStore';
+import { stripInlineMarkup } from '../../core/utils/stripInlineMarkup';
 
 export interface VisualAssociativePuzzle {
   id: string;
@@ -92,26 +93,32 @@ export function buildContextualCaptchaPuzzle(params: {
 
   if (targets.length > 0) {
     const chosen = targets[hashSeed(seed) % targets.length];
-    const correctLabel = chosen.formulaText
-      ? `${chosen.formulaText} (${chosen.ruleSummary.slice(0, 62)})`
-      : chosen.ruleSummary.slice(0, 95);
+    const cleanFormula = chosen.formulaText ? stripInlineMarkup(chosen.formulaText) : '';
+    const cleanRule = stripInlineMarkup(chosen.ruleSummary);
+    const cleanTitle = stripInlineMarkup(chosen.title);
+    const correctLabel = cleanFormula
+      ? `${cleanFormula} (${cleanRule.slice(0, 62)})`
+      : cleanRule.slice(0, 95);
 
     const distractorPool: string[] = [];
     chosen.traps.forEach((tr) => {
-      if (tr.feedback) distractorPool.push(tr.feedback.slice(0, 95));
+      const fb = stripInlineMarkup(tr.feedback || '');
+      if (fb) distractorPool.push(fb.slice(0, 95));
     });
     chosen.distractors.forEach((d) => {
-      if (d) distractorPool.push(d);
+      const cd = stripInlineMarkup(d || '');
+      if (cd) distractorPool.push(cd);
     });
     targets.forEach((other) => {
       if (other.id !== chosen.id) {
-        const text = other.formulaText || other.ruleSummary;
+        const text = stripInlineMarkup(other.formulaText || other.ruleSummary);
         if (text) distractorPool.push(text.slice(0, 95));
       }
     });
     keyPairs.forEach((kp) => {
-      if (kp.right && !correctLabel.includes(kp.right.slice(0, 18))) {
-        distractorPool.push(kp.right.slice(0, 95));
+      const right = stripInlineMarkup(kp.right || '');
+      if (right && !correctLabel.includes(right.slice(0, 18))) {
+        distractorPool.push(right.slice(0, 95));
       }
     });
 
@@ -144,9 +151,9 @@ export function buildContextualCaptchaPuzzle(params: {
     return {
       id: `ctx_${questId}_${chosen.id}`,
       subjectId: normalizeSubjectCategory(subjectId) || 'general',
-      prompt: `Згадайте правило уроку для «${chosen.title}»:`,
+      prompt: `Згадайте правило уроку для «${cleanTitle}»:`,
       visualKind,
-      caption: `Контекст теми: ${chosen.title}`,
+      caption: `Контекст теми: ${cleanTitle}`,
       options: seededShuffle(rawOptions, seed),
       correctOptionId: 'ctx_correct',
     };
@@ -155,18 +162,20 @@ export function buildContextualCaptchaPuzzle(params: {
   if (keyPairs.length >= 3) {
     const chosenIdx = hashSeed(seed) % keyPairs.length;
     const chosenPair = keyPairs[chosenIdx];
+    const cleanLeft = stripInlineMarkup(chosenPair.left);
+    const cleanRight = stripInlineMarkup(chosenPair.right);
     const distractors = keyPairs
       .filter((_, i) => i !== chosenIdx)
       .slice(0, 3)
-      .map((kp, idx) => ({ id: `ctx_pair_d_${idx}`, label: kp.right }));
+      .map((kp, idx) => ({ id: `ctx_pair_d_${idx}`, label: stripInlineMarkup(kp.right) }));
 
     return {
       id: `ctx_pair_${questId}_${chosenPair.id}`,
       subjectId: normalizeSubjectCategory(subjectId) || 'general',
-      prompt: `Що відповідає поняттю з уроку «${chosenPair.left}»?`,
+      prompt: `Що відповідає поняттю з уроку «${cleanLeft}»?`,
       visualKind,
-      caption: `Ключова пара: ${chosenPair.left}`,
-      options: seededShuffle([{ id: 'ctx_correct', label: chosenPair.right }, ...distractors], seed),
+      caption: `Ключова пара: ${cleanLeft}`,
+      options: seededShuffle([{ id: 'ctx_correct', label: cleanRight }, ...distractors], seed),
       correctOptionId: 'ctx_correct',
     };
   }

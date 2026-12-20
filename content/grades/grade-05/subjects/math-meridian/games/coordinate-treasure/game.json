@@ -1,0 +1,15 @@
+{
+  "engineId": "coordinate-treasure",
+  "title": "Координатний скарб",
+  "subject": "math-meridian",
+  "gradeBands": [
+    "5-6"
+  ],
+  "engineRole": "sandbox_game",
+  "sandboxPalette": "game_native",
+  "themePolicy": "user_toggle",
+  "supportsCompactCard": true,
+  "accessTier": "free_card",
+  "entryFile": "index.html",
+  "description": "Знайди скарб на координатній площині за заданими координатами (x; y)."
+}

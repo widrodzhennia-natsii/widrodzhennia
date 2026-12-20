@@ -3,6 +3,7 @@ import { StoryBlock } from '../../../core/contracts/campaign.contract';
 import { ResolvedDensityMode } from '../../../core/state/useLayoutPrefsStore';
 import { Button } from '../../../components/ui/Button';
 import { extractStepLabel } from '../blocks/blockCapabilities';
+import { stripInlineMarkup } from '../../../core/utils/stripInlineMarkup';
 import { useBookReaderStore } from '../../notebook/useBookReaderStore';
 
 interface DocumentNavigationStripsProps {
@@ -123,7 +124,7 @@ export const DocumentNavigationStrips: React.FC<DocumentNavigationStripsProps> =
             <div className="flex flex-wrap gap-1.5">
               {activePipelineSteps.map((st, idx) => {
                 const isCurrentSection = idx === Math.min(docActiveStepIndex, totalSteps - 1);
-                const title = extractStepLabel(st) || `Крок ${idx + 1}`;
+                const title = stripInlineMarkup(extractStepLabel(st)) || `Крок ${idx + 1}`;
                 return (
                   <button
                     key={st.id || idx}
@@ -157,7 +158,9 @@ export const DocumentNavigationStrips: React.FC<DocumentNavigationStripsProps> =
             <div className="text-[10px] font-extrabold uppercase tracking-wide opacity-80">
               📌 Орієнтир · Крок {safeIndex + 1}
             </div>
-            <div className="text-xs font-extrabold truncate">{microAnchorLabel}</div>
+            <div className="text-xs font-extrabold truncate">
+              {stripInlineMarkup(microAnchorLabel) || microAnchorLabel}
+            </div>
           </div>
           {activeNearestTheoryIndex !== null && (
             <Button type="button" variant="outline" size="sm" onClick={() => onJumpToTheory(safeIndex)}>

@@ -1,0 +1,162 @@
+id: ch-11-decimal-mult-div
+title: 'Загублене Місто: Точність Архі'
+estimatedMinutes: 120
+teacherHook: >-
+  Ви коли-небудь замислювалися, як працюють мікросхеми в телефонах? Там все розраховано до тисячних частин міліметра.
+  Сьогодні ми навчимося множити та ділити десяткові дроби, щоб досягти такої ж точності.
+familyMission: >-
+  Знайдіть вдома ціну за один кілограм якогось продукту (наприклад, цукру за 32,40 грн). Порахуйте, скільки коштуватиме
+  2,5 кг цього продукту. Перевірте себе за допомогою калькулятора.
+description: Множення десяткових дробів. Ділення десяткових дробів на натуральне число. Перенесення коми.
+blocks:
+  - id: n11-intro-1
+    type: block_dialogue
+    speaker: Архі
+    avatar: drone_archie
+    text: >-
+      *Кружляє навколо, іскрячись:* «Бзік! Помилка в системі живлення! Щоб активувати захисний купол міста, мені треба
+      збільшити потужність кожного кристала рівно у 2,4 раза. Але я забув, як рухати кому при множенні! Допоможіть!»
+    emote: sweat
+  - id: n11-intro-2
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: >-
+      Не панікуй, Архі! Множення десяткових дробів — це як множення звичайних чисел, тільки з одним важливим секретом:
+      ми рахуємо кількість знаків після коми.
+    emote: idea
+  - id: n11-theory-1
+    type: block_theory_rule
+    title: 'Множення: Секрет підрахунку знаків'
+    ruleSummary: >-
+      Щоб помножити десятковий дріб, [[thesis:ігноруйте кому]], помножте числа як звичайні натуральні, а потім поставте
+      кому так, щоб кількість знаків після неї була РІВНОЮ сумі знаків у обох множниках.
+    stepByStepBreakdown:
+      - 'Крок 1: Множимо 1,2 на 0,3 як 12 на 3 $\rightarrow$ отримуємо 36.'
+      - 'Крок 2: Рахуємо знаки: у 1,2 (один знак), у 0,3 (один знак). Разом — два знаки.'
+      - 'Крок 3: Відраховуємо два знаки з кінця результату: 36 $\rightarrow$ 0,36.'
+    formulaText: $\text{Кількість знаків результату} = \text{Знаки А} + \text{Знаки Б}$
+    microSummary: >-
+      Щоб помножити десятковий дріб, ігноруйте кому, помножте числа як звичайні натуральні, а потім поставте кому так,
+      щоб кількість знаків після
+  - id: mer11-game-percent-shop
+    type: block_interactive_sandbox
+    blockRoleTag: sandbox_game
+    sandboxPalette: game_native
+    title: 'Мінігра: Магазин знижок'
+    engineId: percent-shop
+    instruction: Обчисли нову ціну спорядження після знижки у відсотках.
+    theoryRefId: n11-theory-1
+    conceptId: math_percentages_discount
+    difficultyTier: core
+    copilotAdvice: Знайди 1% (поділи на 100), помнож на відсоток знижки і відніми від початкової ціни.
+  - id: n11-visual-1
+    type: block_anchor_fact
+    headline: Магія нулів (Множення на 10, 100, 1000)
+    contentSummary: >-
+      Якщо ми множимо на 10, 100 або 1000, нам не треба рахувати знаки. Ми просто [[thesis:переносимо кому вправо]] на
+      стільки цифр, скільки нулів у множнику. {{formula:expr="0,123 \cdot 10 = 1,23";legend="Кома рухається на 1 розряд
+      вправо"}}
+    locationLabel: Енергетичний вузол
+    microSummary: Якщо ми множимо на 10, 100 або 1000, нам не треба рахувати знаки.
+  - id: n11-theory-2
+    type: block_theory_rule
+    title: 'Ділення: Спрощення цілого'
+    ruleSummary: >-
+      Ділити десятковий дріб на натуральне число можна як звичайне ділення, але [[law_warn:кому в частці ставимо
+      одразу]], як тільки починаємо ділити дробову частину.
+    stepByStepBreakdown:
+      - 'Приклад: $4,2 : 2$.'
+      - 'Ділимо цілі: $4 : 2 = 2$.'
+      - Ставимо кому в результаті.
+      - 'Ділимо дробову частину: $2 : 2 = 1$.'
+      - 'Результат: 2,1.'
+    formulaText: $\text{Ділення} \rightarrow \text{Кома ставиться синхронно з цілим}$
+    microSummary: >-
+      Ділити десятковий дріб на натуральне число можна як звичайне ділення, але [[law_warn:кому в частці ставимо одразу]],
+      як тільки починаємо ділити дробову частину.
+  - id: q11-quest-1
+    type: block_dialogue
+    speaker: Тая
+    avatar: taya_scout
+    text: >-
+      Архі намагається розрахувати енергію для трьох дзеркал. Одне дзеркало споживає 1,25 кВт. Архі каже, що три
+      дзеркала споживатимуть 37,5 кВт. Чи не занадто це багато?
+    emote: question
+  - id: q11-quest-task-1
+    type: block_recognition_quiz
+    question: 'Обчисли: $1,25 \cdot 3$. Яка правильна відповідь?'
+    options:
+      - text: 3,75
+        isCorrect: true
+        feedbackSuccess: Правильно! Архі просто забув поставити кому.
+      - text: 37,5
+        isCorrect: false
+        feedbackFail: Ні, це занадто багато. Перевір кількість знаків після коми.
+      - text: 0,375
+        isCorrect: false
+        feedbackFail: Ні, це занадто мало. 1 помножити на 3 — це вже 3.
+    explanation: 'Множимо 125 на 3 = 375. Оскільки в 1,25 два знаки після коми, у результаті теж має бути два: 3,75.'
+    conceptId: math_decimal_mult_div_percent
+  - id: q11-quest-task-2
+    type: block_notebook_task
+    title: Розподіл енергії
+    vars:
+      totalPower: pick(4.8, 7.2, 9.6)
+      devices: pick(2, 3, 4)
+    notebookPrompt: >-
+      Архі має {{totalPower}} кВт енергії, які треба порівну розділити між {{devices}} пристроями. Скільки кВт отримає
+      кожен пристрій?
+    correctAnswer: '{{totalPower / devices}}'
+    unit: кВт
+    conceptId: math_decimal_mult_div_percent
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l11-lab-header
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: >-
+      Тепер переходимо до Лабораторії Точності. Тут ми відпрацюємо множення та ділення до автоматизму, щоб жоден прилад
+      на острові не вийшов з ладу!
+    emote: idea
+  - id: l11-lab-scaffold-1
+    type: block_notebook_task
+    title: 'Базовий рівень: Множення на 10'
+    difficultyTier: scaffold
+    notebookPrompt: 'Обчисли: $0,045 \cdot 10 = ?$'
+    correctAnswer: '0.45'
+    unit: ''
+    conceptId: math_decimal_mult_div_percent
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l11-lab-core-1
+    type: block_notebook_task
+    title: 'Стандарт: Розрахунок матеріалів'
+    difficultyTier: core
+    vars:
+      length: pick(1.2, 2.4, 3.6)
+      width: pick(0.5, 0.8, 1.2)
+    notebookPrompt: >-
+      Архі треба вирізати металеву пластину довжиною {{length}} м і завширшки {{width}} м. Якою буде площа цієї
+      пластини?
+    correctAnswer: '{{length * width}}'
+    unit: м²
+    diagnosticTraps:
+      - misconceptionTag: comma_error
+        diagnosticFeedback: >-
+          Перевір кількість знаків після коми в результаті. Сума знаків множників має дорівнювати сумі знаків у
+          відповіді.
+    conceptId: math_decimal_mult_div_percent
+  - id: l11-lab-extension-1
+    type: block_notebook_task
+    title: 'Просунутий рівень: Складний розрахунок'
+    difficultyTier: extension
+    notebookPrompt: >-
+      Одна деталь важить 0,125 кг. Скільки важитимуть 48 таких деталей, якщо кожна з них має бути упаковлена в коробку
+      вагою 0,02 кг?
+    correctAnswer: '6.96'
+    unit: кг
+    hint: Спочатку знайди вагу всіх деталей (0,125 * 48), потім знайди вагу всіх коробок (0,02 * 48) і додай ці результати.
+    conceptId: math_decimal_mult_div_percent
+subjectId: math-meridian
+gradeId: grade-05
+gradeBand: 5-6

@@ -211,7 +211,11 @@ export const LogicReviewBlock: React.FC<LogicReviewBlockProps> = ({ step, ctx })
             </div>
           ) : (
             <div className="space-y-2.5">
-              {s.explanation && <p className="text-xs leading-relaxed font-semibold">{s.explanation}</p>}
+              {s.explanation && (
+                <div className="text-xs leading-relaxed font-semibold">
+                  <RichBlockText text={s.explanation} vars={ctx.resolvedVars} />
+                </div>
+              )}
               <Button
                 variant="primary"
                 onClick={() => {

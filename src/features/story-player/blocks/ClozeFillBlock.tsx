@@ -4,6 +4,7 @@ import { Button } from '../../../components/ui/Button';
 import { RichBlockText } from '../../../components/ui/RichBlockText';
 import { ReadAloudBar } from '../../../components/comfort/ReadAloudBar';
 import { ResolvedBlockContext } from './blockProps';
+import { normalizeMathExpressionDecimals } from '../../../core/math/decimalNormalization';
 import { areMathAnswersEquivalent } from '../../../core/math/mathEquivalence';
 
 interface ClozeFillBlockProps {
@@ -58,7 +59,7 @@ function deterministicShuffle(items: string[], seedText: string): string[] {
 }
 
 function matchesGapAnswer(actual: string, expectedRaw: string): boolean {
-  const normActual = actual.trim().toLowerCase();
+  const normActual = normalizeMathExpressionDecimals(actual).trim().toLowerCase();
   if (!normActual) return false;
   const alternatives = expectedRaw
     .split('|')
@@ -66,7 +67,8 @@ function matchesGapAnswer(actual: string, expectedRaw: string): boolean {
     .filter(Boolean);
   return alternatives.some(
     (alt) =>
-      normActual === alt.toLowerCase() || areMathAnswersEquivalent(actual, alt)
+      normActual === normalizeMathExpressionDecimals(alt).trim().toLowerCase() ||
+      areMathAnswersEquivalent(actual, alt)
   );
 }
 

@@ -1,0 +1,174 @@
+id: ch-01-natural-numbers-expanded
+title: 'Бухта Прибуття: Код Румба'
+estimatedMinutes: 90
+teacherHook: >-
+  Чи замислювалися ви, як порахувати всі зірки на небі або піщинки на пляжі? Сьогодні ми навчимося керувати гігантськими
+  числами за допомогою розрядів.
+familyMission: >-
+  Знайдіть вдома документ із великим числом (чек, стаття, паспорт). Розбийте його на класи по 3 цифри та прочитайте
+  вголос.
+description: Розряди та класи натуральних чисел. Читання, запис та порівняння великих чисел.
+blocks:
+  - id: n-intro-1
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: Ох, цей острів! Мої записи розмило, а весь інвентар розкиданий по пляжу величезними купами. Хто це зробив?!
+    emote: sweat
+  - id: n-intro-2
+    type: block_dialogue
+    speaker: Румб
+    avatar: rumb_lemur
+    text: >-
+      *Стрибає навколо, ритмічно стукаючи хвостом: тук-тук-тук... ТУК!* (Переклад: «Я просто зробив їх гарними групами
+      по десять!»)
+    emote: joy
+  - id: n-theory-1
+    type: block_theory_rule
+    title: 'Секрет розрядів: Правило Десяти'
+    ruleSummary: >-
+      У математиці все будується на числі 10. Коли ми збираємо 10 одиниць, вони перетворюються на [[thesis:один новий
+      розряд]].
+    stepByStepBreakdown:
+      - 10 одиниць $\rightarrow$ 1 десяток
+      - 10 десятків $\rightarrow$ 1 сотня
+      - 10 сотень $\rightarrow$ 1 тисяча
+    formulaText: >-
+      $\text{Одиниця} \xrightarrow{\times 10} \text{Десяток} \xrightarrow{\times 10} \text{Сотня} \xrightarrow{\times
+      10} \text{Тисяча}$
+    microSummary: У математиці все будується на числі 10.
+  - id: mer1-game-sorting-mayhem
+    type: block_interactive_sandbox
+    blockRoleTag: sandbox_game
+    sandboxPalette: game_native
+    title: 'Мінігра: Сортувальний переполох Румба'
+    engineId: sorting-mayhem-rumb
+    instruction: Допоможи Румбу розкласти кристали на десятки (+10) і одиниці (+1) за накладною.
+    theoryRefId: n-theory-1
+    conceptId: math_place_value_tens_ones
+    difficultyTier: core
+    copilotAdvice: Один контейнер уміщує рівно 10 кристалів; решту додай одиничними кристалами.
+  - id: n-visual-1
+    type: block_anchor_fact
+    headline: Подивіться, як Румб рахує кроками
+    contentSummary: >-
+      Кожен великий стрибок — це новий розряд. Якщо Румб стрибне 10 разів по 10 одиниць, він опиниться на позначці 100.
+      {{axis:min=0;max=110;start=0;jump=10}}
+    locationLabel: Піщана розвідка
+    microSummary: Кожен великий стрибок — це новий розряд.
+  - id: n-theory-2
+    type: block_theory_rule
+    title: 'Класи чисел: Як не збитися з рахунку'
+    ruleSummary: Щоб не заплутатися у великих числах, їх ділять на [[law_warn:класи по три розряди]] (рахуємо справа наліво!).
+    stepByStepBreakdown:
+      - Перші три цифри $\rightarrow$ Клас Одиниць
+      - Наступні три $\rightarrow$ Клас Тисяч
+      - Наступні три $\rightarrow$ Клас Мільйонів
+    formulaText: '$\text{125 450 000} \rightarrow \text{125 мільйонів, 450 тисяч, 0 одиниць}$'
+    microSummary: Щоб не заплутатися у великих числах, їх ділять на [[law_warn:класи по три розряди]] (рахуємо справа наліво!).
+  - id: mer1-game-rumb-escape
+    type: block_interactive_sandbox
+    blockRoleTag: sandbox_game
+    sandboxPalette: game_native
+    title: 'Мінігра: Велика втеча Румба'
+    engineId: rumb-great-escape
+    instruction: Обери доріжку з числом, яке ближче до цілі, а на складному рівні обчисли точну відстань.
+    theoryRefId: n-theory-2
+    conceptId: math_number_comparison_distance
+    difficultyTier: core
+    copilotAdvice: Порівняй |число − ціль| для кожного варіанта.
+  - id: n-sandbox-1
+    type: block_interactive_sandbox
+    engineId: place-value-abacus
+    instruction: >-
+      Румб знайшов мішок із деталями. На етикетці: '2 тисячі, 3 сотні, 0 десятків і 7 одиниць'. Вистав це число на
+      соробані.
+    engineConfig:
+      allowDecimals: false
+      initialValue: 0
+      targetValue: 2307
+    conceptId: math_natural_numbers
+    copilotAdvice: >-
+      Румб знайшов мішок із деталями. На етикетці: '2 тисячі, 3 сотні, 0 десятків і 7 одиниць'. Вистав це число на
+      соробані.
+  - id: q-quest-1
+    type: block_dialogue
+    speaker: Тая
+    avatar: taya_scout
+    text: >-
+      Привіт! Бачу, ви вже розібралися з числами Румба. Допоможіть нам закінчити інвентаризацію, щоб ми могли рухатися
+      далі!
+    emote: idea
+  - id: q-quest-task-1
+    type: block_recognition_quiz
+    question: Професор знайшов деталь № 54 021. Яка цифра стоїть у розряді десятків тисяч?
+    options:
+      - text: '4'
+        isCorrect: false
+        feedbackFail: Це розряд тисяч.
+      - text: '5'
+        isCorrect: true
+        feedbackSuccess: Правильно! 5 десятків тисяч = 50 000.
+      - text: '0'
+        isCorrect: false
+        feedbackFail: Це розряд сотень.
+      - text: '2'
+        isCorrect: false
+        feedbackFail: Це розряд десятків.
+    explanation: 'Рахуємо справа наліво: 1(од), 2(дес), 0(сот), 4(тис), 5(дес.тис).'
+    conceptId: math_natural_numbers
+  - id: q-quest-task-2
+    type: block_notebook_task
+    title: Збір гвинтів
+    vars:
+      countA: randInt(1000, 5000)
+      countB: randInt(1000, 5000)
+    notebookPrompt: 'Румб зібрав дві купи гвинтів: {{countA}} шт. та {{countB}} шт. Скільки всього гвинтів у Румба?'
+    correctAnswer: '{{countA + countB}}'
+    unit: шт.
+    conceptId: math_natural_numbers
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l-lab-header
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: >-
+      Чудово! Тепер, щоб закріпити навичку, спробуйте розв'язати ці завдання. Тут уже немає Румба — тільки чиста
+      математика!
+    emote: idea
+  - id: l-lab-scaffold-1
+    type: block_notebook_task
+    title: 'Базовий рівень: Запис чисел'
+    difficultyTier: scaffold
+    notebookPrompt: 'Запиши цифрами число: сімсот двадцять три тисячі сорок вісім.'
+    correctAnswer: '723048'
+    unit: ''
+    conceptId: math_natural_numbers
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l-lab-core-1
+    type: block_notebook_task
+    title: 'Стандарт: Населення міст'
+    difficultyTier: core
+    vars:
+      pop1: randInt(100000, 999999)
+      pop2: randInt(100000, 999999)
+      diffPop: abs(pop1 - pop2)
+    notebookPrompt: У місті А живе {{pop1}} людей, а в місті Б — {{pop2}}. На скільки людей місто А більше за місто Б (або навпаки)?
+    correctAnswer: '{{diffPop}}'
+    unit: людей
+    conceptId: math_natural_numbers
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l-lab-extension-1
+    type: block_notebook_task
+    title: 'Просунутий рівень: Космічні відстані'
+    difficultyTier: extension
+    notebookPrompt: >-
+      Відстань від Землі до Місяця приблизно 384 400 км. Скільки кілометрів подолає космічний корабель, якщо він
+      пролетить цю відстань 3 рази туди і назад?
+    correctAnswer: '2306400'
+    unit: км
+    hint: Туди і назад — це 2 рази. 3 таких подорожі — це 6 разів по 384 400 км.
+    conceptId: math_natural_numbers
+subjectId: math-meridian
+gradeId: grade-05
+gradeBand: 5-6

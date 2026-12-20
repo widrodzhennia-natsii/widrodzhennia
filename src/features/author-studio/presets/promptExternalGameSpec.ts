@@ -4,6 +4,7 @@ import {
 } from './promptTagRegistry';
 import {
   ComposedPromptResult,
+  NARRATIVE_MODE_OPTIONS,
   PLATFORM_CONCEPT_INTRO_BLOCK,
   PromptComposeOptions,
   estimatePromptTokens,
@@ -22,57 +23,72 @@ export function composeExternalGamePrompt(
   const subjectDisplay =
     isCustomSubject && customSubjectName ? `✨ ${customSubjectName}` : subjectMeta.label;
   const isBookScope = options.promptScope === 'book';
+  const isFeatured = options.externalGameTier === 'featured_boss';
+  const narrativeMeta = options.narrativeMode
+    ? NARRATIVE_MODE_OPTIONS.find((n) => n.id === options.narrativeMode)
+    : undefined;
   const topicText =
     options.lessonTitle?.trim() ||
-    (isBookScope ? 'Рівні під усі розділи курсу/книги' : 'Тема за обраним предметом');
+    (isBookScope ? 'Серія рівнів під розділи курсу' : 'Тема за обраним предметом');
   const bookMeta = options.bookTitle?.trim()
     ? `Підручник/курс: «${options.bookTitle.trim()}»`
     : '';
 
+  const tierLine = isFeatured
+    ? '- Масштаб «Вітринна / фінальна гра (featured)»: 1–2 ключові ігри на предмет, виразний арт, кілька хвиль/рівнів `levels[]` (або фінальний бос курсу).'
+    : '- Масштаб «Мікро-аркада під слайд (simple)»: 1 самодостатній `index.html` (бюджет ≤650 рядків, 15–28 КБ), 1 ясна механіка, 3–5 швидких завдань для розширення й закріплення після слайда теорії.';
+
   const lines: string[] = [
     ...(options.includePlatformConceptIntro ? [PLATFORM_CONCEPT_INTRO_BLOCK, ''] : []),
     isBookScope
-      ? `# СПЕЦИФІКАЦІЯ АВТОНОМНОЇ CANVAS-ГРИ (КАМПАНІЯ ДЛЯ ВСЬОГО КУРСУ / КНИГИ)`
-      : `# СПЕЦИФІКАЦІЯ АВТОНОМНОЇ CANVAS-ГРИ ДЛЯ ТЕСТУВАННЯ ТА ПОРТУВАННЯ`,
-    `Контекст: ${gradeMeta.label} · ${subjectDisplay}${bookMeta ? ` · ${bookMeta}` : ''} · ${isBookScope ? 'Програма рівнів' : 'Тема'}: «${topicText}»`,
+      ? '# СПЕЦИФІКАЦІЯ HTML5/CANVAS-ГРИ (РІВНІ ДЛЯ ВСЬОГО КУРСУ)'
+      : '# СПЕЦИФІКАЦІЯ АВТОНОМНОЇ CANVAS-МІНІГРИ ДЛЯ УРОКУ',
+    `Контекст: ${gradeMeta.label} · ${subjectDisplay}${bookMeta ? ` · ${bookMeta}` : ''} · ${isBookScope ? 'Рівні' : 'Тема'}: «${topicText}»`,
+    tierLine,
+    ...(narrativeMeta
+      ? [
+          `- Сюжет (${narrativeMeta.label}): ${
+            narrativeMeta.id === 'story_bible'
+              ? '1–2 персонажі з BIBLE, короткі 1-рядкові репліки, без перевантажених діалогів.'
+              : narrativeMeta.id === 'practical'
+              ? 'чистий тренажер без персонажів і зайвої історії — максимум дії по темі.'
+              : 'легка обрамлювальна репліка на старті та фокус на дії.'
+          }`,
+        ]
+      : []),
     ...(isBookScope
       ? [
-          '- Режим повної книги: опиши масив `levels[]` (кожен рівень відповідає розділу/темі курсу, відкривається послідовно або через `GAME_CONFIG.levelId`), щоб ту саму гру можна було вбудовувати і в окремі уроки, і як фінальний челендж книги.',
+          '- Режим книги: підтримай `levels[]` (вибір за `GAME_CONFIG.levelId`), щоб одну гру підключати і в окремі уроки, і у фінал.',
         ]
       : []),
     '',
-    '## 1. Формат розробки (автономний запуск + легке перенесення в проєкт)',
-    '- Створи ОДИН самодостатній HTML-файл (`<canvas>` + чистий JS/HUD без CDN, зовнішніх шрифтів, збірників чи мережевих запитів), щоб гру можна було одразу відкрити в браузері, поклацати й протестувати.',
-    '- Одразу розділи код усередині файлу на 3 чіткі блоки, які потім без змін переносяться в React/TypeScript-рушій:',
-    '  1) `clampConfig(rawConfig)` + чиста модель фізики/логіки `createState(cfg)` та `stepState(state, dt, input)` без DOM і без глобальних змінних.',
-    '  2) `resolvePalette(mode)` з перемикачем `combine_theme` (системні CSS-токени) та `game_native` (власні кольори гри).',
-    '  3) Canvas-рендерер під логічні координати (напр. 1000×H, адаптація до контейнера через ResizeObserver/parent rect, НЕ `window.innerWidth` і НЕ `position: fixed`).',
+    '## 1. Формат і безпека для `<iframe sandbox="allow-scripts">`',
+    '- ОДИН самодостатній `index.html` (`<canvas>` + компактний DOM HUD/кнопки без CDN, зовнішніх шрифтів, мережі чи `innerHTML` з текстом).',
+    '- Ізольований iframe БЕЗ `allow-same-origin`: ЗАБОРОНЕНО `cookie`, `window.persistentStorage`, `eval`, `new Function` і небезпечний `localStorage` (якщо є рекорди у featured — ЛИШЕ всередині `try { ... } catch {}`).',
+    '- Чиста модель без DOM: `clampConfig(cfg)`, `generateSession()`, `stepState(dt)` з `dt = Math.min(0.05, rawDt)`, паузою на `visibilitychange`, Canvas під `ResizeObserver`/container rect (НЕ `100vw` чи `position: fixed`).',
+    '- У `COMBINE_INIT.config` підтримай `GAME_CONFIG.compact` (`true` — 1 швидкий раунд у картці уроку; `false` — повна сесія) і `isReadOnly`.',
     '',
-    '## 2. Єдиний контракт теми й палітри (обов’язково)',
-    '- Заборонено розкидати hex-кольори по коду малювання! Усі кольори бери з єдиного об’єкта `PALETTE`: `{ bg, surface, surfaceAlt, border, text, textMuted, accent, ok, warn, err, isMono }`.',
-    '- У режимі `combine_theme` бери значення через `getComputedStyle(root)` (`--bg`, `--surface`, `--surface-alt`, `--border`, `--text`, `--text-muted`, `--accent`, `--ok-border`, `--warn-border`, `--err-text`), а для `isMono: true` дублюй різницю об’єктів штриховкою або формою (коло/трикутник/квадрат).',
-    '- У режимі `game_native` використовуй власну авторську палітру гри, ізольовану всередині кореневого контейнера гри (CSS-змінні не повинні витікати назовні).',
+    '## 2. Теми, палітра та Ч/Б доступність (обов’язково)',
+    '- Без зашитих темних/світлих кольорів у модалках чи кнопках (`#0d3032`, `rgba(...)` тощо): усі кольори бери через CSS-змінні (`--bg`, `--surface`, `--surface-alt`, `--border`, `--text`, `--ink`, `--accent`, `--ok`, `--warn`) та об’єкт `PALETTE`.',
+    '- Підтримай обидва режими: `combine_theme` (читає `themeTokens`: `bg, surface, surfaceAlt, border, text, textMuted, accent, ok, warn, err, isMono`; при `isMono: true` дублюй різницю формою або штриховкою) і `game_native` (авторська палітра всередині кореня гри).',
     '',
-    '## 3. Адаптивність, безпека й життєвий цикл (готовність до `SafeCanvasStage`)',
-    '- Без `window.persistentStorage`, `localStorage`, `cookie`, `eval`, `new Function` та `innerHTML` з текстом. Весь прогрес і налаштування проходять через `GAME_CONFIG` та колбеки `onStateChange`, `onWrongAttempt`, `onSubmitAnswer` (і підтримка `isReadOnly: true`).',
-    '- Фізичний крок жорстко обмежуй `dt = Math.min(0.05, rawDt)` і зупиняй `requestAnimationFrame`, коли вкладка/контейнер приховані (`visibilitychange` / sleep). Усі числові поля з `GAME_CONFIG` обмежуй через `Math.min`/`Math.max`.',
-    '- Передбач два режими відображення через `GAME_CONFIG.compact`: `true` (компактний швидкий раунд у 1 клік для уроку чи картки, без важкого меню) і `false` (повна гра для вікна чи повноекранного режиму «Розгорнути»).',
-    '- Для автономного тестування в браузері додай компактну Dev-панель (показується лише коли немає хоста): перемикач `combine_theme ↔ game_native`, `compact ↔ full`, вибір рівня/скидання й індикатор подій `onSubmitAnswer` / `onWrongAttempt`.',
+    '## 3. Протокол мосту `postMessage` + паспорт',
+    '- Одразу додай у `<head>` `<script type="application/json" id="game-passport">` з полями: `engineId` (kebab-case), `title`, `subject`, `gradeBands`, `engineRole: "sandbox_game"`, `sandboxPalette: "combine_theme" | "game_native"`, `themePolicy: "user_toggle"`, `supportsCompactCard: true|false`, `accessTier: "free_card" | "lesson_unlock" | "invest_exclusive"`, `unlockCostInvestment` (0 або ціна в балах), `defaultConfig`.',
+    '- Міст: при старті шле `GAME_READY` (`{ type: "GAME_READY", supportsThemeBridge: true, version: 1 }`); слухає `COMBINE_INIT` / `COMBINE_THEME` (застосовує `themeTokens` і `sandboxPalette`) та `COMBINE_RESET`; при помилці/завершенні шле `GAME_WRONG` (`{ signature, misconceptionHint }`) і `GAME_SUBMIT` (`{ completed: true, score, missedItems }`).',
+    '- Додай компактний Dev-бар (показується лише коли `window.parent === window`) для перемикання `combine_theme ↔ game_native` і тесту в браузері.',
+    '',
+    '## 4. Анти-вгадування та введення чисел',
+    '- ЗАБОРОНЕНО будувати всю гру на виборі з 2 кнопок, де відповідь можна вгадати без обчислень! Давай 3–4 правдоподібні дистрактори з типових помилок АБО пряме числове введення / перетягування / приціл на Canvas у складніших раундах.',
+    '- Якщо є поле числового вводу, приймай і `.`, і `,` (включно з випадковими клавішами розкладки `б`/`ю` між цифрами) без відхилення коректної відповіді.',
   ];
 
   if (options.includeComplexityVariation) {
     lines.push(
       '',
-      '## 4. Складність і варіативність (де доречно)',
-      '- Заклади 3 рівні складності (`scaffold` / `core` / `extension`) і параметризовані параметри (швидкість, кут, запас ресурсів, `seed`, допуск точності `tolerance`), щоб гру можна було використовувати і як тренажер у темі, і як фінальний челендж.'
+      '## 5. Складність і варіативність (де доречно)',
+      '- Заклади 3 рівні (`scaffold` / `core` / `extension`: у фіналі вимагай точне число або 3–4 близькі дистрактори) і параметри (`seed`, швидкість, `tolerance`).'
     );
   }
-
-  lines.push(
-    '',
-    '## Паспорт для реєстрації в базі / каталозі проєкту (додай у коментар наприкінці файлу)',
-    '- Сформуй короткий JSON/YAML-блок із полями: `engineId` (kebab-case), `title`, `subject`, `gradeBands`, `engineRole: "sandbox_game"`, `sandboxPalette: "combine_theme" | "game_native"`, `supportsCompactCard: true|false`, `accessTier: "free_card" | "lesson_unlock" | "invest_exclusive"`, `unlockCostInvestment` (0 для вільного доступу або ціна в балах «за науку»), `defaultConfig` (мінімальний приклад параметрів).'
-  );
 
   const promptText = lines.join('\n');
   return {

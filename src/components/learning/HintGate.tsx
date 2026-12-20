@@ -11,6 +11,7 @@ import {
 import { HintGateMode, HintGateQuestion } from '../../hooks/useHintGate';
 import { BruteForceReason } from '../../hooks/useAttemptTracker';
 import { RichBlockText } from '../ui/RichBlockText';
+import type { VarMap } from '../../core/vars/var-engine';
 import { VisualAssociativeCaptcha } from '../../features/captcha/VisualAssociativeCaptcha';
 import {
   DEFAULT_HINT_OPERATING_COST,
@@ -26,6 +27,7 @@ interface HintGateProps {
   subjectId?: string;
   questId?: string | null;
   hintText: string;
+  vars?: VarMap;
   question: HintGateQuestion;
   customSteps?: string[];
   isUnlocked: boolean;
@@ -54,6 +56,7 @@ export const HintGate: React.FC<HintGateProps> = ({
   subjectId = '',
   questId = null,
   hintText,
+  vars,
   question,
   customSteps,
   isUnlocked,
@@ -163,11 +166,11 @@ export const HintGate: React.FC<HintGateProps> = ({
               💡 Підказка відкрита:
             </h4>
             <div className="text-sm font-semibold text-[var(--text)] leading-relaxed">
-              <RichBlockText text={hintText} />
+              <RichBlockText text={hintText} vars={vars} />
             </div>
             {question.explanation && question.explanation !== hintText && (
               <div className="text-xs text-[var(--text-muted)] pt-2 border-t border-[var(--border)]">
-                <RichBlockText text={question.explanation} />
+                <RichBlockText text={question.explanation} vars={vars} />
               </div>
             )}
             <div className="pt-2">

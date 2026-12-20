@@ -1,0 +1,15 @@
+{
+  "engineId": "perimeter-fence",
+  "title": "Огорожа ділянки",
+  "subject": "math",
+  "gradeBands": [
+    "5-6"
+  ],
+  "engineRole": "sandbox_game",
+  "sandboxPalette": "game_native",
+  "themePolicy": "user_toggle",
+  "supportsCompactCard": true,
+  "accessTier": "free_card",
+  "entryFile": "index.html",
+  "description": "Обчисли периметр або площу прямокутної ділянки на кресленні."
+}

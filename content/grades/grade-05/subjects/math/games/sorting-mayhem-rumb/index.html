@@ -1,0 +1,5797 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#041416">
+  <meta name="description" content="Сортувальний переполох Румба — коротка математична гра про розкладання чисел на десятки й одиниці.">
+  <title>Сортувальний переполох Румба — Мерідіан</title>
+  <script type="application/json" id="game-passport">
+{
+  "engineId": "sorting-mayhem-rumb",
+  "title": "Сортувальний переполох Румба",
+  "subject": "math",
+  "gradeBands": [
+    "5-6"
+  ],
+  "engineRole": "sandbox_game",
+  "sandboxPalette": "game_native",
+  "themePolicy": "user_toggle",
+  "supportsCompactCard": true,
+  "accessTier": "lesson_unlock",
+  "entryFile": "index.html",
+  "description": "Розкладай кристали на десятки й одиниці, виконуючи математичні накладні."
+}
+</script>
+<style>
+/* ==========================================================================
+   Сортувальний переполох Румба — оформлення
+   Самостійна сторінка: без зовнішніх шрифтів, зображень і мережі.
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+  --ink: #fbf5e6;
+  --ink-soft: #c6dbd6;
+  --muted: #8eb0ac;
+  --bg-deep: #031214;
+  --bg: #071f21;
+  --panel: rgba(6, 31, 33, 0.84);
+  --panel-solid: #0a2c2e;
+  --line: rgba(232, 184, 90, 0.28);
+  --line-strong: rgba(232, 184, 90, 0.6);
+  --brass: #e8b85a;
+  --brass-light: #ffe2a0;
+  --brass-deep: #9a6426;
+  --gold: #ffd77a;
+  --crystal: #56e2d1;
+  --crystal-deep: #1a8f8a;
+  --coral: #ff8a63;
+  --coral-deep: #b4472c;
+  --shadow-soft: 0 18px 50px rgba(0, 0, 0, 0.42);
+  --controls-h: 86px;
+  --pad: clamp(0px, 1.2vw, 18px);
+  --font: ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI", "Trebuchet MS", system-ui, -apple-system, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: var(--pad);
+  background:
+    radial-gradient(1100px 720px at 12% -5%, rgba(34, 111, 107, 0.55) 0%, rgba(8, 38, 40, 0) 62%),
+    radial-gradient(900px 680px at 100% 105%, rgba(120, 95, 30, 0.32) 0%, rgba(8, 38, 40, 0) 60%),
+    linear-gradient(160deg, #072427 0%, #041417 55%, #031012 100%);
+  color: var(--ink);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.35;
+  background-image:
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 9px),
+    radial-gradient(circle at 20% 30%, rgba(255, 215, 122, 0.08) 0 1px, transparent 2px);
+  background-size: auto, 34px 34px;
+  mix-blend-mode: screen;
+}
+
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.noscript {
+  position: fixed;
+  inset: auto 16px 16px;
+  z-index: 99;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #5b2218;
+  color: #fff3e6;
+  text-align: center;
+  font-weight: 700;
+}
+
+/* --------------------------------------------------------------------------
+   Оболонка та сцена
+   -------------------------------------------------------------------------- */
+
+.app {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.shell {
+  width: min(1280px, 100vw);
+  width: min(1280px, calc(100vw - 2 * var(--pad)), calc((100vh - 2 * var(--pad) - var(--controls-h)) * 16 / 9));
+  width: min(1280px, calc(100vw - 2 * var(--pad)), calc((100dvh - 2 * var(--pad) - var(--controls-h)) * 16 / 9));
+  border-radius: clamp(0px, 1.5vw, 24px);
+  overflow: hidden;
+  background: #051a1b;
+  box-shadow:
+    0 34px 90px rgba(0, 0, 0, 0.58),
+    0 0 0 1px rgba(232, 184, 90, 0.3),
+    0 0 70px rgba(37, 130, 123, 0.13);
+  isolation: isolate;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 50% 45%, #0b3a3c 0%, #051b1d 70%);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+#game {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* --------------------------------------------------------------------------
+   HUD
+   -------------------------------------------------------------------------- */
+
+.hud {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: clamp(9px, 1.35vw, 18px);
+  pointer-events: none;
+  font-size: clamp(11px, 1.02vw, 14px);
+}
+
+.hud-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(4, 25, 27, 0.74);
+  border: 1px solid rgba(232, 184, 90, 0.24);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  white-space: nowrap;
+  line-height: 1.1;
+}
+
+.chip-label {
+  font-size: 0.72em;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.chip strong {
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.mode-chip {
+  background: linear-gradient(180deg, rgba(49, 34, 10, 0.86), rgba(25, 17, 5, 0.86));
+  border-color: rgba(232, 184, 90, 0.45);
+  color: var(--gold);
+  font-weight: 800;
+  font-size: 0.76em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 5px 12px;
+}
+
+.progress-chip {
+  padding: 6px 12px;
+  border-radius: 14px;
+  color: var(--ink-soft);
+  font-weight: 700;
+  gap: 10px;
+}
+
+.order-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.order-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(251, 245, 230, 0.16);
+  border: 1px solid rgba(251, 245, 230, 0.24);
+  transition: width 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.order-dots span.is-current {
+  width: 16px;
+  border-radius: 5px;
+  background: var(--gold);
+  border-color: var(--gold);
+  box-shadow: 0 0 10px rgba(255, 215, 122, 0.55);
+}
+
+.order-dots span.is-done {
+  background: var(--crystal);
+  border-color: var(--crystal);
+  box-shadow: 0 0 7px rgba(86, 226, 209, 0.5);
+}
+
+.order-dots span.is-perfect {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+/* Велика табличка накладної */
+.hud-order {
+  position: relative;
+  justify-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: clamp(94px, 10.6vw, 142px);
+  padding: clamp(4px, 0.55vw, 8px) clamp(14px, 2vw, 28px) clamp(5px, 0.65vw, 10px);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 14px 50%, rgba(92, 54, 18, 0.55) 0 2px, transparent 3px),
+    radial-gradient(circle at calc(100% - 14px) 50%, rgba(92, 54, 18, 0.55) 0 2px, transparent 3px),
+    linear-gradient(180deg, #ffe6a6 0%, #efc064 38%, #d4943f 68%, #b3742e 100%);
+  color: #2a1807;
+  border: 1px solid #7e4e1f;
+  box-shadow:
+    0 5px 0 #6a401b,
+    0 14px 26px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    inset 0 -2px 0 rgba(90, 48, 12, 0.3);
+}
+
+.order-label {
+  font-size: 0.66em;
+  font-weight: 850;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.72;
+  line-height: 1.1;
+}
+
+#orderTarget {
+  font-size: clamp(32px, 3.9vw, 56px);
+  line-height: 0.98;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.hud-order.is-pop {
+  animation: platePop 0.36s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+.hud-order.is-alert {
+  animation: plateShake 0.42s ease;
+}
+
+@keyframes platePop {
+  0% { transform: scale(0.86) rotate(-1.5deg); }
+  55% { transform: scale(1.06) rotate(0.8deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+@keyframes plateShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px) rotate(-1deg); }
+  45% { transform: translateX(5px) rotate(1deg); }
+  70% { transform: translateX(-3px); }
+}
+
+.hud-right {
+  justify-self: end;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.score-chip,
+.combo-chip {
+  padding: 6px 11px;
+  border-radius: 13px;
+}
+
+.score-chip {
+  gap: 8px;
+}
+
+.combo-chip {
+  border-color: rgba(86, 226, 209, 0.45);
+  background: linear-gradient(180deg, rgba(8, 55, 56, 0.86), rgba(4, 29, 31, 0.86));
+}
+
+.combo-chip strong {
+  color: var(--crystal);
+}
+
+.combo-chip.is-pop,
+.score-chip.is-pop {
+  animation: chipPop 0.35s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+@keyframes chipPop {
+  0% { transform: scale(0.82); }
+  55% { transform: scale(1.09); }
+  100% { transform: scale(1); }
+}
+
+.bonus-chip {
+  position: relative;
+  padding: 6px 11px 9px;
+  border-radius: 13px;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.bonus-chip strong {
+  color: var(--gold);
+}
+
+.bonus-bar {
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  bottom: 3px;
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.bonus-bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--crystal), var(--gold));
+  transform-origin: left center;
+  transition: transform 0.12s linear, background-color 0.25s ease;
+}
+
+.bonus-chip.is-empty {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.bonus-chip.is-empty strong {
+  color: var(--muted);
+}
+
+.bonus-chip.is-empty .bonus-bar i {
+  background: var(--coral);
+}
+
+.bonus-chip.is-urgent {
+  border-color: rgba(255, 138, 99, 0.55);
+}
+
+.icon-btn {
+  pointer-events: auto;
+  appearance: none;
+  width: clamp(34px, 2.9vw, 41px);
+  height: clamp(34px, 2.9vw, 41px);
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  border: 1px solid rgba(232, 184, 90, 0.28);
+  background: linear-gradient(180deg, rgba(12, 52, 54, 0.88), rgba(4, 26, 28, 0.88));
+  color: var(--ink-soft);
+  cursor: pointer;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  transition: transform 0.12s ease, color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.icon-btn svg {
+  width: 60%;
+  height: 60%;
+  display: block;
+}
+
+.icon-btn:hover {
+  color: var(--gold);
+  border-color: rgba(255, 215, 122, 0.55);
+}
+
+.icon-btn:active {
+  transform: translateY(2px);
+}
+
+.icon-btn:focus-visible,
+.btn:focus-visible,
+.mode-card:has(input:focus-visible) {
+  outline: 3px solid #aefcf1;
+  outline-offset: 3px;
+}
+
+#soundBtn .icon-off {
+  display: none;
+}
+
+#soundBtn[aria-pressed="false"] {
+  color: var(--coral);
+  border-color: rgba(255, 138, 99, 0.45);
+}
+
+#soundBtn[aria-pressed="false"] .icon-on {
+  display: none;
+}
+
+#soundBtn[aria-pressed="false"] .icon-off {
+  display: block;
+}
+
+/* --------------------------------------------------------------------------
+   Підказка
+   -------------------------------------------------------------------------- */
+
+.bubble {
+  position: absolute;
+  z-index: 6;
+  top: clamp(66px, 13.2%, 104px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: max-content;
+  max-width: min(640px, 84%);
+  padding: 10px 16px 11px;
+  border-radius: 16px;
+  background: linear-gradient(140deg, rgba(12, 56, 58, 0.96), rgba(5, 30, 32, 0.96));
+  border: 1px solid rgba(86, 226, 209, 0.42);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+  font-size: clamp(12px, 1.2vw, 15.5px);
+  line-height: 1.38;
+  pointer-events: none;
+  animation: bubbleIn 0.24s cubic-bezier(0.2, 1.25, 0.4, 1);
+}
+
+.bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  transform: translateX(-50%) rotate(45deg);
+  background: rgba(6, 32, 34, 0.97);
+  border-right: 1px solid rgba(86, 226, 209, 0.42);
+  border-bottom: 1px solid rgba(86, 226, 209, 0.42);
+}
+
+.bubble.is-error {
+  border-color: rgba(255, 138, 99, 0.62);
+  background: linear-gradient(140deg, rgba(62, 31, 24, 0.96), rgba(31, 16, 13, 0.97));
+}
+
+.bubble.is-error::after {
+  background: rgba(34, 17, 14, 0.97);
+  border-color: rgba(255, 138, 99, 0.62);
+}
+
+.bubble.is-error .bubble-name {
+  color: var(--coral);
+  border-color: rgba(255, 138, 99, 0.4);
+  background: rgba(255, 138, 99, 0.12);
+}
+
+.bubble.is-guide {
+  border-color: rgba(255, 215, 122, 0.55);
+}
+
+.bubble.is-guide::after {
+  border-color: rgba(255, 215, 122, 0.55);
+}
+
+.bubble.is-guide .bubble-name {
+  color: var(--gold);
+  border-color: rgba(255, 215, 122, 0.4);
+  background: rgba(255, 215, 122, 0.12);
+}
+
+.bubble-name {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  padding: 3px 8px 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(86, 226, 209, 0.36);
+  background: rgba(86, 226, 209, 0.12);
+  color: var(--crystal);
+  font-size: 0.72em;
+  font-weight: 850;
+  letter-spacing: 0.09em;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.bubble-text {
+  min-width: 0;
+}
+
+@keyframes bubbleIn {
+  0% { opacity: 0; transform: translateX(-50%) translateY(-7px) scale(0.97); }
+  100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+
+/* --------------------------------------------------------------------------
+   Кнопки
+   -------------------------------------------------------------------------- */
+
+.btn {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 9px 16px 10px;
+  border: 0;
+  border-radius: 16px;
+  font: inherit;
+  font-weight: 800;
+  color: var(--ink);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  overflow: hidden;
+  transition: transform 0.11s ease, box-shadow 0.14s ease, filter 0.14s ease, opacity 0.14s ease;
+}
+
+.btn:hover:not(:disabled) {
+  filter: brightness(1.07) saturate(1.05);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(3px);
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+  filter: grayscale(0.3) saturate(0.55);
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.btn kbd {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  padding: 1px 5px 2px;
+  border-radius: 5px;
+  border: 1px solid currentColor;
+  background: rgba(0, 0, 0, 0.16);
+  font: inherit;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  opacity: 0.58;
+  pointer-events: none;
+}
+
+.btn-main {
+  font-size: clamp(22px, 2.25vw, 27px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-sub {
+  font-size: clamp(10.5px, 0.95vw, 12px);
+  font-weight: 800;
+  line-height: 1.15;
+  opacity: 0.82;
+}
+
+.btn-title {
+  font-size: clamp(15px, 1.35vw, 17px);
+  font-weight: 850;
+  line-height: 1.15;
+}
+
+.btn-glyph {
+  font-size: 21px;
+  line-height: 1;
+  font-weight: 800;
+}
+
+/* Основний золотий +10 */
+.btn-ten {
+  flex-direction: column;
+  color: #2c1906;
+  background:
+    radial-gradient(120% 90% at 20% 0%, rgba(255, 255, 255, 0.55), transparent 45%),
+    linear-gradient(180deg, #ffe7a5 0%, #efc064 48%, #d0913d 100%);
+  box-shadow:
+    0 5px 0 #7a4a1c,
+    0 10px 20px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.btn-ten:active:not(:disabled) {
+  box-shadow: 0 2px 0 #7a4a1c, 0 4px 10px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+/* Бірюзовий +1 */
+.btn-one {
+  flex-direction: column;
+  color: #03292a;
+  background:
+    radial-gradient(120% 90% at 20% 0%, rgba(255, 255, 255, 0.55), transparent 45%),
+    linear-gradient(180deg, #b5fff5 0%, #5ad8cb 48%, #29a7a1 100%);
+  box-shadow:
+    0 5px 0 #0e5f60,
+    0 10px 20px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.btn-one:active:not(:disabled) {
+  box-shadow: 0 2px 0 #0e5f60, 0 4px 10px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* Другорядні темні кнопки */
+.btn-ghost,
+.btn-hint {
+  flex-direction: column;
+  color: var(--ink-soft);
+  background: linear-gradient(180deg, rgba(20, 67, 69, 0.96), rgba(8, 37, 39, 0.96));
+  border: 1px solid rgba(232, 184, 90, 0.22);
+  box-shadow:
+    0 4px 0 rgba(0, 0, 0, 0.4),
+    0 8px 16px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.btn-hint {
+  border-color: rgba(86, 226, 209, 0.28);
+  color: #d6f8f3;
+}
+
+.btn-ghost:active:not(:disabled),
+.btn-hint:active:not(:disabled) {
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4), 0 3px 8px rgba(0, 0, 0, 0.22);
+}
+
+.btn-secondary {
+  color: var(--ink);
+  background: linear-gradient(180deg, rgba(22, 72, 74, 0.96), rgba(9, 40, 42, 0.96));
+  border: 1px solid rgba(232, 184, 90, 0.28);
+  box-shadow:
+    0 4px 0 rgba(0, 0, 0, 0.36),
+    0 8px 16px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.btn-secondary:active:not(:disabled) {
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.36), 0 3px 8px rgba(0, 0, 0, 0.2);
+}
+
+/* Головна кнопка відправки */
+.btn-send {
+  flex-direction: row;
+  gap: 10px;
+  color: #2b1305;
+  background:
+    radial-gradient(120% 100% at 15% 0%, rgba(255, 255, 255, 0.52), transparent 46%),
+    linear-gradient(180deg, #ffdd92 0%, #ffa955 48%, #e97238 100%);
+  box-shadow:
+    0 5px 0 #81391b,
+    0 10px 22px rgba(0, 0, 0, 0.38),
+    0 0 22px rgba(255, 160, 80, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.btn-send:active:not(:disabled) {
+  box-shadow: 0 2px 0 #81391b, 0 4px 10px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.btn-send .btn-title {
+  font-size: clamp(15px, 1.3vw, 17.5px);
+  font-weight: 900;
+}
+
+.btn-send-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(43, 19, 5, 0.14);
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.btn-start {
+  min-height: 54px;
+  padding: 12px 24px;
+  border-radius: 16px;
+}
+
+.btn-arrow {
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 900;
+}
+
+/* Пульсація кнопки-майстра */
+.btn.is-guide {
+  animation: guidePulse 1.15s ease-in-out infinite;
+  z-index: 1;
+}
+
+@keyframes guidePulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 0 rgba(174, 252, 241, 0.72),
+      0 5px 0 #7a4a1c,
+      0 10px 20px rgba(0, 0, 0, 0.34),
+      inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  }
+  50% {
+    box-shadow:
+      0 0 0 6px rgba(174, 252, 241, 0.0),
+      0 5px 0 #7a4a1c,
+      0 10px 20px rgba(0, 0, 0, 0.34),
+      inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  }
+}
+
+.btn-one.is-guide {
+  animation-name: guidePulseTeal;
+}
+
+@keyframes guidePulseTeal {
+  0%, 100% {
+    box-shadow:
+      0 0 0 0 rgba(174, 252, 241, 0.78),
+      0 5px 0 #0e5f60,
+      0 10px 20px rgba(0, 0, 0, 0.34),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 0 0 6px rgba(174, 252, 241, 0.0),
+      0 5px 0 #0e5f60,
+      0 10px 20px rgba(0, 0, 0, 0.34),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+}
+
+.btn-send.is-guide,
+.btn-ghost.is-guide {
+  animation-name: guidePulseSend;
+  animation-duration: 0.9s;
+}
+
+@keyframes guidePulseSend {
+  0%, 100% {
+    outline: 3px solid rgba(174, 252, 241, 0.9);
+    outline-offset: 2px;
+  }
+  50% {
+    outline: 3px solid rgba(174, 252, 241, 0.25);
+    outline-offset: 5px;
+  }
+}
+
+.btn-ghost.is-guide {
+  animation-name: guidePulseGhost;
+}
+
+@keyframes guidePulseGhost {
+  0%, 100% {
+    outline: 3px solid rgba(255, 138, 99, 0.85);
+    outline-offset: 2px;
+  }
+  50% {
+    outline: 3px solid rgba(255, 138, 99, 0.22);
+    outline-offset: 5px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Панель керування
+   -------------------------------------------------------------------------- */
+
+.controls {
+  position: relative;
+  z-index: 8;
+  padding: 12px clamp(10px, 1.5vw, 18px) 14px;
+  background:
+    radial-gradient(800px 120px at 50% 0%, rgba(86, 226, 209, 0.07), transparent 70%),
+    linear-gradient(180deg, #0c2e30 0%, #082123 55%, #061a1c 100%);
+  border-top: 1px solid rgba(232, 184, 90, 0.38);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.controls::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 2%, rgba(255, 215, 122, 0.78) 22%, rgba(255, 255, 255, 0.35) 50%, rgba(255, 215, 122, 0.78) 78%, transparent 98%);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.controls-main {
+  display: grid;
+  grid-template-columns: 1.05fr 1.05fr 0.82fr 0.82fr 1.5fr;
+  gap: clamp(7px, 0.9vw, 12px);
+  align-items: stretch;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.controls .btn {
+  min-height: 58px;
+}
+
+/* --------------------------------------------------------------------------
+   Оверлеї (меню, пауза, результат)
+   -------------------------------------------------------------------------- */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(12px, 2.2vw, 28px);
+  overflow: auto;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(7, 35, 37, 0.6) 0%, rgba(3, 15, 17, 0.9) 78%);
+  -webkit-backdrop-filter: blur(5px) saturate(0.92);
+  backdrop-filter: blur(5px) saturate(0.92);
+  animation: overlayIn 0.24s ease both;
+}
+
+@keyframes overlayIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.panel {
+  width: min(100%, 760px);
+  margin: auto;
+  padding: clamp(16px, 2.5vw, 30px);
+  border-radius: 24px;
+  background:
+    radial-gradient(120% 100% at 0% 0%, rgba(36, 99, 94, 0.35) 0%, transparent 55%),
+    linear-gradient(160deg, rgba(9, 42, 44, 0.94) 0%, rgba(5, 25, 27, 0.96) 100%);
+  border: 1px solid rgba(232, 184, 90, 0.34);
+  box-shadow:
+    0 30px 70px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  color: var(--ink);
+}
+
+.small-panel {
+  width: min(100%, 480px);
+  text-align: center;
+}
+
+.result-panel {
+  width: min(100%, 620px);
+  text-align: center;
+}
+
+.eyebrow {
+  margin-bottom: 6px;
+  color: var(--brass);
+  font-size: clamp(10px, 0.9vw, 12px);
+  font-weight: 850;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: clamp(25px, 3.25vw, 44px);
+  line-height: 1.02;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  color: #fff7e4;
+  text-wrap: balance;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.3), 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+.title span {
+  display: inline-block;
+  color: var(--gold);
+  background: linear-gradient(180deg, #fff0bf 0%, #ffd470 52%, #e99a3d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.lead {
+  margin: 0 auto 14px;
+  max-width: 62ch;
+  color: var(--ink-soft);
+  font-size: clamp(12.5px, 1.12vw, 15px);
+  line-height: 1.48;
+  text-wrap: pretty;
+}
+
+.panel-title {
+  margin: 0 0 8px;
+  font-size: clamp(24px, 2.8vw, 36px);
+  line-height: 1.08;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #fff7e4;
+}
+
+.panel-text {
+  margin: 0 auto 16px;
+  color: var(--ink-soft);
+  font-size: clamp(13px, 1.1vw, 15px);
+  line-height: 1.45;
+}
+
+/* Картки режимів */
+.modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.mode-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 11px 12px 12px;
+  border-radius: 15px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, rgba(15, 58, 59, 0.86), rgba(7, 34, 36, 0.9));
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  --mode-color: var(--crystal);
+}
+
+.mode-card[data-mode="core"] {
+  --mode-color: var(--gold);
+}
+
+.mode-card[data-mode="mastery"] {
+  --mode-color: var(--coral);
+}
+
+.mode-card input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.mode-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(232, 184, 90, 0.42);
+}
+
+.mode-card.is-selected {
+  border-color: var(--mode-color);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--mode-color) 16%, #0b3335) 0%, rgba(6, 30, 32, 0.95) 100%);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--mode-color) 45%, transparent),
+    0 12px 24px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.mode-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mode-name {
+  font-size: clamp(14px, 1.25vw, 16.5px);
+  font-weight: 850;
+  color: #fff7e4;
+  white-space: nowrap;
+}
+
+.mode-range {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.26);
+  color: var(--mode-color);
+  font-size: 0.76em;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.mode-desc {
+  color: var(--muted);
+  font-size: clamp(10.5px, 0.86vw, 12px);
+  line-height: 1.34;
+  text-wrap: pretty;
+}
+
+.menu-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.best-note {
+  color: var(--ink-soft);
+  font-size: clamp(11.5px, 0.95vw, 13px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.howto {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  list-style: none;
+}
+
+.howto li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ink-soft);
+  font-size: clamp(10.5px, 0.84vw, 12px);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.howto-glyph {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.howto-ten {
+  color: #2c1906;
+  background: linear-gradient(180deg, #ffe6a1, #dda043);
+}
+
+.howto-one {
+  color: #042b2c;
+  background: linear-gradient(180deg, #a7fff4, #39b9b1);
+}
+
+.howto-send {
+  color: #2b1305;
+  background: linear-gradient(180deg, #ffd38a, #f08842);
+}
+
+/* Результат */
+.stars {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px 0 8px;
+  font-size: clamp(28px, 3.2vw, 42px);
+  line-height: 1;
+}
+
+.star {
+  display: inline-block;
+  color: rgba(255, 255, 255, 0.14);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+  transform-origin: center;
+}
+
+.star.is-filled {
+  color: var(--gold);
+  text-shadow: 0 0 18px rgba(255, 215, 122, 0.55), 0 2px 0 rgba(0, 0, 0, 0.3);
+  animation: starPop 0.45s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+}
+
+.star:nth-child(2) { animation-delay: 0.12s; }
+.star:nth-child(3) { animation-delay: 0.24s; }
+
+@keyframes starPop {
+  0% { transform: scale(0.3) rotate(-25deg); opacity: 0; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+.result-score-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.result-score {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.result-score strong {
+  font-size: clamp(34px, 4vw, 50px);
+  line-height: 1;
+  font-weight: 900;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  text-shadow: 0 0 26px rgba(255, 215, 122, 0.26);
+}
+
+.result-best {
+  color: var(--ink-soft);
+  font-size: clamp(11.5px, 0.95vw, 13px);
+  font-weight: 700;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.stat {
+  min-width: 0;
+  padding: 9px 8px;
+  border-radius: 13px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  text-align: center;
+}
+
+.stat dt {
+  margin-bottom: 3px;
+  color: var(--muted);
+  font-size: clamp(9.5px, 0.78vw, 11px);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+}
+
+.stat dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(13px, 1.1vw, 16px);
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.panel-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.panel-actions .btn {
+  flex: 1 1 160px;
+  min-height: 52px;
+  flex-direction: row;
+}
+
+.panel-actions .btn kbd {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   Діагностика (тільки з ?debug=1)
+   -------------------------------------------------------------------------- */
+
+.debug {
+  position: absolute;
+  z-index: 30;
+  right: 8px;
+  bottom: 8px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #a8f7e9;
+  font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre;
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------------------------
+   Адаптивність
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 1020px) {
+  .hud-right {
+    max-width: 430px;
+  }
+  .mode-desc {
+    font-size: 10.5px;
+  }
+}
+
+@media (max-width: 760px) {
+  .lead {
+    font-size: 12px;
+  }
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  body {
+    overflow-y: auto;
+    padding: 0;
+    align-items: center;
+  }
+
+  .shell {
+    width: 100%;
+    max-width: 100vw;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .stage {
+    aspect-ratio: auto;
+    height: clamp(360px, 63svh, 560px);
+  }
+
+  .hud {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "order right";
+    gap: 6px;
+    padding: 8px;
+    font-size: 11px;
+    align-items: start;
+  }
+
+  .hud-left {
+    display: none;
+  }
+
+  .hud-order {
+    grid-area: order;
+    justify-self: start;
+    min-width: 80px;
+    padding: 5px 12px 7px;
+    border-radius: 13px;
+    box-shadow:
+      0 4px 0 #6a401b,
+      0 10px 18px rgba(0, 0, 0, 0.4),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+
+  .order-label {
+    font-size: 9px;
+  }
+
+  #orderTarget {
+    font-size: 29px;
+  }
+
+  .hud-right {
+    grid-area: right;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .hud-right .chip {
+    padding: 5px 8px;
+    border-radius: 10px;
+    gap: 4px;
+    min-height: 30px;
+  }
+
+  .hud-right .chip-label {
+    display: none;
+  }
+
+  .hud-right .chip strong {
+    font-size: 12px;
+  }
+
+  .bonus-chip {
+    padding: 5px 8px !important;
+  }
+
+  .bonus-chip .bonus-bar {
+    display: none;
+  }
+
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+
+  .bubble {
+    top: 58px;
+    max-width: 90%;
+    padding: 8px 12px 9px;
+    font-size: 11.5px;
+    border-radius: 13px;
+    gap: 7px;
+  }
+
+  .overlay {
+    padding: 10px;
+  }
+
+  .panel {
+    padding: 16px 14px 15px;
+    border-radius: 18px;
+  }
+
+  .title {
+    font-size: clamp(24px, 7.2vw, 34px);
+    margin-bottom: 6px;
+  }
+
+  .lead {
+    font-size: 12px;
+    margin-bottom: 10px;
+    line-height: 1.4;
+  }
+
+  .modes {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .mode-card {
+    padding: 8px 11px 9px;
+    gap: 2px;
+    border-radius: 12px;
+  }
+
+  .mode-top {
+    align-items: center;
+  }
+
+  .mode-name {
+    font-size: 14px;
+  }
+
+  .mode-desc {
+    font-size: 11px;
+  }
+
+  .menu-actions {
+    gap: 8px;
+    margin-bottom: 0;
+  }
+
+  .howto {
+    display: none;
+  }
+
+  .btn-start {
+    flex: 1 1 auto;
+  }
+
+  .best-note {
+    font-size: 11px;
+  }
+
+  .controls {
+    padding: 10px 10px 12px;
+  }
+
+  .controls-main {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .controls .btn {
+    min-height: 52px;
+    padding: 8px 10px;
+  }
+
+  .controls .btn kbd {
+    display: none;
+  }
+
+  .controls .btn-ten,
+  .controls .btn-one,
+  .controls .btn-ghost,
+  .controls .btn-hint {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .controls .btn-ghost,
+  .controls .btn-hint {
+    min-height: 48px;
+  }
+
+  .controls .btn-glyph {
+    font-size: 19px;
+  }
+
+  .controls .btn-main {
+    font-size: 23px;
+  }
+
+  .controls .btn-send {
+    grid-column: 1 / -1;
+    min-height: 54px;
+  }
+
+  .panel-actions .btn {
+    min-height: 50px;
+  }
+}
+
+@media (max-width: 460px) {
+  .bonus-chip {
+    display: none !important;
+  }
+
+  .stars {
+    font-size: 32px;
+  }
+
+  .panel-actions {
+    flex-direction: column;
+  }
+
+  .panel-actions .btn {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .result-best {
+    font-size: 11px;
+  }
+
+  .stat {
+    padding: 7px 6px;
+  }
+}
+
+@media (max-height: 560px) and (min-width: 701px) {
+  .controls {
+    padding-top: 9px;
+    padding-bottom: 10px;
+  }
+  .controls .btn {
+    min-height: 52px;
+  }
+  .controls-main {
+    max-width: 1080px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.001ms !important;
+  }
+  .btn.is-guide {
+    outline: 3px solid rgba(174, 252, 241, 0.92);
+    outline-offset: 3px;
+  }
+}
+
+html[data-palette="combine"] body { background: var(--bg); }
+html[data-palette="combine"] .panel, html[data-palette="combine"] .controls { background: var(--panel-solid); border-color: var(--line); }
+html[data-palette="combine"] .chip, html[data-palette="combine"] .icon-btn, html[data-palette="combine"] .btn-ghost, html[data-palette="combine"] .btn-hint, html[data-palette="combine"] .btn-secondary { background: var(--panel-solid); border-color: var(--line); color: var(--ink); }
+html[data-mono="true"] * { box-shadow: none !important; text-shadow: none !important; }
+html[data-mono="true"] .panel, html[data-mono="true"] .mode-card, html[data-mono="true"] .btn { border: 2px solid var(--ink) !important; }
+
+</style>
+</head>
+<body>
+  <div class="app">
+    <main class="shell" id="shell" aria-label="Сортувальний переполох Румба">
+      <section class="stage" id="stage" aria-label="Сортувальна лінія">
+        <canvas id="game" width="1280" height="720" aria-hidden="true"></canvas>
+
+        <!-- Ігровий HUD -->
+        <header class="hud" id="hud" hidden>
+          <div class="hud-left">
+            <div class="chip mode-chip" id="modeBadge">Зміна</div>
+            <div class="chip progress-chip" id="progressChip">
+              <span id="orderProgress">Замовлення 1 із 5</span>
+              <span class="order-dots" id="orderDots" aria-hidden="true"></span>
+            </div>
+          </div>
+
+          <div class="hud-order" id="orderPlate" aria-label="Накладна">
+            <span class="order-label">Накладна</span>
+            <strong id="orderTarget">47</strong>
+          </div>
+
+          <div class="hud-right">
+            <div class="chip score-chip">
+              <span class="chip-label">Очки</span>
+              <strong id="scoreValue">0</strong>
+            </div>
+            <div class="chip combo-chip" id="comboChip" hidden>
+              <span class="chip-label">Серія</span>
+              <strong id="comboValue">×2</strong>
+            </div>
+            <div class="chip bonus-chip" id="bonusChip">
+              <span class="chip-label">Час бонусу</span>
+              <strong id="bonusValue">20 с</strong>
+              <span class="bonus-bar" aria-hidden="true"><i id="bonusBar"></i></span>
+            </div>
+            <button class="icon-btn" id="soundBtn" type="button" aria-label="Вимкнути звук" aria-pressed="true" title="Звук (M)">
+              <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.6l4.4 3.6V5.9L7.6 9.5H4Z" fill="currentColor"/><path d="M15.3 8.4a5 5 0 0 1 0 7.2M17.8 5.9a8.5 8.5 0 0 1 0 12.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+              <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.6l4.4 3.6V5.9L7.6 9.5H4Z" fill="currentColor"/><path d="m16.2 9.4 5 5.2m0-5.2-5 5.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+            </button>
+            <button class="icon-btn" id="pauseBtn" type="button" aria-label="Пауза" title="Пауза (Esc)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.3" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.3" fill="currentColor"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <!-- Підказка / майстер першого замовлення -->
+        <div class="bubble" id="bubble" role="status" aria-live="off" hidden>
+          <span class="bubble-name" id="bubbleWho">Тая</span>
+          <span class="bubble-text" id="bubbleText"></span>
+        </div>
+
+        <!-- Стартове меню -->
+        <div class="overlay" id="menuScreen">
+          <div class="panel menu-panel">
+            <div class="eyebrow">Мерідіан · математична зміна</div>
+            <h1 class="title">Сортувальний <span>переполох</span> Румба</h1>
+            <p class="lead">Румб випадково запустив сортувальну лінію. Розкладай кристали по контейнерах-десятках, добирай одиниці й відправляй точні накладні.</p>
+
+            <fieldset class="modes" id="modeFieldset">
+              <legend class="sr-only">Складність зміни</legend>
+              <label class="mode-card" data-mode="calm">
+                <input type="radio" name="mode" value="calm">
+                <span class="mode-top"><span class="mode-name">Спокійно</span><span class="mode-range">11–49</span></span>
+                <span class="mode-desc">Без таймера. Перше замовлення — з майстром-підказкою.</span>
+              </label>
+              <label class="mode-card" data-mode="core">
+                <input type="radio" name="mode" value="core" checked>
+                <span class="mode-top"><span class="mode-name">Зміна</span><span class="mode-range">21–99</span></span>
+                <span class="mode-desc">Круглі десятки, бонус за швидкість і серії точних відправок.</span>
+              </label>
+              <label class="mode-card" data-mode="mastery">
+                <input type="radio" name="mode" value="mastery">
+                <span class="mode-top"><span class="mode-name">Переполох</span><span class="mode-range">30–100</span></span>
+                <span class="mode-desc">Числа до 100, коротше бонусне вікно, швидші анімації.</span>
+              </label>
+            </fieldset>
+
+            <div class="menu-actions">
+              <button class="btn btn-send btn-start" id="startBtn" type="button">
+                <span class="btn-title">Почати зміну</span>
+                <span class="btn-arrow" aria-hidden="true">→</span>
+              </button>
+              <span class="best-note" id="menuBest">Найкращий результат: —</span>
+            </div>
+
+            <ul class="howto" aria-label="Як грати">
+              <li><span class="howto-glyph howto-ten">10</span><span>Десяток — у контейнер</span></li>
+              <li><span class="howto-glyph howto-one">◆</span><span>Одиниці — у лоток</span></li>
+              <li><span class="howto-glyph howto-send">✓</span><span>Відправ, коли точно збіглося</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Пауза -->
+        <div class="overlay" id="pauseScreen" hidden>
+          <div class="panel small-panel">
+            <div class="eyebrow">Перерва на каву</div>
+            <h2 class="panel-title">Пауза</h2>
+            <p class="panel-text">Кристали чекають. Час бонусу теж зупинено.</p>
+            <div class="panel-actions">
+              <button class="btn btn-send" id="resumeBtn" type="button"><span class="btn-title">Продовжити</span></button>
+              <button class="btn btn-secondary" id="restartBtn" type="button"><span class="btn-title">Спочатку</span></button>
+              <button class="btn btn-secondary" id="pauseMenuBtn" type="button"><span class="btn-title">До меню</span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Результат зміни -->
+        <div class="overlay" id="resultScreen" hidden>
+          <div class="panel result-panel">
+            <div class="eyebrow" id="resultEyebrow">Зміну завершено</div>
+            <h2 class="panel-title" id="resultTitle">Точна робота!</h2>
+            <div class="stars" id="resultStars" role="img" aria-label="Оцінка: 3 з 3"></div>
+            <div class="result-score-row">
+              <div class="result-score"><span class="chip-label">Очки</span><strong id="resultScore">0</strong></div>
+              <div class="result-best" id="resultBestNote">Найкращий результат: 0</div>
+            </div>
+            <dl class="stats">
+              <div class="stat"><dt>З першої спроби</dt><dd id="statPerfect">0 із 5</dd></div>
+              <div class="stat"><dt>Помилок</dt><dd id="statMistakes">0</dd></div>
+              <div class="stat"><dt>Найдовша серія</dt><dd id="statCombo">0</dd></div>
+              <div class="stat"><dt>Час зміни</dt><dd id="statTime">0:00</dd></div>
+            </dl>
+            <div class="panel-actions">
+              <button class="btn btn-send" id="againBtn" type="button"><span class="btn-title">Ще раз</span></button>
+              <button class="btn btn-secondary" id="resultMenuBtn" type="button"><span class="btn-title">Змінити режим</span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="debug" id="debug" hidden aria-hidden="true"></div>
+      </section>
+
+      <!-- Панель керування -->
+      <section class="controls" aria-label="Керування грою">
+        <div class="controls-main">
+          <button class="btn btn-ten" id="addTenBtn" type="button" aria-label="Додати десять кристалів у новий контейнер" disabled>
+            <span class="btn-main">+10</span>
+            <span class="btn-sub">контейнер</span>
+            <kbd>1</kbd>
+          </button>
+          <button class="btn btn-one" id="addOneBtn" type="button" aria-label="Додати один кристал у лоток одиниць" disabled>
+            <span class="btn-main">+1</span>
+            <span class="btn-sub">кристал</span>
+            <kbd>2</kbd>
+          </button>
+          <button class="btn btn-ghost" id="undoBtn" type="button" aria-label="Скасувати останню дію" disabled>
+            <span class="btn-glyph" aria-hidden="true">↶</span>
+            <span class="btn-sub">Скасувати</span>
+            <kbd>⌫</kbd>
+          </button>
+          <button class="btn btn-hint" id="hintBtn" type="button" aria-label="Показати підказку до накладної" disabled>
+            <span class="btn-glyph" aria-hidden="true">?</span>
+            <span class="btn-sub">Підказка</span>
+            <kbd>H</kbd>
+          </button>
+          <button class="btn btn-send" id="sendBtn" type="button" aria-label="Відправити завантажену вагонетку" disabled>
+            <span class="btn-title">Відправити</span>
+            <span class="btn-send-mark" aria-hidden="true">✓</span>
+            <kbd>⏎</kbd>
+          </button>
+        </div>
+        <p class="sr-only" id="liveRegion" aria-live="polite" aria-atomic="true"></p>
+      </section>
+    </main>
+  </div>
+
+  <noscript>
+    <div class="noscript">Для гри потрібно увімкнути JavaScript у браузері.</div>
+  </noscript>
+
+  <script>
+/* ==========================================================================
+   Сортувальний переполох Румба — звук
+   Локальний Web Audio API: синтез ефектів, адаптивна музика з 4 шарів,
+   тихий ембієнт. Жодних завантажень, семплів чи мережі.
+
+   Інженерні обмеження:
+   - один AudioContext на сторінку, створюється лише після жесту;
+   - до 8 одночасних SFX-голосів, до 12 звукових подій за секунду;
+   - до 14 голосів музики, 4 шари, планування на 120 мс уперед;
+   - усі зміни гучності/частоти — рампами, без ступінчастих стрибків;
+   - на виході компресор + м'який безпечний лімітер (пік < 0.7 FS);
+   - пауза й прихована вкладка — плавне затухання і suspend();
+   - жодних нескінченних петель, що накопичують вузли.
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  var SCALE = [
+    293.66, 329.63, 369.99, 440.0, 493.88,
+    587.33, 659.25, 739.99, 880.0, 987.77, 1174.66
+  ];
+
+  var NOTE = {
+    D2: 73.42, A2: 110.0, D3: 146.83, A3: 220.0,
+    D4: 293.66, E4: 329.63, Fs4: 369.99, G4: 392.0, A4: 440.0, B4: 493.88,
+    C5: 523.25, Cs5: 554.37, D5: 587.33, E5: 659.25, Fs5: 739.99, G5: 783.99,
+    A5: 880.0, B5: 987.77, D6: 1174.66
+  };
+
+  /* Гармонічна сітка: D — Bm — G — A. Усі ноти належать D major / пентатоніці. */
+  var CHORDS = [
+    {
+      pad: [146.83, 220.0, 293.66],
+      bass: 73.42,
+      kal: [293.66, 440.0, 369.99, 440.0, 587.33, 440.0, 369.99, 440.0],
+      mel: [587.33, 659.25, 739.99, 880.0]
+    },
+    {
+      pad: [123.47, 185.0, 246.94],
+      bass: 61.74,
+      kal: [246.94, 369.99, 293.66, 369.99, 493.88, 369.99, 293.66, 369.99],
+      mel: [493.88, 587.33, 739.99, 587.33]
+    },
+    {
+      pad: [98.0, 146.83, 196.0],
+      bass: 49.0,
+      kal: [196.0, 293.66, 246.94, 293.66, 392.0, 293.66, 246.94, 293.66],
+      mel: [493.88, 587.33, 783.99, 587.33]
+    },
+    {
+      pad: [110.0, 164.81, 220.0],
+      bass: 55.0,
+      kal: [220.0, 329.63, 277.18, 329.63, 440.0, 329.63, 277.18, 329.63],
+      mel: [440.0, 554.37, 659.25, 880.0]
+    }
+  ];
+
+  var SILENCE = 0.0001;
+  var MASTER_LEVEL = 0.8;
+  var SFX_BUS_LEVEL = 0.9;
+  var MUSIC_LEVEL = 0.52;
+  var AMBIENT_LEVEL = 0.58;
+
+  var MAX_SFX_VOICES = 8;
+  var MAX_MUSIC_VOICES = 14;
+  var SFX_RATE_LIMIT = 12;       // подій за секунду
+  var SFX_RATE_WINDOW = 1.0;
+  var SFX_MIN_GAP = 0.025;      // склеювання дублікатів, с
+  var LOOKAHEAD = 0.12;         // с
+  var SCHEDULER_MS = 25;
+  var MAX_LEVEL = 3;            // 4 шари: pad + bass + kalimba + shimmer
+
+  function clamp(v, a, b) {
+    return v < a ? a : (v > b ? b : v);
+  }
+
+  /* Актуальне значення параметра «заморожується» у часі t, щоб рампа
+     починалася з нього, а не стрибала. */
+  function holdParam(param, t) {
+    try {
+      if (typeof param.cancelAndHoldAtTime === 'function') {
+        param.cancelAndHoldAtTime(t);
+        return;
+      }
+    } catch (err) { /* fallback нижче */ }
+    var v = param.value;
+    param.cancelScheduledValues(t);
+    param.setValueAtTime(v, t);
+  }
+
+  function MeridianAudio() {
+    this.supported = !!(window.AudioContext || window.webkitAudioContext);
+    this.ctx = null;
+    this.master = null;
+    this.compressor = null;
+    this.shaper = null;
+    this.sfxBus = null;
+    this.musicGain = null;
+    this.musicFilter = null;
+    this.ambientGain = null;
+    this.noiseBuffer = null;
+    this.voices = [];
+    this.activeMusic = 0;
+    this.ambientNodes = null;
+
+    this.muted = false;
+    this.paused = false;
+    this.sessionActive = false;
+    this.level = 0;
+    this.bar = 0;
+    this.bpm = 86;
+    this.nextBarTime = 0;
+
+    this._timer = null;
+    this._duckTimer = null;
+    this._pauseTimer = null;
+    this._pauseToken = 0;
+
+    this._sfxTimes = [];
+    this._lastSfxName = '';
+    this._lastSfxAt = -1;
+    this._initFailed = false;
+  }
+
+  /* ------------------------------------------------------------------------
+     Публічний інтерфейс
+     ------------------------------------------------------------------------ */
+
+  MeridianAudio.prototype.unlock = function () {
+    if (!this.supported || this._initFailed) return Promise.resolve(false);
+    if (!this.ctx) this._init();
+    if (!this.ctx) return Promise.resolve(false);
+    var self = this;
+    if (this.ctx.state === 'suspended' && !this.paused) {
+      return this.ctx.resume().then(function () {
+        return self.ctx && self.ctx.state === 'running';
+      }).catch(function () { return false; });
+    }
+    return Promise.resolve(this.ctx.state === 'running');
+  };
+
+  MeridianAudio.prototype.setMuted = function (muted) {
+    this.muted = !!muted;
+    if (!this.ctx || !this.master) return;
+    var now = this.ctx.currentTime;
+    holdParam(this.master.gain, now);
+    if (this.muted) {
+      this.master.gain.linearRampToValueAtTime(SILENCE, now + 0.05);
+    } else if (!this.paused) {
+      this.master.gain.linearRampToValueAtTime(MASTER_LEVEL, now + 0.08);
+    }
+  };
+
+  MeridianAudio.prototype.startSession = function (mode) {
+    if (!this.ctx) return;
+    this._clearTimers();
+    this.paused = false;
+    this.sessionActive = true;
+    this.level = 0;
+    this.bar = 0;
+    this.bpm = mode === 'mastery' ? 92 : 86;
+
+    var ctx = this.ctx;
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(function () {});
+    }
+    var now = ctx.currentTime;
+    holdParam(this.master.gain, now);
+    this.master.gain.setValueAtTime(this.muted ? SILENCE : MASTER_LEVEL, now);
+    this._restoreMusic(0.25, MUSIC_LEVEL, 12000);
+    this.nextBarTime = now + 0.14;
+    this._startScheduler();
+  };
+
+  MeridianAudio.prototype.setMusicLevel = function (level) {
+    this.level = clamp(level | 0, 0, MAX_LEVEL);
+  };
+
+  MeridianAudio.prototype.pause = function () {
+    if (!this.ctx || this.paused || !this.sessionActive) return;
+    this.paused = true;
+    this._stopScheduler();
+    clearTimeout(this._duckTimer);
+
+    var ctx = this.ctx;
+    var now = ctx.currentTime;
+    holdParam(this.master.gain, now);
+    this.master.gain.linearRampToValueAtTime(SILENCE, now + 0.07);
+
+    this._pauseToken++;
+    var token = this._pauseToken;
+    var self = this;
+    clearTimeout(this._pauseTimer);
+    this._pauseTimer = setTimeout(function () {
+      if (self.ctx && self.paused && self._pauseToken === token) {
+        self.ctx.suspend().catch(function () {});
+      }
+    }, 100);
+  };
+
+  MeridianAudio.prototype.resume = function () {
+    if (!this.ctx || !this.paused) return Promise.resolve();
+    this.paused = false;
+    this._pauseToken++;
+    clearTimeout(this._pauseTimer);
+
+    var ctx = this.ctx;
+    var self = this;
+    var ready = ctx.state === 'running' ? Promise.resolve() : ctx.resume().catch(function () {});
+    return ready.then(function () {
+      if (!self.ctx || self.ctx !== ctx) return;
+      var now = ctx.currentTime;
+      holdParam(self.master.gain, now);
+      self.master.gain.setValueAtTime(SILENCE, now);
+      self.master.gain.linearRampToValueAtTime(self.muted ? SILENCE : MASTER_LEVEL, now + 0.09);
+      self._restoreMusic(0.2, self.sessionActive ? MUSIC_LEVEL : SILENCE, 12000);
+      if (self.sessionActive) {
+        self.nextBarTime = now + 0.14;
+        self._startScheduler();
+      }
+    });
+  };
+
+  MeridianAudio.prototype.finishSession = function () {
+    if (!this.ctx) return;
+    this._stopScheduler();
+    clearTimeout(this._duckTimer);
+    this.sessionActive = false;
+    this._restoreMusic(0.9, SILENCE, 12000);
+  };
+
+  MeridianAudio.prototype.stopSession = function () {
+    this._stopScheduler();
+    clearTimeout(this._duckTimer);
+    this.sessionActive = false;
+    if (!this.ctx) return;
+
+    var ctx = this.ctx;
+    if (this.paused) {
+      this.paused = false;
+      this._pauseToken++;
+      clearTimeout(this._pauseTimer);
+      ctx.resume().catch(function () {});
+      var now = ctx.currentTime;
+      holdParam(this.master.gain, now);
+      this.master.gain.setValueAtTime(SILENCE, now);
+      this.master.gain.linearRampToValueAtTime(this.muted ? SILENCE : MASTER_LEVEL, now + 0.09);
+    }
+    this._restoreMusic(0.3, SILENCE, 12000);
+  };
+
+  MeridianAudio.prototype.dispose = function () {
+    this._clearTimers();
+    this.sessionActive = false;
+    this.paused = false;
+    if (this.ctx) {
+      var ctx = this.ctx;
+      this.ctx = null;
+      try { ctx.close(); } catch (err) { /* ignore */ }
+    }
+    this.voices = [];
+    this.ambientNodes = null;
+  };
+
+  /* Головна точка входу для ефектів. */
+  MeridianAudio.prototype.sfx = function (name, opts) {
+    if (!this._canSfx()) return;
+    var ctx = this.ctx;
+    var now = ctx.currentTime;
+
+    // Ліміт подій: ковзне вікно 1 секунда.
+    while (this._sfxTimes.length && this._sfxTimes[0] < now - SFX_RATE_WINDOW) {
+      this._sfxTimes.shift();
+    }
+    if (this._sfxTimes.length >= SFX_RATE_LIMIT) return;
+
+    // Склеювання дублікатів, щоб спам кнопкою не множив голоси.
+    if (name === this._lastSfxName && now - this._lastSfxAt < SFX_MIN_GAP) return;
+
+    var voice = this._pickVoice(now);
+    // Якщо всі 8 голосів зайняті — краще пропустити подію, ніж обривати
+    // активну ноту посеред звучання (саме це давало клацання).
+    if (!voice) return;
+
+    this._lastSfxName = name;
+    this._lastSfxAt = now;
+    this._sfxTimes.push(now);
+
+    var base = this._prepVoice(voice, now);
+    var end = this._playPreset(name, voice, base, opts || {});
+    voice.freeAt = end;
+  };
+
+  MeridianAudio.prototype.debug = function () {
+    if (!this.ctx) {
+      return { state: 'none', sfx: 0, music: this.activeMusic, level: this.level, muted: this.muted };
+    }
+    var now = this.ctx.currentTime;
+    var active = 0;
+    for (var i = 0; i < this.voices.length; i++) {
+      if (this.voices[i].freeAt > now) active++;
+    }
+    return {
+      state: this.ctx.state,
+      sfx: active,
+      music: this.activeMusic,
+      level: this.level,
+      muted: this.muted,
+      paused: this.paused
+    };
+  };
+
+  /* ------------------------------------------------------------------------
+     Ініціалізація графа
+     ------------------------------------------------------------------------ */
+
+  MeridianAudio.prototype._init = function () {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) {
+      this.supported = false;
+      return;
+    }
+    try {
+      var ctx = new AC({ latencyHint: 'interactive' });
+      this.ctx = ctx;
+
+      // Головний вихід: master -> compressor -> soft limiter -> destination
+      this.master = ctx.createGain();
+      this.master.gain.value = this.muted ? SILENCE : MASTER_LEVEL;
+
+      this.compressor = ctx.createDynamicsCompressor();
+      this.compressor.threshold.value = -16;
+      this.compressor.knee.value = 18;
+      this.compressor.ratio.value = 3;
+      this.compressor.attack.value = 0.006;
+      this.compressor.release.value = 0.2;
+
+      this.shaper = ctx.createWaveShaper();
+      this.shaper.curve = this._makeSoftCurve();
+      this.shaper.oversample = '2x';
+
+      this.master.connect(this.compressor);
+      this.compressor.connect(this.shaper);
+      this.shaper.connect(ctx.destination);
+
+      // Шини
+      this.sfxBus = ctx.createGain();
+      this.sfxBus.gain.value = SFX_BUS_LEVEL;
+      this.sfxBus.connect(this.master);
+
+      this.musicFilter = ctx.createBiquadFilter();
+      this.musicFilter.type = 'lowpass';
+      this.musicFilter.frequency.value = 12000;
+      this.musicFilter.Q.value = 0.5;
+
+      this.musicGain = ctx.createGain();
+      this.musicGain.gain.value = SILENCE;
+
+      this.musicFilter.connect(this.musicGain);
+      this.musicGain.connect(this.master);
+
+      this.ambientGain = ctx.createGain();
+      this.ambientGain.gain.value = AMBIENT_LEVEL;
+      this.ambientGain.connect(this.master);
+
+      this.noiseBuffer = this._makeNoiseBuffer(3.0);
+      this._initAmbient();
+      this._initVoices();
+    } catch (err) {
+      this._initFailed = true;
+      this.supported = false;
+      this.ctx = null;
+      this.voices = [];
+    }
+  };
+
+  /* Прозорий запобіжник від перевантаження:
+     нижче 0.82 сигнал проходить без змін (жодного «гарячого» забарвлення),
+     вище — плавно стискається до 0.89 (нижче −1 dBFS). */
+  MeridianAudio.prototype._makeSoftCurve = function () {
+    var n = 4096;
+    var curve = new Float32Array(n);
+    var knee = 0.82;
+    var top = 0.89;
+    var norm = Math.tanh(1.4);
+    for (var i = 0; i < n; i++) {
+      var x = (i * 2) / (n - 1) - 1;
+      var s = Math.abs(x);
+      var y;
+      if (s <= knee) {
+        y = x;
+      } else {
+        var u = (s - knee) / (1 - knee);
+        y = (knee + (top - knee) * (Math.tanh(u * 1.4) / norm)) * (x < 0 ? -1 : 1);
+      }
+      curve[i] = y;
+    }
+    return curve;
+  };
+
+  /* Буфер шуму з безшовним циклом: хвіст плавно перетікає в початок. */
+  MeridianAudio.prototype._makeNoiseBuffer = function (seconds) {
+    var ctx = this.ctx;
+    var sr = ctx.sampleRate;
+    var N = Math.floor(sr * seconds);
+    var F = Math.floor(sr * 0.2);
+    var buf = ctx.createBuffer(1, N, sr);
+    var data = buf.getChannelData(0);
+    var tmp = new Float32Array(N + F);
+    var seed = 0x1f2e3d4c;
+    for (var i = 0; i < N + F; i++) {
+      seed ^= seed << 13;
+      seed ^= seed >>> 17;
+      seed ^= seed << 5;
+      tmp[i] = ((seed >>> 0) / 4294967296) * 2 - 1;
+    }
+    for (var j = 0; j < F; j++) {
+      var mix = j / F;
+      data[j] = tmp[j] * mix + tmp[N + j] * (1 - mix);
+    }
+    for (var k = F; k < N; k++) data[k] = tmp[k];
+    return buf;
+  };
+
+  /* Тихе дихання причалу: смуговий шум + повільна LFO. */
+  MeridianAudio.prototype._initAmbient = function () {
+    var ctx = this.ctx;
+    var src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    src.loop = true;
+
+    var hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 180;
+    hp.Q.value = 0.3;
+
+    var lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 420;
+    lp.Q.value = 0.3;
+
+    var g = ctx.createGain();
+    g.gain.value = 0.038;
+
+    var lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 0.06;
+    var lfoGain = ctx.createGain();
+    lfoGain.gain.value = 0.012;
+    lfo.connect(lfoGain);
+    lfoGain.connect(g.gain);
+
+    src.connect(hp);
+    hp.connect(lp);
+    lp.connect(g);
+    g.connect(this.ambientGain);
+
+    src.start();
+    lfo.start();
+    this.ambientNodes = { src: src, lfo: lfo, lfoGain: lfoGain, g: g };
+  };
+
+  /* Постійний пул SFX-голосів: 2 осцилятори + шумовий шар на голос. */
+  MeridianAudio.prototype._initVoices = function () {
+    var ctx = this.ctx;
+    for (var i = 0; i < MAX_SFX_VOICES; i++) {
+      var oscA = ctx.createOscillator();
+      var oscB = ctx.createOscillator();
+      oscA.type = 'sine';
+      oscB.type = 'sine';
+
+      var gainA = ctx.createGain();
+      var gainB = ctx.createGain();
+      var gainN = ctx.createGain();
+      gainA.gain.value = 0;
+      gainB.gain.value = 0;
+      gainN.gain.value = 0;
+
+      var noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      noise.loop = true;
+
+      var nf = ctx.createBiquadFilter();
+      nf.type = 'lowpass';
+      nf.frequency.value = 800;
+      nf.Q.value = 0.7;
+
+      oscA.connect(gainA);
+      oscB.connect(gainB);
+      noise.connect(nf);
+      nf.connect(gainN);
+      gainA.connect(this.sfxBus);
+      gainB.connect(this.sfxBus);
+      gainN.connect(this.sfxBus);
+
+      oscA.start();
+      oscB.start();
+      noise.start();
+
+      this.voices.push({
+        oscA: oscA, oscB: oscB,
+        gainA: gainA, gainB: gainB,
+        noise: noise, nf: nf, gainN: gainN,
+        freeAt: 0
+      });
+    }
+  };
+
+  /* ------------------------------------------------------------------------
+     Пул SFX-голосів
+     ------------------------------------------------------------------------ */
+
+  MeridianAudio.prototype._canSfx = function () {
+    return !!this.ctx && !this.paused && !this.muted;
+  };
+
+  MeridianAudio.prototype._pickVoice = function (now) {
+    var best = null;
+    for (var i = 0; i < this.voices.length; i++) {
+      var v = this.voices[i];
+      if (v.freeAt <= now + 0.002) {
+        if (!best || v.freeAt < best.freeAt) best = v;
+      }
+    }
+    return best;
+  };
+
+  /* Голос вільний: його попередні огинаючі вже дійшли до нуля. Просто
+     скидаємо залишки автоматизації й даємо 6 мс запасу до старту нової ноти. */
+  MeridianAudio.prototype._prepVoice = function (v, now) {
+    var gains = [v.gainA.gain, v.gainB.gain, v.gainN.gain];
+    for (var i = 0; i < gains.length; i++) {
+      gains[i].cancelScheduledValues(now);
+      gains[i].setValueAtTime(0, now);
+    }
+    return now + 0.006;
+  };
+
+  /* Один тональний шар. Повертає час повного згасання. */
+  MeridianAudio.prototype._tone = function (osc, param, o) {
+    var start = o.start;
+    var attack = Math.max(0.002, o.attack || 0.006);
+    var hold = o.hold || 0;
+    var decay = Math.max(0.02, o.decay || 0.2);
+    var peak = Math.max(0.0003, o.peak || 0.08);
+    var f0 = Math.max(20, o.f0);
+    var end = start + attack + hold + decay + 0.03;
+
+    osc.type = o.wave || 'sine';
+    osc.frequency.cancelScheduledValues(Math.max(0, start - 0.002));
+    osc.frequency.setValueAtTime(f0, start);
+    if (o.f1 && o.f1 !== f0) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.f1), start + (o.glide || decay));
+    }
+
+    param.setValueAtTime(SILENCE, start);
+    param.linearRampToValueAtTime(peak, start + attack);
+    if (hold > 0) param.setValueAtTime(peak, start + attack + hold);
+    param.exponentialRampToValueAtTime(SILENCE, start + attack + hold + decay);
+    param.setValueAtTime(0, end);
+    return end;
+  };
+
+  /* Шумовий шар: смуговий/низькочастотний, завжди з огинаючою. */
+  MeridianAudio.prototype._noise = function (v, o) {
+    var start = o.start;
+    var attack = Math.max(0.002, o.attack || 0.004);
+    var hold = o.hold || 0;
+    var decay = Math.max(0.02, o.decay || 0.12);
+    var peak = Math.max(0.0002, o.peak || 0.04);
+    var end = start + attack + hold + decay + 0.03;
+
+    v.nf.type = o.type || 'lowpass';
+    v.nf.frequency.cancelScheduledValues(Math.max(0, start - 0.002));
+    v.nf.frequency.setValueAtTime(clamp(o.freq || 600, 40, 9000), start);
+    if (o.freq1) {
+      v.nf.frequency.exponentialRampToValueAtTime(clamp(o.freq1, 40, 9000), start + decay);
+    }
+    v.nf.Q.cancelScheduledValues(Math.max(0, start - 0.002));
+    v.nf.Q.setValueAtTime(clamp(o.q == null ? 0.7 : o.q, 0.1, 2.0), start);
+
+    v.gainN.gain.setValueAtTime(SILENCE, start);
+    v.gainN.gain.linearRampToValueAtTime(peak, start + attack);
+    if (hold > 0) v.gainN.gain.setValueAtTime(peak, start + attack + hold);
+    v.gainN.gain.exponentialRampToValueAtTime(SILENCE, start + attack + hold + decay);
+    v.gainN.gain.setValueAtTime(0, end);
+    return end;
+  };
+
+  MeridianAudio.prototype._playPreset = function (name, v, t, opts) {
+    var end = t + 0.1;
+    var step, freq, slot;
+
+    switch (name) {
+      case 'ui': {
+        end = this._tone(v.oscA, v.gainA.gain, {
+          wave: 'sine', f0: 660, f1: 630, glide: 0.06,
+          start: t, attack: 0.006, decay: 0.07, peak: 0.045
+        });
+        break;
+      }
+
+      case 'one': {
+        step = clamp((opts.step == null ? 1 : opts.step) - 1, 0, SCALE.length - 1);
+        freq = SCALE[step];
+        end = this._tone(v.oscA, v.gainA.gain, {
+          wave: 'sine', f0: freq,
+          start: t, attack: 0.007, decay: 0.24, peak: 0.10
+        });
+        end = Math.max(end, this._tone(v.oscB, v.gainB.gain, {
+          wave: 'triangle', f0: freq * 2,
+          start: t, attack: 0.006, decay: 0.11, peak: 0.024
+        }));
+        break;
+      }
+
+      case 'ten': {
+        slot = clamp(opts.slot == null ? 0 : opts.slot, 0, 9);
+        var chime = SCALE[5 + (slot % 4)]; // D5, E5, F#5, A5
+        end = this._tone(v.oscA, v.gainA.gain, {
+          wave: 'sine', f0: 168, f1: 82, glide: 0.14,
+          start: t, attack: 0.008, decay: 0.19, peak: 0.185
+        });
+        end = Math.max(end, this._noise(v, {
+          type: 'lowpass', freq: 430, q: 0.7,
+          start: t, attack: 0.008, decay: 0.11, peak: 0.034
+        }));
+        end = Math.max(end, this._tone(v.oscB, v.gainB.gain, {
+          wave: 'triangle', f0: chime,
+          start: t + 0.035, attack: 0.008, decay: 0.33, peak: 0.068
+        }));
+        break;
+      }
+
+      case 'carry': {
+        slot = clamp(opts.slot == null ? 0 : opts.slot, 0, 9);
+        end = this._tone(v.oscA, v.gainA.gain, {
+          wave: 'triangle', f0: 587.33, f1: 880, glide: 0.15,
+          start: t, attack: 0.008, decay: 0.22, peak: 0.085
+        });
+        end = Math.max(end, this._tone(v.oscB, v.gainB.gain, {
+          wave: 'sine', f0: SCALE[5 + (slot % 4)],
+          start: t + 0.14, attack: 0.008, decay: 0.34, peak: 0.068
+        }));
+        end = Math.max(end, this._noise(v, {
+          type: 'lowpass', freq: 520, q: 0.7,
+          start: t + 0.12, attack: 0.008, decay: 0.1, peak: 0.03
+        }));
+        break;
+      }
+
+      case 'undo': {
+        end = this._tone(v.oscA, v.gainA.gain, {
+          wave: 'triangle', f0: 520, f1: 380, glide: 0.12,
+          start: t, attack: 0.006, decay: 0.13, peak: 0.075
+        });
+        break;
+      }
+
+      case 'hint': {
+        end = this._tone(v.oscA, v.gainA.gain, {
+          wave: 'sine', f0: NOTE.A4,
+          start: t, attack: 0.008, decay: 0.27, peak: 0.075
+        });
+        end = Math.max(end, this._tone(v.oscB, v.gainB.gain, {
+          wave: 'sine', f0: NOTE.D5,
+          start: t + 0.13, attack: 0.008, decay: 0.36, peak: 0.07
+        }));
+        end = Math.max(end, this._noise(v, {
+          type: 'bandpass', freq: 3200, q: 0.8,
+          start: t + 0.12, attack: 0.03, decay: 0.24, peak: 0.009
+        }));
+        break;
+      }
+
+      case 'errorShort': {
+        end = this._tone(v.oscA, v.gainA.gain, {
+          wave: 'triangle', f0: 196, f1: 146.83, glide: 0.2,
+          start: t, attack: 0.014, decay: 0.28, peak: 0.095
+        });
+        end = Math.max(end, this._tone(v.oscB, v.gainB.gain, {
+          wave: 'sine', f0: 293.66, f1: 261.63, glide: 0.16,
+          start: t + 0.1, attack: 0.024, decay: 0.22, peak: 0.04
+        }));
+        end = Math.max(end, this._noise(v, {
+          type: 'lowpass', freq: 260, q: 0.6,
+          start: t, attack: 0.01, decay: 0.11, peak: 0.03
+        }));
+        break;
+      }
+
+      case 'errorOver': {
+        end = this._tone(v.oscA, v.gainA.gain, {
+          wave: 'sine', f0: 140, f1: 62, glide: 0.18,
+          start: t, attack: 0.01, decay: 0.24, peak: 0.18
+        });
+        end = Math.max(end, this._tone(v.oscB, v.gainB.gain, {
+          wave: 'triangle', f0: 392, f1: 329.63, glide: 0.16,
+          start: t + 0.02, attack: 0.014, decay: 0.2, peak: 0.038
+        }));
+        end = Math.max(end, this._noise(v, {
+          type: 'lowpass', freq: 480, q: 0.7,
+          start: t, attack: 0.008, decay: 0.2, peak: 0.05
+        }));
+        break;
+      }
+
+      case 'start': {
+        // короткий висхідний «струм» D4 — A4 — D5
+        var startNotes = [NOTE.D4, NOTE.A4, NOTE.D5];
+        var peakStart = 0.052;
+        var spacingS = 0.07;
+        var endA = t + 0.03;
+        for (var si = 0; si < startNotes.length; si++) {
+          var ss = t + si * spacingS;
+          v.oscA.frequency.setValueAtTime(startNotes[si], ss);
+          v.gainA.gain.setValueAtTime(SILENCE, ss);
+          v.gainA.gain.linearRampToValueAtTime(peakStart - si * 0.006, ss + 0.01);
+          v.gainA.gain.exponentialRampToValueAtTime(SILENCE, ss + spacingS * 1.05);
+          endA = ss + spacingS * 1.05 + 0.02;
+        }
+        v.oscA.type = 'triangle';
+        v.gainA.gain.setValueAtTime(0, endA);
+        end = Math.max(endA, this._tone(v.oscB, v.gainB.gain, {
+          wave: 'sine', f0: NOTE.A4,
+          start: t + 0.05, attack: 0.14, hold: 0.18, decay: 0.4, peak: 0.032
+        }));
+        break;
+      }
+
+      case 'success': {
+        // швидке арпеджіо D4 — F#4 — A4 — D5 на одному осциляторі
+        var arp = [NOTE.D4, NOTE.Fs4, NOTE.A4, NOTE.D5];
+        var spacing = 0.085;
+        var lastEnd = t + 0.03;
+        v.oscA.type = 'triangle';
+        for (var ai = 0; ai < arp.length; ai++) {
+          var as = t + ai * spacing;
+          v.oscA.frequency.setValueAtTime(arp[ai], as);
+          v.gainA.gain.setValueAtTime(SILENCE, as);
+          v.gainA.gain.linearRampToValueAtTime(0.085 - ai * 0.006, as + 0.01);
+          v.gainA.gain.exponentialRampToValueAtTime(SILENCE, as + spacing * 0.98);
+          lastEnd = as + spacing * 0.98 + 0.02;
+        }
+        v.gainA.gain.setValueAtTime(0, lastEnd);
+        end = Math.max(lastEnd, this._tone(v.oscB, v.gainB.gain, {
+          wave: 'sine', f0: NOTE.D5,
+          start: t + 0.05, attack: 0.2, hold: 0.2, decay: 0.55, peak: 0.04
+        }));
+        end = Math.max(end, this._noise(v, {
+          type: 'bandpass', freq: 5200, q: 0.8,
+          start: t + 0.1, attack: 0.14, decay: 0.5, peak: 0.009
+        }));
+        break;
+      }
+
+      case 'result': {
+        end = this._tone(v.oscA, v.gainA.gain, {
+          wave: 'triangle', f0: NOTE.D4,
+          start: t, attack: 0.05, hold: 0.32, decay: 0.62, peak: 0.075
+        });
+        end = Math.max(end, this._tone(v.oscB, v.gainB.gain, {
+          wave: 'sine', f0: NOTE.A4,
+          start: t + 0.06, attack: 0.09, hold: 0.26, decay: 0.62, peak: 0.048
+        }));
+        end = Math.max(end, this._noise(v, {
+          type: 'bandpass', freq: 4200, q: 0.7,
+          start: t + 0.1, attack: 0.18, decay: 0.48, peak: 0.009
+        }));
+        break;
+      }
+
+      case 'star': {
+        end = this._tone(v.oscA, v.gainA.gain, {
+          wave: 'sine', f0: NOTE.D6,
+          start: t, attack: 0.008, decay: 0.3, peak: 0.052
+        });
+        end = Math.max(end, this._tone(v.oscB, v.gainB.gain, {
+          wave: 'sine', f0: NOTE.A5,
+          start: t + 0.07, attack: 0.008, decay: 0.36, peak: 0.048
+        }));
+        break;
+      }
+
+      default: {
+        end = this._tone(v.oscA, v.gainA.gain, {
+          wave: 'sine', f0: 440,
+          start: t, attack: 0.005, decay: 0.1, peak: 0.05
+        });
+      }
+    }
+    return end;
+  };
+
+  /* ------------------------------------------------------------------------
+     Адаптивна музика
+     ------------------------------------------------------------------------ */
+
+  MeridianAudio.prototype._startScheduler = function () {
+    this._stopScheduler();
+    if (!this.ctx || !this.sessionActive || this.paused) return;
+    var now = this.ctx.currentTime;
+    if (this.nextBarTime < now + 0.04) this.nextBarTime = now + 0.12;
+    var self = this;
+    this._timer = setInterval(function () { self._schedulerTick(); }, SCHEDULER_MS);
+    this._schedulerTick();
+  };
+
+  MeridianAudio.prototype._stopScheduler = function () {
+    if (this._timer) {
+      clearInterval(this._timer);
+      this._timer = null;
+    }
+  };
+
+  MeridianAudio.prototype._clearTimers = function () {
+    this._stopScheduler();
+    clearTimeout(this._duckTimer);
+    clearTimeout(this._pauseTimer);
+    this._duckTimer = null;
+    this._pauseTimer = null;
+  };
+
+  MeridianAudio.prototype._schedulerTick = function () {
+    if (!this.ctx || !this.sessionActive || this.paused) return;
+    var now = this.ctx.currentTime;
+    var horizon = now + LOOKAHEAD;
+    var guard = 0;
+    while (this.nextBarTime < horizon && guard < 4) {
+      this._scheduleBar(this.bar, this.nextBarTime);
+      this.bar++;
+      this.nextBarTime += (60 / this.bpm) * 4;
+      guard++;
+    }
+    if (this.nextBarTime < now - 0.6) {
+      this.nextBarTime = now + 0.12;
+    }
+  };
+
+  MeridianAudio.prototype._scheduleBar = function (bar, time) {
+    var chord = CHORDS[((bar % CHORDS.length) + CHORDS.length) % CHORDS.length];
+    var beat = 60 / this.bpm;
+    var i;
+
+    // Шар 0 (базовий, завжди): тепла подушка.
+    for (i = 0; i < chord.pad.length; i++) {
+      this._musicNote(chord.pad[i], time + i * 0.018, {
+        wave: 'triangle', peak: 0.027, attack: 0.65, hold: 1.05, decay: 0.7, pan: (i - 1) * 0.12
+      });
+    }
+
+    // Шар 1: бас.
+    if (this.level >= 1) {
+      for (i = 0; i < 2; i++) {
+        this._musicNote(chord.bass, time + i * 2 * beat, {
+          wave: 'triangle', peak: 0.09, attack: 0.025, hold: beat * 0.55, decay: beat * 0.86
+        });
+      }
+    }
+
+    // Шар 2: калімба/маримба — восьмі ноти.
+    if (this.level >= 2) {
+      for (i = 0; i < chord.kal.length; i++) {
+        this._musicNote(chord.kal[i], time + i * beat * 0.5, {
+          wave: 'triangle',
+          peak: i % 2 === 0 ? 0.038 : 0.025,
+          attack: 0.008, hold: 0, decay: 0.3,
+          pan: i % 2 === 0 ? -0.16 : 0.16
+        });
+      }
+    }
+
+    // Шар 3: сяйво — високі синусові ноти із синкопою.
+    if (this.level >= 3) {
+      var beats = [0, 1.5, 2.5, 3.25];
+      for (i = 0; i < chord.mel.length; i++) {
+        this._musicNote(chord.mel[i], time + beats[i] * beat, {
+          wave: 'sine', peak: 0.027, attack: 0.025, hold: 0.05, decay: 0.68,
+          pan: i % 2 === 0 ? -0.26 : 0.26
+        });
+      }
+    }
+  };
+
+  MeridianAudio.prototype._musicNote = function (freq, start, o) {
+    if (!this.ctx || this.activeMusic >= MAX_MUSIC_VOICES) return;
+    var ctx = this.ctx;
+    var attack = o.attack;
+    var hold = o.hold || 0;
+    var decay = o.decay;
+    var dur = attack + hold + decay;
+    var end = start + dur + 0.03;
+    if (end < ctx.currentTime + 0.02) return;
+
+    var osc = ctx.createOscillator();
+    osc.type = o.wave || 'sine';
+    osc.frequency.setValueAtTime(freq, start);
+
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(SILENCE, start);
+    g.gain.linearRampToValueAtTime(o.peak, start + attack);
+    if (hold > 0) g.gain.setValueAtTime(o.peak, start + attack + hold);
+    g.gain.exponentialRampToValueAtTime(SILENCE, start + dur);
+
+    var tail = g;
+    if (o.pan && typeof ctx.createStereoPanner === 'function') {
+      var p = ctx.createStereoPanner();
+      p.pan.setValueAtTime(clamp(o.pan, -1, 1), start);
+      g.connect(p);
+      tail = p;
+    }
+
+    osc.connect(g);
+    tail.connect(this.musicFilter);
+
+    var self = this;
+    this.activeMusic++;
+    osc.onended = function () {
+      try {
+        osc.disconnect();
+        g.disconnect();
+        tail.disconnect();
+      } catch (err) { /* ignore */ }
+      self.activeMusic = Math.max(0, self.activeMusic - 1);
+    };
+    osc.start(start);
+    osc.stop(end);
+  };
+
+  MeridianAudio.prototype._restoreMusic = function (time, targetGain, cutoff) {
+    if (!this.ctx || !this.musicGain || !this.musicFilter) return;
+    var now = this.ctx.currentTime;
+    var g = this.musicGain.gain;
+    holdParam(g, now);
+    if (targetGain <= SILENCE) {
+      g.linearRampToValueAtTime(SILENCE, now + Math.max(0.03, time));
+    } else {
+      g.linearRampToValueAtTime(targetGain, now + Math.max(0.03, time));
+    }
+    var f = this.musicFilter.frequency;
+    holdParam(f, now);
+    f.exponentialRampToValueAtTime(Math.max(120, cutoff), now + Math.max(0.03, time));
+  };
+
+  /* М'яке приглушення музики на помилку: без різкого обриву. */
+  MeridianAudio.prototype.duck = function () {
+    if (!this.ctx || this.paused || this.muted || !this.sessionActive) return;
+    this._restoreMusic(0.07, MUSIC_LEVEL * 0.55, 320);
+    clearTimeout(this._duckTimer);
+    var self = this;
+    this._duckTimer = setTimeout(function () {
+      if (self.ctx && !self.paused && self.sessionActive && !self.muted) {
+        self._restoreMusic(0.5, MUSIC_LEVEL, 12000);
+      }
+    }, 560);
+  };
+
+  window.MeridianAudio = MeridianAudio;
+})();
+
+</script>
+<script>
+/* ==========================================================================
+   Сортувальний переполох Румба
+   Самостійна Canvas-гра. Без фреймворків, збірки та мережі.
+
+   Структура файлу:
+   1. Конфіг і дрібні утиліти
+   2. DOM-посилання, стан, локальні рекорди
+   3. Тексти, числа, генератор накладних
+   4. Canvas: розміри, спрайти, статичний фон
+   5. Частинки, ефекти, плаваючі числа, Румб
+   6. Логіка гри (чисті операції над станом)
+   7. DOM-інтерфейс, підказки, оверлеї
+   8. Ввід, життєвий цикл, цикл кадру
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  /* ========================================================================
+     1. КОНФІГ І УТИЛІТИ
+     ======================================================================== */
+
+  var W = 1280;
+  var H = 720;
+  var TAU = Math.PI * 2;
+  var SESSION_ORDERS = 5;
+  var BASE_POINTS = 100;
+  var MAX_BONUS = 50;
+  var COMBO_STEP = 15;
+  var MAX_CAPSULES = 10;
+  var STORAGE_KEY = 'meridian.sortingMayhem.v1';
+  var FONT = '"Segoe UI", system-ui, -apple-system, "Trebuchet MS", sans-serif';
+
+  var MODES = {
+    calm: {
+      key: 'calm', label: 'Спокійно', badge: 'Спокійно',
+      min: 11, max: 49, bonusWindow: 0, resolveDelay: 1.25, guideFirst: true
+    },
+    core: {
+      key: 'core', label: 'Зміна', badge: 'Зміна',
+      min: 21, max: 99, bonusWindow: 20, resolveDelay: 1.2, guideFirst: false
+    },
+    mastery: {
+      key: 'mastery', label: 'Переполох', badge: 'Переполох',
+      min: 30, max: 100, bonusWindow: 12, resolveDelay: 95 / 100, guideFirst: false
+    }
+  };
+
+  var RACK = { x: 150, y: 224, cols: 5, rows: 2, cw: 128, ch: 126, gapX: 16, gapY: 14 };
+  var TRAY = { x: 222, y: 584, w: 560, h: 88, count: 10, step: 52, socketR: 19, socketY: 46 };
+  var RUMB_X = 1070;
+  var RUMB_FLOOR = 652;
+  var HOPPER = { x: 1158, y: 318 };
+
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function easeOutCubic(t) { var u = 1 - t; return 1 - u * u * u; }
+  function easeInOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function easeOutQuad(t) { return 1 - (1 - t) * (1 - t); }
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function randInt(a, b) { return Math.floor(rand(a, b + 1)); }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  function rr(c, x, y, w, h, r) {
+    var rad = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + rad, y);
+    c.lineTo(x + w - rad, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + rad);
+    c.lineTo(x + w, y + h - rad);
+    c.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    c.lineTo(x + rad, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - rad);
+    c.lineTo(x, y + rad);
+    c.quadraticCurveTo(x, y, x + rad, y);
+    c.closePath();
+  }
+
+  function rgba(rgb, a) {
+    return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + a + ')';
+  }
+
+  var RGB = {
+    teal: [86, 226, 209],
+    gold: [255, 215, 122],
+    coral: [255, 138, 99],
+    warm: [255, 176, 92],
+    white: [255, 255, 255],
+    green: [129, 230, 150]
+  };
+
+  /* ========================================================================
+     2. DOM-ПОСИЛАННЯ, СТАН, ЛОКАЛЬНІ РЕКОРДИ
+     ======================================================================== */
+
+  function $(id) { return document.getElementById(id); }
+
+  var stage = $('stage');
+  var canvas = $('game');
+  var ctx = canvas.getContext('2d', { alpha: false });
+
+  var hud = $('hud');
+  var modeBadge = $('modeBadge');
+  var orderProgress = $('orderProgress');
+  var orderDots = $('orderDots');
+  var orderPlate = $('orderPlate');
+  var orderTarget = $('orderTarget');
+  var scoreChip = document.querySelector('.score-chip');
+  var scoreValue = $('scoreValue');
+  var comboChip = $('comboChip');
+  var comboValue = $('comboValue');
+  var bonusChip = $('bonusChip');
+  var bonusValue = $('bonusValue');
+  var bonusBar = $('bonusBar');
+  var soundBtn = $('soundBtn');
+  var pauseBtn = $('pauseBtn');
+
+  var bubble = $('bubble');
+  var bubbleWho = $('bubbleWho');
+  var bubbleText = $('bubbleText');
+
+  var menuScreen = $('menuScreen');
+  var pauseScreen = $('pauseScreen');
+  var resultScreen = $('resultScreen');
+  var startBtn = $('startBtn');
+  var menuBest = $('menuBest');
+  var modeInputs = Array.prototype.slice.call(document.querySelectorAll('input[name="mode"]'));
+  var modeCards = Array.prototype.slice.call(document.querySelectorAll('.mode-card'));
+
+  var resumeBtn = $('resumeBtn');
+  var restartBtn = $('restartBtn');
+  var pauseMenuBtn = $('pauseMenuBtn');
+
+  var againBtn = $('againBtn');
+  var resultMenuBtn = $('resultMenuBtn');
+  var resultEyebrow = $('resultEyebrow');
+  var resultTitle = $('resultTitle');
+  var resultStars = $('resultStars');
+  var resultScore = $('resultScore');
+  var resultBestNote = $('resultBestNote');
+  var statPerfect = $('statPerfect');
+  var statMistakes = $('statMistakes');
+  var statCombo = $('statCombo');
+  var statTime = $('statTime');
+
+  var addTenBtn = $('addTenBtn');
+  var addOneBtn = $('addOneBtn');
+  var undoBtn = $('undoBtn');
+  var hintBtn = $('hintBtn');
+  var sendBtn = $('sendBtn');
+  var liveRegion = $('liveRegion');
+  var debugEl = $('debug');
+
+  var reduceMotion = false;
+  var motionQuery = null;
+  if (window.matchMedia) {
+    motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    reduceMotion = motionQuery.matches;
+    var onMotionChange = function (e) { reduceMotion = e.matches; };
+    if (motionQuery.addEventListener) motionQuery.addEventListener('change', onMotionChange);
+    else if (motionQuery.addListener) motionQuery.addListener(onMotionChange);
+  }
+
+  function defaultStore() {
+    return { muted: false, lastMode: 'core', best: { calm: 0, core: 0, mastery: 0 } };
+  }
+
+  function loadStore() {
+    var d = defaultStore();
+    try {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return d;
+      var p = JSON.parse(raw);
+      if (!p || typeof p !== 'object') return d;
+      d.muted = !!p.muted;
+      d.lastMode = (p.lastMode === 'calm' || p.lastMode === 'core' || p.lastMode === 'mastery') ? p.lastMode : 'core';
+      if (p.best && typeof p.best === 'object') {
+        ['calm', 'core', 'mastery'].forEach(function (k) {
+          var v = Number(p.best[k]);
+          if (isFinite(v) && v > 0) d.best[k] = Math.floor(v);
+        });
+      }
+    } catch (err) { /* приватний режим або file:// з обмеженнями */ }
+    return d;
+  }
+
+  function saveStore() {
+    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (err) { /* ignore */ }
+  }
+
+  var store = loadStore();
+
+  var state = {
+    phase: 'menu',            // menu | playing | resolving | paused | result
+    pausedFrom: null,
+    mode: store.lastMode,
+    orderIndex: 0,
+    orderResults: [],         // true — замовлення відправлено з першої спроби
+    target: 0,
+    capsules: 0,
+    tray: 0,
+    ops: [],                  // 'ten' | 'one'
+    score: 0,
+    combo: 0,
+    bestCombo: 0,
+    mistakes: 0,
+    perfectOrders: 0,
+    currentPerfect: true,
+    hintsUsed: 0,
+    orderElapsed: 0,
+    sessionElapsed: 0,
+    resolveRemaining: 0,
+    resolveDuration: 1.2,
+    guideTens: 0,
+    guideOnes: 0,
+    usedTargets: [],
+    muted: store.muted,
+    lowQuality: false,
+    debug: false,
+    shake: 0
+  };
+
+  var hint = null;            // { text, who, kind, ttl }
+  var guideActive = false;
+  var guideText = '';
+  var bonusUiAccum = 0;
+  var lastDebugTime = 0;
+
+  var audio = (typeof window.MeridianAudio === 'function') ? new window.MeridianAudio() : null;
+  if (audio) audio.setMuted(state.muted);
+
+  /* ========================================================================
+     3. ТЕКСТИ, ЧИСЛА, ГЕНЕРАТОР НАКЛАДНИХ
+     ======================================================================== */
+
+  function plural(n, one, few, many) {
+    var n10 = n % 10;
+    var n100 = n % 100;
+    if (n10 === 1 && n100 !== 11) return one;
+    if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) return few;
+    return many;
+  }
+
+  function parts(n) {
+    return { tens: Math.floor(n / 10), ones: n % 10 };
+  }
+
+  function tensWord(n) { return n + ' ' + plural(n, 'десяток', 'десятки', 'десятків'); }
+  function onesWord(n) { return n + ' ' + plural(n, 'одиниця', 'одиниці', 'одиниць'); }
+
+  function phraseDecomp(n) {
+    var p = parts(n);
+    return tensWord(p.tens) + ' і ' + onesWord(p.ones);
+  }
+
+  /* «1 десяток і 3 одиниці», «3 одиниці», «2 десятки» — для підказок. */
+  function phraseAdd(n) {
+    var p = parts(n);
+    if (p.tens === 0) return onesWord(p.ones);
+    if (p.ones === 0) return tensWord(p.tens);
+    return tensWord(p.tens) + ' і ' + onesWord(p.ones);
+  }
+
+  function hintForTarget(n) {
+    var p = parts(n);
+    var line = n + ' = ' + tensWord(p.tens) + ' + ' + onesWord(p.ones) + '. ';
+    if (p.tens === 0) return line + 'Потрібно лише ' + onesWord(p.ones) + ' — жодного контейнера.';
+    if (p.ones === 0) return line + 'Поклади ' + tensWord(p.tens) + ', а лоток залишиться порожнім.';
+    return line + 'Поклади ' + tensWord(p.tens) + ' і додай ' + onesWord(p.ones) + '.';
+  }
+
+  function structureText() {
+    var c = state.capsules;
+    var o = state.tray;
+    return 'Запечатано ' + c + ' ' + plural(c, 'контейнер', 'контейнери', 'контейнерів') + ', у лотку ' + onesWord(o) + '.';
+  }
+
+  function formatTime(sec) {
+    var s = Math.max(0, Math.floor(sec));
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+
+  function makeTarget(mode, used, orderIndex) {
+    if (mode === 'calm' && orderIndex === 0) {
+      if (used.indexOf(23) === -1) { used.push(23); return 23; }
+    }
+
+    var near;
+    if (mode === 'calm') near = [19, 21, 29, 31, 39, 41, 49];
+    else if (mode === 'core') near = [28, 32, 38, 42, 48, 52, 58, 62, 68, 72, 78, 82, 88, 92, 98];
+    else near = [39, 41, 49, 51, 59, 61, 69, 71, 79, 81, 89, 91, 99];
+
+    var min = MODES[mode].min;
+    var max = MODES[mode].max;
+
+    for (var attempt = 0; attempt < 80; attempt++) {
+      var r = Math.random();
+      var cand;
+      if (mode === 'calm') {
+        if (r < 0.2) cand = pick([20, 30, 40]);
+        else if (r < 0.52) cand = pick(near);
+        else cand = randInt(11, 49);
+      } else if (mode === 'core') {
+        if (r < 0.22) cand = randInt(2, 9) * 10;
+        else if (r < 0.52) cand = pick(near);
+        else cand = randInt(21, 99);
+      } else {
+        if (r < 0.2) cand = pick([40, 50, 60, 70, 80, 90, 100]);
+        else if (r < 0.56) cand = pick(near);
+        else cand = randInt(30, 100);
+      }
+      if (cand < min || cand > max) cand = randInt(min, max);
+      if (used.indexOf(cand) === -1) {
+        used.push(cand);
+        return cand;
+      }
+    }
+
+    for (var n = min; n <= max; n++) {
+      if (used.indexOf(n) === -1) { used.push(n); return n; }
+    }
+    return randInt(min, max);
+  }
+
+  /* ========================================================================
+     4. CANVAS: РОЗМІРИ, СПРАЙТИ, СТАТИЧНИЙ ФОН
+     ======================================================================== */
+
+  var view = { scale: 1, offX: 0, offY: 0, w: 0, h: 0, cssW: 0, cssH: 0 };
+  var bgCanvas = null;
+  var resizeQueued = false;
+  var SPR_SCALE = 2;
+
+  function makeCanvas(w, h) {
+    var cn = document.createElement('canvas');
+    cn.width = Math.max(1, Math.round(w));
+    cn.height = Math.max(1, Math.round(h));
+    return cn;
+  }
+
+  function capsuleCenter(i) {
+    return {
+      x: RACK.x + (i % RACK.cols) * (RACK.cw + RACK.gapX) + RACK.cw / 2,
+      y: RACK.y + Math.floor(i / RACK.cols) * (RACK.ch + RACK.gapY) + RACK.ch / 2
+    };
+  }
+
+  function traySocketCenter(i) {
+    return {
+      x: TRAY.x + TRAY.w / 2 + (i - 4.5) * TRAY.step,
+      y: TRAY.y + TRAY.socketY
+    };
+  }
+
+  var spr = {};
+
+  function makeGlow(rgb, alpha) {
+    var s = 192;
+    var cn = makeCanvas(s, s);
+    var c = cn.getContext('2d');
+    var g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    g.addColorStop(0, rgba(rgb, alpha));
+    g.addColorStop(0.35, rgba(rgb, alpha * 0.5));
+    g.addColorStop(0.7, rgba(rgb, alpha * 0.12));
+    g.addColorStop(1, rgba(rgb, 0));
+    c.fillStyle = g;
+    c.fillRect(0, 0, s, s);
+    return cn;
+  }
+
+  function drawCrystal(c, cx, cy, halfW, opts) {
+    opts = opts || {};
+    var h = halfW * 1.25;
+    var ex = halfW * 0.78;
+    var light = opts.light || '#a3fff5';
+    var dark = opts.dark || '#1a9d98';
+    c.save();
+    // ліва грань
+    c.beginPath();
+    c.moveTo(cx, cy - h);
+    c.lineTo(cx, cy + h);
+    c.lineTo(cx - ex, cy - h * 0.12);
+    c.closePath();
+    c.fillStyle = dark;
+    c.fill();
+    // права грань
+    c.beginPath();
+    c.moveTo(cx, cy - h);
+    c.lineTo(cx + ex, cy - h * 0.12);
+    c.lineTo(cx, cy + h);
+    c.closePath();
+    c.fillStyle = light;
+    c.fill();
+    // верхня грань
+    c.beginPath();
+    c.moveTo(cx, cy - h);
+    c.lineTo(cx + ex, cy - h * 0.12);
+    c.lineTo(cx - ex, cy - h * 0.12);
+    c.closePath();
+    c.fillStyle = 'rgba(255,255,255,.38)';
+    c.fill();
+    // контур
+    c.beginPath();
+    c.moveTo(cx, cy - h);
+    c.lineTo(cx + ex, cy - h * 0.12);
+    c.lineTo(cx, cy + h);
+    c.lineTo(cx - ex, cy - h * 0.12);
+    c.closePath();
+    c.strokeStyle = opts.stroke || 'rgba(4,28,30,.58)';
+    c.lineWidth = Math.max(1, halfW * 0.1);
+    c.lineJoin = 'round';
+    c.stroke();
+    // блиск
+    c.beginPath();
+    c.arc(cx - halfW * 0.28, cy - h * 0.3, Math.max(1, halfW * 0.13), 0, TAU);
+    c.fillStyle = 'rgba(255,255,255,.82)';
+    c.fill();
+    c.restore();
+  }
+
+  function paintCapsule(c, sealed) {
+    var w = 128;
+    var h = 126;
+
+    // Зовнішня латунна рамка
+    rr(c, 2, 2, w - 4, h - 4, 22);
+    var frame = c.createLinearGradient(0, 2, 0, h - 2);
+    if (sealed) {
+      frame.addColorStop(0, '#fff1c0');
+      frame.addColorStop(0.28, '#f1c56b');
+      frame.addColorStop(0.62, '#c1873b');
+      frame.addColorStop(1, '#8f5e27');
+    } else {
+      frame.addColorStop(0, '#dec17f');
+      frame.addColorStop(0.3, '#b38b4c');
+      frame.addColorStop(0.65, '#7e5c30');
+      frame.addColorStop(1, '#5c4222');
+    }
+    c.fillStyle = frame;
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = '#3f2812';
+    c.stroke();
+
+    // заклепки
+    [[16, 16], [w - 16, 16], [16, h - 16], [w - 16, h - 16]].forEach(function (p) {
+      c.beginPath();
+      c.arc(p[0], p[1], 2.2, 0, TAU);
+      c.fillStyle = 'rgba(70,42,16,.65)';
+      c.fill();
+      c.beginPath();
+      c.arc(p[0] - 0.6, p[1] - 0.7, 0.9, 0, TAU);
+      c.fillStyle = 'rgba(255,245,210,.55)';
+      c.fill();
+    });
+
+    // Внутрішнє скло
+    rr(c, 10, 10, w - 20, h - 20, 15);
+    var glass = c.createLinearGradient(0, 10, 0, h - 10);
+    if (sealed) {
+      glass.addColorStop(0, '#1d686a');
+      glass.addColorStop(0.45, '#0e4044');
+      glass.addColorStop(1, '#07262a');
+    } else {
+      glass.addColorStop(0, '#0b292c');
+      glass.addColorStop(1, '#05181a');
+    }
+    c.fillStyle = glass;
+    c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.5)';
+    c.lineWidth = 2;
+    c.stroke();
+
+    // верхній відблиск скла
+    rr(c, 15, 14, w - 30, 17, 8);
+    c.fillStyle = sealed ? 'rgba(255,255,255,.11)' : 'rgba(255,255,255,.05)';
+    c.fill();
+
+    // 10 гнізд: 2 ряди по 5
+    for (var row = 0; row < 2; row++) {
+      for (var col = 0; col < 5; col++) {
+        var cx = 24 + col * 20;
+        var cy = 42 + row * 23;
+        var idx = row * 5 + col;
+        if (sealed) {
+          c.beginPath();
+          c.arc(cx, cy, 10.5, 0, TAU);
+          c.fillStyle = idx % 3 === 0 ? 'rgba(255,215,122,.22)' : 'rgba(86,226,209,.2)';
+          c.fill();
+          if (idx % 3 === 0) {
+            drawCrystal(c, cx, cy, 6.6, { light: '#ffe9a8', dark: '#d39a3a', stroke: 'rgba(90,50,10,.55)' });
+          } else {
+            drawCrystal(c, cx, cy, 6.6);
+          }
+        } else {
+          c.beginPath();
+          c.moveTo(cx, cy - 7.2);
+          c.lineTo(cx + 4.6, cy);
+          c.lineTo(cx, cy + 7.2);
+          c.lineTo(cx - 4.6, cy);
+          c.closePath();
+          c.fillStyle = '#04181a';
+          c.fill();
+          c.strokeStyle = 'rgba(86,226,209,.25)';
+          c.lineWidth = 1.2;
+          c.stroke();
+        }
+      }
+    }
+
+    // Табличка «10»
+    rr(c, 22, 86, 84, 28, 9);
+    var plate = c.createLinearGradient(0, 86, 0, 114);
+    if (sealed) {
+      plate.addColorStop(0, '#fff0b8');
+      plate.addColorStop(0.5, '#f0c361');
+      plate.addColorStop(1, '#c88b36');
+    } else {
+      plate.addColorStop(0, 'rgba(25,63,63,.95)');
+      plate.addColorStop(1, 'rgba(7,30,32,.95)');
+    }
+    c.fillStyle = plate;
+    c.fill();
+    c.strokeStyle = sealed ? '#7e4e1f' : 'rgba(232,184,90,.36)';
+    c.lineWidth = 1.8;
+    c.stroke();
+
+    c.font = '900 21px ' + FONT;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = sealed ? '#2a1706' : 'rgba(232,184,90,.5)';
+    c.fillText('10', 64, 101);
+
+    // тонкий внутрішній відблиск рамки
+    rr(c, 3.6, 3.6, w - 7.2, h - 7.2, 20);
+    c.strokeStyle = 'rgba(255,255,255,.24)';
+    c.lineWidth = 1;
+    c.stroke();
+  }
+
+  function paintTray(c) {
+    var w = TRAY.w;
+    var h = TRAY.h;
+    // тінь
+    c.save();
+    c.fillStyle = 'rgba(0,0,0,.35)';
+    c.beginPath();
+    c.ellipse(w / 2, h - 2, w / 2 - 12, 10, 0, 0, TAU);
+    c.fill();
+    c.restore();
+
+    // латунна основа
+    rr(c, 2, 6, w - 4, h - 16, 24);
+    var rim = c.createLinearGradient(0, 6, 0, h - 10);
+    rim.addColorStop(0, '#f0cf86');
+    rim.addColorStop(0.35, '#c99548');
+    rim.addColorStop(1, '#7e5628');
+    c.fillStyle = rim;
+    c.fill();
+    c.strokeStyle = '#422a12';
+    c.lineWidth = 2.2;
+    c.stroke();
+
+    // заклепки
+    for (var rv = 0; rv < 2; rv++) {
+      var rx = rv === 0 ? 18 : w - 18;
+      [22, h - 26].forEach(function (ry) {
+        c.beginPath();
+        c.arc(rx, ry, 2.4, 0, TAU);
+        c.fillStyle = 'rgba(66,40,16,.7)';
+        c.fill();
+      });
+    }
+
+    // темна чаша
+    rr(c, 12, 14, w - 24, 54, 17);
+    var bowl = c.createLinearGradient(0, 14, 0, 68);
+    bowl.addColorStop(0, '#04191b');
+    bowl.addColorStop(0.5, '#0a292b');
+    bowl.addColorStop(1, '#0d3537');
+    c.fillStyle = bowl;
+    c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.55)';
+    c.lineWidth = 2;
+    c.stroke();
+    rr(c, 14, 16, w - 28, 22, 10);
+    c.fillStyle = 'rgba(255,255,255,.045)';
+    c.fill();
+
+    // 10 гнізд
+    for (var i = 0; i < TRAY.count; i++) {
+      var cx = w / 2 + (i - 4.5) * TRAY.step;
+      var cy = TRAY.socketY;
+      c.beginPath();
+      c.arc(cx, cy, TRAY.socketR, 0, TAU);
+      c.fillStyle = '#041618';
+      c.fill();
+      c.strokeStyle = 'rgba(86,226,209,.24)';
+      c.lineWidth = 1.6;
+      c.stroke();
+      c.beginPath();
+      c.arc(cx, cy + 1.5, TRAY.socketR - 3, 0.2, Math.PI - 0.2);
+      c.strokeStyle = 'rgba(255,255,255,.06)';
+      c.lineWidth = 2;
+      c.stroke();
+    }
+  }
+
+  function buildSprites() {
+    spr.glowTeal = makeGlow(RGB.teal, 0.6);
+    spr.glowGold = makeGlow(RGB.gold, 0.6);
+    spr.glowCoral = makeGlow(RGB.coral, 0.55);
+    spr.glowWhite = makeGlow(RGB.white, 0.5);
+
+    var cc = makeCanvas(40 * SPR_SCALE, 48 * SPR_SCALE);
+    var cctx = cc.getContext('2d');
+    cctx.scale(SPR_SCALE, SPR_SCALE);
+    drawCrystal(cctx, 20, 24, 16);
+    spr.crystal = cc;
+
+    var capEmpty = makeCanvas(128 * SPR_SCALE, 126 * SPR_SCALE);
+    var ce = capEmpty.getContext('2d');
+    ce.scale(SPR_SCALE, SPR_SCALE);
+    paintCapsule(ce, false);
+    spr.capsuleEmpty = capEmpty;
+
+    var capSealed = makeCanvas(128 * SPR_SCALE, 126 * SPR_SCALE);
+    var cs = capSealed.getContext('2d');
+    cs.scale(SPR_SCALE, SPR_SCALE);
+    paintCapsule(cs, true);
+    spr.capsuleSealed = capSealed;
+
+    var tr = makeCanvas(TRAY.w * SPR_SCALE, TRAY.h * SPR_SCALE);
+    var tc = tr.getContext('2d');
+    tc.scale(SPR_SCALE, SPR_SCALE);
+    paintTray(tc);
+    spr.tray = tr;
+  }
+
+  function leafShape(c, x, y, len, ang, color, alpha) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(ang);
+    c.globalAlpha = alpha == null ? 1 : alpha;
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.bezierCurveTo(len * 0.22, -len * 0.22, len * 0.68, -len * 0.2, len, 0);
+    c.bezierCurveTo(len * 0.68, len * 0.14, len * 0.24, len * 0.16, 0, 0);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = 'rgba(160,240,215,.12)';
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.moveTo(4, 0);
+    c.quadraticCurveTo(len * 0.5, -len * 0.02, len * 0.92, 0);
+    c.stroke();
+    c.restore();
+  }
+
+  function palmTrunk(c, x, baseY, topY, width, color) {
+    c.save();
+    c.strokeStyle = color;
+    c.lineCap = 'round';
+    c.lineWidth = width;
+    c.beginPath();
+    c.moveTo(x, baseY);
+    c.bezierCurveTo(x - width * 0.8, baseY - (baseY - topY) * 0.35, x + width * 0.9, topY + (baseY - topY) * 0.25, x + width * 0.2, topY);
+    c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.045)';
+    c.lineWidth = Math.max(1.5, width * 0.14);
+    c.beginPath();
+    c.moveTo(x - width * 0.22, baseY);
+    c.bezierCurveTo(x - width * 0.8, baseY - (baseY - topY) * 0.35, x + width * 0.6, topY + (baseY - topY) * 0.25, x + width * 0.05, topY);
+    c.stroke();
+    c.restore();
+  }
+
+  function paintBackground(c) {
+    var i;
+    // Небо / глибина джунглів
+    var sky = c.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#03171b');
+    sky.addColorStop(0.32, '#0a3539');
+    sky.addColorStop(0.56, '#0e4644');
+    sky.addColorStop(0.72, '#092e31');
+    sky.addColorStop(1, '#041618');
+    c.fillStyle = sky;
+    c.fillRect(0, 0, W, H);
+
+    // тепле світло з верхнього лівого кута
+    var warm = c.createRadialGradient(210, 130, 10, 210, 130, 560);
+    warm.addColorStop(0, 'rgba(255,205,120,.42)');
+    warm.addColorStop(0.35, 'rgba(255,180,90,.15)');
+    warm.addColorStop(1, 'rgba(255,170,80,0)');
+    c.fillStyle = warm;
+    c.fillRect(0, 0, W, 580);
+
+    // сонячне коло в серпанку
+    var sun = c.createRadialGradient(232, 152, 0, 232, 152, 90);
+    sun.addColorStop(0, 'rgba(255,247,215,.95)');
+    sun.addColorStop(0.42, 'rgba(255,223,150,.55)');
+    sun.addColorStop(1, 'rgba(255,200,100,0)');
+    c.fillStyle = sun;
+    c.beginPath();
+    c.arc(232, 152, 94, 0, TAU);
+    c.fill();
+
+    // промені крізь листя
+    c.save();
+    c.globalCompositeOperation = 'screen';
+    var raySpecs = [
+      [232, 150, 720, 700, 110, 0.065],
+      [232, 150, 460, 660, 80, 0.055],
+      [232, 150, 1040, 600, 120, 0.045],
+      [232, 150, 260, 680, 55, 0.05],
+      [232, 150, 1260, 360, 80, 0.035]
+    ];
+    for (i = 0; i < raySpecs.length; i++) {
+      var rs = raySpecs[i];
+      var dx = rs[2] - rs[0];
+      var dy = rs[3] - rs[1];
+      var len = Math.hypot(dx, dy);
+      var nx = -dy / len;
+      var ny = dx / len;
+      var w = rs[4];
+      var rg = c.createLinearGradient(rs[0], rs[1], rs[2], rs[3]);
+      rg.addColorStop(0, 'rgba(255,231,175,0)');
+      rg.addColorStop(0.22, 'rgba(255,231,175,' + rs[5] + ')');
+      rg.addColorStop(0.72, 'rgba(255,231,175,' + (rs[5] * 0.45) + ')');
+      rg.addColorStop(1, 'rgba(255,231,175,0)');
+      c.fillStyle = rg;
+      c.beginPath();
+      c.moveTo(rs[0] + nx * w * 0.12, rs[1] + ny * w * 0.12);
+      c.lineTo(rs[2] + nx * w, rs[3] + ny * w);
+      c.lineTo(rs[2] - nx * w, rs[3] - ny * w);
+      c.lineTo(rs[0] - nx * w * 0.12, rs[1] - ny * w * 0.12);
+      c.closePath();
+      c.fill();
+    }
+    c.restore();
+
+    // Далекі пагорби
+    c.fillStyle = '#0b3136';
+    c.beginPath();
+    c.moveTo(0, 430);
+    c.bezierCurveTo(150, 360, 270, 384, 400, 430);
+    c.bezierCurveTo(560, 372, 700, 390, 840, 430);
+    c.bezierCurveTo(980, 376, 1130, 398, 1280, 420);
+    c.lineTo(1280, 540);
+    c.lineTo(0, 540);
+    c.closePath();
+    c.fill();
+
+    c.fillStyle = '#09292d';
+    c.beginPath();
+    c.moveTo(0, 468);
+    c.bezierCurveTo(140, 420, 280, 444, 420, 470);
+    c.bezierCurveTo(600, 430, 760, 452, 900, 466);
+    c.bezierCurveTo(1040, 430, 1160, 446, 1280, 462);
+    c.lineTo(1280, 540);
+    c.lineTo(0, 540);
+    c.closePath();
+    c.fill();
+
+    // Серпанок над горизонтом
+    var mist = c.createLinearGradient(0, 380, 0, 525);
+    mist.addColorStop(0, 'rgba(120,205,185,0)');
+    mist.addColorStop(0.55, 'rgba(120,205,185,.075)');
+    mist.addColorStop(1, 'rgba(10,40,42,0)');
+    c.fillStyle = mist;
+    c.fillRect(0, 380, W, 150);
+
+    // Далеке латунне коло — стародавня технологія
+    c.save();
+    c.translate(1032, 326);
+    c.rotate(0.08);
+    c.strokeStyle = 'rgba(232,184,90,.25)';
+    c.lineWidth = 16;
+    c.beginPath();
+    c.arc(0, 0, 166, 0, TAU);
+    c.stroke();
+    c.strokeStyle = 'rgba(255,231,180,.2)';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(0, 0, 151, 0, TAU);
+    c.stroke();
+    c.strokeStyle = 'rgba(232,184,90,.16)';
+    c.lineWidth = 4;
+    for (i = 0; i < 12; i++) {
+      var a = (i / 12) * TAU;
+      c.beginPath();
+      c.moveTo(Math.cos(a) * 152, Math.sin(a) * 152);
+      c.lineTo(Math.cos(a) * 176, Math.sin(a) * 176);
+      c.stroke();
+    }
+    c.strokeStyle = 'rgba(86,226,209,.13)';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(0, 0, 122, 0.2, 2.2);
+    c.stroke();
+    c.beginPath();
+    c.arc(0, 0, 122, 3.4, 5.4);
+    c.stroke();
+    c.restore();
+
+    // Далекі пальми-силуети
+    palmTrunk(c, 92, 520, 250, 13, '#08272a');
+    for (i = 0; i < 6; i++) {
+      leafShape(c, 96, 250, 125, -2.2 + i * 0.62, '#08272a', 0.92);
+    }
+    palmTrunk(c, 1210, 520, 220, 14, '#08272a');
+    for (i = 0; i < 6; i++) {
+      leafShape(c, 1212, 220, 140, 2.2 + i * 0.38 - 1.05, '#08272a', 0.92);
+    }
+    palmTrunk(c, 52, 530, 330, 10, '#0a2c2f');
+    for (i = 0; i < 5; i++) {
+      leafShape(c, 54, 330, 105, -2.05 + i * 0.68, '#0a2c2f', 0.9);
+    }
+
+    // Листя на передньому плані (кути)
+    var leafSets = [
+      { x: -28, y: -18, base: 0.12, step: 0.15, count: 8, len: 330, colors: ['#06272a', '#0a3335', '#0e4340'] },
+      { x: W + 28, y: -20, base: Math.PI - 0.12, step: -0.15, count: 8, len: 300, colors: ['#06272a', '#0a3335', '#0e4340'] },
+      { x: -30, y: 470, base: -0.95, step: 0.13, count: 6, len: 200, colors: ['#072a2c', '#0c3a3a', '#11504a'] },
+      { x: W + 30, y: 540, base: Math.PI + 0.95, step: -0.12, count: 5, len: 190, colors: ['#072a2c', '#0c3a3a', '#11504a'] }
+    ];
+    for (var s = 0; s < leafSets.length; s++) {
+      var ls = leafSets[s];
+      for (i = 0; i < ls.count; i++) {
+        var len2 = ls.len * (0.72 + ((i * 37) % 10) / 24);
+        leafShape(c, ls.x, ls.y, len2, ls.base + ls.step * i, ls.colors[i % ls.colors.length], 0.98);
+      }
+    }
+
+    // Ліани зверху
+    c.save();
+    c.strokeStyle = 'rgba(18,75,65,.8)';
+    c.lineWidth = 5;
+    c.lineCap = 'round';
+    [[106, -10, 128, 156, 92, 286], [1100, -10, 1088, 120, 1132, 206], [900, -10, 918, 84, 878, 138]].forEach(function (v) {
+      c.beginPath();
+      c.moveTo(v[0], v[1]);
+      c.bezierCurveTo(v[2], v[3], v[4], v[5] - 60, v[4], v[5]);
+      c.stroke();
+    });
+    c.restore();
+    for (i = 0; i < 5; i++) {
+      leafShape(c, 108 + Math.sin(i * 1.7) * 14, 88 + i * 44, 44, -0.8 + i * 0.35, '#145247', 0.85);
+    }
+    for (i = 0; i < 4; i++) {
+      leafShape(c, 1104 + Math.sin(i * 1.3) * 10, 66 + i * 38, 38, 2.0 - i * 0.28, '#145247', 0.8);
+    }
+
+    // Ліхтарі
+    drawLantern(c, 152, 168, 0.9);
+    drawLantern(c, 1136, 152, 0.72);
+
+    // Латунна труба та бункер-дозатор праворуч
+    drawHopper(c);
+
+    // Підлога причалу
+    var floor = c.createLinearGradient(0, 520, 0, H);
+    floor.addColorStop(0, '#0b3033');
+    floor.addColorStop(0.45, '#082326');
+    floor.addColorStop(1, '#041416');
+    c.fillStyle = floor;
+    c.fillRect(0, 520, W, H - 520);
+
+    // Перспективна сітка
+    c.save();
+    c.beginPath();
+    c.rect(0, 530, W, H - 530);
+    c.clip();
+    c.strokeStyle = 'rgba(120,230,215,.065)';
+    c.lineWidth = 1;
+    for (i = -6; i <= 20; i++) {
+      c.beginPath();
+      c.moveTo(502, 520);
+      c.lineTo(502 + (i - 6.5) * 108, H + 30);
+      c.stroke();
+    }
+    [568, 606, 654, 704].forEach(function (y) {
+      c.beginPath();
+      c.moveTo(0, y);
+      c.lineTo(W, y);
+      c.stroke();
+    });
+    c.restore();
+
+    // Рунічні кола на підлозі
+    c.save();
+    c.strokeStyle = 'rgba(232,184,90,.13)';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.ellipse(86, 648, 72, 24, 0, 0, TAU);
+    c.stroke();
+    c.beginPath();
+    c.ellipse(86, 648, 48, 15, 0, 0, TAU);
+    c.stroke();
+    c.beginPath();
+    c.ellipse(1216, 628, 60, 20, 0, 0, TAU);
+    c.stroke();
+    c.restore();
+
+    // Латунний бортик причалу
+    var edge = c.createLinearGradient(0, 516, 0, 534);
+    edge.addColorStop(0, '#f1d28b');
+    edge.addColorStop(0.3, '#c1914d');
+    edge.addColorStop(0.7, '#7a5528');
+    edge.addColorStop(1, '#3f2a12');
+    c.fillStyle = edge;
+    c.fillRect(0, 516, W, 14);
+    c.fillStyle = 'rgba(0,0,0,.35)';
+    c.fillRect(0, 530, W, 5);
+    for (i = 36; i < W; i += 72) {
+      c.beginPath();
+      c.arc(i, 523, 2.6, 0, TAU);
+      c.fillStyle = 'rgba(66,40,16,.7)';
+      c.fill();
+      c.beginPath();
+      c.arc(i - 0.7, 522.2, 1, 0, TAU);
+      c.fillStyle = 'rgba(255,245,210,.55)';
+      c.fill();
+    }
+
+    // М'яке світло за стелажем
+    var rackGlow = c.createRadialGradient(502, 356, 40, 502, 356, 430);
+    rackGlow.addColorStop(0, 'rgba(86,226,209,.10)');
+    rackGlow.addColorStop(0.55, 'rgba(86,226,209,.035)');
+    rackGlow.addColorStop(1, 'rgba(86,226,209,0)');
+    c.fillStyle = rackGlow;
+    c.fillRect(60, 90, 900, 600);
+
+    // Полиця під контейнерами
+    c.save();
+    c.fillStyle = 'rgba(0,0,0,.35)';
+    c.beginPath();
+    c.ellipse(502, 516, 380, 16, 0, 0, TAU);
+    c.fill();
+    c.restore();
+    rr(c, 128, 492, 748, 20, 10);
+    var shelf = c.createLinearGradient(0, 492, 0, 512);
+    shelf.addColorStop(0, '#ecd08e');
+    shelf.addColorStop(0.35, '#b98a4a');
+    shelf.addColorStop(1, '#5c4020');
+    c.fillStyle = shelf;
+    c.fill();
+    c.strokeStyle = '#3a240f';
+    c.lineWidth = 2;
+    c.stroke();
+    rr(c, 132, 494, 740, 5, 2.5);
+    c.fillStyle = 'rgba(255,255,255,.22)';
+    c.fill();
+    c.fillStyle = '#3f2b16';
+    c.fillRect(164, 512, 12, 26);
+    c.fillRect(828, 512, 12, 26);
+
+    // Поличка-підставка під лотком
+    c.fillStyle = 'rgba(0,0,0,.28)';
+    c.beginPath();
+    c.ellipse(502, 682, 292, 16, 0, 0, TAU);
+    c.fill();
+
+    // Підписи зон
+    c.save();
+    c.textBaseline = 'alphabetic';
+    c.font = '800 14px ' + FONT;
+    c.fillStyle = 'rgba(255,225,165,.86)';
+    c.textAlign = 'left';
+    c.fillText('ДЕСЯТКИ', 150, 210);
+    var lw1 = c.measureText('ДЕСЯТКИ').width;
+    c.strokeStyle = 'rgba(232,184,90,.35)';
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.moveTo(150 + lw1 + 14, 205);
+    c.lineTo(854, 205);
+    c.stroke();
+    c.beginPath();
+    c.arc(150 + lw1 + 14, 205, 2.5, 0, TAU);
+    c.fillStyle = 'rgba(255,225,165,.7)';
+    c.fill();
+
+    c.fillStyle = 'rgba(255,225,165,.86)';
+    c.fillText('ОДИНИЦІ', 238, 576);
+    var lw2 = c.measureText('ОДИНИЦІ').width;
+    c.strokeStyle = 'rgba(232,184,90,.35)';
+    c.beginPath();
+    c.moveTo(238 + lw2 + 14, 571);
+    c.lineTo(786, 571);
+    c.stroke();
+    c.beginPath();
+    c.arc(238 + lw2 + 14, 571, 2.5, 0, TAU);
+    c.fillStyle = 'rgba(255,225,165,.7)';
+    c.fill();
+    c.font = '700 12px ' + FONT;
+    c.fillStyle = 'rgba(180,220,214,.72)';
+    c.textAlign = 'right';
+    c.fillText('до 10', 786, 576);
+    c.restore();
+
+    // Легка текстура-цятки на підлозі
+    c.save();
+    for (i = 0; i < 90; i++) {
+      var px = (i * 197 + 31) % W;
+      var py = 540 + ((i * 83 + 17) % 160);
+      c.fillStyle = i % 3 === 0 ? 'rgba(255,215,122,.10)' : 'rgba(180,240,230,.06)';
+      c.beginPath();
+      c.arc(px, py, 1 + (i % 2) * 0.7, 0, TAU);
+      c.fill();
+    }
+    c.restore();
+
+    // Віньєтка та легке затемнення верху під HUD
+    var topShade = c.createLinearGradient(0, 0, 0, 140);
+    topShade.addColorStop(0, 'rgba(2,12,14,.62)');
+    topShade.addColorStop(1, 'rgba(2,12,14,0)');
+    c.fillStyle = topShade;
+    c.fillRect(0, 0, W, 140);
+
+    var vignette = c.createRadialGradient(W / 2, H * 0.48, H * 0.25, W / 2, H * 0.5, W * 0.72);
+    vignette.addColorStop(0, 'rgba(0,0,0,0)');
+    vignette.addColorStop(0.72, 'rgba(0,0,0,.16)');
+    vignette.addColorStop(1, 'rgba(0,0,0,.52)');
+    c.fillStyle = vignette;
+    c.fillRect(0, 0, W, H);
+  }
+
+  function drawLantern(c, x, y, scale) {
+    c.save();
+    c.translate(x, y);
+    c.scale(scale, scale);
+    // мотузка
+    c.strokeStyle = 'rgba(30,45,35,.9)';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(0, -96);
+    c.lineTo(0, -24);
+    c.stroke();
+    // тепле світло
+    var glow = c.createRadialGradient(0, 10, 2, 0, 10, 110);
+    glow.addColorStop(0, 'rgba(255,205,110,.38)');
+    glow.addColorStop(0.4, 'rgba(255,180,80,.14)');
+    glow.addColorStop(1, 'rgba(255,170,70,0)');
+    c.fillStyle = glow;
+    c.beginPath();
+    c.arc(0, 10, 110, 0, TAU);
+    c.fill();
+    // корпус
+    c.fillStyle = '#1b2d2a';
+    rr(c, -17, -26, 34, 10, 5);
+    c.fill();
+    rr(c, -14, 28, 28, 9, 4);
+    c.fill();
+    c.fillStyle = '#ffd47a';
+    rr(c, -13, -18, 26, 46, 11);
+    c.fill();
+    c.fillStyle = 'rgba(255,255,255,.55)';
+    rr(c, -7, -12, 8, 28, 4);
+    c.fill();
+    c.strokeStyle = '#2a1c0f';
+    c.lineWidth = 3;
+    rr(c, -13, -18, 26, 46, 11);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(0, -18);
+    c.lineTo(0, 28);
+    c.stroke();
+    c.restore();
+  }
+
+  function drawHopper(c) {
+    // Вертикальна труба
+    var pipe = c.createLinearGradient(1166, 0, 1198, 0);
+    pipe.addColorStop(0, '#6e4a22');
+    pipe.addColorStop(0.35, '#e6bd6d');
+    pipe.addColorStop(0.65, '#b7833f');
+    pipe.addColorStop(1, '#4f3519');
+    c.fillStyle = pipe;
+    c.fillRect(1168, 0, 24, 238);
+    c.strokeStyle = 'rgba(30,20,10,.65)';
+    c.lineWidth = 2;
+    c.strokeRect(1168, 0, 24, 238);
+    [64, 152].forEach(function (y) {
+      rr(c, 1160, y, 40, 13, 5);
+      c.fillStyle = '#c9974b';
+      c.fill();
+      c.strokeStyle = '#3e2913';
+      c.stroke();
+    });
+
+    // Кронштейн
+    c.strokeStyle = '#6f4c25';
+    c.lineWidth = 8;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(1192, 190);
+    c.quadraticCurveTo(1244, 196, 1240, 250);
+    c.stroke();
+    c.strokeStyle = 'rgba(255,220,150,.25)';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(1196, 188);
+    c.quadraticCurveTo(1240, 194, 1236, 240);
+    c.stroke();
+
+    // Воронка
+    c.save();
+    c.beginPath();
+    c.moveTo(1104, 236);
+    c.lineTo(1216, 236);
+    c.lineTo(1180, 302);
+    c.lineTo(1156, 326);
+    c.lineTo(1136, 326);
+    c.lineTo(1114, 300);
+    c.closePath();
+    var funnel = c.createLinearGradient(1104, 236, 1216, 320);
+    funnel.addColorStop(0, '#ffe6a6');
+    funnel.addColorStop(0.35, '#dba652');
+    funnel.addColorStop(0.7, '#9b6b31');
+    funnel.addColorStop(1, '#5c3d1c');
+    c.fillStyle = funnel;
+    c.fill();
+    c.strokeStyle = '#3e2812';
+    c.lineWidth = 3;
+    c.lineJoin = 'round';
+    c.stroke();
+
+    // Отвір воронки
+    c.beginPath();
+    c.ellipse(1160, 237, 56, 12, 0, 0, TAU);
+    c.fillStyle = '#132e2c';
+    c.fill();
+    c.strokeStyle = '#4e3218';
+    c.lineWidth = 2.5;
+    c.stroke();
+
+    // Світіння кристалів усередині
+    var inGlow = c.createRadialGradient(1160, 237, 0, 1160, 237, 52);
+    inGlow.addColorStop(0, 'rgba(130,255,238,.78)');
+    inGlow.addColorStop(0.5, 'rgba(86,226,209,.25)');
+    inGlow.addColorStop(1, 'rgba(86,226,209,0)');
+    c.fillStyle = inGlow;
+    c.beginPath();
+    c.ellipse(1160, 237, 52, 10, 0, 0, TAU);
+    c.fill();
+
+    // Кристали, що визирають
+    drawCrystal(c, 1142, 231, 12);
+    drawCrystal(c, 1162, 227, 15, { light: '#ffe9a8', dark: '#d39a3a', stroke: 'rgba(90,50,10,.55)' });
+    drawCrystal(c, 1181, 232, 11);
+
+    // Носик
+    rr(c, 1141, 318, 38, 14, 6);
+    c.fillStyle = '#a8773a';
+    c.fill();
+    c.strokeStyle = '#3d2812';
+    c.lineWidth = 2;
+    c.stroke();
+    c.beginPath();
+    c.ellipse(1160, 331, 17, 5, 0, 0, TAU);
+    c.fillStyle = '#041719';
+    c.fill();
+    c.restore();
+
+    // Сигнальні смуги на воронці
+    c.save();
+    c.strokeStyle = 'rgba(255,240,200,.28)';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(1122, 262);
+    c.lineTo(1198, 262);
+    c.stroke();
+    c.restore();
+  }
+
+  function rebuildBackground() {
+    if (!view.w || !view.h) return;
+    if (!bgCanvas) bgCanvas = makeCanvas(view.w, view.h);
+    if (bgCanvas.width !== view.w || bgCanvas.height !== view.h) {
+      bgCanvas.width = view.w;
+      bgCanvas.height = view.h;
+    }
+    var b = bgCanvas.getContext('2d');
+    b.setTransform(1, 0, 0, 1, 0, 0);
+
+    // Мобільні/витягнуті контейнери: за межами сцени — спокійний градієнт.
+    var back = b.createLinearGradient(0, 0, 0, view.h);
+    back.addColorStop(0, '#031214');
+    back.addColorStop(0.5, '#072426');
+    back.addColorStop(1, '#031214');
+    b.fillStyle = back;
+    b.fillRect(0, 0, view.w, view.h);
+
+    b.save();
+    b.translate(view.offX, view.offY);
+    b.scale(view.scale, view.scale);
+    paintBackground(b);
+    b.restore();
+  }
+
+  function resizeCanvas() {
+    resizeQueued = false;
+    var rect = stage.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return;
+    var dprCap = state.lowQuality ? 1 : 2;
+    var dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+    var cw = Math.max(1, Math.round(rect.width * dpr));
+    var ch = Math.max(1, Math.round(rect.height * dpr));
+
+    view.cssW = rect.width;
+    view.cssH = rect.height;
+    view.w = cw;
+    view.h = ch;
+    view.scale = Math.min(cw / W, ch / H);
+    view.offX = (cw - W * view.scale) / 2;
+    view.offY = (ch - H * view.scale) / 2;
+
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+    }
+    rebuildBackground();
+  }
+
+  function queueResize() {
+    if (resizeQueued) return;
+    resizeQueued = true;
+    window.requestAnimationFrame(resizeCanvas);
+  }
+
+  /* ========================================================================
+     5. ЧАСТИНКИ, ЕФЕКТИ, ПЛАВАЮЧІ ЧИСЛА, РУМБ
+     ======================================================================== */
+
+  var MAX_PARTICLES = 160;
+  var particles = [];
+  for (var pi = 0; pi < MAX_PARTICLES; pi++) {
+    particles.push({
+      x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 1, size: 4, color: '#fff',
+      shape: 'dot', rot: 0, vr: 0, grav: 0, drag: 0, alpha: 1, add: false
+    });
+  }
+  var pCount = 0;
+
+  function particleCap() {
+    return state.lowQuality ? 112 : MAX_PARTICLES;
+  }
+
+  function motionScale() {
+    return reduceMotion ? 0.32 : 1;
+  }
+
+  function spawnParticle(x, y, color, opts) {
+    opts = opts || {};
+    if (pCount >= particleCap()) return;
+    var p = particles[pCount++];
+    var ang = opts.angle != null ? opts.angle : rand(0, TAU);
+    var spd = opts.speed != null ? opts.speed : rand(40, 190);
+    p.x = x;
+    p.y = y;
+    p.vx = Math.cos(ang) * spd + (opts.vx || 0);
+    p.vy = Math.sin(ang) * spd + (opts.vy || 0);
+    p.maxLife = opts.life != null ? opts.life : rand(0.45, 0.95);
+    p.life = p.maxLife;
+    p.size = opts.size != null ? opts.size : rand(3, 7);
+    p.color = color;
+    p.shape = opts.shape || 'dot';
+    p.rot = opts.rot != null ? opts.rot : rand(0, TAU);
+    p.vr = opts.vr != null ? opts.vr : rand(-8, 8);
+    p.grav = opts.grav != null ? opts.grav : 260;
+    p.drag = opts.drag != null ? opts.drag : 0.6;
+    p.alpha = opts.alpha != null ? opts.alpha : 1;
+    p.add = !!opts.add;
+  }
+
+  function updateParticles(dt) {
+    for (var i = pCount - 1; i >= 0; i--) {
+      var p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        pCount--;
+        if (i !== pCount) {
+          var tmp = particles[i];
+          particles[i] = particles[pCount];
+          particles[pCount] = tmp;
+        }
+        continue;
+      }
+      p.vy += p.grav * dt;
+      var k = Math.exp(-p.drag * dt);
+      p.vx *= k;
+      p.vy *= k;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vr * dt;
+    }
+  }
+
+  function drawParticles() {
+    for (var i = 0; i < pCount; i++) {
+      var p = particles[i];
+      var a = clamp(p.life / p.maxLife, 0, 1);
+      ctx.save();
+      ctx.globalAlpha = a * p.alpha;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      if (p.shape === 'rect') {
+        ctx.fillRect(-p.size * 0.9, -p.size * 0.42, p.size * 1.8, p.size * 0.84);
+      } else if (p.shape === 'diamond') {
+        ctx.beginPath();
+        ctx.moveTo(0, -p.size * 1.25);
+        ctx.lineTo(p.size * 0.7, 0);
+        ctx.lineTo(0, p.size * 1.25);
+        ctx.lineTo(-p.size * 0.7, 0);
+        ctx.closePath();
+        ctx.fill();
+      } else if (p.shape === 'spark') {
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = Math.max(1.2, p.size * 0.35);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-p.size * 1.6, 0);
+        ctx.lineTo(p.size * 1.6, 0);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(0.7, p.size * (0.4 + a * 0.6)), 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  function sealBurst(x, y, gold) {
+    var n = Math.round(8 * motionScale());
+    for (var i = 0; i < n; i++) {
+      var col = gold ? (i % 2 ? '#ffe6a1' : '#56e2d1') : (i % 2 ? '#8ff8ed' : '#ffd77a');
+      spawnParticle(x + rand(-22, 22), y + rand(-26, 22), col, {
+        shape: i % 3 === 0 ? 'diamond' : 'dot',
+        speed: rand(50, 190),
+        life: rand(0.4, 0.85),
+        size: rand(2.5, 5.5),
+        grav: 40,
+        drag: 1.5,
+        alpha: 0.95
+      });
+    }
+  }
+
+  function oneBurst(x, y) {
+    var n = Math.round(3 * motionScale());
+    if (n < 1 && !reduceMotion) n = 1;
+    for (var i = 0; i < Math.max(1, Math.min(n, 3)); i++) {
+      spawnParticle(x + rand(-7, 7), y + rand(-10, 4), i % 2 ? '#a3fff5' : '#56e2d1', {
+        shape: 'dot',
+        speed: rand(20, 65),
+        life: rand(0.25, 0.45),
+        size: rand(1.8, 3.4),
+        grav: -20,
+        drag: 2,
+        alpha: 0.9
+      });
+    }
+  }
+
+  function successConfetti() {
+    var n = Math.round(52 * motionScale());
+    for (var i = 0; i < n; i++) {
+      var fromLeft = i % 2 === 0;
+      var ox = fromLeft ? rand(360, 700) : RUMB_X + rand(-50, 40);
+      var oy = fromLeft ? 170 + rand(-20, 30) : 520 + rand(-30, 20);
+      var col = pick(['#ffd77a', '#56e2d1', '#ff9a63', '#fff1c2', '#9ff8ec']);
+      spawnParticle(ox, oy, col, {
+        angle: fromLeft ? rand(0.25, 1.25) : rand(-2.5, -0.7),
+        speed: rand(130, 330),
+        shape: i % 3 === 0 ? 'diamond' : (i % 3 === 1 ? 'rect' : 'spark'),
+        life: rand(0.8, 1.45),
+        size: rand(3, 7),
+        rot: rand(0, TAU),
+        vr: rand(-10, 10),
+        grav: 360,
+        drag: 0.7,
+        alpha: 0.95
+      });
+    }
+    for (var j = 0; j < Math.round(10 * motionScale()); j++) {
+      spawnParticle(rand(360, 760), 178, '#ffe6a1', {
+        shape: 'spark', angle: -Math.PI / 2 + rand(-0.8, 0.8), speed: rand(90, 240),
+        life: rand(0.5, 0.9), size: rand(5, 9), grav: 180, drag: 0.8, alpha: 0.9
+      });
+    }
+  }
+
+  function errorPuffs(heavy) {
+    var n = Math.round((heavy ? 11 : 6) * motionScale());
+    for (var i = 0; i < n; i++) {
+      spawnParticle(HOPPER.x + rand(-90, 5), HOPPER.y + rand(-20, 30), i % 2 ? '#ff9a7c' : '#ffd0a6', {
+        shape: 'dot',
+        angle: rand(Math.PI * 0.8, Math.PI * 1.6),
+        speed: rand(40, 130),
+        life: rand(0.35, 0.65),
+        size: rand(2.5, 5.5),
+        grav: 80,
+        drag: 1.6,
+        alpha: 0.8
+      });
+    }
+  }
+
+  var effects = [];
+
+  function addEffect(fx) {
+    if (effects.length >= 18) effects.shift();
+    effects.push(fx);
+  }
+
+  function spawnBundleFx(slot) {
+    var to = capsuleCenter(slot);
+    addEffect({
+      type: 'bundle', t: 0, dur: 0.34,
+      x0: HOPPER.x, y0: HOPPER.y,
+      x1: to.x, y1: to.y - 6, cx: (HOPPER.x + to.x) / 2 + 40, cy: Math.min(HOPPER.y, to.y) - 110
+    });
+    addEffect({ type: 'ring', t: 0, dur: 0.42, x: to.x, y: to.y, r0: 34, r1: 84, color: '#ffd77a' });
+  }
+
+  function spawnSingleFx(socketIndex) {
+    var to = traySocketCenter(socketIndex);
+    addEffect({
+      type: 'single', t: 0, dur: 0.27,
+      x0: HOPPER.x - 4, y0: HOPPER.y + 4,
+      x1: to.x, y1: to.y - 2, cx: (HOPPER.x + to.x) / 2 - 20, cy: Math.min(HOPPER.y, to.y) - 130
+    });
+  }
+
+  function spawnCarryFx(slot) {
+    var to = capsuleCenter(slot);
+    addEffect({
+      type: 'carry', t: 0, dur: 0.44,
+      x0: TRAY.x + TRAY.w / 2, y0: TRAY.y + 34,
+      x1: to.x, y1: to.y - 4, cx: (TRAY.x + TRAY.w / 2 + to.x) / 2 - 80, cy: to.y + 120
+    });
+    addEffect({ type: 'ring', t: 0, dur: 0.46, x: to.x, y: to.y, r0: 36, r1: 92, color: '#56e2d1' });
+    addEffect({ type: 'trayFlash', t: 0, dur: 0.42, x: TRAY.x + TRAY.w / 2, y: TRAY.y + 42 });
+  }
+
+  function updateEffects(dt) {
+    for (var i = effects.length - 1; i >= 0; i--) {
+      effects[i].t += dt;
+      if (effects[i].t >= effects[i].dur) effects.splice(i, 1);
+    }
+  }
+
+  function drawEffects() {
+    for (var i = 0; i < effects.length; i++) {
+      var e = effects[i];
+      var p = clamp(e.t / e.dur, 0, 1);
+      if (e.type === 'bundle') {
+        var pe = easeInOutCubic(p);
+        var x = (1 - pe) * (1 - pe) * e.x0 + 2 * (1 - pe) * pe * e.cx + pe * pe * e.x1;
+        var y = (1 - pe) * (1 - pe) * e.y0 + 2 * (1 - pe) * pe * e.cy + pe * pe * e.y1;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.5 * (1 - p * 0.3);
+        ctx.drawImage(spr.glowTeal, x - 66, y - 66, 132, 132);
+        ctx.restore();
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(p * 2.8);
+        var trail = 0.9 * (1 - p * 0.25);
+        ctx.globalAlpha = trail;
+        ctx.drawImage(spr.crystal, -20, -24, 40, 48);
+        var offsets = [[-30, -12, 22, -0.4], [28, -16, 24, 0.5], [-24, 18, 20, 0.8], [26, 18, 20, -0.7]];
+        for (var oi = 0; oi < offsets.length; oi++) {
+          var off = offsets[oi];
+          ctx.save();
+          ctx.translate(off[0], off[1]);
+          ctx.rotate(off[3]);
+          ctx.drawImage(spr.crystal, -off[2] / 2, -off[2] * 0.6, off[2], off[2] * 1.2);
+          ctx.restore();
+        }
+        ctx.restore();
+        if (p > 0.86) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = (p - 0.86) / 0.14 * 0.55;
+          ctx.drawImage(spr.glowGold, e.x1 - 80, e.y1 - 80, 160, 160);
+          ctx.restore();
+        }
+      } else if (e.type === 'single') {
+        var ps = easeInOutCubic(p);
+        var sx = (1 - ps) * (1 - ps) * e.x0 + 2 * (1 - ps) * ps * e.cx + ps * ps * e.x1;
+        var sy = (1 - ps) * (1 - ps) * e.y0 + 2 * (1 - ps) * ps * e.cy + ps * ps * e.y1;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.38 * (1 - p * 0.4);
+        ctx.drawImage(spr.glowTeal, sx - 38, sy - 38, 76, 76);
+        ctx.restore();
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(ps * 2.2);
+        ctx.globalAlpha = 0.95;
+        ctx.drawImage(spr.crystal, -13, -16, 26, 32);
+        ctx.restore();
+      } else if (e.type === 'carry') {
+        var pc = easeInOutCubic(p);
+        var mx = (1 - pc) * (1 - pc) * e.x0 + 2 * (1 - pc) * pc * e.cx + pc * pc * e.x1;
+        var my = (1 - pc) * (1 - pc) * e.y0 + 2 * (1 - pc) * pc * e.cy + pc * pc * e.y1;
+        ctx.save();
+        for (var k = 0; k < 7; k++) {
+          var pk = clamp(pc - k * 0.035, 0, 1);
+          var tx = (1 - pk) * (1 - pk) * e.x0 + 2 * (1 - pk) * pk * e.cx + pk * pk * e.x1;
+          var ty = (1 - pk) * (1 - pk) * e.y0 + 2 * (1 - pk) * pk * e.cy + pk * pk * e.y1;
+          var wob = Math.sin(pk * 9 + k) * (1 - pk) * 16;
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = (1 - p) * (0.9 - k * 0.09);
+          ctx.drawImage(spr.glowTeal, tx + wob - 22 - k * 3, ty - 22 - k * 2, 44 + k * 5, 44 + k * 5);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = 0.85 * (1 - k * 0.07) * (1 - p * 0.5);
+          drawCrystal(ctx, tx + wob, ty, 8 - k * 0.55);
+        }
+        ctx.globalAlpha = 1 - p;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(spr.glowGold, e.x1 - 70, e.y1 - 70, 140, 140);
+        ctx.restore();
+      } else if (e.type === 'ring') {
+        var pr = easeOutCubic(p);
+        ctx.save();
+        ctx.globalAlpha = (1 - pr) * 0.8;
+        ctx.strokeStyle = e.color || '#ffd77a';
+        ctx.lineWidth = 4 * (1 - pr) + 1;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, lerp(e.r0, e.r1, pr), 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+      } else if (e.type === 'trayFlash') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = (1 - p) * 0.7;
+        ctx.drawImage(spr.glowTeal, e.x - 300, e.y - 170, 600, 340);
+        ctx.restore();
+      }
+    }
+  }
+
+  var floats = [];
+
+  function addFloat(text, x, y, color, size) {
+    if (floats.length >= 8) floats.shift();
+    floats.push({ text: text, x: x, y: y, life: 1.15, maxLife: 1.15, color: color, size: size });
+  }
+
+  function updateFloats(dt) {
+    for (var i = floats.length - 1; i >= 0; i--) {
+      var f = floats[i];
+      f.life -= dt;
+      f.y -= 28 * dt;
+      if (f.life <= 0) floats.splice(i, 1);
+    }
+  }
+
+  function drawFloats() {
+    for (var i = 0; i < floats.length; i++) {
+      var f = floats[i];
+      var a = clamp(f.life / f.maxLife, 0, 1);
+      var appear = clamp((1 - a) * 9, 0, 1);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, a * 1.8);
+      ctx.font = '900 ' + Math.round(f.size * (0.85 + appear * 0.15)) + 'px ' + FONT;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 6;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(3,18,20,.55)';
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+      ctx.restore();
+    }
+  }
+
+  // Капсульні/лоткові анімації
+  var capsuleAnims = new Array(MAX_CAPSULES).fill(0);
+  var trayAnims = new Array(TRAY.count).fill(0);
+  var trayFlash = 0;
+
+  function resetCargoAnims() {
+    for (var i = 0; i < capsuleAnims.length; i++) capsuleAnims[i] = 0;
+    for (var j = 0; j < trayAnims.length; j++) trayAnims[j] = 0;
+    trayFlash = 0;
+  }
+
+  function pulseCapsule(i) {
+    if (i >= 0 && i < capsuleAnims.length) capsuleAnims[i] = 0.48;
+  }
+
+  function pulseTray(i) {
+    if (i >= 0 && i < trayAnims.length) trayAnims[i] = 0.3;
+  }
+
+  /* ---------- Румб ---------- */
+
+  var rumb = {
+    hopT: 0, hopDur: 0.32, hopH: 20,
+    mood: 'idle', moodT: 0, moodDur: 0.5,
+    wobbleT: 0, wobbleDur: 0.5,
+    tumbleT: 0, tumbleDur: 0.7,
+    celebrateT: 0, celebrateDur: 1.1,
+    blinkT: 2.2, blinkPhase: 0,
+    prop: 0
+  };
+  var rumbVis = { hopRatio: 0 };
+
+  function resetRumb() {
+    rumb.hopT = 0;
+    rumb.mood = 'idle';
+    rumb.moodT = 0;
+    rumb.wobbleT = 0;
+    rumb.tumbleT = 0;
+    rumb.celebrateT = 0;
+    rumb.blinkPhase = 0;
+  }
+
+  function rumbReact(kind) {
+    if (kind === 'ten') {
+      rumb.hopT = 0.32; rumb.hopDur = 0.32; rumb.hopH = 23;
+      rumb.mood = 'happy'; rumb.moodT = 0.55; rumb.moodDur = 0.55;
+    } else if (kind === 'one') {
+      rumb.hopT = 0.2; rumb.hopDur = 0.24; rumb.hopH = 13;
+      rumb.mood = 'happy'; rumb.moodT = 0.36; rumb.moodDur = 0.36;
+    } else if (kind === 'carry') {
+      rumb.hopT = 0.42; rumb.hopDur = 0.42; rumb.hopH = 34;
+      rumb.mood = 'happy'; rumb.moodT = 0.72; rumb.moodDur = 0.72;
+    } else if (kind === 'undo') {
+      rumb.mood = 'confused'; rumb.moodT = 0.46; rumb.moodDur = 0.46;
+      rumb.wobbleT = 0.2; rumb.wobbleDur = 0.2;
+    } else if (kind === 'errorShort') {
+      rumb.mood = 'confused'; rumb.moodT = 1.05; rumb.moodDur = 1.05;
+      rumb.wobbleT = 0.52; rumb.wobbleDur = 0.52;
+    } else if (kind === 'errorOver') {
+      rumb.mood = 'tumble'; rumb.moodT = 1.15; rumb.moodDur = 1.15;
+      rumb.wobbleT = 0.72; rumb.wobbleDur = 0.72;
+      rumb.tumbleT = 0.72; rumb.tumbleDur = 0.72;
+    } else if (kind === 'success') {
+      rumb.hopT = 0.64; rumb.hopDur = 0.64; rumb.hopH = 48;
+      rumb.mood = 'celebrate'; rumb.moodT = 1.16; rumb.moodDur = 1.16;
+      rumb.celebrateT = 1.16; rumb.celebrateDur = 1.16;
+    }
+  }
+
+  function updateRumb(dt) {
+    if (rumb.hopT > 0) rumb.hopT = Math.max(0, rumb.hopT - dt);
+    if (rumb.moodT > 0) {
+      rumb.moodT -= dt;
+      if (rumb.moodT <= 0) { rumb.moodT = 0; rumb.mood = 'idle'; }
+    }
+    if (rumb.wobbleT > 0) rumb.wobbleT = Math.max(0, rumb.wobbleT - dt);
+    if (rumb.tumbleT > 0) rumb.tumbleT = Math.max(0, rumb.tumbleT - dt);
+    if (rumb.celebrateT > 0) rumb.celebrateT = Math.max(0, rumb.celebrateT - dt);
+    rumb.blinkT -= dt;
+    if (rumb.blinkT <= 0) { rumb.blinkT = rand(2.4, 5.2); rumb.blinkPhase = 0.16; }
+    if (rumb.blinkPhase > 0) rumb.blinkPhase = Math.max(0, rumb.blinkPhase - dt);
+    rumb.prop += dt * (rumb.mood === 'idle' ? 4.5 : 25);
+  }
+
+  var RG = {};
+
+  function initRumbGradients() {
+    var g = ctx.createRadialGradient(-16, -20, 4, -2, 8, 64);
+    g.addColorStop(0, '#ffc765');
+    g.addColorStop(0.45, '#f3923a');
+    g.addColorStop(1, '#b95819');
+    RG.body = g;
+
+    var b = ctx.createRadialGradient(2, 16, 2, 6, 22, 40);
+    b.addColorStop(0, '#fff0c8');
+    b.addColorStop(0.6, '#ffe0a1');
+    b.addColorStop(1, '#eebd73');
+    RG.belly = b;
+  }
+
+  function drawWing(scale, dir) {
+    ctx.save();
+    ctx.scale(scale * dir, scale);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-14, -20, -36, -14, -52, 4);
+    ctx.bezierCurveTo(-36, 0, -28, 14, -10, 22);
+    ctx.bezierCurveTo(-2, 15, 3, 7, 0, 0);
+    ctx.closePath();
+    ctx.fillStyle = '#ef953b';
+    ctx.fill();
+    ctx.strokeStyle = '#552a11';
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(88,40,14,.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-14, 7);
+    ctx.quadraticCurveTo(-28, 3, -42, 3);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-12, 13);
+    ctx.quadraticCurveTo(-22, 11, -30, 12);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawRumbEye(x, y, rx, ry, lookX, lookY, big) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+    ctx.fillStyle = '#fffdf4';
+    ctx.fill();
+    ctx.strokeStyle = '#3b2210';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    var pr = big ? 5.4 : 4.7;
+    ctx.beginPath();
+    ctx.arc(x + lookX, y + lookY, pr, 0, TAU);
+    ctx.fillStyle = '#2a160a';
+    ctx.fill();
+    // великий блиск
+    ctx.beginPath();
+    ctx.arc(x + lookX - pr * 0.34, y + lookY - pr * 0.36, big ? 2 : 1.6, 0, TAU);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    if (big) {
+      ctx.beginPath();
+      ctx.arc(x + lookX + pr * 0.34, y + lookY + pr * 0.3, 1.1, 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  function drawCrossEye(x, y, s) {
+    ctx.strokeStyle = '#2f1a0b';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - s, y - s);
+    ctx.lineTo(x + s, y + s);
+    ctx.moveTo(x + s, y - s);
+    ctx.lineTo(x - s, y + s);
+    ctx.stroke();
+  }
+
+  function drawRumbEyes(mood) {
+    if (mood === 'happy' || mood === 'celebrate') {
+      ctx.strokeStyle = '#2f1a0b';
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(-17, 7, 10, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(13, 5, 10.5, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+      // рум'янець
+      ctx.fillStyle = 'rgba(255,110,85,.24)';
+      ctx.beginPath();
+      ctx.ellipse(-26, 16, 7, 4, 0, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(27, 14, 7, 4, 0, 0, TAU);
+      ctx.fill();
+      return;
+    }
+    if (mood === 'tumble') {
+      drawCrossEye(-17, 6, 7.5);
+      drawCrossEye(13, 4, 7.5);
+      return;
+    }
+    var blink = rumb.blinkPhase > 0 ? clamp(rumb.blinkPhase / 0.16, 0, 1) : 0;
+    var k = 1 - blink * 0.86;
+    if (mood === 'confused') {
+      drawRumbEye(-18, 6, 11.5, 14 * k, -4.5, 2.5, false);
+      drawRumbEye(13, 4, 12, 14.5 * k, 4.0, -1.2, false);
+      // брови
+      ctx.strokeStyle = '#3b2210';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-30, -9);
+      ctx.lineTo(-9, -15);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(4, -14);
+      ctx.lineTo(26, -8);
+      ctx.stroke();
+    } else {
+      drawRumbEye(-17, 6, 11.5, 14 * k, -4.2, 1.2, mood === 'celebrate');
+      drawRumbEye(13, 4, 12, 14.5 * k, -4.0, 1.0, mood === 'celebrate');
+    }
+  }
+
+  function drawRumbBody(mood) {
+    var c = ctx;
+    var t = time;
+
+    // шарф-хвіст
+    c.save();
+    c.translate(-36, 12);
+    c.rotate(Math.sin(t * 3.2) * 0.1);
+    c.fillStyle = '#2fbfb3';
+    c.strokeStyle = '#145956';
+    c.lineWidth = 2.6;
+    c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(8, -4);
+    c.bezierCurveTo(-22, -15, -46, -5, -66, -19);
+    c.bezierCurveTo(-52, 2, -32, 10, -8, 10);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.beginPath();
+    c.moveTo(6, 6);
+    c.bezierCurveTo(-18, 4, -38, 14, -56, 31);
+    c.bezierCurveTo(-34, 22, -16, 21, 4, 17);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.restore();
+
+    // лапки
+    c.fillStyle = '#a85216';
+    c.strokeStyle = '#4a2410';
+    c.lineWidth = 2.6;
+    c.beginPath();
+    c.ellipse(-22, 71, 17, 8.5, -0.1, 0, TAU);
+    c.fill();
+    c.stroke();
+    c.beginPath();
+    c.ellipse(23, 71, 17, 8.5, 0.1, 0, TAU);
+    c.fill();
+    c.stroke();
+
+    // заднє крило
+    var active = mood === 'happy' || mood === 'celebrate';
+    var backRot = mood === 'celebrate' ? -0.92 + Math.sin(t * 13) * 0.18 : (mood === 'happy' ? -0.72 + Math.sin(t * 11) * 0.1 : -0.32);
+    var frontRot = mood === 'celebrate' ? 0.98 + Math.sin(t * 13) * 0.2 : (mood === 'happy' ? 0.78 + Math.sin(t * 11) * 0.1 : 0.16);
+    if (mood === 'confused' || mood === 'tumble') { backRot = -0.15; frontRot = 1.05; }
+    if (rumb.hopT > 0) {
+      var hp = Math.sin((1 - rumb.hopT / rumb.hopDur) * Math.PI);
+      frontRot += hp * 0.35;
+      backRot -= hp * 0.35;
+    }
+    c.save();
+    c.translate(37, 0);
+    c.rotate(backRot);
+    drawWing(0.86, -1);
+    c.restore();
+
+    // тіло
+    c.beginPath();
+    c.ellipse(0, 6, 51, 56, 0, 0, TAU);
+    c.fillStyle = RG.body;
+    c.fill();
+    c.strokeStyle = '#552a11';
+    c.lineWidth = 3;
+    c.stroke();
+
+    // черевце
+    c.beginPath();
+    c.ellipse(6, 22, 32, 34, 0.08, 0, TAU);
+    c.fillStyle = RG.belly;
+    c.fill();
+
+    // чубчик
+    c.save();
+    c.translate(0, -45);
+    c.rotate(-0.18 + Math.sin(t * 2.4) * 0.04);
+    c.fillStyle = '#2fb3a8';
+    c.strokeStyle = '#135b57';
+    c.lineWidth = 2.2;
+    c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(-8, 6);
+    c.quadraticCurveTo(-25, -22, -4, -41);
+    c.quadraticCurveTo(6, -20, 8, 2);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.restore();
+    c.save();
+    c.translate(14, -43);
+    c.rotate(0.24 - Math.sin(t * 2.1) * 0.04);
+    c.fillStyle = '#3ecfc1';
+    c.strokeStyle = '#135b57';
+    c.lineWidth = 2.2;
+    c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(-6, 4);
+    c.quadraticCurveTo(-12, -22, 12, -37);
+    c.quadraticCurveTo(16, -14, 10, 4);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.restore();
+
+    // пропелер
+    c.save();
+    c.strokeStyle = '#5a3a1b';
+    c.lineWidth = 4;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(4, -50);
+    c.lineTo(4, -64);
+    c.stroke();
+    c.translate(4, -67);
+    c.scale(1, 0.38);
+    c.rotate(rumb.prop);
+    c.fillStyle = '#f4cf7a';
+    c.strokeStyle = '#6e451d';
+    c.lineWidth = 3;
+    for (var b = 0; b < 2; b++) {
+      c.save();
+      c.rotate(b * Math.PI);
+      c.beginPath();
+      c.ellipse(17, 0, 17, 6, 0, 0, TAU);
+      c.fill();
+      c.stroke();
+      c.restore();
+    }
+    c.beginPath();
+    c.arc(0, 0, 5, 0, TAU);
+    c.fillStyle = '#b77c35';
+    c.fill();
+    c.strokeStyle = '#5a3414';
+    c.lineWidth = 2;
+    c.stroke();
+    c.restore();
+
+    // окуляри на лобі
+    c.save();
+    c.strokeStyle = '#4a3018';
+    c.lineWidth = 8;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(-43, -19);
+    c.quadraticCurveTo(-2, -34, 44, -22);
+    c.stroke();
+    c.beginPath();
+    c.arc(-18, -24, 13.5, 0, TAU);
+    c.fillStyle = '#d8a44a';
+    c.fill();
+    c.strokeStyle = '#5a3515';
+    c.lineWidth = 2.5;
+    c.stroke();
+    c.beginPath();
+    c.arc(-18, -24, 9.2, 0, TAU);
+    c.fillStyle = '#17676a';
+    c.fill();
+    c.beginPath();
+    c.arc(-21, -27, 3, 0, TAU);
+    c.fillStyle = 'rgba(255,255,255,.55)';
+    c.fill();
+    c.beginPath();
+    c.arc(15, -27, 12, 0, TAU);
+    c.fillStyle = '#d8a44a';
+    c.fill();
+    c.strokeStyle = '#5a3515';
+    c.lineWidth = 2.5;
+    c.stroke();
+    c.beginPath();
+    c.arc(15, -27, 8, 0, TAU);
+    c.fillStyle = '#17676a';
+    c.fill();
+    c.beginPath();
+    c.arc(12, -30, 2.6, 0, TAU);
+    c.fillStyle = 'rgba(255,255,255,.55)';
+    c.fill();
+    c.restore();
+
+    // очі
+    drawRumbEyes(mood);
+
+    // дзьоб
+    c.save();
+    c.translate(-8, 18);
+    c.fillStyle = (mood === 'confused' || mood === 'tumble') ? '#e59a3e' : '#ffb347';
+    c.strokeStyle = '#632b10';
+    c.lineWidth = 2.6;
+    c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(-6, -4);
+    c.quadraticCurveTo(-30, 0, -22, 10);
+    c.quadraticCurveTo(-12, 16, -2, 10);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    if (mood === 'happy' || mood === 'celebrate') {
+      c.beginPath();
+      c.moveTo(-4, 8);
+      c.quadraticCurveTo(-16, 15, -20, 23);
+      c.quadraticCurveTo(-6, 21, 2, 12);
+      c.closePath();
+      c.fillStyle = '#ef8a2f';
+      c.fill();
+      c.stroke();
+    }
+    c.restore();
+
+    // рум'янець
+    c.beginPath();
+    c.ellipse(9, 28, 9, 5.5, 0, 0, TAU);
+    c.fillStyle = 'rgba(255,120,95,.3)';
+    c.fill();
+
+    // переднє крило
+    c.save();
+    c.translate(-38, 2);
+    c.rotate(frontRot);
+    drawWing(0.9, 1);
+    c.restore();
+  }
+
+  function drawRumb() {
+    var c = ctx;
+    var jump = 0;
+    var hopRatio = 0;
+    rumbVis.hopRatio = 0;
+    if (rumb.hopT > 0) {
+      hopRatio = 1 - rumb.hopT / rumb.hopDur;
+      jump = -Math.sin(hopRatio * Math.PI) * rumb.hopH;
+      rumbVis.hopRatio = hopRatio;
+    }
+    var dx = 0;
+    var tilt = 0;
+    if (rumb.wobbleT > 0) {
+      var wr = rumb.wobbleT / rumb.wobbleDur;
+      dx += Math.sin(rumb.wobbleT * 42) * 7 * wr;
+      tilt += Math.sin(rumb.wobbleT * 33) * 0.06 * wr;
+    }
+    if (rumb.tumbleT > 0) {
+      var tr = 1 - rumb.tumbleT / rumb.tumbleDur;
+      tilt += Math.sin(tr * Math.PI * 2) * 0.26 * (1 - tr * 0.35);
+    }
+    var bob = Math.sin(time * 2.2) * 2.6 + Math.sin(time * 1.3) * 1.2;
+    var mood = rumb.mood;
+
+    // тінь
+    c.save();
+    c.translate(RUMB_X + dx, RUMB_FLOOR + 5);
+    var shScale = clamp(1 + jump / 120, 0.72, 1.06);
+    c.scale(shScale, 1);
+    c.globalAlpha = 0.38 * clamp(1 + jump / 95, 0.42, 1);
+    c.fillStyle = '#000000';
+    c.beginPath();
+    c.ellipse(0, 0, 72, 15, 0, 0, TAU);
+    c.fill();
+    c.restore();
+
+    // аура настрою
+    if (mood === 'celebrate' || mood === 'happy') {
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = mood === 'celebrate' ? 0.48 : 0.2;
+      c.drawImage(mood === 'celebrate' ? spr.glowGold : spr.glowTeal, RUMB_X + dx - 155, RUMB_FLOOR - 80 - 150 + jump, 310, 310);
+      c.restore();
+    }
+    if (mood === 'tumble' || mood === 'confused') {
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = 0.22;
+      c.drawImage(spr.glowCoral, RUMB_X + dx - 130, RUMB_FLOOR - 80 - 130 + jump, 260, 260);
+      c.restore();
+    }
+
+    c.save();
+    c.translate(RUMB_X + dx, RUMB_FLOOR - 80 + jump + bob);
+    c.rotate(tilt);
+    var hopWave = hopRatio > 0 ? Math.sin(hopRatio * Math.PI) : 0;
+    var wob = rumb.wobbleT > 0 ? rumb.wobbleT / rumb.wobbleDur : 0;
+    c.scale(1 - hopWave * 0.035 + wob * 0.04, 1 + hopWave * 0.055 - wob * 0.04);
+    drawRumbBody(mood);
+    c.restore();
+  }
+
+  /* ---------- Амбієнтні світлячки ---------- */
+
+  var motes = [];
+  for (var mi = 0; mi < 16; mi++) {
+    motes.push({
+      x: rand(30, W - 30), y: rand(110, 650),
+      ax: rand(14, 46), ay: rand(8, 26),
+      sp: rand(0.25, 0.7), ph: rand(0, TAU),
+      size: rand(18, 44), col: mi % 4 === 0 ? 'glowGold' : 'glowTeal'
+    });
+  }
+
+  function drawMotes() {
+    var c = ctx;
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    var n = state.lowQuality ? 10 : motes.length;
+    for (var i = 0; i < n; i++) {
+      var m = motes[i];
+      var x = m.x + Math.sin(time * m.sp + m.ph) * m.ax;
+      var y = m.y + Math.cos(time * m.sp * 0.8 + m.ph * 1.3) * m.ay;
+      var a = 0.22 + 0.18 * Math.sin(time * m.sp * 1.7 + m.ph);
+      c.globalAlpha = Math.max(0, a);
+      c.drawImage(spr[m.col], x - m.size / 2, y - m.size / 2, m.size, m.size);
+    }
+    c.restore();
+  }
+
+  /* ========================================================================
+     6. ЛОГІКА ГРИ
+     ======================================================================== */
+
+  function staticPhase() {
+    return state.phase === 'playing' || state.phase === 'resolving';
+  }
+
+  function dismissHint() {
+    if (hint) {
+      hint = null;
+      refreshBubble();
+    }
+  }
+
+  function showHint(text, who, kind, ttl) {
+    hint = { text: text, who: who || 'Тая', kind: kind || 'info', ttl: ttl || 5 };
+    refreshBubble();
+  }
+
+  function announce(text) {
+    if (!liveRegion) return;
+    liveRegion.textContent = '';
+    window.setTimeout(function () { liveRegion.textContent = text; }, 30);
+  }
+
+  function addShake(amount) {
+    if (reduceMotion) return;
+    state.shake = Math.max(state.shake, amount);
+  }
+
+  function restartAnim(el, cls) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+  }
+
+  function loadForCapsules() {
+    return state.capsules * 10 + state.tray;
+  }
+
+  function handleAddTen() {
+    if (state.phase !== 'playing' || state.capsules >= MAX_CAPSULES) return;
+    dismissHint();
+    state.ops.push('ten');
+    state.capsules++;
+    var slot = state.capsules - 1;
+    pulseCapsule(slot);
+    spawnBundleFx(slot);
+    rumbReact('ten');
+    if (audio) audio.sfx('ten', { slot: slot });
+    announce('Додано десять. ' + structureText());
+    syncAll();
+  }
+
+  function handleAddOne() {
+    if (state.phase !== 'playing') return;
+    if (state.tray >= 9) {
+      if (state.capsules >= MAX_CAPSULES) return;
+      dismissHint();
+      state.ops.push('one');
+      state.tray = 0;
+      state.capsules++;
+      var slot = state.capsules - 1;
+      pulseCapsule(slot);
+      trayFlash = 0.52;
+      spawnCarryFx(slot);
+      rumbReact('carry');
+      if (audio) audio.sfx('carry', { slot: slot });
+      announce('Десять одиниць стали контейнером. ' + structureText());
+    } else {
+      dismissHint();
+      state.ops.push('one');
+      state.tray++;
+      var ti = state.tray - 1;
+      pulseTray(ti);
+      var tc = traySocketCenter(ti);
+      sealBurst(tc.x, tc.y, false);
+      spawnSingleFx(ti);
+      rumbReact('one');
+      if (audio) audio.sfx('one', { step: state.tray });
+      announce('Додано один. ' + structureText());
+    }
+    syncAll();
+  }
+
+  function handleUndo() {
+    if (state.phase !== 'playing' || state.ops.length === 0) return;
+    dismissHint();
+    var op = state.ops.pop();
+    if (op === 'ten') {
+      state.capsules = Math.max(0, state.capsules - 1);
+      capsuleAnims[state.capsules] = 0;
+    } else {
+      if (state.tray === 0) {
+        state.capsules = Math.max(0, state.capsules - 1);
+        capsuleAnims[state.capsules] = 0;
+        state.tray = 9;
+        trayAnims[8] = 0.2;
+      } else {
+        state.tray--;
+        trayAnims[state.tray] = 0;
+      }
+    }
+    rumbReact('undo');
+    if (audio) audio.sfx('undo');
+    announce('Скасовано. ' + structureText());
+    syncAll();
+  }
+
+  function handleHint() {
+    if (state.phase !== 'playing') return;
+    state.hintsUsed++;
+    var text = hintForTarget(state.target);
+    showHint(text, 'Тая', 'info', 5.8);
+    if (audio) audio.sfx('hint');
+    announce('Підказка: ' + text);
+  }
+
+  function handleSend() {
+    if (state.phase !== 'playing') return;
+    var loaded = loadForCapsules();
+
+    if (loaded === state.target) {
+      handleSuccess(loaded);
+      return;
+    }
+
+    state.currentPerfect = false;
+    state.mistakes++;
+    state.combo = 0;
+    var text;
+    var sfxName;
+    if (loaded < state.target) {
+      var diff = state.target - loaded;
+      text = 'Бракує ' + phraseAdd(diff) + '.';
+      sfxName = 'errorShort';
+      rumbReact('errorShort');
+    } else {
+      var over = loaded - state.target;
+      text = 'Перебір на ' + phraseAdd(over) + '. Для ' + state.target + ' потрібно ' + phraseDecomp(state.target) + '.';
+      sfxName = 'errorOver';
+      rumbReact('errorOver');
+    }
+    addShake(sfxName === 'errorOver' ? 0.58 : 0.34);
+    errorPuffs(sfxName === 'errorOver');
+    restartAnim(orderPlate, 'is-alert');
+    showHint(text, 'Тая', 'error', 5.6);
+    if (audio) {
+      audio.sfx(sfxName);
+      audio.duck();
+    }
+    announce('Не збігається. ' + text);
+    syncAll();
+  }
+
+  function handleSuccess(loaded) {
+    dismissHint();
+    guideActive = false;
+    var mode = MODES[state.mode];
+    var bonus = 0;
+    if (mode.bonusWindow > 0) {
+      bonus = Math.round(MAX_BONUS * clamp(1 - state.orderElapsed / mode.bonusWindow, 0, 1));
+    }
+    state.combo++;
+    if (state.combo > state.bestCombo) state.bestCombo = state.combo;
+    var comboBonus = (state.combo - 1) * COMBO_STEP;
+    var points = BASE_POINTS + bonus + comboBonus;
+    state.score += points;
+    state.orderResults.push(state.currentPerfect);
+    if (state.currentPerfect) state.perfectOrders++;
+
+    var level = Math.min(3, state.orderResults.length);
+    if (audio) {
+      audio.setMusicLevel(level);
+      audio.sfx('success');
+    }
+
+    state.phase = 'resolving';
+    state.resolveDuration = mode.resolveDelay;
+    state.resolveRemaining = state.resolveDuration;
+
+    sealBurst(502, 200, true);
+    successConfetti();
+    addShake(0.22);
+    rumbReact('success');
+    addFloat('+' + points, 640, 160, '#ffe08a', 30);
+    if (bonus > 0) addFloat('бонус +' + bonus + ' · серія ×' + state.combo, 640, 194, '#8ff8ed', 16);
+    else if (state.combo > 1) addFloat('серія ×' + state.combo, 640, 194, '#8ff8ed', 16);
+    restartAnim(orderPlate, 'is-pop');
+    restartAnim(scoreChip, 'is-pop');
+    if (state.combo >= 2) restartAnim(comboChip, 'is-pop');
+
+    var announceText = 'Точно! ' + loaded + ' завантажено. +' + points + ' очок.';
+    if (state.orderIndex + 1 >= SESSION_ORDERS) announceText += ' Зміну завершено.';
+    announce(announceText);
+    syncAll();
+  }
+
+  function beginShift(mode) {
+    if (!MODES[mode]) mode = 'core';
+    state.mode = mode;
+    store.lastMode = mode;
+    saveStore();
+
+    state.orderIndex = 0;
+    state.orderResults = [];
+    state.usedTargets = [];
+    state.score = 0;
+    state.combo = 0;
+    state.bestCombo = 0;
+    state.mistakes = 0;
+    state.perfectOrders = 0;
+    state.hintsUsed = 0;
+    state.orderElapsed = 0;
+    state.sessionElapsed = 0;
+    state.resolveRemaining = 0;
+    state.shake = 0;
+    state.capsules = 0;
+    state.tray = 0;
+    state.ops = [];
+    state.target = 0;
+
+    pCount = 0;
+    effects.length = 0;
+    floats.length = 0;
+    resetCargoAnims();
+    resetRumb();
+    hint = null;
+    guideActive = false;
+    guideText = '';
+
+    hideOverlay(menuScreen);
+    hideOverlay(pauseScreen);
+    hideOverlay(resultScreen);
+    hud.hidden = false;
+    state.phase = 'playing';
+
+    if (audio) {
+      audio.unlock();
+      audio.setMuted(state.muted);
+      audio.startSession(mode);
+      audio.sfx('start');
+    }
+
+    beginOrder();
+  }
+
+  function beginOrder() {
+    state.target = makeTarget(state.mode, state.usedTargets, state.orderIndex);
+    state.capsules = 0;
+    state.tray = 0;
+    state.ops = [];
+    state.orderElapsed = 0;
+    state.currentPerfect = true;
+    state.phase = 'playing';
+    hint = null;
+    resetCargoAnims();
+    state.shake = Math.min(state.shake, 0.08);
+
+    var p = parts(state.target);
+    state.guideTens = p.tens;
+    state.guideOnes = p.ones;
+    guideActive = state.mode === 'calm' && state.orderIndex === 0;
+
+    restartAnim(orderPlate, 'is-pop');
+    syncAll();
+    announce('Замовлення ' + (state.orderIndex + 1) + ' із ' + SESSION_ORDERS + '. Накладна ' + state.target + '.');
+  }
+
+  function finishSession() {
+    state.phase = 'result';
+    guideActive = false;
+    hint = null;
+    refreshGuide();
+
+    var mode = MODES[state.mode];
+    var stars = state.perfectOrders >= SESSION_ORDERS ? 3 : (state.perfectOrders >= 3 ? 2 : 1);
+    var bestBefore = store.best[state.mode] || 0;
+    var isRecord = state.score > bestBefore;
+    if (isRecord) {
+      store.best[state.mode] = state.score;
+    }
+    saveStore();
+
+    if (audio) {
+      audio.finishSession();
+      audio.sfx('result');
+    }
+
+    hud.hidden = true;
+    updateHud();
+    updateButtons();
+
+    resultEyebrow.textContent = 'Зміну завершено · ' + mode.label;
+    resultTitle.textContent = stars === 3 ? 'Ідеальна зміна!' : (stars === 2 ? 'Вправна зміна!' : 'Зміна завершена');
+    var starsHtml = '';
+    for (var i = 0; i < 3; i++) {
+      starsHtml += '<span class="star' + (i < stars ? ' is-filled' : '') + '" aria-hidden="true">★</span>';
+    }
+    resultStars.innerHTML = starsHtml;
+    resultStars.setAttribute('aria-label', 'Оцінка: ' + stars + ' із 3');
+    resultScore.textContent = String(state.score);
+    if (isRecord) {
+      resultBestNote.textContent = 'Новий рекорд для режиму «' + mode.label + '»!';
+    } else {
+      resultBestNote.textContent = 'Найкращий результат: ' + store.best[state.mode];
+    }
+    statPerfect.textContent = state.perfectOrders + ' із ' + SESSION_ORDERS;
+    statMistakes.textContent = String(state.mistakes);
+    statCombo.textContent = '×' + state.bestCombo;
+    statTime.textContent = formatTime(state.sessionElapsed);
+
+    showOverlay(resultScreen);
+    focusSoon(againBtn);
+  }
+
+  function pauseGame() {
+    if (state.phase !== 'playing' && state.phase !== 'resolving') return;
+    state.pausedFrom = state.phase;
+    state.phase = 'paused';
+    if (audio) audio.pause();
+    refreshGuide();
+    updateButtons();
+    showOverlay(pauseScreen);
+    focusSoon(resumeBtn);
+  }
+
+  function resumeGame() {
+    if (state.phase !== 'paused') return;
+    state.phase = state.pausedFrom || 'playing';
+    state.pausedFrom = null;
+    hideOverlay(pauseScreen);
+    if (audio) audio.resume();
+    syncAll();
+  }
+
+  function goMenu() {
+    state.phase = 'menu';
+    state.pausedFrom = null;
+    state.orderIndex = 0;
+    state.orderResults = [];
+    state.target = 0;
+    state.capsules = 0;
+    state.tray = 0;
+    state.ops = [];
+    state.score = 0;
+    state.combo = 0;
+    state.shake = 0;
+    hint = null;
+    guideActive = false;
+    pCount = 0;
+    effects.length = 0;
+    floats.length = 0;
+    resetCargoAnims();
+    resetRumb();
+    if (audio) {
+      audio.sfx('ui');
+      audio.stopSession();
+    }
+    hideOverlay(pauseScreen);
+    hideOverlay(resultScreen);
+    hud.hidden = true;
+    updateHud();
+    updateButtons();
+    refreshGuide();
+    updateMenuBest();
+    showOverlay(menuScreen);
+    focusSoon(startBtn);
+  }
+
+  /* ========================================================================
+     7. DOM-ІНТЕРФЕЙС
+     ======================================================================== */
+
+  function showOverlay(el) {
+    if (!el) return;
+    el.hidden = false;
+  }
+
+  function hideOverlay(el) {
+    if (!el) return;
+    el.hidden = true;
+  }
+
+  function focusSoon(el) {
+    if (!el) return;
+    window.setTimeout(function () {
+      try { el.focus({ preventScroll: true }); } catch (err) { try { el.focus(); } catch (e2) { /* ignore */ } }
+    }, 40);
+  }
+
+  function updateSoundUI() {
+    if (!soundBtn) return;
+    soundBtn.setAttribute('aria-pressed', state.muted ? 'false' : 'true');
+    var label = state.muted ? 'Увімкнути звук' : 'Вимкнути звук';
+    soundBtn.setAttribute('aria-label', label);
+    soundBtn.title = label + ' (M)';
+  }
+
+  function updateMenuBest() {
+    if (!menuBest) return;
+    var best = store.best[state.mode] || 0;
+    menuBest.textContent = best > 0 ? 'Найкращий результат: ' + best : 'Найкращий результат: ще немає';
+  }
+
+  function syncModeSelection() {
+    modeInputs.forEach(function (inp) {
+      var on = inp.value === state.mode;
+      inp.checked = on;
+      var card = inp.closest('.mode-card');
+      if (card) card.classList.toggle('is-selected', on);
+    });
+    updateMenuBest();
+  }
+
+  function setOrderDots() {
+    if (!orderDots) return;
+    var html = '';
+    for (var i = 0; i < SESSION_ORDERS; i++) {
+      var cls = '';
+      if (i < state.orderResults.length) {
+        cls = 'is-done' + (state.orderResults[i] ? ' is-perfect' : '');
+      } else if (i === state.orderIndex && (state.phase === 'playing' || state.phase === 'resolving' || state.phase === 'paused')) {
+        cls = 'is-current';
+      }
+      html += '<span' + (cls ? ' class="' + cls + '"' : '') + '></span>';
+    }
+    orderDots.innerHTML = html;
+  }
+
+  function updateHud() {
+    if (modeBadge) modeBadge.textContent = MODES[state.mode].badge;
+    if (orderProgress) {
+      var current = Math.min(state.orderIndex + 1, SESSION_ORDERS);
+      orderProgress.textContent = 'Замовлення ' + current + ' із ' + SESSION_ORDERS;
+    }
+    if (orderTarget) orderTarget.textContent = state.target > 0 ? String(state.target) : '—';
+    if (scoreValue) scoreValue.textContent = String(state.score);
+    if (comboChip) {
+      comboChip.hidden = state.combo < 2;
+      if (state.combo >= 2) comboValue.textContent = '×' + state.combo;
+    }
+    setOrderDots();
+    refreshBonus();
+  }
+
+  function refreshBonus() {
+    if (!bonusChip) return;
+    var mode = MODES[state.mode];
+    if (mode.bonusWindow <= 0 || state.phase === 'menu' || state.phase === 'result') {
+      bonusChip.hidden = true;
+      return;
+    }
+    bonusChip.hidden = false;
+    var remaining = Math.max(0, mode.bonusWindow - state.orderElapsed);
+    var frac = clamp(remaining / mode.bonusWindow, 0, 1);
+    bonusBar.style.transform = 'scaleX(' + frac.toFixed(3) + ')';
+    var secs = Math.ceil(remaining - 0.0001);
+    bonusValue.textContent = remaining > 0 ? Math.max(1, secs) + ' с' : '0 с';
+    bonusChip.classList.toggle('is-empty', remaining <= 0);
+    bonusChip.classList.toggle('is-urgent', remaining > 0 && remaining <= 5);
+    bonusChip.title = remaining > 0 ? 'Час бонусу: залишилось ' + Math.max(1, secs) + ' с' : 'Час бонусу вичерпано — замовлення можна завершити без бонусу';
+  }
+
+  function updateButtons() {
+    var playing = state.phase === 'playing';
+    addTenBtn.disabled = !playing || state.capsules >= MAX_CAPSULES;
+    addOneBtn.disabled = !playing || (state.tray >= 9 && state.capsules >= MAX_CAPSULES);
+    undoBtn.disabled = !playing || state.ops.length === 0;
+    hintBtn.disabled = !playing;
+    sendBtn.disabled = !playing;
+    pauseBtn.disabled = !(state.phase === 'playing' || state.phase === 'resolving');
+  }
+
+  function refreshGuide() {
+    guideText = '';
+    var guideBtn = null;
+    if (guideActive && state.phase === 'playing') {
+      var cT = state.capsules;
+      var cO = state.tray;
+      var nT = state.guideTens;
+      var nO = state.guideOnes;
+      if (cT > nT || cO > nO) {
+        guideBtn = undoBtn;
+        guideText = 'Зайве! Натисни «Скасувати», щоб прибрати останній кристал.';
+      } else if (cT < nT) {
+        guideBtn = addTenBtn;
+        guideText = 'Спочатку поклади ' + tensWord(nT) + ': натискай «+10».';
+      } else if (cO < nO) {
+        guideBtn = addOneBtn;
+        guideText = 'Тепер додай ' + onesWord(nO) + ': натискай «+1».';
+      } else {
+        guideBtn = sendBtn;
+        guideText = 'Усе готово! Натисни «Відправити».';
+      }
+    }
+    [addTenBtn, addOneBtn, undoBtn, hintBtn, sendBtn].forEach(function (b) {
+      if (b) b.classList.remove('is-guide');
+    });
+    if (guideBtn && !guideBtn.disabled) guideBtn.classList.add('is-guide');
+    refreshBubble();
+  }
+
+  function refreshBubble() {
+    if (!bubble) return;
+    var data = null;
+    if (hint && hint.ttl > 0) data = hint;
+    else if (guideActive && state.phase === 'playing' && guideText) {
+      data = { text: guideText, who: 'Румб', kind: 'guide' };
+    }
+    if (!data) {
+      bubble.hidden = true;
+      return;
+    }
+    bubble.hidden = false;
+    bubbleWho.textContent = data.who;
+    bubbleText.textContent = data.text;
+    bubble.classList.toggle('is-error', data.kind === 'error');
+    bubble.classList.toggle('is-guide', data.kind === 'guide');
+  }
+
+  function syncAll() {
+    updateHud();
+    updateButtons();
+    refreshGuide();
+  }
+
+  function toggleSound(force) {
+    state.muted = typeof force === 'boolean' ? force : !state.muted;
+    store.muted = state.muted;
+    saveStore();
+    if (audio) {
+      if (!state.muted) audio.unlock();
+      audio.setMuted(state.muted);
+      if (!state.muted) audio.sfx('ui');
+    }
+    updateSoundUI();
+  }
+
+  function setMode(mode) {
+    if (!MODES[mode]) return;
+    state.mode = mode;
+    store.lastMode = mode;
+    saveStore();
+    syncModeSelection();
+    if (audio) audio.sfx('ui');
+  }
+
+  /* ========================================================================
+     8. ВВІД, ЖИТТЄВИЙ ЦИКЛ, ЦИКЛ КАДРУ
+     ======================================================================== */
+
+  function bindEvents() {
+    startBtn.addEventListener('click', function () {
+      if (audio) audio.sfx('ui');
+      beginShift(state.mode);
+    });
+
+    modeInputs.forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        if (inp.checked) setMode(inp.value);
+      });
+    });
+    modeCards.forEach(function (card) {
+      var inp = card.querySelector('input[type="radio"]');
+      card.addEventListener('click', function () {
+        if (inp && !inp.checked) {
+          inp.checked = true;
+          setMode(inp.value);
+        }
+      });
+    });
+
+    addTenBtn.addEventListener('click', handleAddTen);
+    addOneBtn.addEventListener('click', handleAddOne);
+    undoBtn.addEventListener('click', handleUndo);
+    hintBtn.addEventListener('click', handleHint);
+    sendBtn.addEventListener('click', handleSend);
+
+    soundBtn.addEventListener('click', function () { toggleSound(); });
+    pauseBtn.addEventListener('click', function () { pauseGame(); });
+    resumeBtn.addEventListener('click', function () {
+      if (audio) audio.sfx('ui');
+      resumeGame();
+    });
+    restartBtn.addEventListener('click', function () {
+      if (audio) audio.sfx('ui');
+      beginShift(state.mode);
+    });
+    pauseMenuBtn.addEventListener('click', function () {
+      if (audio) audio.sfx('ui');
+      goMenu();
+    });
+    againBtn.addEventListener('click', function () {
+      if (audio) audio.sfx('ui');
+      beginShift(state.mode);
+    });
+    resultMenuBtn.addEventListener('click', function () {
+      if (audio) audio.sfx('ui');
+      goMenu();
+    });
+
+    window.addEventListener('keydown', function (e) {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      var target = e.target;
+      var tag = (target && target.tagName) ? target.tagName : '';
+      var onControl = tag === 'BUTTON' || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'A';
+      var code = e.code;
+
+      if (code === 'KeyM') {
+        e.preventDefault();
+        toggleSound();
+        return;
+      }
+
+      if (code === 'Escape' || code === 'KeyP') {
+        if (state.phase === 'playing' || state.phase === 'resolving') {
+          e.preventDefault();
+          pauseGame();
+        } else if (state.phase === 'paused' && code === 'Escape') {
+          e.preventDefault();
+          resumeGame();
+        }
+        return;
+      }
+
+      if (state.phase === 'menu') {
+        if (code === 'Enter' && !onControl) {
+          e.preventDefault();
+          beginShift(state.mode);
+        }
+        return;
+      }
+
+      if (state.phase !== 'playing') return;
+
+      if (code === 'Digit1' || code === 'Numpad1') {
+        e.preventDefault();
+        handleAddTen();
+      } else if (code === 'Digit2' || code === 'Numpad2') {
+        e.preventDefault();
+        handleAddOne();
+      } else if (code === 'Backspace' || code === 'Delete' || code === 'KeyZ') {
+        e.preventDefault();
+        handleUndo();
+      } else if (code === 'KeyH') {
+        e.preventDefault();
+        handleHint();
+      } else if (code === 'Space' || code === 'Enter') {
+        if (!onControl) {
+          e.preventDefault();
+          handleSend();
+        }
+      }
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) pauseGame();
+    });
+    window.addEventListener('blur', function () {
+      if (!document.hidden) pauseGame();
+    });
+    window.addEventListener('pagehide', function () {
+      if (state.phase === 'playing' || state.phase === 'resolving') {
+        if (audio) audio.pause();
+      }
+    });
+  }
+
+  /* ---------- Оновлення та рендер ---------- */
+
+  var time = 0;
+  var lastTs = 0;
+  var frameEma = 16.7;
+  var slowAccum = 0;
+  var fpsEstimate = 60;
+
+  function update(dt) {
+    // анімації карго
+    var i;
+    for (i = 0; i < capsuleAnims.length; i++) if (capsuleAnims[i] > 0) capsuleAnims[i] = Math.max(0, capsuleAnims[i] - dt);
+    for (i = 0; i < trayAnims.length; i++) if (trayAnims[i] > 0) trayAnims[i] = Math.max(0, trayAnims[i] - dt);
+    if (trayFlash > 0) trayFlash = Math.max(0, trayFlash - dt);
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 2.8);
+
+    updateRumb(dt);
+    updateParticles(dt);
+    updateEffects(dt);
+    updateFloats(dt);
+
+    if (hint) {
+      hint.ttl -= dt;
+      if (hint.ttl <= 0) {
+        hint = null;
+        refreshBubble();
+      }
+    }
+
+    if (state.phase === 'playing') {
+      state.orderElapsed += dt;
+      state.sessionElapsed += dt;
+      bonusUiAccum += dt;
+      if (bonusUiAccum >= 0.08) {
+        bonusUiAccum = 0;
+        refreshBonus();
+      }
+    } else if (state.phase === 'resolving') {
+      state.sessionElapsed += dt;
+      state.resolveRemaining -= dt;
+      if (state.resolveRemaining <= 0) {
+        state.resolveRemaining = 0;
+        state.orderIndex++;
+        if (state.orderIndex >= SESSION_ORDERS) {
+          finishSession();
+        } else {
+          beginOrder();
+        }
+      }
+    }
+  }
+
+  function render() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    if (bgCanvas) ctx.drawImage(bgCanvas, 0, 0);
+    else {
+      ctx.fillStyle = '#051a1b';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    var shakeX = 0;
+    var shakeY = 0;
+    if (state.shake > 0 && !reduceMotion) {
+      var s = state.shake * state.shake;
+      shakeX = Math.sin(time * 73) * 9 * s;
+      shakeY = Math.cos(time * 61) * 6 * s;
+    }
+
+    ctx.setTransform(view.scale, 0, 0, view.scale, view.offX, view.offY);
+    ctx.translate(shakeX, shakeY);
+
+    drawMotes();
+
+    // легке світіння під стелажем залежно від кількості запечатаних контейнерів
+    if (state.capsules > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.16 + 0.035 * state.capsules;
+      ctx.drawImage(spr.glowTeal, 502 - 400, 360 - 270, 800, 540);
+      ctx.restore();
+    }
+
+    // Лоток і одиниці
+    ctx.drawImage(spr.tray, TRAY.x, TRAY.y, TRAY.w, TRAY.h);
+
+    if (trayFlash > 0) {
+      var tf = trayFlash / 0.52;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = tf * 0.7;
+      ctx.drawImage(spr.glowTeal, 502 - 320, TRAY.y + 42 - 170, 640, 340);
+      ctx.restore();
+    }
+
+    for (var t = 0; t < state.tray; t++) {
+      var sc = traySocketCenter(t);
+      var pa = trayAnims[t] > 0 ? trayAnims[t] / 0.3 : 0;
+      var pop = 1 + Math.sin(clamp(pa, 0, 1) * Math.PI) * 0.22;
+      var cy = sc.y - 1 - Math.sin(clamp(pa, 0, 1) * Math.PI) * 7;
+      ctx.save();
+      ctx.translate(sc.x, cy);
+      ctx.scale(pop, pop);
+      ctx.drawImage(spr.crystal, -16, -19, 32, 38); // 40x48 sprite scaled to 32x38
+      ctx.restore();
+    }
+
+    // Контейнери
+    for (var i = 0; i < RACK.cols * RACK.rows; i++) {
+      var col = i % RACK.cols;
+      var row = Math.floor(i / RACK.cols);
+      var x = RACK.x + col * (RACK.cw + RACK.gapX);
+      var y = RACK.y + row * (RACK.ch + RACK.gapY);
+      var sealed = i < state.capsules;
+      var anim = capsuleAnims[i];
+      if (sealed) {
+        var glowA = 0.2;
+        if (anim > 0) glowA += (anim / 0.48) * 0.5;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = glowA;
+        ctx.drawImage(spr.glowGold, x + RACK.cw / 2 - 105, y + RACK.ch / 2 - 105, 210, 210);
+        ctx.restore();
+      }
+      var scale = 1;
+      if (anim > 0) {
+        var ap = 1 - anim / 0.48;
+        scale = 1 + Math.sin(ap * Math.PI) * 0.055;
+      }
+      ctx.save();
+      ctx.translate(x + RACK.cw / 2, y + RACK.ch / 2);
+      ctx.scale(scale, scale);
+      ctx.drawImage(sealed ? spr.capsuleSealed : spr.capsuleEmpty, -RACK.cw / 2, -RACK.ch / 2, RACK.cw, RACK.ch);
+      ctx.restore();
+    }
+
+    // Ефекти польоту
+    drawEffects();
+
+    // Румб
+    drawRumb();
+
+    // Частинки та плаваючі числа
+    drawParticles();
+    drawFloats();
+
+    // М'яка верхня/нижня димка для інтеграції HUD та панелі керування
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  function updateDebug() {
+    if (!debugEl) return;
+    var a = audio ? audio.debug() : null;
+    debugEl.hidden = false;
+    debugEl.textContent =
+      'fps ' + fpsEstimate.toFixed(0) +
+      ' · particles ' + pCount + '/' + particleCap() +
+      ' · fx ' + effects.length +
+      ' · q ' + (state.lowQuality ? 'low' : 'high') +
+      ' · canvas ' + canvas.width + '×' + canvas.height +
+      (a ? '\n audio ' + a.state + ' · sfx ' + a.sfx + ' · music ' + a.music + ' · layer ' + a.level : '\n audio —');
+  }
+
+  function frame(ts) {
+    if (!lastTs) lastTs = ts;
+    var rawDt = (ts - lastTs) / 1000;
+    lastTs = ts;
+    if (!(rawDt > 0)) rawDt = 0.016;
+
+    if (state.phase !== 'paused') {
+      var perfDt = rawDt > 0.1 ? 0.1 : rawDt;
+      var simDt = rawDt > 0.05 ? 0.05 : rawDt;
+      time += simDt;
+      update(simDt);
+      render();
+
+      if (!state.lowQuality && time > 3 && rawDt < 0.1) {
+        frameEma = frameEma * 0.94 + rawDt * 1000 * 0.06;
+        if (frameEma > 23) slowAccum += rawDt; else slowAccum = Math.max(0, slowAccum - rawDt * 0.4);
+        if (slowAccum > 2.6) {
+          state.lowQuality = true;
+          slowAccum = 0;
+          resizeCanvas();
+        }
+      }
+      if (rawDt > 0 && rawDt < 0.25) {
+        fpsEstimate = fpsEstimate * 0.92 + (1 / perfDt) * 0.08;
+      }
+      if (state.debug && time - lastDebugTime > 0.35) {
+        lastDebugTime = time;
+        updateDebug();
+      }
+    }
+    window.requestAnimationFrame(frame);
+  }
+
+  function init() {
+    state.debug = /[?&]debug=1\b/.test(window.location.search);
+    if (debugEl) debugEl.hidden = !state.debug;
+
+    buildSprites();
+    initRumbGradients();
+    updateSoundUI();
+    syncModeSelection();
+
+    // Початковий стан: меню
+    state.phase = 'menu';
+    state.target = 0;
+    hud.hidden = true;
+    hideOverlay(pauseScreen);
+    hideOverlay(resultScreen);
+    showOverlay(menuScreen);
+    updateHud();
+    updateButtons();
+    refreshGuide();
+    updateMenuBest();
+
+    bindEvents();
+
+    if (typeof ResizeObserver === 'function') {
+      var ro = new ResizeObserver(queueResize);
+      ro.observe(stage);
+    }
+    window.addEventListener('resize', queueResize);
+    if (window.visualViewport && window.visualViewport.addEventListener) {
+      window.visualViewport.addEventListener('resize', queueResize);
+    }
+
+    resizeCanvas();
+    window.requestAnimationFrame(frame);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+  /* --- Combine Host Bridge --- */
+  (function initCombineBridge() {
+    var applyTheme = function (tokens, mode) {
+      var root = document.documentElement;
+      if (!tokens || mode === 'game_native' || mode === 'native_game') {
+        root.removeAttribute('data-palette');
+        root.removeAttribute('data-mono');
+        ['--bg','--bg-deep','--panel','--panel-solid','--ink','--ink-soft','--muted','--line','--line-strong','--brass','--gold','--crystal','--coral']
+          .forEach(function (k) { root.style.removeProperty(k); });
+        return;
+      }
+      root.setAttribute('data-palette', 'combine');
+      if (tokens.isMono) root.setAttribute('data-mono', 'true'); else root.removeAttribute('data-mono');
+      if (tokens.bg) { root.style.setProperty('--bg', tokens.bg); root.style.setProperty('--bg-deep', tokens.bg); }
+      if (tokens.surface) { root.style.setProperty('--panel', tokens.surface); root.style.setProperty('--panel-solid', tokens.surface); }
+      if (tokens.text) { root.style.setProperty('--ink', tokens.text); root.style.setProperty('--ink-soft', tokens.text); }
+      if (tokens.textMuted) root.style.setProperty('--muted', tokens.textMuted);
+      if (tokens.border) { root.style.setProperty('--line', tokens.border); root.style.setProperty('--line-strong', tokens.border); }
+      if (tokens.accent) { root.style.setProperty('--brass', tokens.accent); root.style.setProperty('--gold', tokens.accent); root.style.setProperty('--crystal', tokens.accent); }
+      if (tokens.warn) root.style.setProperty('--coral', tokens.warn);
+    };
+    window.addEventListener('message', function (e) {
+      var d = e.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.type === 'COMBINE_INIT' || d.type === 'COMBINE_THEME') {
+        applyTheme(d.themeTokens, d.sandboxPalette || d.paletteMode);
+        if (d.config && d.config.compact && state.phase === 'menu') {
+          startSession('calm');
+        }
+      }
+      if (d.type === 'COMBINE_RESET') {
+        goMenu();
+      }
+    });
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'GAME_READY', supportsThemeBridge: true, version: 1 }, '*');
+      var _origFinish = finishSession;
+      finishSession = function () {
+        _origFinish();
+        var pct = SESSION_ORDERS > 0 ? Math.round((state.perfectOrders / SESSION_ORDERS) * 100) : 100;
+        window.parent.postMessage({ type: 'GAME_SUBMIT', completed: true, score: pct }, '*');
+      };
+    }
+  })();
+
+})();
+
+</script>
+</body>
+</html>

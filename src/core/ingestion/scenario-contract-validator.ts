@@ -259,7 +259,13 @@ export class ScenarioContractValidator {
             (i: any) => typeof i === 'number' && Number.isInteger(i) && i >= 0 && i < opts.length
           );
 
-        if (opts.length < 2 || hasEmptyOption || (!hasOptionCorrect && !hasIdx && !hasIndices)) {
+        const distractorCount = Array.isArray(blk.distractorSpecs) ? blk.distractorSpecs.length : 0;
+        const synthCount = blk.domainGenerator ? 3 : 0;
+        if (
+          opts.length + distractorCount + synthCount < 2 ||
+          hasEmptyOption ||
+          (!hasOptionCorrect && !hasIdx && !hasIndices)
+        ) {
           errors.push({
             severity: 'error',
             code: 'INVALID_QUIZ_CRITERIA',

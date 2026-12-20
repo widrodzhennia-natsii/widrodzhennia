@@ -1,0 +1,130 @@
+id: ch-10-decimal-ops
+title: 'Термальні джерела: Розрахунок Тепла'
+estimatedMinutes: 110
+teacherHook: >-
+  Ви помічали, що коли ви додаєте до 1,5 літра води ще 0,75 літра, ви отримуєте не 1,125, а 2,25? Секрет у тому, як ми
+  ставимо кому!
+familyMission: >-
+  Знайдіть вдома два товари з цінами, що мають копійки (наприклад, 12,99 грн і 5,50 грн). Спробуйте додати їхні ціни в
+  стовпчик, щоб дізнатися загальну суму.
+description: Додавання та віднімання десяткових дробів. Правило розрядів. Практичні задачі на вимірювання.
+blocks:
+  - id: n10-intro-1
+    type: block_dialogue
+    speaker: Тая
+    avatar: taya_scout
+    text: >-
+      Ми майже біля джерел! Але повітря стає дуже холодним. Нам треба точно розрахувати, скільки палива залишилося в
+      обігрівачах, щоб ми не замерзли по дорозі.
+    emote: sweat
+  - id: n10-intro-2
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: >-
+      Так, обчислення з десятковими дробами вимагають особливої уваги. Якщо ми помилимося з комою, ми можемо отримати
+      результат, що відрізняється в десять разів!
+    emote: idea
+  - id: n10-theory-1
+    type: block_theory_rule
+    title: Золоте правило коми
+    ruleSummary: >-
+      При додаванні та відніманні десяткових дробів найголовніше — [[law_warn:записати кому точно під комою]]. Це
+      гарантує, що ми додаємо десятих до десятих, а сотих — до сотих.
+    stepByStepBreakdown:
+      - 'Крок 1: Записуємо числа стовбчиком, вирівнюючи їх по комі.'
+      - 'Крок 2: Якщо в одного числа цифр після коми менше, просто [[thesis:дописуємо нулі в кінці]].'
+      - 'Крок 3: Виконуємо дії як зі звичайними числами.'
+      - 'Крок 4: Ставимо кому в результаті точно під комами в прикладі.'
+    formulaText: $\text{1,2} + \text{0,45} = \text{1,20} + \text{0,45} = \text{1,65}$
+    microSummary: При додаванні та відніманні десяткових дробів найголовніше — [[law_warn:записати кому точно під комою]].
+  - id: n10-visual-1
+    type: block_anchor_fact
+    headline: Рівновага тепла
+    contentSummary: >-
+      Якщо температура піднялася на 1,2°C, а потім ще на 0,8°C, загальний підйом становить: $1,2 + 0,8 = 2,0$°C.
+      {{balance:leftVal=2;rightVal=2;leftExpr="1,2 + 0,8";rightExpr="2,0"}}
+    locationLabel: Термальний вимір
+    microSummary: 'Якщо температура піднялася на 1,2°C, а потім ще на 0,8°C, загальний підйом становить: $1,2 + 0,8 = 2,0$°C.'
+  - id: q10-quest-1
+    type: block_dialogue
+    speaker: Румб
+    avatar: rumb_lemur
+    text: '*Тримає дві мірні склянки.* (Переклад: «Я налив 0,3 л соку в одну і 0,25 л в іншу. Скільки всього соку я зібрав?»)'
+    emote: joy
+  - id: q10-quest-task-1
+    type: block_recognition_quiz
+    question: Румб обчислив суму 0,3 та 0,25 і отримав 0,55. Чи правильна його відповідь?
+    options:
+      - text: Так, правильно
+        isCorrect: true
+        feedbackSuccess: Точно! $0,30 + 0,25 = 0,55$.
+      - text: Ні, має бути 0,5
+        isCorrect: false
+        feedbackFail: Ні, ти забув про 5 сотих.
+      - text: Ні, має бути 0,325
+        isCorrect: false
+        feedbackFail: 'Це помилка: ти просто записав числа поруч, не додавши розряди.'
+    explanation: При додаванні 0,3 та 0,25 ми представляємо 0,3 як 0,30. Тоді $0,30 + 0,25 = 0,55$.
+    conceptId: math_decimal_add_sub
+  - id: q10-quest-task-2
+    type: block_notebook_task
+    title: Запас палива
+    vars:
+      fuel1: pick(1.5, 2.2, 3.8)
+      fuel2: pick(0.45, 0.7, 1.1)
+    notebookPrompt: >-
+      У першому балоні обігрівача залишилося {{fuel1}} л палива, а в другому — {{fuel2}} л. Скільки всього палива у
+      команди? Запиши відповідь як десятковий дріб.
+    correctAnswer: '{{fuel1 + fuel2}}'
+    unit: л
+    conceptId: math_decimal_add_sub
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l10-lab-header
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: Тепер перевіримо твою точність в Універсальній Лабораторії. Пам'ятай про кому — вона є твоїм головним орієнтиром!
+    emote: idea
+  - id: l10-lab-scaffold-1
+    type: block_notebook_task
+    title: 'Базовий рівень: Додавання'
+    difficultyTier: scaffold
+    notebookPrompt: 'Обчисли: $4,5 + 2,3 = ?$'
+    correctAnswer: '6.8'
+    unit: ''
+    conceptId: math_decimal_add_sub
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l10-lab-core-1
+    type: block_notebook_task
+    title: 'Стандарт: Розрахунок ваги'
+    difficultyTier: core
+    vars:
+      w1: randInt(100, 500)
+      w2: randInt(100, 500)
+    notebookPrompt: >-
+      Дві деталі мають вагу {{w1}},5 кг та {{w2}},7 кг. Яка їхня загальна вага? (Запиши відповідь у вигляді десяткового
+      дробу).
+    correctAnswer: '{{(w1 + 0.5) + (w2 + 0.7)}}'
+    unit: кг
+    diagnosticTraps:
+      - misconceptionTag: forgot_carry
+        diagnosticFeedback: Перевір, чи не забув ти перенести одиницю в наступний розряд при додаванні 0,5 та 0,7.
+    conceptId: math_decimal_add_sub
+  - id: l10-lab-extension-1
+    type: block_notebook_task
+    title: 'Просунутий рівень: Різниця температур'
+    difficultyTier: extension
+    vars:
+      t1: pick(38.5, 40.2, 42.8)
+      t2: pick(15.4, 18.7, 20.1)
+    notebookPrompt: >-
+      Температура в термальному джерелі становить {{t1}}°C, а температура повітря навколо — {{t2}}°C. На скільки
+      градусів вода в джерелі тепліша за повітря?
+    correctAnswer: '{{t1 - t2}}'
+    unit: °C
+    hint: Відніми менше число від більшого, обов'язково вирівнявши коми.
+    conceptId: math_decimal_add_sub
+subjectId: math-meridian
+gradeId: grade-05
+gradeBand: 5-6

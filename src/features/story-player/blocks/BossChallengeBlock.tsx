@@ -272,7 +272,7 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
 
       {ctx.localFeedback && (
         <div className={`status-panel ${ctx.localFeedback.isError ? 'status-panel--warning' : 'status-panel--success'}`}>
-          {ctx.localFeedback.text}
+          <RichBlockText text={ctx.localFeedback.text} vars={ctx.resolvedVars} />
         </div>
       )}
 

@@ -12,6 +12,7 @@ import {
   truncateRichTextSafely,
 } from '../microFeedRichText';
 import { stripInlineMarkup } from '../../utils/stripInlineMarkup';
+import { scanInlineTokens } from '../../../components/ui/richtext/inlineTokenScanner';
 
 function makeDummyChapter(title: string): Chapter {
   return {
@@ -159,5 +160,14 @@ describe('microFeedRichText & rich inline rendering in Micro-Feed cards', () => 
     expect(tts).not.toContain('{{');
     expect(plain).toContain('Ширина 6 см');
     expect(plain).toContain('P (см)');
+  });
+
+  it('recovers gracefully from unclosed [[law_warn: tags without leaking raw markup', () => {
+    const broken = 'При додаванні дробів важливо — [[law_warn:записати кому точно під комою.';
+    const tokens = scanInlineTokens(broken);
+    expect(tokens.some((t) => t.kind === 'callout' && t.role === 'warn')).toBe(true);
+    expect(tokens.map((t) => ('value' in t ? t.value : '')).join('')).not.toContain('[[law_warn:');
+    expect(stripInlineMarkup(broken)).toBe('При додаванні дробів важливо — записати кому точно під комою.');
+    expect(toVisiblePlainText(broken)).toBe('При додаванні дробів важливо — записати кому точно під комою.');
   });
 });

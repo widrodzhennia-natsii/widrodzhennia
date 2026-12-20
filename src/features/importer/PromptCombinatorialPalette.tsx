@@ -8,6 +8,7 @@ import {
 } from '../author-studio/presets/promptTagRegistry';
 import {
   DevelopmentalPromptMode,
+  ExternalGameTier,
   PromptComposeOptions,
   PromptOutputFormat,
 } from '../author-studio/presets/promptSpecComposer';
@@ -242,6 +243,34 @@ export const PromptCombinatorialPalette: React.FC<PromptCombinatorialPaletteProp
               <option value="shorthand">Спрощений текст + JSON/YAML</option>
             </select>
           </label>
+        )}
+
+        {options.developmentalMode === 'external_game' && (
+          <div className="w-full flex flex-wrap items-center gap-1.5 pt-1.5">
+            <span className="font-bold text-[var(--text-muted)]">Масштаб мінігри:</span>
+            {[
+              { id: 'micro_arcade', label: '⚡ Мікро-гра під слайд (15–28 КБ)' },
+              { id: 'featured_boss', label: '🏆 Вітринна / фінальна гра (1–2 на предмет)' },
+            ].map((tier) => (
+              <button
+                key={tier.id}
+                type="button"
+                onClick={() =>
+                  onUpdateOptions((p) => ({
+                    ...p,
+                    externalGameTier: tier.id as ExternalGameTier,
+                  }))
+                }
+                className={`px-2 py-0.5 rounded border text-[11px] font-bold cursor-pointer ${
+                  (options.externalGameTier || 'micro_arcade') === tier.id
+                    ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-text)]'
+                    : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)]'
+                }`}
+              >
+                {tier.label}
+              </button>
+            ))}
+          </div>
         )}
       </div>
 

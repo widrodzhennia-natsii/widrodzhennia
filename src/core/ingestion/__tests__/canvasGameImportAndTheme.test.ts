@@ -14,6 +14,10 @@ import {
   readSystemThemeTokens,
   resolveEffectivePaletteMode,
 } from '../../../engines/external-canvas/themeBridge';
+import {
+  findBundledCanvasGame,
+  listBundledCanvasGames,
+} from '../bundledCanvasGamesIndex';
 
 describe('Canvas game passport parser', () => {
   it('extracts passport from <script id="game-passport"> JSON block', () => {
@@ -194,5 +198,44 @@ describe('Canvas game theme bridge', () => {
     expect(detectMonoTheme(fakeEl)).toBe(true);
     const fakeColorEl = { dataset: { theme: 'warm-sage' }, className: '' } as unknown as HTMLElement;
     expect(detectMonoTheme(fakeColorEl)).toBe(false);
+  });
+});
+
+describe('Bundled Canvas games index', () => {
+  it('discovers all 14 subject-colocated games for both math and math-meridian', () => {
+    const expectedIds = [
+      'average-scales',
+      'coordinate-treasure',
+      'fraction-brew',
+      'mirror-light',
+      'order-of-ops-tower',
+      'percent-shop',
+      'perimeter-fence',
+      'rounding-races',
+      'rumb-great-escape',
+      'sorting-mayhem-rumb',
+      'speed-race',
+      'symmetry-vault',
+      'tectonic-balance',
+      'volume-architect',
+    ];
+
+    const meridianGames = listBundledCanvasGames('math-meridian');
+    const mathGames = listBundledCanvasGames('math');
+    expect(meridianGames.length).toBe(expectedIds.length);
+    expect(mathGames.length).toBe(expectedIds.length);
+
+    for (const id of expectedIds) {
+      const mEntry = findBundledCanvasGame(id, 'math-meridian');
+      expect(mEntry, `Missing math-meridian game ${id}`).not.toBeNull();
+      expect(mEntry?.subjectId).toBe('math-meridian');
+      expect(mEntry?.assetPath).toContain('/math-meridian/games/');
+      expect(mEntry?.htmlContent).toContain('GAME_READY');
+
+      const baseEntry = findBundledCanvasGame(id, 'math');
+      expect(baseEntry, `Missing math game ${id}`).not.toBeNull();
+      expect(baseEntry?.subjectId).toBe('math');
+      expect(baseEntry?.assetPath).toContain('/math/games/');
+    }
   });
 });

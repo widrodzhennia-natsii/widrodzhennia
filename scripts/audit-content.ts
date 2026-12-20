@@ -26,10 +26,39 @@ function collectChapterYamlFiles(dir: string): string[] {
   return results.sort();
 }
 
+function collectBundledGameEngineIds(dir: string): string[] {
+  const ids = new Set<string>();
+  if (!fs.existsSync(dir)) return [];
+  const walk = (cur: string) => {
+    for (const entry of fs.readdirSync(cur, { withFileTypes: true })) {
+      const fullPath = path.join(cur, entry.name);
+      if (entry.isDirectory()) {
+        if (cur.endsWith(`${path.sep}games`)) {
+          ids.add(entry.name.trim().toLowerCase());
+          const gameJson = path.join(fullPath, 'game.json');
+          if (fs.existsSync(gameJson)) {
+            try {
+              const meta = JSON.parse(fs.readFileSync(gameJson, 'utf8'));
+              if (meta?.engineId) ids.add(String(meta.engineId).trim().toLowerCase());
+            } catch {
+              // ignore malformed game.json
+            }
+          }
+        } else {
+          walk(fullPath);
+        }
+      }
+    }
+  };
+  walk(dir);
+  return Array.from(ids);
+}
+
 function main() {
   const rootDir = process.cwd();
   const gradesDir = path.join(rootDir, 'content', 'grades');
   const chapterFiles = collectChapterYamlFiles(gradesDir);
+  const bundledGameIds = collectBundledGameEngineIds(gradesDir);
 
   let totalLessons = 0;
   let totalErrors = 0;
@@ -42,6 +71,7 @@ function main() {
     title: smoke.title,
     subjectId: smoke.subjectId,
     gradeId: smoke.gradeId,
+    extraEngineIds: bundledGameIds,
   });
   totalLessons += 1;
   totalErrors += smokeRes.errors.length;
@@ -63,6 +93,7 @@ function main() {
         title: parsed.title,
         subjectId: parsed.subjectId,
         gradeId: parsed.gradeId,
+        extraEngineIds: bundledGameIds,
       });
 
       totalErrors += res.errors.length;

@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#071f21">
+<meta name="description" content="Архітектор об'єму — коротка гра про об'єм прямокутної коробки: заповни силует одиничними кубиками.">
+<title>Архітектор об'єму — Мерідіан</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffd77a'/%3E%3Ctext x='32' y='43' font-family='Arial,sans-serif' font-size='34' font-weight='700' text-anchor='middle' fill='%23071f21'%3E%D0%90%3C/text%3E%3C/svg%3E">
+<style>
+:root{--surface:#0d3032;--surface-alt:#174649;--overlay:rgba(4,18,20,.9);--border:rgba(251,245,230,.18);--bg-top:#123b36;--on-accent:#132524;--on-ok:#07201c;--muted:rgba(251,245,230,.72);--bg:#071f21;--ink:#fbf5e6;--accent:#e8b85a;--accent-2:#56e2d1;--ok:#81e696;--warn:#ff8a63;--archi:#ffd77a}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:radial-gradient(circle at 50% 0,var(--bg-top),var(--bg) 62%);color:var(--ink);font:16px/1.35 system-ui,"Segoe UI",sans-serif;overflow-x:hidden}
+.game{width:min(100%,880px);display:grid;gap:10px}
+.hud{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.chip{min-height:36px;display:inline-flex;align-items:center;padding:5px 10px;border:1px solid var(--border);border-radius:999px;background:var(--surface-alt);font-size:clamp(.7rem,2.2vw,.86rem);font-weight:700}
+#progress{margin-right:auto}
+.icon{min-width:48px;min-height:48px;border-radius:12px;border:1px solid var(--border);background:var(--surface-alt);color:var(--ink);font-size:1.25rem;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+.icon:disabled,.go:disabled,.hint:disabled,.opt:disabled{opacity:.42;cursor:default}
+.ask{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;padding:8px 12px;border:1px solid rgba(232,184,90,.28);border-radius:14px;background:var(--surface-alt);font-size:clamp(.8rem,2.2vw,.98rem);font-weight:700}
+.ask strong{color:var(--accent);font-size:1.12em;white-space:nowrap}
+.ask span:last-child{color:var(--accent-2)}
+.stage{position:relative;aspect-ratio:8/5;border-radius:18px;overflow:hidden;border:1px solid rgba(232,184,90,.28);background:var(--bg)}
+.stage canvas{display:block;width:100%;height:100%}
+.archi{position:absolute;left:83.1%;top:78%;width:7.2%;transform:translate(-50%,-50%);z-index:3;pointer-events:none}
+.archi svg{display:block;width:100%;height:auto}
+.bubble{position:absolute;left:2.5%;top:3.5%;z-index:3;display:flex;align-items:center;gap:7px;max-width:52%;padding:6px 10px;border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:12px;background:var(--surface);font-size:clamp(.7rem,1.75vw,.92rem);line-height:1.25}
+.bubble.good{border-left-color:var(--ok)}
+.bubble.bad{border-left-color:var(--warn)}
+.mini{flex:0 0 auto;width:1.7em;height:1.7em;display:grid;place-items:center;border-radius:50%;color:#071f21;font-size:.82em;font-weight:900}
+.mini.taya{background:var(--accent-2)}
+.mini.archi{background:var(--archi)}
+.overlay{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:8px 12px;background:var(--overlay);text-align:center;overflow:auto}
+.panel{width:min(100%,510px)}
+.panel h1,.panel h2{margin:0 0 4px;line-height:1.1}
+.panel h1{font-size:clamp(1.3rem,4.4vw,2.05rem)}
+.panel h2{font-size:clamp(1.2rem,4vw,1.7rem)}
+.panel p{margin:4px auto;max-width:46ch;font-size:clamp(.78rem,2.1vw,.94rem)}
+.howto{list-style:none;display:grid;gap:3px;margin:6px auto;padding:0;max-width:370px;text-align:left;font-size:clamp(.72rem,1.95vw,.86rem)}
+.howto li{display:flex;align-items:center;gap:8px}
+.howto b{flex:0 0 auto;width:1.55em;height:1.55em;display:grid;place-items:center;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:.82em}
+.row{display:flex;gap:8px;margin-top:8px}
+.row .go,.row .hint{flex:1;margin-top:0}
+.go,.hint,.opt{font:inherit;color:var(--ink);border-radius:14px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;transition:transform .12s,background .12s}
+.go{width:100%;min-height:50px;margin-top:8px;padding:8px 12px;border:0;background:var(--ok);color:var(--on-ok);font-weight:800;font-size:1.05rem;cursor:pointer}
+.hint{min-height:48px;padding:8px 10px;border:1px solid var(--border);background:var(--surface-alt);font-weight:700;cursor:pointer}
+.go:active:not(:disabled),.hint:active:not(:disabled),.opt:active:not(:disabled){transform:translateY(1px)}
+.go kbd,.hint kbd,.opt kbd{font:inherit;font-size:.78em;opacity:.62}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opt{--a:var(--accent);min-height:64px;padding:7px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;background:var(--surface);border:2px solid var(--a);cursor:pointer;font-weight:700}
+.opt-b{--a:var(--accent-2)}
+.opt span{font-size:clamp(.74rem,2.1vw,.9rem)}
+.opt strong{font-size:clamp(1.35rem,4.2vw,1.9rem);line-height:1;color:var(--a)}
+.opt[aria-pressed="true"]{background:var(--surface-alt);box-shadow:inset 0 0 0 2px var(--a)}
+.controls .hint{grid-column:1}
+.controls .go{grid-column:2;margin-top:0}
+.stars{margin:4px 0;color:var(--accent);font-size:clamp(2rem,8vw,3rem);letter-spacing:.12em;line-height:1.1}
+.stat{font-weight:800;color:var(--accent-2)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+.noscript{position:fixed;inset:auto 0 0;padding:10px;text-align:center;background:var(--warn);color:#071f21}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media (max-width:420px){.game{gap:8px}.opt{min-height:60px;padding:6px 9px}.hud .chip{padding:5px 8px}.bubble{max-width:58%}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+.opt-c,.lane-c{--a:var(--ok)}.opt-d,.lane-d{--a:var(--warn)}
+.controls.is-exact .opt,.controls.is-exact .lane{display:none!important}
+.exact-wrap{grid-column:1 / -1;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;background:var(--surface);border:2px solid var(--accent)}
+.exact-wrap label{font-size:clamp(.78rem,2vw,.92rem);font-weight:700;white-space:nowrap}
+.exact-wrap input{flex:1;min-width:90px;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--border);background:var(--surface-alt);color:var(--ink);font:inherit;font-size:1.1rem;font-weight:800}
+.exact-unit{font-size:.86rem;font-weight:700;color:var(--accent)}
+html[data-palette="combine"] body{background:var(--bg)}
+html[data-palette="combine"] .stage{border-color:var(--border)}
+html[data-palette="combine"] .ask{background:var(--surface);border-color:var(--border)}
+html[data-mono="true"] *{box-shadow:none!important;text-shadow:none!important}
+html[data-mono="true"] .stage,html[data-mono="true"] .opt,html[data-mono="true"] .lane,html[data-mono="true"] .hint,html[data-mono="true"] .go,html[data-mono="true"] .exact-wrap{border:2px solid var(--ink)!important}
+</style>
+<script type="application/json" id="game-passport">
+{
+  "engineId": "volume-architect",
+  "title": "Архітектор об’єму",
+  "subject": "math",
+  "gradeBands": [
+    "5-6"
+  ],
+  "engineRole": "sandbox_game",
+  "sandboxPalette": "game_native",
+  "themePolicy": "user_toggle",
+  "supportsCompactCard": true,
+  "accessTier": "free_card",
+  "entryFile": "index.html",
+  "description": "Розрахуй об’єм прямокутного паралелепіпеда за трьома вимірами."
+}
+</script>
+</head>
+<body>
+<div class="app">
+<main class="game" aria-label="Архітектор об'єму">
+  <header class="hud">
+    <span class="chip" id="progress">Коробка 1 із 4</span>
+    <span class="chip" id="score">З першої спроби: 0 із 4</span>
+    <button class="icon" id="soundBtn" type="button" aria-label="Вимкнути звук" aria-pressed="true" title="Звук (M)">🔊</button>
+    <button class="icon" id="pauseBtn" type="button" aria-label="Пауза" title="Пауза (Esc)" disabled>⏸</button>
+  </header>
+
+  <div class="ask" id="ask" hidden><span>Коробка <strong id="dims">4 × 3 × 2</strong></span><span>Скільки одиничних кубиків?</span></div>
+
+  <div class="stage" id="stage">
+    <canvas id="cv" width="800" height="500" aria-hidden="true"></canvas>
+    <div class="archi" id="archi" aria-hidden="true">
+      <svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="28" fill="#ffd77a" stroke="#071f21" stroke-width="3"/><text x="30" y="41" text-anchor="middle" font-size="32" font-weight="800" fill="#071f21">А</text></svg>
+    </div>
+    <div class="bubble" id="bubble" aria-live="off">
+      <span class="mini taya" id="miniWho" aria-hidden="true">Т</span>
+      <span id="bubbleText">Об'єм = довжина · ширина · висота. Скільки кубиків уміститься?</span>
+    </div>
+
+    <section class="overlay" id="intro" aria-label="Початок гри">
+      <div class="panel">
+        <h1>Архітектор об'єму</h1>
+        <p>Арчі складає коробку з одиничних кубиків. Щоб заповнити силует, обчисли об'єм: перемнож довжину, ширину й висоту!</p>
+        <ul class="howto">
+          <li><b>1</b> Подивись на розміри коробки a × b × c</li>
+          <li><b>2</b> Об'єм: V = a · b · c</li>
+          <li><b>3</b> Обери варіант і натисни «Заповнити!»</li>
+        </ul>
+        <button class="go" id="startBtn" type="button">Почати <kbd>⏎</kbd></button>
+      </div>
+    </section>
+
+    <section class="overlay" id="pause" aria-label="Пауза" hidden>
+      <div class="panel">
+        <h2>Пауза</h2>
+        <p>Арчі відпочиває. Розміри коробки — без змін.</p>
+        <div class="row">
+          <button class="go" id="resumeBtn" type="button">Продовжити</button>
+          <button class="hint" id="restartBtn" type="button">Спочатку</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="overlay" id="result" aria-label="Результат" hidden>
+      <div class="panel">
+        <h2 id="resultTitle">Силует заповнено!</h2>
+        <div class="stars" id="stars" role="img" aria-label="Оцінка: 1 із 3 зірок">☆☆☆</div>
+        <p id="resultText"></p>
+        <p class="stat" id="resultStat"></p>
+        <button class="go" id="againBtn" type="button">Ще раз <kbd>⏎</kbd></button>
+      </div>
+    </section>
+  </div>
+
+  <section class="controls" aria-label="Варіанти відповіді">
+    <button class="opt opt-a" id="opt0" type="button" aria-pressed="false" aria-label="Варіант 1" disabled><span><kbd>1</kbd> Варіант 1</span><strong id="val0">—</strong></button>
+    <button class="opt opt-b" id="opt1" type="button" aria-pressed="false" aria-label="Варіант 2" disabled><span><kbd>2</kbd> Варіант 2</span><strong id="val1">—</strong></button>
+    <button class="opt opt-c" id="opt2" type="button" aria-pressed="false" aria-label="Варіант 3" disabled><span><kbd>3</kbd> Варіант 3</span><strong id="val2">—</strong></button>
+    <button class="opt opt-d" id="opt3" type="button" aria-pressed="false" aria-label="Варіант 4" disabled><span><kbd>4</kbd> Варіант 4</span><strong id="val3">—</strong></button>
+    <div class="exact-wrap" id="exactWrap" hidden>
+      <label for="exactInput" id="exactLabel">Точна відповідь:</label>
+      <input id="exactInput" type="text" inputmode="decimal" autocomplete="off" placeholder="Введи число...">
+      <span class="exact-unit" id="exactUnit">куб.</span>
+    </div>
+    <button class="hint" id="hintBtn" type="button" aria-label="Показати підказку" disabled>Підказка <kbd>H</kbd></button>
+    <button class="go" id="goBtn" type="button" disabled>Заповнити! <kbd>⏎</kbd></button>
+  </section>
+
+  <p class="sr-only" id="live" aria-live="polite" aria-atomic="true"></p>
+</main>
+</div>
+<noscript><p class="noscript">Для гри потрібно увімкнути JavaScript у браузері.</p></noscript>
+
+<script id="model">
+(function(){
+'use strict';
+const TASK_COUNT = 4;
+const FALLBACK = [[4, 3, 2], [5, 2, 3], [5, 3, 3], [4, 4, 3], [5, 4, 2], [2, 2, 5], [3, 4, 3], [5, 5, 2]];
+function keyOf(a, b, c){ return [a, b, c].sort((x, y) => x - y).join('x'); }
+function makeTask(a, b, c, rng){
+  const vol = a * b * c, wrong = a * b + c;
+  const swap = rng() < 0.5;
+  return {
+    a, b, c, vol, wrong,
+    opts: swap ? [wrong, vol] : [vol, wrong],
+    correct: swap ? 1 : 0
+  };
+}
+function generateTask(rng, used, usedVol){
+  for(let tries = 0; tries < 300; tries++){
+    const a = 2 + Math.floor(rng() * 4), b = 2 + Math.floor(rng() * 4), c = 2 + Math.floor(rng() * 4);
+    const key = keyOf(a, b, c), vol = a * b * c;
+    if(used.has(key) || usedVol.has(vol)) continue;
+    used.add(key); usedVol.add(vol);
+    return makeTask(a, b, c, rng);
+  }
+  return null;
+}
+function generateSession(rng = Math.random, count = TASK_COUNT){
+  const used = new Set(), usedVol = new Set(), out = [];
+  for(let i = 0; i < count; i++){
+    let t = generateTask(rng, used, usedVol);
+    if(!t){
+      const f = FALLBACK.find(([a, b, c]) => !used.has(keyOf(a, b, c)) && !usedVol.has(a * b * c));
+      if(!f) break;
+      used.add(keyOf(f[0], f[1], f[2])); usedVol.add(f[0] * f[1] * f[2]);
+      t = makeTask(f[0], f[1], f[2], rng);
+    }
+    out.push(t);
+  }
+  return out;
+}
+function checkAnswer(task, index){ return index === task.correct; }
+function getHint(task, picked = null){
+  if(picked == null) return `Об'єм прямокутної коробки: V = a · b · c. Спочатку ${task.a} · ${task.b}, потім результат · ${task.c}.`;
+  return `V = a · b · c. Перемнож ${task.a} · ${task.b}, а потім помнож на ${task.c}.`;
+}
+function starsFor(clean, total = TASK_COUNT){
+  if(clean >= total) return 3;
+  if(clean >= total - 1) return 2;
+  return 1;
+}
+globalThis.VolumeModel = Object.freeze({ TASK_COUNT, generateSession, checkAnswer, getHint, starsFor });
+
+  /* --- Combine Host Bridge --- */
+  (function initCombineBridge(){
+    const applyTheme = (tokens, mode) => {
+      const root = document.documentElement;
+      if (!tokens || mode === 'game_native' || mode === 'native_game') {
+        root.removeAttribute('data-palette');
+        root.removeAttribute('data-mono');
+        ['--bg','--bg-top','--surface','--surface-alt','--overlay','--border','--ink','--muted','--accent','--accent-2','--ok','--warn','--on-accent','--on-ok']
+          .forEach((k) => root.style.removeProperty(k));
+        return;
+      }
+      root.setAttribute('data-palette', 'combine');
+      if (tokens.isMono) root.setAttribute('data-mono', 'true'); else root.removeAttribute('data-mono');
+      const set = (k, v) => { if (v) root.style.setProperty(k, v); };
+      set('--bg', tokens.bg);
+      set('--bg-top', tokens.bg);
+      set('--surface', tokens.surface);
+      set('--surface-alt', tokens.surfaceAlt || tokens.surface);
+      set('--overlay', tokens.surface);
+      set('--border', tokens.border);
+      set('--ink', tokens.text);
+      set('--muted', tokens.textMuted);
+      set('--accent', tokens.accent);
+      set('--accent-2', tokens.accent);
+      set('--ok', tokens.ok);
+      set('--warn', tokens.warn);
+      set('--on-accent', tokens.surface);
+      set('--on-ok', tokens.surface);
+    };
+    window.addEventListener('message', (e) => {
+      const d = e.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.type === 'COMBINE_INIT' || d.type === 'COMBINE_THEME') {
+        applyTheme(d.themeTokens, d.sandboxPalette || d.paletteMode);
+        if (d.config && d.config.compact && S.screen === 'intro' && typeof startSession === 'function') {
+          startSession();
+        }
+      }
+      if (d.type === 'COMBINE_RESET' && typeof startSession === 'function') {
+        startSession();
+      }
+    });
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'GAME_READY', supportsThemeBridge: true, version: 1 }, '*');
+      const _origSfx = typeof sfx === 'function' ? sfx : null;
+      if (_origSfx) {
+        sfx = function(name){
+          _origSfx(name);
+          if (name === 'oops') {
+            window.parent.postMessage({
+              type: 'GAME_WRONG',
+              signature: 'volume-architect:attempt_wrong',
+              misconceptionHint: (typeof getHint === 'function' && task()) ? getHint(task(), S.wrongPick) : undefined
+            }, '*');
+          }
+        };
+      }
+      const _origFinish = typeof finish === 'function' ? finish : null;
+      if (_origFinish) {
+        finish = function(){
+          _origFinish();
+          const total = typeof TASK_COUNT !== 'undefined' && TASK_COUNT > 0 ? TASK_COUNT : 4;
+          const pct = Math.round(((S.firstTry || 0) / total) * 100);
+          window.parent.postMessage({ type: 'GAME_SUBMIT', completed: true, score: pct }, '*');
+        };
+      }
+    }
+  })();
+
+})();
+</script>
+
+<script>
+(function(){
+'use strict';
+const { TASK_COUNT, generateSession, checkAnswer, getHint, starsFor } = VolumeModel;
+const $ = id => document.getElementById(id);
+const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const W = 800, H = 500, ARCHI = { x: 665, y: 390 };
+const S = { screen: 'intro', paused: false, busy: false, sound: true, tasks: [], idx: 0, selected: null, wrongPick: null, firstTry: 0, fill: 0, wobble: 0, particles: [] };
+const task = () => S.tasks[S.idx];
+
+/* Звук: один AudioContext, до 4 голосів, 5 пресетів, пік ≤ 0.2 */
+let ac = null, master = null, live = 0;
+function initAudio(){
+  if(ac) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if(!AC) return;
+  ac = new AC(); master = ac.createGain(); master.gain.value = 0.5; master.connect(ac.destination);
+}
+function tone(freq, start, dur, type, gain, endFreq = freq){
+  if(!ac || !S.sound || live >= 4) return;
+  if(ac.state === 'suspended') ac.resume();
+  const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + start;
+  o.type = type; o.frequency.setValueAtTime(freq, t0);
+  if(endFreq !== freq) o.frequency.exponentialRampToValueAtTime(endFreq, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(gain, t0 + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(master); live++;
+  o.onended = () => { live = Math.max(0, live - 1); o.disconnect(); g.disconnect(); };
+  o.start(t0); o.stop(t0 + dur + 0.03);
+}
+const PRESETS = {
+  tap: [[520, 0, 0.06, 'sine', 0.06]], go: [[360, 0, 0.16, 'triangle', 0.09, 540]],
+  good: [[523.25, 0, 0.14, 'sine', 0.1], [659.25, 0.09, 0.16, 'sine', 0.09]],
+  oops: [[240, 0, 0.18, 'triangle', 0.08, 170]],
+  win: [[523.25, 0, 0.18, 'sine', 0.09], [659.25, 0.1, 0.18, 'sine', 0.09], [783.99, 0.2, 0.18, 'sine', 0.09], [1046.5, 0.3, 0.2, 'sine', 0.08]]
+};
+function sfx(name){
+  if(!S.sound) return;
+  initAudio(); if(!ac) return;
+  (PRESETS[name] || []).forEach(n => tone(...n));
+}
+
+/* Canvas 800×500, DPR ≤ 2; текстів і кнопок на полотні немає */
+const cv = $('cv'), ctx = cv.getContext('2d');
+let DPR = 1, praf = 0, plast = 0;
+function rrect(x, y, w, h, r){
+  ctx.beginPath(); ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function boxGeom(t){
+  const fw = t.a * 40, fh = t.c * 40, dx = t.b * 14, dy = -t.b * 10;
+  const x0 = 395 - (fw + dx) / 2, yb = 404, yt = yb - fh;
+  return { fw, fh, dx, dy, x0, yb, yt };
+}
+function draw(){
+  ctx.clearRect(0, 0, W, H);
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#071f21'); g.addColorStop(0.55, '#0b2c2d'); g.addColorStop(1, '#123b36');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(232,184,90,.10)'; ctx.beginPath(); ctx.arc(112, 88, 122, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(86,226,209,.08)'; ctx.beginPath(); ctx.arc(700, 436, 152, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(251,245,230,.05)'; ctx.fillRect(0, 420, W, 80);
+  ctx.fillStyle = 'rgba(232,184,90,.28)'; ctx.fillRect(0, 418, W, 3);
+
+  const t = S.tasks.length ? task() : null;
+  if(t){
+    ctx.save(); ctx.translate(S.wobble, 0);
+    const { fw, fh, dx, dy, x0, yb, yt } = boxGeom(t);
+    ctx.beginPath(); ctx.moveTo(x0, yt); ctx.lineTo(x0 + dx, yt + dy); ctx.lineTo(x0 + dx + fw, yt + dy); ctx.lineTo(x0 + fw, yt); ctx.closePath();
+    ctx.fillStyle = `rgba(86,226,209,${(0.05 + 0.14 * S.fill).toFixed(3)})`; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x0 + fw, yt); ctx.lineTo(x0 + fw + dx, yt + dy); ctx.lineTo(x0 + fw + dx, yb + dy); ctx.lineTo(x0 + fw, yb); ctx.closePath();
+    ctx.fillStyle = `rgba(232,184,90,${(0.05 + 0.14 * S.fill).toFixed(3)})`; ctx.fill();
+    ctx.fillStyle = 'rgba(251,245,230,.035)'; ctx.fillRect(x0, yt, fw, fh);
+
+    ctx.save();
+    if(S.fill <= 0){ ctx.setLineDash([9, 8]); ctx.strokeStyle = 'rgba(232,184,90,.48)'; }
+    else ctx.strokeStyle = S.fill >= 0.999 ? '#81e696' : '#e8b85a';
+    ctx.lineWidth = 3; ctx.lineJoin = 'round';
+    ctx.strokeRect(x0, yt, fw, fh);
+    ctx.beginPath(); ctx.moveTo(x0, yt); ctx.lineTo(x0 + dx, yt + dy); ctx.lineTo(x0 + dx + fw, yt + dy); ctx.lineTo(x0 + fw, yt); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0 + fw, yt); ctx.lineTo(x0 + fw + dx, yt + dy); ctx.lineTo(x0 + fw + dx, yb + dy); ctx.lineTo(x0 + fw, yb); ctx.stroke();
+    ctx.restore();
+
+    const total = t.a * t.c, visible = Math.floor(S.fill * total + 0.000001);
+    for(let k = 0; k < visible; k++){
+      const col = k % t.a, row = Math.floor(k / t.a);
+      const x = x0 + col * 40 + 3, y = yb - (row + 1) * 40 + 3;
+      ctx.fillStyle = (col + row) % 2 ? 'rgba(232,184,90,.86)' : 'rgba(255,215,122,.86)';
+      rrect(x, y, 34, 34, 6); ctx.fill();
+      ctx.strokeStyle = 'rgba(7,31,33,.6)'; ctx.lineWidth = 2; rrect(x, y, 34, 34, 6); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  for(const p of S.particles){
+    ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3 + p.life * 4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+function fit(){
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); draw();
+}
+function setArchi(x, y){
+  const el = $('archi');
+  el.style.left = (x / W * 100).toFixed(2) + '%';
+  el.style.top = (y / H * 100).toFixed(2) + '%';
+}
+function burst(x, y, color){
+  if(REDUCED) return;
+  for(let i = 0; i < 2; i++) S.particles.push({ x, y, vx: (i ? 1 : -1) * (40 + Math.random() * 30), vy: -40 - Math.random() * 30, life: 0.45, max: 0.45, color });
+  if(!praf) praf = requestAnimationFrame(particleTick);
+}
+function particleTick(now){
+  if(!plast) plast = now;
+  const dt = Math.min(0.05, (now - plast) / 1000); plast = now;
+  for(const p of S.particles){ p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 240 * dt; p.life -= dt; }
+  S.particles = S.particles.filter(p => p.life > 0); draw();
+  if(S.particles.length) praf = requestAnimationFrame(particleTick);
+  else { praf = 0; plast = 0; }
+}
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const easeInOut = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+function animateBox(ok, done){
+  if(REDUCED){ if(ok){ S.fill = 1; draw(); } done(); return; }
+  const t = task(), geo = boxGeom(t), t0 = performance.now(), dur = ok ? 560 : 340;
+  function step(now){
+    const p = clamp01((now - t0) / dur);
+    if(ok){
+      S.fill = easeInOut(p); S.wobble = 0;
+      setArchi(ARCHI.x, ARCHI.y - Math.sin(p * Math.PI) * 15); draw();
+      if(p < 1) requestAnimationFrame(step);
+      else {
+        S.fill = 1; setArchi(ARCHI.x, ARCHI.y); draw();
+        burst(geo.x0 + geo.fw / 2 + geo.dx / 2, geo.yt + geo.dy - 6, '#ffd77a');
+        setTimeout(done, 380);
+      }
+    } else {
+      S.fill = 0; S.wobble = Math.sin(p * Math.PI * 5) * (1 - p) * 8;
+      setArchi(ARCHI.x + Math.sin(p * Math.PI * 4) * (1 - p) * 6, ARCHI.y); draw();
+      if(p < 1) requestAnimationFrame(step);
+      else { S.wobble = 0; setArchi(ARCHI.x, ARCHI.y); draw(); burst(395, 280, '#ff8a63'); setTimeout(done, 60); }
+    }
+  }
+  requestAnimationFrame(step);
+}
+
+/* DOM-інтерфейс і стан гри */
+function blurFocus(){
+  const a = document.activeElement;
+  if(a && a !== document.body && typeof a.blur === 'function') a.blur();
+}
+function say(text){ $('live').textContent = text; }
+function setBubble(who, text, tone = ''){
+  const isArchi = who === 'archi';
+  const mini = $('miniWho');
+  mini.textContent = isArchi ? 'А' : 'Т'; mini.className = 'mini ' + (isArchi ? 'archi' : 'taya');
+  $('bubbleText').textContent = text; $('bubble').className = 'bubble' + (tone ? ' ' + tone : '');
+}
+function toggleSound(){
+  S.sound = !S.sound;
+  const b = $('soundBtn'); b.textContent = S.sound ? '🔊' : '🔇';
+  b.setAttribute('aria-pressed', String(S.sound));
+  b.setAttribute('aria-label', S.sound ? 'Вимкнути звук' : 'Увімкнути звук');
+  if(S.sound){ initAudio(); sfx('tap'); }
+  say(S.sound ? 'Звук увімкнено.' : 'Звук вимкнено.');
+}
+
+/* --- Anti-Guessing Upgrade (4 tight options + exact numeric check) --- */
+const CHOICE_IDS = ['opt0', 'opt1', 'opt2', 'opt3'];
+const ALL_CTRL_IDS = ['opt0', 'opt1', 'opt2', 'opt3', 'goBtn', 'hintBtn', 'pauseBtn'];
+function normDecStr(raw){
+  let s = String(raw || '').trim().replace(/\u00A0/g, ' ').replace(/\s+/g, '');
+  s = s.replace(/[‚،、，٫．․‧]/g, ',');
+  s = s.replace(/^[,](?=\d)/, '0,').replace(/([+-])[,](?=\d)/g, '$10,');
+  s = s.replace(/(\d)[бБюЮ](?=\d)/g, '$1.');
+  s = s.replace(/^[бБюЮ](?=\d)/, '0.');
+  s = s.replace(/,/g, '.');
+  return s;
+}
+function parseExactVal(raw){
+  const s = normDecStr(raw).replace(/[^0-9./+-]/g, '');
+  if (!s) return NaN;
+  const fm = s.match(/^([+-]?\d+)\/([1-9]\d*)$/);
+  if (fm) return Number(fm[1]) / Number(fm[2]);
+  const n = Number(s);
+  return Number.isFinite(n) ? n : NaN;
+}
+function ensureFourOptions(t){
+  if (t._upgradedOpts) return t;
+  t._upgradedOpts = true;
+  if ('volume-architect' === 'fraction-brew') {
+    const bank = [
+      {f:[1,2],v:0.5},{f:[1,4],v:0.25},{f:[3,4],v:0.75},{f:[1,5],v:0.2},{f:[2,5],v:0.4},
+      {f:[3,5],v:0.6},{f:[4,5],v:0.8},{f:[1,10],v:0.1},{f:[3,10],v:0.3},{f:[7,10],v:0.7},
+      {f:[9,10],v:0.9},{f:[3,20],v:0.15},{f:[7,20],v:0.35}
+    ];
+    const corrLabel = t.dir === 'toFraction' ? t.frac : t.dec;
+    const pool = bank.map(b => t.dir === 'toFraction' ? (b.f[0] + '/' + b.f[1]) : String(b.v).replace('.', ','))
+      .filter(lbl => lbl !== corrLabel);
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    const opts = [corrLabel, pool[0], pool[1], pool[2]];
+    for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+    t.opts = opts;
+    t.correct = opts.indexOf(corrLabel);
+    t.exactExpected = corrLabel;
+    t.exactNum = t.val;
+    return t;
+  }
+  if ('volume-architect' === 'rumb-great-escape') {
+    const minG = Math.min(...t.opts.map(v => Math.abs(v - t.target)));
+    t.exactGap = minG;
+    const corrNum = t.opts[t.correct];
+    const set = new Set([corrNum]);
+    const candidates = [
+      t.opts[1 - t.correct],
+      t.target + minG + 3, t.target - (minG + 4),
+      t.target + minG + 6, t.target - (minG + 7),
+      corrNum + 5, corrNum - 5
+    ].filter(v => Number.isInteger(v) && v >= 1 && v <= 99 && Math.abs(v - t.target) > minG);
+    for (const c of candidates) { if (set.size < 4) set.add(c); }
+    let d = 1;
+    while (set.size < 4) { const cand = Math.max(1, Math.min(99, t.target + minG + d + 2)); if (Math.abs(cand - t.target) > minG) set.add(cand); d++; }
+    const arr = [...set];
+    for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+    t.opts = arr;
+    t.correct = arr.indexOf(corrNum);
+    return t;
+  }
+  const ans = Number(t.answer !== undefined ? t.answer : t.vol);
+  const set = new Set([ans]);
+  const deltas = [-2, -1, 1, 2, 3, -3, 4, -4, 10, -10, 5, -5];
+  if (Number.isInteger(t.wrong) && t.wrong > 0 && Math.abs(t.wrong - ans) <= Math.max(12, Math.abs(ans) * 0.6)) {
+    set.add(t.wrong);
+  }
+  for (const d of deltas) {
+    if (set.size >= 4) break;
+    const cand = ans + d;
+    if (cand > 0 && cand !== ans) set.add(cand);
+  }
+  let k = 1;
+  while (set.size < 4) { set.add(ans + k++); }
+  const arr = [...set];
+  for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+  t.opts = arr;
+  t.correct = arr.indexOf(ans);
+  t.exactNum = ans;
+  return t;
+}
+function isExactStage(){ return S.idx >= 2; }
+
+function showTask(){
+  const t = task();
+  S.busy = false; S.paused = false; S.selected = null; S.wrongPick = null; S.fill = 0; S.wobble = 0;
+  $('progress').textContent = `Коробка ${S.idx + 1} із ${TASK_COUNT}`;
+  $('score').textContent = `З першої спроби: ${S.firstTry} із ${TASK_COUNT}`;
+  $('dims').textContent = `${t.a} × ${t.b} × ${t.c}`; $('ask').hidden = false;
+  ensureFourOptions(t);
+  const exact = isExactStage();
+  const ctrlEl = document.querySelector('.controls');
+  if (ctrlEl) ctrlEl.classList.toggle('is-exact', exact);
+  if ($('exactWrap')) {
+    $('exactWrap').hidden = !exact;
+    $('exactInput').value = '';
+    $('exactInput').disabled = !exact;
+    if ('volume-architect' === 'rumb-great-escape' && exact) {
+      $('exactLabel').textContent = 'Мін. кроків від ' + t.opts[0] + ' чи ' + t.opts[1] + ' до ' + t.target + ':';
+    } else {
+      $('exactLabel').textContent = 'Об’єм (кубиків): ';
+    }
+  }
+  for(let i = 0; i < 4; i++){
+    const b = $('opt' + i);
+    $('val' + i).textContent = t.opts[i];
+    b.disabled = exact; b.setAttribute('aria-pressed', 'false');
+    b.setAttribute('aria-label', `Варіант ${i + 1}, число ${t.opts[i]}`);
+  }
+  $('goBtn').disabled = true; $('hintBtn').disabled = false; $('pauseBtn').disabled = false;
+  setBubble('taya', "Об'єм = довжина · ширина · висота. Скільки кубиків уміститься?");
+  setArchi(ARCHI.x, ARCHI.y); draw(); if (exact && $('exactInput')) $('exactInput').focus(); else blurFocus(); say(`Коробка ${S.idx + 1} із ${TASK_COUNT}. Розміри ${t.a} на ${t.b} на ${t.c}. Скільки одиничних кубиків уміститься? Варіант 1: ${t.opts[0]}. Варіант 2: ${t.opts[1]}.`);
+}
+function startSession(){
+  if(praf){ cancelAnimationFrame(praf); praf = 0; plast = 0; }
+  S.screen = 'play'; S.idx = 0; S.firstTry = 0; S.selected = null; S.wrongPick = null;
+  S.paused = false; S.busy = false; S.particles = []; S.tasks = generateSession();
+  $('intro').hidden = true; $('pause').hidden = true; $('result').hidden = true;
+  sfx('go'); showTask();
+}
+function selectOption(i){
+  if(S.screen !== 'play' || S.busy || S.paused || isExactStage()) return;
+  S.selected = i;
+  CHOICE_IDS.forEach((id, idx) => $(id).setAttribute('aria-pressed', String(i === idx)));
+  $('goBtn').disabled = false; sfx('tap');
+  say(`Обрано варіант ${i + 1}, ${task().opts[i]}. Натисни підтвердити.`); blurFocus();
+}
+function showHint(){
+  if(S.screen !== 'play' || S.paused || S.busy) return;
+  const text = getHint(task(), S.wrongPick);
+  setBubble('taya', text, S.wrongPick === null ? '' : 'bad');
+  say(text); sfx('tap'); blurFocus();
+}
+function handleDone(ok){
+  const t = task();
+  if(ok){
+    const clean = S.wrongPick === null;
+    if(clean) S.firstTry++;
+    $('score').textContent = `З першої спроби: ${S.firstTry} із ${TASK_COUNT}`;
+    const msg = `${clean ? 'Так!' : 'Тепер точно!'} ${t.a} · ${t.b} · ${t.c} = ${t.vol} кубиків.`;
+    setBubble('archi', msg, 'good'); say('Правильно! ' + msg); sfx('good');
+    setTimeout(() => {
+      if(S.screen !== 'play') return;
+      S.idx++;
+      if(S.idx >= TASK_COUNT) finish(); else showTask();
+    }, REDUCED ? 120 : 650);
+  } else {
+    const hint = getHint(t, S.wrongPick);
+    setBubble('taya', hint, 'bad'); say(hint);
+    S.busy = false; S.selected = null;
+    if (!isExactStage()) { CHOICE_IDS.forEach(id => { $(id).disabled = false; $(id).setAttribute('aria-pressed', 'false'); }); } else if ($('exactInput')) { $('exactInput').disabled = false; $('exactInput').focus(); }
+    $('goBtn').disabled = true; $('hintBtn').disabled = false; $('pauseBtn').disabled = false; blurFocus();
+  }
+}
+function confirmRun(){
+  if(S.screen !== 'play' || S.busy || S.paused) return;
+  const t = task();
+  let pick = S.selected, ok = false;
+  if (isExactStage()) {
+    const raw = $('exactInput') ? $('exactInput').value : '';
+    if (!raw.trim()) return;
+    const val = parseExactVal(raw);
+    const expected = ('volume-architect' === 'rumb-great-escape') ? t.exactGap : t.exactNum;
+    ok = Number.isFinite(val) && Math.abs(val - expected) < 0.001;
+    pick = 0;
+  } else {
+    if (S.selected === null) return;
+    ok = checkAnswer(t, pick);
+  }
+  S.busy = true; if(!ok) S.wrongPick = pick;
+  for(const id of ALL_CTRL_IDS) $(id).disabled = true; if ($('exactInput')) $('exactInput').disabled = true;
+  sfx(ok ? 'go' : 'oops'); animateBox(ok, () => handleDone(ok));
+}
+function finish(){
+  S.screen = 'result'; S.busy = false; S.paused = false;
+  const stars = starsFor(S.firstTry, TASK_COUNT);
+  const titles = { 3: 'Силует заповнено!', 2: 'Майже заповнено!', 1: 'Коробку зібрано!' };
+  const texts = {
+    3: "Усі кубики на місці! Об'єм тобі підкоряється.",
+    2: "Ще один точний об'єм — і буде три зірки.",
+    1: "Коробку зібрано! Повтори, як знаходити об'єм, — і зірок побільшає."
+  };
+  $('resultTitle').textContent = titles[stars];
+  $('stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+  $('stars').setAttribute('aria-label', `Оцінка: ${stars} із 3 зірок`);
+  $('resultText').textContent = texts[stars];
+  $('resultStat').textContent = `З першої спроби: ${S.firstTry} із ${TASK_COUNT}`;
+  for(const id of ALL_CTRL_IDS) $(id).disabled = true; if ($('exactInput')) $('exactInput').disabled = true;
+  $('ask').hidden = true; $('result').hidden = false;
+  sfx('win'); say(`Гра завершена. ${texts[stars]} З першої спроби: ${S.firstTry} із ${TASK_COUNT}.`);
+  $('againBtn').focus({ preventScroll: true });
+}
+function pauseGame(){
+  if(S.screen !== 'play' || S.busy || S.paused) return;
+  S.paused = true;
+  for(const id of ALL_CTRL_IDS) $(id).disabled = true; if ($('exactInput')) $('exactInput').disabled = true;
+  $('pause').hidden = false; say('Пауза. Натисни «Продовжити», щоб грати далі.');
+  $('resumeBtn').focus({ preventScroll: true });
+}
+function resumeGame(){
+  if(!S.paused) return;
+  S.paused = false; $('pause').hidden = true;
+  if (!isExactStage()) { CHOICE_IDS.forEach(id => { $(id).disabled = false; }); } else if ($('exactInput')) { $('exactInput').disabled = false; } $('hintBtn').disabled = false;
+  $('goBtn').disabled = S.selected === null; $('pauseBtn').disabled = false; blurFocus(); say('Продовжуємо.');
+}
+function onKey(e){
+  if(e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+  const k = e.key;
+  if(k === 'm' || k === 'M' || k === 'ь' || k === 'Ь'){ e.preventDefault(); toggleSound(); return; }
+  if(k === 'Escape'){
+    e.preventDefault();
+    if(S.screen === 'play'){ if(S.paused) resumeGame(); else pauseGame(); }
+    return;
+  }
+  if(k === 'h' || k === 'H' || k === 'р' || k === 'Р'){
+    if(S.screen === 'play' && !S.paused){ e.preventDefault(); showHint(); }
+    return;
+  }
+  const confirm = k === ' ' || k === 'Enter';
+  if(confirm && e.target && e.target.closest && e.target.closest('button')) return;
+  if(S.screen === 'intro' || S.screen === 'result'){
+    if(confirm){ e.preventDefault(); startSession(); }
+    return;
+  }
+  if(S.paused){
+    if(confirm){ e.preventDefault(); resumeGame(); }
+    return;
+  }
+  if (document.activeElement === $('exactInput')) { if (k === 'Enter') { e.preventDefault(); confirmRun(); } return; }
+  if(k === '1' || k === 'ArrowLeft'){ e.preventDefault(); selectOption(0); }
+  else if(k === '2' || k === 'ArrowRight'){ e.preventDefault(); selectOption(1); }
+  else if(k === '3'){ e.preventDefault(); selectOption(2); }
+  else if(k === '4'){ e.preventDefault(); selectOption(3); }
+  else if(confirm){ e.preventDefault(); confirmRun(); }
+}
+
+$('startBtn').addEventListener('click', startSession);
+$('againBtn').addEventListener('click', startSession);
+$('resumeBtn').addEventListener('click', resumeGame);
+$('restartBtn').addEventListener('click', startSession);
+$('soundBtn').addEventListener('click', toggleSound);
+$('pauseBtn').addEventListener('click', pauseGame);
+$('opt0').addEventListener('click', () => selectOption(0));
+CHOICE_IDS.forEach((id, idx) => $(id).addEventListener('click', () => selectOption(idx)));
+if ($('exactInput')) {
+  $('exactInput').addEventListener('input', () => {
+    if (S.screen === 'play' && !S.busy && !S.paused && isExactStage()) {
+      $('goBtn').disabled = $('exactInput').value.trim().length === 0;
+    }
+  });
+  $('exactInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); confirmRun(); }
+  });
+}
+$('hintBtn').addEventListener('click', showHint);
+$('goBtn').addEventListener('click', confirmRun);
+window.addEventListener('keydown', onKey);
+window.addEventListener('resize', fit);
+
+setArchi(ARCHI.x, ARCHI.y);
+fit();
+})();
+</script>
+</body>
+</html>

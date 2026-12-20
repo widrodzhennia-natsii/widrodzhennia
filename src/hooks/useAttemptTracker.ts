@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { normalizeNumericDecimalInput } from '../core/math/decimalNormalization';
 
 export type EscalationAction = 'soft_hint' | 'captcha' | 'alternatives';
 export type BruteForceReason = 'rapid_clicks' | 'sequential_guessing' | null;
@@ -66,7 +67,7 @@ const detectBruteForce = (
   // 2. Sequential numeric guessing or cycling through distinct options quickly
   if (inputs.length >= 3) {
     const lastThree = inputs.slice(-3);
-    const nums = lastThree.map((s) => Number(s.replace(',', '.')));
+    const nums = lastThree.map((s) => Number(normalizeNumericDecimalInput(s)));
     if (nums.every((n) => Number.isFinite(n))) {
       const d1 = Math.abs(nums[1] - nums[0]);
       const d2 = Math.abs(nums[2] - nums[1]);

@@ -1,0 +1,15 @@
+{
+  "engineId": "tectonic-balance",
+  "title": "Тектонічна рівновага",
+  "subject": "math-meridian",
+  "gradeBands": [
+    "5-6"
+  ],
+  "engineRole": "sandbox_game",
+  "sandboxPalette": "game_native",
+  "themePolicy": "user_toggle",
+  "supportsCompactCard": true,
+  "accessTier": "free_card",
+  "entryFile": "index.html",
+  "description": "Розв’яжи рівняння на терезах, щоб утримати платформу в рівновазі."
+}

@@ -1,4 +1,8 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  normalizeMathExpressionDecimals,
+  normalizeNumericDecimalInput,
+} from '../../core/math/decimalNormalization';
 import { Button } from '../../components/ui/Button';
 import { IndentedDiagramSvg } from '../../core/diagrams/IndentedDiagramSvg';
 import { useProfileStore } from '../../core/state/useProfileStore';
@@ -272,7 +276,7 @@ export const CoopTableView: React.FC<CoopTableViewProps> = ({ onClose }) => {
 
     let isCorrect = false;
     if (step.controlType === 'numeric') {
-      const normalized = Number(numericInput.replace(',', '.').trim());
+      const normalized = Number(normalizeNumericDecimalInput(numericInput));
       const expected = Number(step.expectedAnswer);
       const tol = step.tolerance ?? 0.01;
       isCorrect = Number.isFinite(normalized) && Math.abs(normalized - expected) <= tol;
@@ -664,8 +668,10 @@ export const CoopTableView: React.FC<CoopTableViewProps> = ({ onClose }) => {
                       : trainerTextAnswer.trim();
                   if (!userVal) return;
 
-                  const normUser = userVal.toLowerCase().replace(',', '.');
-                  const normExpected = activeTrainerItem.expectedAnswer.trim().toLowerCase().replace(',', '.');
+                  const normUser = normalizeMathExpressionDecimals(userVal).toLowerCase();
+                  const normExpected = normalizeMathExpressionDecimals(
+                    activeTrainerItem.expectedAnswer
+                  ).toLowerCase();
                   const ok = normUser === normExpected;
 
                   void recordConceptAttempt({

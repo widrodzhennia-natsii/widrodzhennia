@@ -4,6 +4,8 @@
  * Unicode fractions/superscripts/subscripts, algebraic expressions, and equations.
  */
 
+import { normalizeMathExpressionDecimals } from './decimalNormalization';
+
 type Token =
   | { kind: 'num'; value: number }
   | { kind: 'ident'; name: string }
@@ -100,8 +102,8 @@ function normalizeUnicodeDigitsAndOps(raw: string): string {
   // Mixed numbers like `1 1/2` -> `(1+1/2)`
   out = out.replace(/\b(\d+)\s+(\d+)\s*\/\s*(\d+)\b/g, '($1+$2/$3)');
 
-  // Comma decimal separator (only when not separating list items: `3,5` -> `3.5`)
-  out = out.replace(/(\d),(\d)/g, '$1.$2');
+  // Normalize decimal commas (including Unicode variants, leading commas, and Cyrillic layout keys б/ю)
+  out = normalizeMathExpressionDecimals(out);
 
   // Space thousands separator (`1 200` -> `1200`, `10 500.5` -> `10500.5`),
   // leaving mixed fractions (`1 1/2` already parenthesized) and division expressions intact.

@@ -1,0 +1,130 @@
+id: ch-07-ordinary-fractions-basics
+title: 'Смарагдові джунглі: Ритми Квінтетів'
+subjectId: math-meridian
+gradeId: grade-05
+gradeBand: 5-6
+islandStageName: Смарагдові джунглі
+description: Звичайні дроби як частини цілого, порівняння та додавання дробів з однаковими знаменниками.
+speaker: Тая
+speakerAvatar: 🌿
+estimatedMinutes: 18
+teacherHook: Чому 3/8 і 2/8 разом дають 5/8, а не 5/16?
+familyMission: Розріжте вдома яблуко чи пиріг на 8 рівних частин і запишіть дробом, скільки частин з’їли та скільки залишилось.
+blocks:
+  - id: n7-intro-1
+    type: block_dialogue
+    speaker: Румб
+    text: У Смарагдових джунглях стародавні барабани відбивають ритм частками! Чому тут написано 3/5 і 1/5?
+  - id: n7-anchor-1
+    type: block_anchor_fact
+    headline: Частина цілого у звуці та формі
+    locationLabel: Смарагдові джунглі
+    conceptId: math_fractions_basics
+    microSummary: Знаменник показує, на скільки рівних частин поділили ціле; чисельник — скільки взяли.
+    contentSummary: >-
+      Звичайний дріб $\frac{a}{b}$ записує частку цілого. Знаменник $b$ показує, на скільки рівних частин поділили ціле,
+      а чисельник $a$ — скільки таких частин узяли.
+
+
+      {{fraction:num=3;den=5;mode="bar"}}
+  - id: n7-theory-1
+    type: block_theory_rule
+    title: Додавання і віднімання дробів з однаковими знаменниками
+    conceptId: math_fractions_basics
+    microSummary: Коли знаменники однакові, додаємо чи віднімаємо лише чисельники, а знаменник не змінюємо.
+    ruleSummary: >-
+      [[thesis:Щоб додати або відняти дроби з однаковими знаменниками, виконайте дію з їхніми чисельниками, а знаменник
+      залиште без змін.]]
+
+
+      {{fraction:num=4;den=8;mode="pie"}}
+    formulaText: a/c + b/c = (a + b)/c   |   a/c − b/c = (a − b)/c
+    stepByStepBreakdown:
+      - Переконайтеся, що знаменники обох дробів однакові.
+      - Додайте або відніміть чисельники.
+      - Запишіть отримане число в чисельник, а спільний знаменник перепишіть без змін.
+  - id: n7-sandbox-1
+    type: block_interactive_sandbox
+    engineId: fraction-slicer
+    title: 'Практикум джунглів: частки цілого'
+    conceptId: math_fractions_basics
+    difficultyTier: core
+    theoryRefId: n7-theory-1
+    copilotAdvice: Поділи фігуру на потрібну кількість рівних частин і виділи вказаний чисельник.
+    vars:
+      den: randInt(4, 8)
+      num: randInt(2, den - 1)
+    instruction: Поділи кристал на {{den}} рівних часток і виділи {{num}}/{{den}} цілого.
+    engineConfig:
+      targetNumerator: '{{num}}'
+      targetDenominator: '{{den}}'
+  - id: q7-quiz-1
+    type: block_recognition_quiz
+    conceptId: math_fractions_basics
+    difficultyTier: core
+    theoryRefId: n7-theory-1
+    question: Турист пройшов 2/9 маршруту до обіду і ще 5/9 після обіду. Яку частину маршруту він подолав разом?
+    diagnosticTraps:
+      - optionIndex: 1
+        misconceptionTag: added_denominators
+        diagnosticFeedback: Знаменники при додаванні дробів не додаються!
+    options:
+      - text: 7/9
+        isCorrect: true
+        feedbackSuccess: Правильно! 2 + 5 = 7 часток із 9.
+      - text: 7/18
+        isCorrect: false
+        feedbackFail: Ціле залишається поділеним на 9 частин, знаменник 9 не подвоюється.
+      - text: 3/9
+        isCorrect: false
+        feedbackFail: Частки подоланого шляху потрібно додати, а не відняти.
+      - text: 10/9
+        isCorrect: false
+        feedbackFail: Чисельники додаються, а не множаться.
+    explanation: 2/9 + 5/9 = (2 + 5)/9 = 7/9.
+  - id: l7-lab-scaffold-1
+    type: block_notebook_task
+    title: 'Базовий рівень: Просте додавання'
+    difficultyTier: scaffold
+    notebookPrompt: 'Обчисли суму: $\frac{1}{5} + \frac{3}{5} = ?$'
+    correctAnswer: 4/5
+    unit: дріб
+    hint: При додаванні дробів з однаковими знаменниками додай чисельники, а знаменник залиш 5.
+    conceptId: math_fractions_basics
+  - id: l7-lab-core-1
+    type: block_notebook_task
+    title: 'Стандарт: Поділ ресурсів'
+    difficultyTier: core
+    vars:
+      part1: randInt(1, 3)
+      part2: randInt(1, 3)
+      den: pick(7, 9, 11)
+      sumNum: part1 + part2
+    notebookPrompt: >-
+      Дослідницька група витратила за ранок {{part1}}/{{den}} запасу води, а за обід ще {{part2}}/{{den}}. Яку частину
+      загального запасу води вони використали за день?
+    correctAnswer: '{{sumNum}}/{{den}}'
+    unit: частина запасу
+    diagnosticTraps:
+      - misconceptionTag: added_denominators
+        diagnosticFeedback: >-
+          Увага! Ти додав знаменники. Пам'ятай: при додаванні дробів з однаковими знаменниками ми змінюємо тільки
+          чисельник.
+    conceptId: math_fractions_basics
+  - id: l7-lab-extension-1
+    type: block_notebook_task
+    title: 'Просунутий рівень: Пошук цілого'
+    difficultyTier: extension
+    vars:
+      current: randInt(1, 7)
+      den: pick(8, 10, 12)
+      restNum: den - current
+    notebookPrompt: >-
+      Румб з'їв {{current}}/{{den}} великого фрукта. Скільки частин такого самого фрукта йому залишилося з'їсти, щоб
+      отримати одну цілу одиницю?
+    correctAnswer: '{{restNum}}/{{den}}'
+    unit: дріб
+    hint: >-
+      Уяви, що цілий фрукт — це дріб, де чисельник дорівнює знаменнику (наприклад, 8/8). Відніми від нього ту частину,
+      яку вже з'їв Румб.
+    conceptId: math_fractions_basics

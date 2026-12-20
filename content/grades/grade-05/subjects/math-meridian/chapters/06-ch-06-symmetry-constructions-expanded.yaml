@@ -1,0 +1,146 @@
+id: ch-06-symmetry-constructions-expanded
+title: 'Місто Творців: Код Симетрії'
+estimatedMinutes: 110
+teacherHook: >-
+  Ви помічали, що дві половини вашого обличчя майже однакові? Це називається симетрією. В архітектурі симетрія створює
+  відчуття краси та стійкості.
+//description: Поняття симетрії. Вісь симетрії. Геометричні побудови за допомогою інструментів.
+description: Вивчення симетрії, осі симетрії та базових геометричних побудов.
+blocks:
+  - id: n6-intro-1
+    type: block_dialogue
+    speaker: Архі
+    avatar: drone_archie
+    text: >-
+      *Кружляє, видаючи звуки помилки:* «Бзік! Мої бази даних по архітектурі пошкоджені! Я бачу будівлі, але не розумію,
+      чому вони такі гармонійні! Допоможіть мені знайти Код Симетрії!»
+    emote: sweat
+  - id: n6-intro-2
+    type: block_dialogue
+    speaker: Тая
+    avatar: taya_scout
+    text: >-
+      Дивіться на ці фасади. Якщо провести лінію посередині, ліва сторона буде точною копією правої, тільки
+      віддзеркаленою. Це і є секрет міста!
+    emote: idea
+  - id: n6-theory-1
+    type: block_theory_rule
+    title: Що таке симетрія?
+    ruleSummary: >-
+      Фігура називається [[thesis:симетричною]], якщо її можна розділити прямою, після чого дві частини повністю
+      співпадуть при складанні. Ця пряма називається [[thesis:віссю симетрії]].
+    stepByStepBreakdown:
+      - Вісь симетрії працює як дзеркало.
+      - Кожна точка з однієї сторони має свою 'пару' на іншій стороні на такій самій відстані від осі.
+    formulaText: $\text{Ліва частина} \xleftrightarrow{\text{Вісь}} \text{Права частина}$
+    microSummary: >-
+      Фігура називається симетричною, якщо її можна розділити прямою, після чого дві частини повністю співпадуть при
+      складанні.
+  - id: n6-visual-1
+    type: block_anchor_fact
+    headline: Дзеркальний світ Архі
+    contentSummary: >-
+      Подивіться на цей візерунок. Якщо ми проведемо вертикальну вісь, ми побачимо ідеальну симетрію.
+      {{grid:rows=5;cols=5;points="1,1|5,1|2,2|4,2|3,3"}}
+    locationLabel: Площа Гармонії
+    microSummary: Подивіться на цей візерунок.
+  - id: mer6-game-symmetry-vault
+    type: block_interactive_sandbox
+    blockRoleTag: sandbox_game
+    sandboxPalette: game_native
+    title: 'Мінігра: Дзеркальний сейф'
+    engineId: symmetry-vault
+    instruction: Віддзеркаль візерунок на сітці Архі відносно вертикальної осі симетрії.
+    theoryRefId: n6-theory-1
+    conceptId: math_axial_symmetry
+    difficultyTier: core
+    copilotAdvice: Відрахуй таку саму кількість клітинок у протилежний бік від осі.
+  - id: n6-theory-2
+    type: block_theory_rule
+    title: 'Точні побудови: Інструменти'
+    ruleSummary: >-
+      Щоб створити ідеальну симетрію, архітектори використовують лінійку, косинець та циркуль. Це дозволяє будувати
+      відрізки та кути з абсолютним контролем.
+    stepByStepBreakdown:
+      - Лінійка $\rightarrow$ вимірювання довжини та побудова прямих.
+      - Косинець $\rightarrow$ побудова ідеальних прямих кутів (90°).
+      - Циркуль $\rightarrow$ побудова кіл та перенесення відрізків.
+    formulaText: $\text{Точність} = \text{Інструмент} + \text{Правило}$
+    microSummary: Щоб створити ідеальну симетрію, архітектори використовують лінійку, косинець та циркуль.
+  - id: q6-quest-1
+    type: block_dialogue
+    speaker: Архі
+    avatar: drone_archie
+    text: >-
+      Бзік! Я знайшов частину коду від дверей Архіву. Це візерунок, але він розірваний навпіл! Треба добудувати його
+      симетрично!
+    emote: joy
+  - id: q6-quest-task-1
+    type: block_recognition_quiz
+    question: Яка з цих фігур є симетричною?
+    options:
+      - text: Квадрат
+        isCorrect: true
+        feedbackSuccess: Правильно! Квадрат має навіть 4 осі симетрії.
+      - text: Довільний трикутник
+        isCorrect: false
+        feedbackFail: Ні, в довільному трикутнику сторони різні, тому він не симетричний.
+      - text: Літера 'F'
+        isCorrect: false
+        feedbackFail: Спробуйте провести лінію, що ділить 'F' на дві однакові частини. Не виходить, правда?
+    explanation: Симетрична фігура — це така, яку можна розділити на дві ідентичні частини дзеркальним відображенням.
+    conceptId: math_symmetry_constructions
+  - id: q6-quest-task-2
+    type: block_notebook_task
+    title: Побудова відрізка
+    vars:
+      length: randInt(3, 10)
+    notebookPrompt: >-
+      Архі треба вирізати дві однакові деталі для антени. Довжина однієї деталі {{length}} см. Якщо покласти їх в одну
+      лінію одну за одною, яка загальна довжина вийде?
+    correctAnswer: '{{length * 2}}'
+    unit: см
+    conceptId: math_symmetry_constructions
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l6-lab-header
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: Симетрія — це основа всієї інженерії. Тепер перевіримо вашу здатність бачити гармонію в Лабораторії!
+    emote: idea
+  - id: l6-lab-scaffold-1
+    type: block_notebook_task
+    title: 'Базовий рівень: Пошук осей'
+    difficultyTier: scaffold
+    notebookPrompt: Скільки осей симетрії має прямокутник, який не є квадратом?
+    correctAnswer: '2'
+    unit: осі
+    conceptId: math_symmetry_constructions
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l6-lab-core-1
+    type: block_notebook_task
+    title: 'Стандарт: Дизайн фасаду'
+    difficultyTier: core
+    vars:
+      windowDist: randInt(2, 5)
+    notebookPrompt: >-
+      Архі будує симетричний фасад. Він поставив одне вікно на відстані {{windowDist}} метрів ліворуч від центру. На
+      якій відстані від центру треба поставити друге вікно, щоб фасад був симетричним?
+    correctAnswer: '{{windowDist}}'
+    unit: м
+    conceptId: math_symmetry_constructions
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l6-lab-extension-1
+    type: block_notebook_task
+    title: 'Просунутий рівень: Складний візерунок'
+    difficultyTier: extension
+    notebookPrompt: >-
+      Фігура складається з двох однакових прямокутників, що перетинаються перпендикулярно в центрі, утворюючи хрест.
+      Скільки осей симетрії має така фігура?
+    correctAnswer: '4'
+    unit: осі
+    hint: Подумайте про вертикальну вісь, горизонтальну та дві діагональні.
+    conceptId: math_symmetry_constructions
+subjectId: math-meridian
+gradeId: grade-05
+gradeBand: 5-6

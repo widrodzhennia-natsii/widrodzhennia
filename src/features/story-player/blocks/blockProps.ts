@@ -50,13 +50,15 @@ export interface StepBlockCardProps {
     blockId: string,
     step: StoryBlock,
     nearestTheoryIdx: number | null,
-    mode?: 'standard' | 'captcha' | 'alternatives'
+    mode?: 'standard' | 'captcha' | 'alternatives',
+    vars?: VarMap
   ) => void;
   onWrongAttempt: (
     blockId: string,
     step: StoryBlock,
     nearestTheoryIdx: number | null,
-    sig: string
+    sig: string,
+    vars?: VarMap
   ) => void;
   onCorrectAttempt: (blockId: string) => void;
   onAddResilienceXp: (xp: number) => void;

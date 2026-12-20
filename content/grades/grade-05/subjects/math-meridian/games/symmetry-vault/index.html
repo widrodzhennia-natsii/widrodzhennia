@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#071f21">
+<meta name="description" content="Дзеркальний сейф — коротка гра про симетрію: віддзеркаль візерунок і відкрий замок.">
+<title>Дзеркальний сейф — Мерідіан</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffd77a'/%3E%3Ctext x='32' y='43' font-family='Arial,sans-serif' font-size='34' font-weight='700' text-anchor='middle' fill='%23071f21'%3E%D0%90%3C/text%3E%3C/svg%3E">
+<style>
+:root{--surface:#0d3032;--surface-alt:#174649;--overlay:rgba(4,18,20,.9);--border:rgba(251,245,230,.18);--bg-top:#123b36;--on-accent:#132524;--on-ok:#07201c;--muted:rgba(251,245,230,.72);--bg:#071f21;--ink:#fbf5e6;--accent:#e8b85a;--accent-2:#56e2d1;--ok:#81e696;--warn:#ff8a63;--archi:#ffd77a}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:radial-gradient(circle at 50% 0,var(--bg-top),var(--bg) 62%);color:var(--ink);font:16px/1.35 system-ui,"Segoe UI",sans-serif;overflow-x:hidden}
+.game{width:min(100%,880px);display:grid;gap:10px}
+.hud{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.chip{min-height:36px;display:inline-flex;align-items:center;padding:5px 10px;border:1px solid var(--border);border-radius:999px;background:var(--surface-alt);font-size:clamp(.7rem,2.2vw,.86rem);font-weight:700}
+#progress{margin-right:auto}
+.icon{min-width:48px;min-height:48px;border-radius:12px;border:1px solid var(--border);background:var(--surface-alt);color:var(--ink);font-size:1.25rem;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+.icon:disabled,.go:disabled,.hint:disabled{opacity:.42;cursor:default}
+.bubble{display:flex;align-items:center;gap:7px;min-height:40px;padding:6px 10px;border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:12px;background:var(--surface);font-size:clamp(.72rem,2vw,.92rem);line-height:1.3}
+.bubble.good{border-left-color:var(--ok)}
+.bubble.bad{border-left-color:var(--warn)}
+.mini{flex:0 0 auto;width:1.7em;height:1.7em;display:grid;place-items:center;border-radius:50%;color:#071f21;font-size:.82em;font-weight:900}
+.mini.taya{background:var(--accent-2)}
+.mini.archi{background:var(--archi)}
+.stage{position:relative;aspect-ratio:8/5;border-radius:18px;overflow:hidden;border:1px solid rgba(232,184,90,.28);background:var(--bg);touch-action:manipulation;user-select:none;-webkit-user-select:none;cursor:pointer}
+.stage canvas{display:block;width:100%;height:100%}
+.archi{position:absolute;left:83.75%;top:78%;width:7.2%;transform:translate(-50%,-50%);z-index:3;pointer-events:none}
+.archi svg{display:block;width:100%;height:auto}
+.overlay{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:8px 12px;background:var(--overlay);text-align:center;overflow:auto;cursor:auto}
+.panel{width:min(100%,510px)}
+.panel h1,.panel h2{margin:0 0 4px;line-height:1.1}
+.panel h1{font-size:clamp(1.3rem,4.4vw,2.05rem)}
+.panel h2{font-size:clamp(1.2rem,4vw,1.7rem)}
+.panel p{margin:4px auto;max-width:46ch;font-size:clamp(.78rem,2.1vw,.94rem)}
+.howto{list-style:none;display:grid;gap:3px;margin:6px auto;padding:0;max-width:370px;text-align:left;font-size:clamp(.72rem,1.95vw,.86rem)}
+.howto li{display:flex;align-items:center;gap:8px}
+.howto b{flex:0 0 auto;width:1.55em;height:1.55em;display:grid;place-items:center;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:.82em}
+.row{display:flex;gap:8px;margin-top:8px}
+.row .go,.row .hint{flex:1;margin-top:0}
+.go,.hint{font:inherit;color:var(--ink);border-radius:14px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;transition:transform .12s,background .12s}
+.go{width:100%;min-height:50px;margin-top:8px;padding:8px 12px;border:0;background:var(--ok);color:var(--on-ok);font-weight:800;font-size:1.05rem;cursor:pointer}
+.hint{min-height:48px;padding:8px 10px;border:1px solid var(--border);background:var(--surface-alt);font-weight:700;cursor:pointer}
+.go:active:not(:disabled),.hint:active:not(:disabled){transform:translateY(1px)}
+.go kbd,.hint kbd{font:inherit;font-size:.78em;opacity:.62}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stars{margin:4px 0;color:var(--accent);font-size:clamp(2rem,8vw,3rem);letter-spacing:.12em;line-height:1.1}
+.stat{font-weight:800;color:var(--accent-2)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+.noscript{position:fixed;inset:auto 0 0;padding:10px;text-align:center;background:var(--warn);color:#071f21}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media (max-width:420px){.game{gap:8px}.hud .chip{padding:5px 8px}.hint{padding:6px 8px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+.opt-c,.lane-c{--a:var(--ok)}.opt-d,.lane-d{--a:var(--warn)}
+.controls.is-exact .opt,.controls.is-exact .lane{display:none!important}
+.exact-wrap{grid-column:1 / -1;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;background:var(--surface);border:2px solid var(--accent)}
+.exact-wrap label{font-size:clamp(.78rem,2vw,.92rem);font-weight:700;white-space:nowrap}
+.exact-wrap input{flex:1;min-width:90px;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--border);background:var(--surface-alt);color:var(--ink);font:inherit;font-size:1.1rem;font-weight:800}
+.exact-unit{font-size:.86rem;font-weight:700;color:var(--accent)}
+html[data-palette="combine"] body{background:var(--bg)}
+html[data-palette="combine"] .stage{border-color:var(--border)}
+html[data-palette="combine"] .ask{background:var(--surface);border-color:var(--border)}
+html[data-mono="true"] *{box-shadow:none!important;text-shadow:none!important}
+html[data-mono="true"] .stage,html[data-mono="true"] .opt,html[data-mono="true"] .lane,html[data-mono="true"] .hint,html[data-mono="true"] .go,html[data-mono="true"] .exact-wrap{border:2px solid var(--ink)!important}
+</style>
+<script type="application/json" id="game-passport">
+{
+  "engineId": "symmetry-vault",
+  "title": "Дзеркальний сейф",
+  "subject": "math-meridian",
+  "gradeBands": [
+    "5-6"
+  ],
+  "engineRole": "sandbox_game",
+  "sandboxPalette": "game_native",
+  "themePolicy": "user_toggle",
+  "supportsCompactCard": true,
+  "accessTier": "free_card",
+  "entryFile": "index.html",
+  "description": "Віддзеркаль фігуру відносно осі симетрії на координатній сітці."
+}
+</script>
+</head>
+<body>
+<div class="app">
+<main class="game" aria-label="Дзеркальний сейф">
+  <header class="hud">
+    <span class="chip" id="progress">Візерунок 1 із 4</span>
+    <span class="chip" id="score">З першої спроби: 0 із 4</span>
+    <button class="icon" id="soundBtn" type="button" aria-label="Вимкнути звук" aria-pressed="true" title="Звук (M)">🔊</button>
+    <button class="icon" id="pauseBtn" type="button" aria-label="Пауза" title="Пауза (Esc)" disabled>⏸</button>
+  </header>
+
+  <div class="bubble" id="bubble" aria-live="off" hidden>
+    <span class="mini taya" id="miniWho" aria-hidden="true">Т</span>
+    <span id="bubbleText">Віддзеркаль візерунок ліворуч на праву половину.</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="cv" width="800" height="500" aria-hidden="true"></canvas>
+    <div class="archi" id="archi" aria-hidden="true">
+      <svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="28" fill="#ffd77a" stroke="#071f21" stroke-width="3"/><text x="30" y="41" text-anchor="middle" font-size="32" font-weight="800" fill="#071f21">А</text></svg>
+    </div>
+
+    <section class="overlay" id="intro" aria-label="Початок гри">
+      <div class="panel">
+        <h1>Дзеркальний сейф</h1>
+        <p>Арчі відкриває сейф із дзеркальним замком. Ліворуч уже є візерунок. Повтори його праворуч так, ніби між половинами стоїть дзеркало!</p>
+        <ul class="howto">
+          <li><b>1</b> Подивись на візерунок ліворуч від осі</li>
+          <li><b>2</b> Клікай клітинки праворуч або рухай курсор стрілками й натискай Space/Enter</li>
+          <li><b>3</b> Коли візерунок стане симетричним, сейф відкриється!</li>
+        </ul>
+        <button class="go" id="startBtn" type="button">Почати <kbd>⏎</kbd></button>
+      </div>
+    </section>
+
+    <section class="overlay" id="pause" aria-label="Пауза" hidden>
+      <div class="panel">
+        <h2>Пауза</h2>
+        <p>Сейф завмер. Візерунок — без змін.</p>
+        <div class="row">
+          <button class="go" id="resumeBtn" type="button">Продовжити</button>
+          <button class="hint" id="restartBtn" type="button">Спочатку</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="overlay" id="result" aria-label="Результат" hidden>
+      <div class="panel">
+        <h2 id="resultTitle">Сейф відкрито!</h2>
+        <div class="stars" id="stars" role="img" aria-label="Оцінка: 1 із 3 зірок">☆☆☆</div>
+        <p id="resultText"></p>
+        <p class="stat" id="resultStat"></p>
+        <button class="go" id="againBtn" type="button">Ще раз <kbd>⏎</kbd></button>
+      </div>
+    </section>
+  </div>
+
+  <section class="controls" aria-label="Керування візерунком">
+    <button class="hint" id="clearBtn" type="button" aria-label="Очистити праву половину" disabled>Очистити <kbd>C</kbd></button>
+    <button class="hint" id="hintBtn" type="button" aria-label="Показати підказку" disabled>Підказка <kbd>H</kbd></button>
+  </section>
+
+  <p class="sr-only" id="live" aria-live="polite" aria-atomic="true"></p>
+</main>
+</div>
+<noscript><p class="noscript">Для гри потрібно увімкнути JavaScript у браузері.</p></noscript>
+
+<script id="model">
+(function(){
+'use strict';
+const TASK_COUNT = 4, SIZE = 6;
+const FALLBACK = [
+  [[0, 0], [0, 1], [1, 1], [2, 1]],
+  [[0, 2], [1, 2], [1, 1], [2, 2], [3, 2]],
+  [[0, 0], [1, 0], [2, 0], [3, 1], [4, 1]],
+  [[0, 1], [0, 2], [1, 1], [2, 1], [3, 2]],
+  [[1, 0], [2, 0], [2, 1], [3, 1], [4, 2]]
+];
+function shuffle(arr, rng){
+  for(let i = arr.length - 1; i > 0; i--){
+    const j = Math.floor(rng() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+function patternKey(cells){ return cells.map(([r, c]) => r * SIZE + c).sort((a, b) => a - b).join(','); }
+function makeTask(left){
+  const right = left.map(([r, c]) => [r, SIZE - 1 - c]);
+  return { left, right, targetIds: new Set(right.map(([r, c]) => r * SIZE + c)), key: patternKey(left) };
+}
+function tryPattern(rng){
+  const k = 3 + Math.min(1, Math.floor(rng() * 2));
+  const set = new Set();
+  for(let t = 0; t < 60 && set.size < k; t++){
+    const r = Math.min(SIZE - 1, Math.floor(rng() * SIZE));
+    const c = Math.min(2, Math.floor(rng() * 3));
+    set.add(r * SIZE + c);
+  }
+  if(set.size < k) return null;
+  return [...set].map(id => [Math.floor(id / SIZE), id % SIZE]);
+}
+function generateSession(rng = Math.random, count = TASK_COUNT){
+  const used = new Set(), out = [];
+  for(let i = 0; i < count; i++){
+    let left = null;
+    for(let t = 0; t < 60; t++){
+      const cand = tryPattern(rng);
+      if(!cand) break;
+      const key = patternKey(cand);
+      if(used.has(key)) continue;
+      used.add(key); left = cand; break;
+    }
+    if(!left){
+      const f = FALLBACK.find(cells => !used.has(patternKey(cells)));
+      if(!f) break;
+      used.add(patternKey(f));
+      left = f.map(cell => [...cell]);
+    }
+    out.push(makeTask(left));
+  }
+  return out;
+}
+function isComplete(task, onSet){
+  if(onSet.size !== task.targetIds.size) return false;
+  for(const id of task.targetIds) if(!onSet.has(id)) return false;
+  return true;
+}
+function cellWord(n){
+  return n + ' ' + (n === 1 ? 'клітинку' : n >= 2 && n <= 4 ? 'клітинки' : 'клітинок');
+}
+function getHint(task, onSet = new Set(), hasBad = false){
+  if(hasBad) return 'Червона клітинка зайва: ліворуч напроти неї порожньо. Натисни на неї ще раз, щоб прибрати.';
+  let ok = 0;
+  for(const [r, c] of task.right) if(onSet.has(r * SIZE + c)) ok++;
+  const need = task.right.length - ok, extra = onSet.size - ok;
+  if(extra > 0) return 'Є зайві клітинки: прибери ті, напроти яких ліворуч порожньо.';
+  if(need > 0) return `Вісь симетрії — посередині. Перенеси візерунок із лівого боку праворуч: залишилось ${cellWord(need)}.`;
+  return 'Візерунок уже симетричний!';
+}
+function starsFor(clean, total = TASK_COUNT){
+  if(clean >= total) return 3;
+  if(clean >= total - 1) return 2;
+  return 1;
+}
+globalThis.SymmetryModel = Object.freeze({ TASK_COUNT, SIZE, generateSession, isComplete, getHint, starsFor });
+
+  /* --- Combine Host Bridge --- */
+  (function initCombineBridge(){
+    const applyTheme = (tokens, mode) => {
+      const root = document.documentElement;
+      if (!tokens || mode === 'game_native' || mode === 'native_game') {
+        root.removeAttribute('data-palette');
+        root.removeAttribute('data-mono');
+        ['--bg','--bg-top','--surface','--surface-alt','--overlay','--border','--ink','--muted','--accent','--accent-2','--ok','--warn','--on-accent','--on-ok']
+          .forEach((k) => root.style.removeProperty(k));
+        return;
+      }
+      root.setAttribute('data-palette', 'combine');
+      if (tokens.isMono) root.setAttribute('data-mono', 'true'); else root.removeAttribute('data-mono');
+      const set = (k, v) => { if (v) root.style.setProperty(k, v); };
+      set('--bg', tokens.bg);
+      set('--bg-top', tokens.bg);
+      set('--surface', tokens.surface);
+      set('--surface-alt', tokens.surfaceAlt || tokens.surface);
+      set('--overlay', tokens.surface);
+      set('--border', tokens.border);
+      set('--ink', tokens.text);
+      set('--muted', tokens.textMuted);
+      set('--accent', tokens.accent);
+      set('--accent-2', tokens.accent);
+      set('--ok', tokens.ok);
+      set('--warn', tokens.warn);
+      set('--on-accent', tokens.surface);
+      set('--on-ok', tokens.surface);
+    };
+    window.addEventListener('message', (e) => {
+      const d = e.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.type === 'COMBINE_INIT' || d.type === 'COMBINE_THEME') {
+        applyTheme(d.themeTokens, d.sandboxPalette || d.paletteMode);
+        if (d.config && d.config.compact && S.screen === 'intro' && typeof startSession === 'function') {
+          startSession();
+        }
+      }
+      if (d.type === 'COMBINE_RESET' && typeof startSession === 'function') {
+        startSession();
+      }
+    });
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'GAME_READY', supportsThemeBridge: true, version: 1 }, '*');
+      const _origSfx = typeof sfx === 'function' ? sfx : null;
+      if (_origSfx) {
+        sfx = function(name){
+          _origSfx(name);
+          if (name === 'oops') {
+            window.parent.postMessage({
+              type: 'GAME_WRONG',
+              signature: 'symmetry-vault:attempt_wrong',
+              misconceptionHint: (typeof getHint === 'function' && task()) ? getHint(task(), S.wrongPick) : undefined
+            }, '*');
+          }
+        };
+      }
+      const _origFinish = typeof finish === 'function' ? finish : null;
+      if (_origFinish) {
+        finish = function(){
+          _origFinish();
+          const total = typeof TASK_COUNT !== 'undefined' && TASK_COUNT > 0 ? TASK_COUNT : 4;
+          const pct = Math.round(((S.firstTry || 0) / total) * 100);
+          window.parent.postMessage({ type: 'GAME_SUBMIT', completed: true, score: pct }, '*');
+        };
+      }
+    }
+  })();
+
+})();
+</script>
+
+<script>
+(function(){
+'use strict';
+const { TASK_COUNT, SIZE, generateSession, isComplete, getHint, starsFor } = SymmetryModel;
+const $ = id => document.getElementById(id);
+const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const W = 800, H = 500, CELL = 56, X0 = 232, Y0 = 82, HALF = 3, ARCHI = { x: 670, y: 390 };
+const S = { screen: 'intro', paused: false, busy: false, sound: true, tasks: [], idx: 0, firstTry: 0, on: new Set(), cursor: { r: 0, c: 3 }, dirty: false, bad: null, solved: false, particles: [], pid: null };
+const task = () => S.tasks[S.idx];
+
+/* Звук: один AudioContext, до 4 голосів, 5 пресетів, пік ≤ 0.2 */
+let ac = null, master = null, live = 0;
+function initAudio(){
+  if(ac) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if(!AC) return;
+  ac = new AC(); master = ac.createGain(); master.gain.value = 0.5; master.connect(ac.destination);
+}
+function tone(freq, start, dur, type, gain, endFreq = freq){
+  if(!ac || !S.sound || live >= 4) return;
+  if(ac.state === 'suspended') ac.resume();
+  const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + start;
+  o.type = type; o.frequency.setValueAtTime(freq, t0);
+  if(endFreq !== freq) o.frequency.exponentialRampToValueAtTime(endFreq, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(gain, t0 + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(master); live++;
+  o.onended = () => { live = Math.max(0, live - 1); o.disconnect(); g.disconnect(); };
+  o.start(t0); o.stop(t0 + dur + 0.03);
+}
+const PRESETS = {
+  tap: [[520, 0, 0.06, 'sine', 0.06]], go: [[360, 0, 0.16, 'triangle', 0.09, 540]],
+  good: [[523.25, 0, 0.14, 'sine', 0.1], [659.25, 0.09, 0.16, 'sine', 0.09]],
+  oops: [[240, 0, 0.18, 'triangle', 0.08, 170]],
+  win: [[523.25, 0, 0.18, 'sine', 0.09], [659.25, 0.1, 0.18, 'sine', 0.09], [783.99, 0.2, 0.18, 'sine', 0.09], [1046.5, 0.3, 0.2, 'sine', 0.08]]
+};
+function sfx(name){
+  if(!S.sound) return;
+  initAudio(); if(!ac) return;
+  (PRESETS[name] || []).forEach(n => tone(...n));
+}
+
+/* Canvas 800×500, DPR ≤ 2; текстів і кнопок на полотні немає */
+const cv = $('cv'), ctx = cv.getContext('2d');
+let DPR = 1, praf = 0, plast = 0;
+function rrect(x, y, w, h, r){
+  ctx.beginPath(); ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function tile(r, c, fill, stroke){
+  const cx = X0 + c * CELL + CELL / 2, cy = Y0 + r * CELL + CELL / 2;
+  ctx.fillStyle = fill; rrect(cx - 22, cy - 22, 44, 44, 10); ctx.fill();
+  ctx.strokeStyle = stroke; ctx.lineWidth = 2.5; rrect(cx - 22, cy - 22, 44, 44, 10); ctx.stroke();
+}
+function draw(){
+  ctx.clearRect(0, 0, W, H);
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#071f21'); g.addColorStop(0.55, '#0b2c2d'); g.addColorStop(1, '#123b36');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(232,184,90,.10)'; ctx.beginPath(); ctx.arc(112, 88, 122, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(86,226,209,.08)'; ctx.beginPath(); ctx.arc(700, 436, 152, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(251,245,230,.035)'; ctx.fillRect(X0, Y0, SIZE * CELL, SIZE * CELL);
+  ctx.strokeStyle = 'rgba(251,245,230,.16)'; ctx.lineWidth = 1.5;
+  for(let i = 0; i <= SIZE; i++){
+    ctx.beginPath(); ctx.moveTo(X0 + i * CELL, Y0); ctx.lineTo(X0 + i * CELL, Y0 + SIZE * CELL); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X0, Y0 + i * CELL); ctx.lineTo(X0 + SIZE * CELL, Y0 + i * CELL); ctx.stroke();
+  }
+  ctx.save(); ctx.strokeStyle = S.solved ? '#81e696' : '#e8b85a'; ctx.lineWidth = 3; ctx.setLineDash([9, 8]);
+  ctx.beginPath(); ctx.moveTo(X0 + HALF * CELL, Y0 - 16); ctx.lineTo(X0 + HALF * CELL, Y0 + SIZE * CELL + 16); ctx.stroke(); ctx.restore();
+  ctx.fillStyle = S.solved ? '#81e696' : '#ffd77a';
+  ctx.beginPath(); ctx.arc(X0 + HALF * CELL, Y0 - 16, 6, 0, Math.PI * 2); ctx.arc(X0 + HALF * CELL, Y0 + SIZE * CELL + 16, 6, 0, Math.PI * 2); ctx.fill();
+
+  const t = S.tasks.length ? task() : null;
+  if(t){
+    for(const [r, c] of t.left) tile(r, c, 'rgba(86,226,209,.72)', '#8af5e8');
+    for(const id of S.on){
+      const r = Math.floor(id / SIZE), c = id % SIZE;
+      if(t.targetIds.has(id)) tile(r, c, S.solved ? 'rgba(129,230,150,.85)' : 'rgba(255,215,122,.82)', S.solved ? '#d9ffe1' : '#fff3c9');
+      else tile(r, c, 'rgba(255,138,99,.78)', '#ffc2aa');
+    }
+    if(S.screen === 'play' && !S.busy){
+      const cx = X0 + S.cursor.c * CELL + CELL / 2, cy = Y0 + S.cursor.r * CELL + CELL / 2;
+      ctx.strokeStyle = '#fbf5e6'; ctx.lineWidth = 3; rrect(cx - 26, cy - 26, 52, 52, 12); ctx.stroke();
+    }
+  }
+  for(const p of S.particles){
+    ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3 + p.life * 4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+function fit(){
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); draw();
+}
+function setArchi(x, y){
+  const el = $('archi');
+  el.style.left = (x / W * 100).toFixed(2) + '%';
+  el.style.top = (y / H * 100).toFixed(2) + '%';
+}
+function burst(x, y, color){
+  if(REDUCED) return;
+  for(let i = 0; i < 2; i++) S.particles.push({ x, y, vx: (i ? 1 : -1) * (40 + Math.random() * 30), vy: -40 - Math.random() * 30, life: 0.45, max: 0.45, color });
+  if(!praf) praf = requestAnimationFrame(particleTick);
+}
+function particleTick(now){
+  if(!plast) plast = now;
+  const dt = Math.min(0.05, (now - plast) / 1000); plast = now;
+  for(const p of S.particles){ p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 240 * dt; p.life -= dt; }
+  S.particles = S.particles.filter(p => p.life > 0); draw();
+  if(S.particles.length) praf = requestAnimationFrame(particleTick);
+  else { praf = 0; plast = 0; }
+}
+const clamp01 = v => Math.max(0, Math.min(1, v));
+function animateSolve(done){
+  if(REDUCED){ done(); return; }
+  const t0 = performance.now(), dur = 480;
+  function step(now){
+    const p = clamp01((now - t0) / dur);
+    setArchi(ARCHI.x, ARCHI.y - Math.sin(p * Math.PI) * 16); draw();
+    if(p < 1) requestAnimationFrame(step);
+    else { setArchi(ARCHI.x, ARCHI.y); burst(X0 + HALF * CELL, Y0 + SIZE * CELL / 2, '#ffd77a'); draw(); setTimeout(done, 420); }
+  }
+  requestAnimationFrame(step);
+}
+
+/* DOM-інтерфейс і стан гри */
+function blurFocus(){
+  const a = document.activeElement;
+  if(a && a !== document.body && typeof a.blur === 'function') a.blur();
+}
+function say(text){ $('live').textContent = text; }
+function setBubble(who, text, tone = ''){
+  const isArchi = who === 'archi';
+  const mini = $('miniWho');
+  mini.textContent = isArchi ? 'А' : 'Т'; mini.className = 'mini ' + (isArchi ? 'archi' : 'taya');
+  $('bubbleText').textContent = text; $('bubble').className = 'bubble' + (tone ? ' ' + tone : '');
+}
+function toggleSound(){
+  S.sound = !S.sound;
+  const b = $('soundBtn'); b.textContent = S.sound ? '🔊' : '🔇';
+  b.setAttribute('aria-pressed', String(S.sound));
+  b.setAttribute('aria-label', S.sound ? 'Вимкнути звук' : 'Увімкнути звук');
+  if(S.sound){ initAudio(); sfx('tap'); }
+  say(S.sound ? 'Звук увімкнено.' : 'Звук вимкнено.');
+}
+function winTask(){
+  const t = task();
+  S.busy = true; S.solved = true;
+  const clean = !S.dirty;
+  if(clean) S.firstTry++;
+  $('score').textContent = `З першої спроби: ${S.firstTry} із ${TASK_COUNT}`;
+  for(const id of ['clearBtn', 'hintBtn', 'pauseBtn']) $(id).disabled = true;
+  const msg = clean ? 'Симетрія точна! Сейф відкрито.' : 'Тепер точно! Візерунок симетричний.';
+  setBubble('archi', msg, 'good'); say('Правильно! ' + msg); sfx('good'); draw();
+  animateSolve(() => {
+    if(S.screen !== 'play') return;
+    S.idx++;
+    if(S.idx >= TASK_COUNT) finish(); else showTask();
+  });
+}
+function toggleCell(r, c){
+  if(S.screen !== 'play' || S.busy || S.paused || c < HALF) return;
+  const t = task(), id = r * SIZE + c;
+  let wrongAdd = false;
+  if(S.on.has(id)){
+    S.on.delete(id); if(S.bad === id) S.bad = null; sfx('tap');
+  } else {
+    S.on.add(id);
+    if(!t.targetIds.has(id)){ S.dirty = true; S.bad = id; wrongAdd = true; sfx('oops'); }
+    else sfx('tap');
+  }
+  draw();
+  if(isComplete(t, S.on)){ winTask(); return; }
+  if(wrongAdd){
+    const text = 'Ця клітинка зайва: ліворуч напроти неї порожньо. Натисни на неї ще раз, щоб прибрати.';
+    setBubble('taya', text, 'bad'); say(text);
+  } else if(S.bad === null){
+    const text = 'Продовжуй: візерунок має бути симетричним.';
+    setBubble('taya', text); say(text);
+  }
+}
+function moveCursor(dr, dc){
+  if(S.screen !== 'play' || S.busy || S.paused) return;
+  S.cursor.r = Math.max(0, Math.min(SIZE - 1, S.cursor.r + dr));
+  S.cursor.c = Math.max(HALF, Math.min(SIZE - 1, S.cursor.c + dc));
+  draw(); say('Курсор переміщено.'); blurFocus();
+}
+function clearGrid(){
+  if(S.screen !== 'play' || S.busy || S.paused) return;
+  if(!S.on.size && S.bad === null) return;
+  S.on.clear(); S.bad = null; sfx('tap'); draw();
+  const text = 'Продовжуй: візерунок має бути симетричним.';
+  setBubble('taya', text); say('Праву половину очищено. ' + text); blurFocus();
+}
+function showTask(){
+  const t = task();
+  S.busy = false; S.paused = false; S.on = new Set(); S.cursor = { r: 0, c: HALF };
+  S.dirty = false; S.bad = null; S.solved = false;
+  $('progress').textContent = `Візерунок ${S.idx + 1} із ${TASK_COUNT}`;
+  $('score').textContent = `З першої спроби: ${S.firstTry} із ${TASK_COUNT}`;
+  $('bubble').hidden = false;
+  for(const id of ['clearBtn', 'hintBtn', 'pauseBtn']) $(id).disabled = false;
+  setBubble('taya', 'Віддзеркаль візерунок ліворуч на праву половину.');
+  setArchi(ARCHI.x, ARCHI.y); draw(); blurFocus();
+  say(`Візерунок ${S.idx + 1} із ${TASK_COUNT}. Віддзеркаль візерунок ліворуч на праву половину. Клікай клітинки або рухай курсор стрілками й натискай Пробіл або Enter.`);
+}
+function startSession(){
+  if(praf){ cancelAnimationFrame(praf); praf = 0; plast = 0; }
+  S.screen = 'play'; S.idx = 0; S.firstTry = 0; S.pid = null;
+  S.paused = false; S.busy = false; S.particles = []; S.tasks = generateSession();
+  $('intro').hidden = true; $('pause').hidden = true; $('result').hidden = true;
+  sfx('go'); showTask();
+}
+function showHint(){
+  if(S.screen !== 'play' || S.paused || S.busy) return;
+  const hasBad = S.bad !== null;
+  const text = getHint(task(), S.on, hasBad);
+  setBubble('taya', text, hasBad ? 'bad' : '');
+  say(text); sfx('tap'); blurFocus();
+}
+function finish(){
+  S.screen = 'result'; S.busy = false; S.paused = false;
+  const stars = starsFor(S.firstTry, TASK_COUNT);
+  const titles = { 3: 'Сейф відкрито!', 2: 'Майже відкрито!', 1: 'Замок піддався!' };
+  const texts = {
+    3: 'Усі візерунки віддзеркалені! Симетрія тобі підкоряється.',
+    2: 'Ще один точний візерунок — і буде три зірки.',
+    1: 'Замок піддався! Повтори, як працює дзеркальна симетрія, — і зірок побільшає.'
+  };
+  $('resultTitle').textContent = titles[stars];
+  $('stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+  $('stars').setAttribute('aria-label', `Оцінка: ${stars} із 3 зірок`);
+  $('resultText').textContent = texts[stars];
+  $('resultStat').textContent = `З першої спроби: ${S.firstTry} із ${TASK_COUNT}`;
+  for(const id of ['clearBtn', 'hintBtn', 'pauseBtn']) $(id).disabled = true;
+  $('bubble').hidden = true; $('result').hidden = false;
+  sfx('win'); say(`Гра завершена. ${texts[stars]} З першої спроби: ${S.firstTry} із ${TASK_COUNT}.`);
+  $('againBtn').focus({ preventScroll: true });
+}
+function pauseGame(){
+  if(S.screen !== 'play' || S.busy || S.paused) return;
+  S.paused = true; S.pid = null;
+  for(const id of ['clearBtn', 'hintBtn', 'pauseBtn']) $(id).disabled = true;
+  $('pause').hidden = false; say('Пауза. Натисни «Продовжити», щоб грати далі.');
+  $('resumeBtn').focus({ preventScroll: true });
+}
+function resumeGame(){
+  if(!S.paused) return;
+  S.paused = false; $('pause').hidden = true;
+  for(const id of ['clearBtn', 'hintBtn', 'pauseBtn']) $(id).disabled = false;
+  blurFocus(); say('Продовжуємо.');
+}
+function onKey(e){
+  if(e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+  const k = e.key;
+  if(k === 'm' || k === 'M' || k === 'ь' || k === 'Ь'){ e.preventDefault(); toggleSound(); return; }
+  if(k === 'Escape'){
+    e.preventDefault();
+    if(S.screen === 'play'){ if(S.paused) resumeGame(); else pauseGame(); }
+    return;
+  }
+  if(k === 'h' || k === 'H' || k === 'р' || k === 'Р'){
+    if(S.screen === 'play' && !S.paused){ e.preventDefault(); showHint(); }
+    return;
+  }
+  if(k === 'c' || k === 'C' || k === 'с' || k === 'С'){
+    if(S.screen === 'play' && !S.paused){ e.preventDefault(); clearGrid(); }
+    return;
+  }
+  const confirm = k === ' ' || k === 'Enter';
+  if(confirm && e.target && e.target.closest && e.target.closest('button')) return;
+  if(S.screen === 'intro' || S.screen === 'result'){
+    if(confirm){ e.preventDefault(); startSession(); }
+    return;
+  }
+  if(S.paused){
+    if(confirm){ e.preventDefault(); resumeGame(); }
+    return;
+  }
+  if(k === 'ArrowLeft'){ e.preventDefault(); moveCursor(0, -1); }
+  else if(k === 'ArrowRight'){ e.preventDefault(); moveCursor(0, 1); }
+  else if(k === 'ArrowUp'){ e.preventDefault(); moveCursor(-1, 0); }
+  else if(k === 'ArrowDown'){ e.preventDefault(); moveCursor(1, 0); }
+  else if(confirm){ e.preventDefault(); toggleCell(S.cursor.r, S.cursor.c); }
+}
+
+/* Вибір клітинки кліком або тапом */
+const stageEl = $('stage');
+stageEl.addEventListener('pointerdown', e => {
+  if(S.screen !== 'play' || S.busy || S.paused) return;
+  if(e.target && e.target.closest && e.target.closest('.overlay')) return;
+  const r = stageEl.getBoundingClientRect();
+  const lx = (e.clientX - r.left) / r.width * W, ly = (e.clientY - r.top) / r.height * H;
+  const cx = Math.floor((lx - X0) / CELL), cy = Math.floor((ly - Y0) / CELL);
+  if(cx < HALF || cx >= SIZE || cy < 0 || cy >= SIZE) return;
+  stageEl.setPointerCapture(e.pointerId); S.pid = e.pointerId;
+  S.cursor = { r: cy, c: cx }; toggleCell(cy, cx);
+});
+function endPtr(e){
+  if(S.pid !== e.pointerId) return;
+  if(stageEl.hasPointerCapture && stageEl.hasPointerCapture(e.pointerId)) stageEl.releasePointerCapture(e.pointerId);
+  S.pid = null; blurFocus();
+}
+stageEl.addEventListener('pointerup', endPtr);
+stageEl.addEventListener('pointercancel', endPtr);
+
+$('startBtn').addEventListener('click', startSession);
+$('againBtn').addEventListener('click', startSession);
+$('resumeBtn').addEventListener('click', resumeGame);
+$('restartBtn').addEventListener('click', startSession);
+$('soundBtn').addEventListener('click', toggleSound);
+$('pauseBtn').addEventListener('click', pauseGame);
+$('clearBtn').addEventListener('click', clearGrid);
+$('hintBtn').addEventListener('click', showHint);
+window.addEventListener('keydown', onKey);
+window.addEventListener('resize', fit);
+
+setArchi(ARCHI.x, ARCHI.y);
+fit();
+})();
+</script>
+</body>
+</html>

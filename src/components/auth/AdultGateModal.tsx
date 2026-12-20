@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { useAuthorGateStore } from '../../core/state/useAuthorGateStore';
+import { normalizeNumericDecimalInput } from '../../core/math/decimalNormalization';
 
 interface MathChallenge {
   prompt: string;
@@ -62,7 +63,7 @@ export const AdultGateModal: React.FC = () => {
       return;
     }
 
-    const numeric = Number(cleaned.replace(',', '.'));
+    const numeric = Number(normalizeNumericDecimalInput(cleaned));
     if (Number.isFinite(numeric) && Math.abs(numeric - challenge.answer) < 0.001) {
       unlockAuthorSession();
     } else {

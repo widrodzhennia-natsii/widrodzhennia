@@ -1,0 +1,155 @@
+id: ch-08-fractions-advanced
+title: 'Смарагдові джунглі: Гармонія Співу'
+estimatedMinutes: 110
+teacherHook: >-
+  Ви помічали, що одну і ту саму пісню можна заспівати низько або високо, але вона залишається тією самою? У математиці
+  є 'спрощення' — коли дріб виглядає по-різному, але означає одну і ту саму частину.
+familyMission: >-
+  Візьміть лист паперу. Складіть його навпіл (це 1/2). Тепер складіть його ще раз (це 1/4). Подивіться: дві частини по
+  1/4 — це те саме, що одна частина 1/2. Спробуйте знайти такі приклади вдома.
+description: Порівняння дробів. Скорочення дробів. Неправильні дроби та мішані числа.
+blocks:
+  - id: n8-intro-1
+    type: block_dialogue
+    speaker: Тая
+    avatar: taya_scout
+    text: >-
+      Квінтети почали співати, але їхня мелодія звучить занадто складно. Професор каже, що вони використовують
+      'захаращені' дроби. Щоб пісня стала чистою, нам треба її [[thesis:спростити]].
+    emote: idea
+  - id: n8-intro-2
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: >-
+      Саме так! Якщо птах співає $\frac{2}{4}$ ноти, це те саме, що співати $\frac{1}{2}$ ноти. Значення однакове, але
+      другий запис набагато простіший. Це називається [[thesis:скороченням дробу]].
+    emote: joy
+  - id: n8-theory-1
+    type: block_theory_rule
+    title: 'Скорочення дробів: Мистецтво спрощення'
+    ruleSummary: >-
+      Щоб скоротити дріб, треба і чисельник, і знаменник [[law_warn:поділити на одне й те саме число]] (їхній спільний
+      дільник).
+    stepByStepBreakdown:
+      - 'Крок 1: Шукаємо число, на яке діляться і верх, і низ (наприклад, для $\frac{4}{8}$ це число 4).'
+      - 'Крок 2: Ділимо чисельник: $4 : 4 = 1$.'
+      - 'Крок 3: Ділимо знаменник: $8 : 4 = 2$.'
+      - 'Результат: $\frac{1}{2}$.'
+    formulaText: $\frac{a \cdot k}{b \cdot k} = \frac{a}{b}$
+    microSummary: >-
+      Щоб скоротити дріб, треба і чисельник, і знаменник [[law_warn:поділити на одне й те саме число]] (їхній спільний
+      дільник).
+  - id: n8-visual-1
+    type: block_anchor_fact
+    headline: Дзеркало дробів
+    contentSummary: >-
+      Подивіться на ці дві схеми. $\frac{2}{6}$ та $\frac{1}{3}$ зафарбовують одну і ту саму площу! Вони називаються
+      [[thesis:рівними дробами]]. {{fraction:num=2;den=6;mode="bar"}} $\rightarrow$ {{fraction:num=1;den=3;mode="bar"}}
+    locationLabel: Співоча галявина
+    microSummary: Подивіться на ці дві схеми.
+  - id: mer8-game-fraction-brew
+    type: block_interactive_sandbox
+    blockRoleTag: sandbox_game
+    sandboxPalette: game_native
+    title: 'Мінігра: Звари точну порцію'
+    engineId: fraction-brew
+    instruction: Поєднай звичайні дроби з десятковими еквівалентами для точного зілля.
+    theoryRefId: n8-theory-1
+    conceptId: math_fraction_decimal_bridge
+    difficultyTier: core
+    copilotAdvice: 'Поділи чисельник на знаменник (наприклад, 1/4 = 1 : 4 = 0,25).'
+  - id: n8-theory-2
+    type: block_theory_rule
+    title: 'Мішані числа: Коли цілого більше одного'
+    ruleSummary: >-
+      Якщо чисельник більший за знаменник ($\frac{7}{3}$), це неправильний дріб. Його зручніше записати як
+      [[thesis:мішане число]], де є ціла частина і залишок.
+    stepByStepBreakdown:
+      - 'Крок 1: Ділимо чисельник на знаменник: $7 : 3 = 2$ (остача 1).'
+      - 'Крок 2: Частка (2) стає цілою частиною.'
+      - 'Крок 3: Остача (1) стає новим чисельником, а знаменник (3) залишається.'
+      - 'Результат: $2 \frac{1}{3}$.'
+    formulaText: $\text{Неправильний дріб} \rightleftharpoons \text{Мішане число}$
+    microSummary: Якщо чисельник більший за знаменник ($\frac{7}{3}$), це неправильний дріб.
+  - id: q8-quest-1
+    type: block_dialogue
+    speaker: Румб
+    avatar: rumb_lemur
+    text: >-
+      *Тримає дві гілочки з ягодами.* (Переклад: «На цій гілці $\frac{4}{10}$ ягід, а на тій $\frac{3}{10}$. Де
+      більше?»)
+    emote: question
+  - id: q8-quest-task-1
+    type: block_recognition_quiz
+    question: 'Румб порівнює два дроби з однаковими знаменниками: $\frac{4}{10}$ та $\frac{3}{10}$. Який із них більший?'
+    options:
+      - text: 4/10
+        isCorrect: true
+        feedbackSuccess: Правильно! Якщо знаменники однакові, більшим є той дріб, у якого чисельник більший.
+      - text: 3/10
+        isCorrect: false
+        feedbackFail: Ні, 4 частини більше, ніж 3 частини того самого цілого.
+      - text: Вони рівні
+        isCorrect: false
+        feedbackFail: Ні, чисельники різні.
+    explanation: При однакових знаменниках порівнюємо тільки чисельники.
+    conceptId: math_fractions_mixed_ops
+  - id: q8-quest-task-2
+    type: block_notebook_task
+    title: Спрощення співу
+    vars:
+      num: pick(4, 6, 8)
+      den: pick(12, 18, 24)
+    notebookPrompt: >-
+      Квінтет співає ноту з ритмом {{num}}/{{den}}. Допоможи Таї скоротити цей дріб до найпростішого вигляду. Який
+      результат вийде?
+    correctAnswer: 1/3
+    unit: дріб
+    hint: Спробуй поділити і чисельник, і знаменник на їхній найбільший спільний дільник.
+    conceptId: math_fractions_mixed_ops
+  - id: l8-lab-header
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: Тепер ми переходимо до Лабораторії Гармонії. Тут ми навчимося перетворювати дроби будь-якої складності!
+    emote: idea
+  - id: l8-lab-scaffold-1
+    type: block_notebook_task
+    title: 'Базовий рівень: Скорочення'
+    difficultyTier: scaffold
+    notebookPrompt: Скороти дріб $\frac{5}{15}$.
+    correctAnswer: 1/3
+    unit: ''
+    conceptId: math_fractions_mixed_ops
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l8-lab-core-1
+    type: block_notebook_task
+    title: 'Стандарт: Мішані числа'
+    difficultyTier: core
+    vars:
+      num: randInt(11, 20)
+      den: pick(3, 4, 5)
+      wholePart: floor(num / den)
+      remNum: num % den
+    notebookPrompt: >-
+      Перетвори неправильний дріб {{num}}/{{den}} у мішане число. Запиши відповідь у форматі 'Ціле Частина/Знаменник'
+      (наприклад, 2 1/3).
+    correctAnswer: '{{wholePart}} {{remNum}}/{{den}}'
+    unit: число
+    conceptId: math_fractions_mixed_ops
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l8-lab-extension-1
+    type: block_notebook_task
+    title: 'Просунутий рівень: Порівняння різних дробів'
+    difficultyTier: extension
+    notebookPrompt: 'Порівняй два дроби: $\frac{3}{4}$ та $\frac{5}{8}$. Який із них більший? Запиши тільки знак ''>'' або ''<''.'
+    correctAnswer: '>'
+    unit: знак
+    hint: >-
+      Щоб порівняти дроби з різними знаменниками, зведи їх до спільного знаменника. $\frac{3}{4}$ можна перетворити на
+      $\frac{6}{8}$. Тепер порівняй $\frac{6}{8}$ та $\frac{5}{8}$.
+    conceptId: math_fractions_mixed_ops
+subjectId: math-meridian
+gradeId: grade-05
+gradeBand: 5-6

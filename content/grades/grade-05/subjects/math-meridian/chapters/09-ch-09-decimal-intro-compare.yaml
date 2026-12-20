@@ -1,0 +1,157 @@
+id: ch-09-decimal-intro-compare
+title: 'Плато Тонких Вимірів: Мова Десятих'
+estimatedMinutes: 100
+teacherHook: >-
+  Ви помічали, що в електронних вагах або термометрах завжди є цифри після коми? Це не просто цифри, а 'мікро-частини',
+  які дозволяють нам бути точними до міліметра або міліграма.
+familyMission: >-
+  Знайдіть вдома три продукти з вагою, що вказана в десяткових дробах (наприклад, пачка масла 180,5 г). Порівняйте їх і
+  визначте, який продукт найважчий, а який найлегший.
+description: Поняття десяткового дробу. Читання та запис. Розряди десяткових дробів. Порівняння десяткових дробів.
+blocks:
+  - id: n9-intro-1
+    type: block_dialogue
+    speaker: Астролябія
+    avatar: tortoise_astrolabe
+    text: >-
+      *Повільно і мудро:* «Вітаю, мандрівники. Ви звикли рахувати цілими кроками, але світ складається з набагато тонших
+      ліній. Щоб знайти джерела, вам треба навчитися бачити соті та тисячні частини цілого».
+    emote: idea
+  - id: n9-intro-2
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: >-
+      Астролябія має рацію. Наші старі звичайні дроби $\frac{3}{10}$ або $\frac{15}{100}$ зручно записувати коротше. Для
+      цього винайшли [[thesis:десяткові дроби]].
+    emote: joy
+  - id: n9-theory-1
+    type: block_theory_rule
+    title: Будова десяткового дробу
+    ruleSummary: >-
+      Десятковий дріб — це зручний спосіб запису дробів зі знаменниками 10, 100, 1000. Кома відокремлює [[thesis:цілу
+      частину]] від [[thesis:дробової]].
+    stepByStepBreakdown:
+      - Перша цифра після коми $\rightarrow$ Десяті (скільки частин по 0,1)
+      - Друга цифра після коми $\rightarrow$ Сотні (скільки частин по 0,01)
+      - Третя цифра після коми $\rightarrow$ Тисячні (скільки частин по 0,001)
+    formulaText: $\text{12,345} = \text{12 цілих, 3 десятих, 4 сотих і 5 тисячних}$
+    microSummary: Десятковий дріб — це зручний спосіб запису дробів зі знаменниками 10, 100, 1000.
+  - id: n9-visual-1
+    type: block_anchor_fact
+    headline: Точність вимірювання
+    contentSummary: >-
+      Подивіться на шкалу термометра. Між 15°C та 16°C є 10 маленьких поділок. Одна така поділка — це 0,1°C. Якщо ми
+      бачимо 15 градусів і 3 поділки, ми запишемо це як [[thesis:15,3°C]].
+      {{scale_gauge:type="thermometer";min=0;max=40;value=15.3;step=0.1;unit="°C"}}
+    locationLabel: Пост спостереження
+    microSummary: Подивіться на шкалу термометра.
+  - id: n9-sandbox-1
+    type: block_interactive_sandbox
+    engineId: number-line-scales
+    instruction: Астролябія просить вас виміряти рівень вологості. Встановіть повзунок мензурки точно на відмітку 0,75 літра.
+    engineConfig:
+      scaleType: beaker
+      min: 0
+      max: 1
+      step: 0.05
+      initialValue: 0
+      targetValue: 0.75
+      unit: л
+    conceptId: math_decimals_intro
+    copilotAdvice: Астролябія просить вас виміряти рівень вологості. Встановіть повзунок мензурки точно на відмітку 0,75 літра.
+  - id: n9-theory-2
+    type: block_theory_rule
+    title: Як порівняти десяткові дроби?
+    ruleSummary: >-
+      Щоб порівняти два дроби, ми порівнюємо їх по розрядах, починаючи з цілих. Якщо цілі однакові, дивимось на десятих,
+      потім на сотих і так далі.
+    stepByStepBreakdown:
+      - 'Крок 1: Порівняйте цілі частини. Хто більше — той і переміг!'
+      - 'Крок 2: Якщо цілі однакові, порівняйте цифри в розряді десятих.'
+      - 'Крок 3: Якщо й вони однакові — переходьте до сотих.'
+    formulaText: '$0,5 > 0,48 \text{ (бо } 5 > 4 \text{ у розряді десятих)}$'
+    microSummary: Щоб порівняти два дроби, ми порівнюємо їх по розрядах, починаючи з цілих.
+  - id: q9-quest-1
+    type: block_dialogue
+    speaker: Румб
+    avatar: rumb_lemur
+    text: >-
+      *Тримає два кристали.* (Переклад: «Цей важить 1,2 кг, а цей 1,19 кг. Я думаю, що другий важчий, бо в ньому більше
+      цифр!»)
+    emote: question
+  - id: q9-quest-task-1
+    type: block_recognition_quiz
+    question: Чи правий Румб? Порівняйте 1,2 та 1,19.
+    options:
+      - text: Так, 1,19 більше
+        isCorrect: false
+        feedbackFail: 'Ні! Кількість цифр не має значення. Порівняй розряд десятих: 2 > 1.'
+      - text: Ні, 1,2 більше
+        isCorrect: true
+        feedbackSuccess: Правильно! 1,2 — це те саме, що 1,20. А 1,20 > 1,19.
+      - text: Вони рівні
+        isCorrect: false
+        feedbackFail: Ні, 0,2 і 0,19 — різні значення.
+    explanation: >-
+      При порівнянні ми дивимось на розряди. 2 десятих завжди більше за 1 десяту, незалежно від того, скільки цифр іде
+      після неї.
+    conceptId: math_decimals_intro
+  - id: q9-quest-task-2
+    type: block_notebook_task
+    title: Сортування зразків
+    vars:
+      val1: pick(0.4, 1.5, 2.1)
+      val2: pick(0.35, 1.49, 2.08)
+    notebookPrompt: >-
+      Астролябія знайшла два зразки мінералів. Вага першого — {{val1}} кг, другого — {{val2}} кг. Який зразок важчий?
+      Запиши лише число.
+    correctAnswer: '{{val1 > val2 ? val1 : val2}}'
+    unit: кг
+    conceptId: math_decimals_intro
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l9-lab-header
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: >-
+      Тепер перевіримо вашу точність у Лабораторії. Тут ми працюємо з реальними даними, де помилка в одну соту може
+      змінити результат!
+    emote: idea
+  - id: l9-lab-scaffold-1
+    type: block_notebook_task
+    title: 'Базовий рівень: Запис'
+    difficultyTier: scaffold
+    notebookPrompt: 'Запиши десятковим дробом: сім цілих, дві десятих і п''ять сотих.'
+    correctAnswer: '7.25'
+    unit: ''
+    conceptId: math_decimals_intro
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l9-lab-core-1
+    type: block_notebook_task
+    title: 'Стандарт: Спортивні рекорди'
+    difficultyTier: core
+    vars:
+      time1: pick(10.45, 11.20, 12.05)
+      time2: pick(10.50, 11.15, 12.10)
+    notebookPrompt: >-
+      Два атлети пробігли дистанцію. Перший за {{time1}} сек, другий за {{time2}} сек. Хто прибіг першим (запиши час
+      переможця)?
+    correctAnswer: '{{time1 < time2 ? time1 : time2}}'
+    unit: сек
+    conceptId: math_decimals_intro
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l9-lab-extension-1
+    type: block_notebook_task
+    title: 'Просунутий рівень: Фінансова точність'
+    difficultyTier: extension
+    notebookPrompt: >-
+      Курс валюти змінився з 38,45 грн за долар до 38,405 грн. Чи збільшилася ціна долара, чи зменшилася? Запиши
+      відповідь одним словом.
+    correctAnswer: зменшилася
+    unit: ''
+    hint: Порівняй 38,450 і 38,405.
+    conceptId: math_decimals_intro
+subjectId: math-meridian
+gradeId: grade-05
+gradeBand: 5-6

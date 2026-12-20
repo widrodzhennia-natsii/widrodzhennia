@@ -41,4 +41,35 @@ describe('mathEquivalence: safe AST & algebraic equivalence', () => {
     expect(evaluateSafeMathExpression('2x + y', { x: 3, y: 4 })).toBe(10);
     expect(evaluateSafeMathExpression('alert(1)')).toBeNull();
   });
+
+  it('normalizes comma variants, leading decimals, spaced commas, and Cyrillic layout keys (б/ю) without corrupting words or coordinates', async () => {
+    const {
+      normalizeMathExpressionDecimals,
+      normalizeNumericDecimalInput,
+    } = await import('../math/decimalNormalization');
+
+    // Standard, leading, spaced, Unicode commas & decimal points
+    expect(areMathAnswersEquivalent('0,5', '0.5')).toBe(true);
+    expect(areMathAnswersEquivalent(',5', '0.5')).toBe(true);
+    expect(areMathAnswersEquivalent('0, 5', '0.5')).toBe(true);
+    expect(areMathAnswersEquivalent('0‚5', '0.5')).toBe(true); // U+201A single low-9 quotation
+    expect(areMathAnswersEquivalent('0，5', '0.5')).toBe(true); // U+FF0C fullwidth comma
+    expect(areMathAnswersEquivalent('0٫5', '0.5')).toBe(true); // U+066B Arabic decimal separator
+    expect(areMathAnswersEquivalent('1 200,5', '1200.5')).toBe(true);
+
+    // Cyrillic layout accidental comma/dot keys (`б`, `Б`, `ю`, `Ю`) in numeric decimal positions
+    expect(areMathAnswersEquivalent('3б5', '3.5')).toBe(true);
+    expect(areMathAnswersEquivalent('3ю5', '3.5')).toBe(true);
+    expect(areMathAnswersEquivalent('0Б25', '0.25')).toBe(true);
+    expect(areMathAnswersEquivalent('0Ю25', '0.25')).toBe(true);
+    expect(areMathAnswersEquivalent('б5', '0.5')).toBe(true);
+    expect(areMathAnswersEquivalent('ю5', '0.5')).toBe(true);
+    expect(evaluateSafeMathExpression('2,5 + 1б5')).toBe(4);
+
+    // Negative guards: do NOT corrupt Ukrainian words or coordinate tuples
+    expect(normalizeMathExpressionDecimals('більше')).toBe('більше');
+    expect(normalizeMathExpressionDecimals('5 балів')).toBe('5 балів');
+    expect(normalizeMathExpressionDecimals('(2, 3)')).toBe('(2, 3)');
+    expect(normalizeNumericDecimalInput(' - 12, 5 ')).toBe('-12.5');
+  });
 });

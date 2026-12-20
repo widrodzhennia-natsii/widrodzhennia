@@ -1,0 +1,227 @@
+id: ch-13-coordinates-motion-final
+title: 'Вершина Сигналів: Фінальний імпульс'
+estimatedMinutes: 150
+teacherHook: >-
+  Ви готові? Це фінал! Всі ваші знання — від розрядів чисел до об'єму кристалів — тепер знадобляться одночасно, щоб
+  запустити Маяк і повернути Таю до родини.
+familyMission: >-
+  Намалюйте карту свого району. Позначте свій дім як точку (0,0). Визначте координати найближчого магазину або школи
+  (скільки кварталів вправо і скільки вгору).
+description: Координатна площина. Задачі на рух. Аналіз даних. Фінальний синтез знань.
+blocks:
+  - id: n13-intro-1
+    type: block_dialogue
+    speaker: Тая
+    avatar: taya_scout
+    text: >-
+      Ось він — Маяк Мерідіана! Але щоб він запрацював, нам треба синхронізувати три передавачі на схилах гори. Кожен
+      знаходиться в своїй точці координат.
+    emote: joy
+  - id: n13-intro-2
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: >-
+      Для цього нам потрібна [[thesis:координатна площина]]. Перший передавач у точці (3; 4), другий — (6; 2). Якщо
+      помилитися хоча б на одну одиницю, сигнал піде в інший бік!
+    emote: idea
+  - id: n13-theory-1
+    type: block_theory_rule
+    title: 'Координати: Адреса в просторі'
+    ruleSummary: >-
+      Кожна точка на площині має адресу (x; y). [[law_warn:Перше число (x) — рух вправо/вліво, друге (y) — рух
+      вгору/вниз]].
+    stepByStepBreakdown:
+      - Вісь X $\rightarrow$ горизонтальна.
+      - Вісь Y $\rightarrow$ вертикальна.
+      - Точка (0;0) $\rightarrow$ початок координат.
+    formulaText: $\text{Точка} = (x; y)$
+    microSummary: Кожна точка на площині має адресу (x; y).
+  - id: n13-sandbox-1
+    type: block_interactive_sandbox
+    engineId: coordinate-plane
+    instruction: Знайди точку другого передавача (6; 2) на карті схилів, щоб налаштувати антену.
+    engineConfig:
+      targetPoint:
+        x: 6
+        'y': 2
+      allowNegative: false
+    conceptId: math_coordinates_motion
+    copilotAdvice: Знайди точку другого передавача (6; 2) на карті схилів, щоб налаштувати антену.
+  - id: mer13-game-coordinate-treasure
+    type: block_interactive_sandbox
+    blockRoleTag: sandbox_game
+    sandboxPalette: game_native
+    title: 'Мінігра: Координатний скарб'
+    engineId: coordinate-treasure
+    instruction: Знайди точку на карті експедиції за координатами (x; y).
+    theoryRefId: n13-theory-1
+    conceptId: math_coordinate_pair_order
+    difficultyTier: core
+    copilotAdvice: Перша координата — по горизонталі (x), друга — по вертикалі (y).
+  - id: n13-theory-2
+    type: block_theory_rule
+    title: 'Фізика руху: Швидкість та Час'
+    ruleSummary: >-
+      Щоб сигнал-птахи встигли доставити коди активації, ми маємо точно розрахувати час. Основна формула:
+      [[thesis:Відстань = Швидкість $\cdot$ Час]].
+    stepByStepBreakdown:
+      - Шлях (S) $\rightarrow$ відстань у км.
+      - Швидкість (v) $\rightarrow$ км/год.
+      - Час (t) $\rightarrow$ години.
+    formulaText: '$S = v \cdot t \quad (S\text{ — шлях; } v\text{ — швидкість; } t\text{ — час})$'
+    microSummary: Щоб сигнал-птахи встигли доставити коди активації, ми маємо точно розрахувати час.
+  - id: n13-sandbox-2
+    type: block_interactive_sandbox
+    engineId: motion-kinematics-lab
+    instruction: Відстань до передавача 15 км. Швидкість птаха 5 км/год. Розрахуй час у дорозі.
+    engineConfig:
+      mode: all
+      initialV1: 5
+      initialDistanceKm: 15
+      targetTimeH: 3
+    conceptId: math_coordinates_motion
+    copilotAdvice: Відстань до передавача 15 км. Швидкість птаха 5 км/год. Розрахуй час у дорозі.
+  - id: mer13-game-speed-race
+    type: block_interactive_sandbox
+    blockRoleTag: sandbox_game
+    sandboxPalette: game_native
+    title: 'Мінігра: Швидкісний політ'
+    engineId: speed-race
+    instruction: Обчисли швидкість вісника експедиції за відстанню і часом польоту.
+    theoryRefId: n13-theory-2
+    conceptId: math_motion_speed_formula
+    difficultyTier: core
+    copilotAdvice: 'Швидкість дорівнює відстані, поділеній на час: v = S : t.'
+  - id: n13-theory-3
+    type: block_theory_rule
+    title: 'Аналіз даних: Графіки міграції'
+    ruleSummary: >-
+      Маяк не працює під час масового перельоту птахів. Ми маємо знайти на [[thesis:графіку]] точку з мінімальною
+      кількістю птахів у повітрі.
+    stepByStepBreakdown:
+      - Ось X $\rightarrow$ час.
+      - Ось Y $\rightarrow$ кількість птахів.
+      - Найнижча точка $\rightarrow$ ідеальний момент для запуску.
+    formulaText: $\text{Мінімальна кількість птахів} = \text{Максимальний сигнал}$
+    microSummary: Маяк не працює під час масового перельоту птахів.
+  - id: n13-sandbox-3
+    type: block_interactive_sandbox
+    engineId: data-manipulator-xray
+    instruction: Знайдіть помилку в графіку міграції, щоб визначити реальний час запуску сигналу.
+    engineConfig:
+      headline: Графік міграції Квінтетів
+      claimText: Птахів найменше о 12:00
+      seriesLabels:
+        - '10:00'
+        - '11:00'
+        - '12:00'
+        - '13:00'
+      values:
+        - 1000
+        - 500
+        - 2000
+        - 300
+      truncatedMin: 0
+      honestMin: 0
+      maxVal: 2000
+      expectedTags:
+        - data_spike
+      tagOptions:
+        - correct
+        - data_spike
+        - outlier
+    conceptId: math_coordinates_motion
+    copilotAdvice: Знайдіть помилку в графіку міграції, щоб визначити реальний час запуску сигналу.
+  - id: mer13-game-average-scales
+    type: block_interactive_sandbox
+    blockRoleTag: sandbox_game
+    sandboxPalette: game_native
+    title: 'Мінігра: Терези середнього'
+    engineId: average-scales
+    instruction: Зрівноваж дані вимірів, знайшовши середнє арифметичне трьох чисел.
+    theoryRefId: n13-theory-3
+    conceptId: math_arithmetic_mean
+    difficultyTier: extension
+    copilotAdvice: Сума чисел, поділена на їхню кількість.
+  - id: q13-quest-1
+    type: block_dialogue
+    speaker: Румб
+    avatar: rumb_lemur
+    text: >-
+      *Стрибає від радості:* (Переклад: «Це фініш! Я підготував для вас Супер-Тест. Хто його пройде, отримає звання
+      Почесного Математика Острова!»)
+    emote: joy
+  - id: q13-quest-task-1
+    type: block_notebook_task
+    title: 'Фінальний розрахунок: Координати'
+    notebookPrompt: Точка А в (2; 3), точка Б в (2; 7). Яка відстань між ними в одиницях сітки?
+    correctAnswer: '4'
+    unit: од.
+    conceptId: math_coordinates_motion
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: q13-quest-task-2
+    type: block_notebook_task
+    title: 'Фінальний розрахунок: Рух'
+    notebookPrompt: Швидкість світлового імпульсу 130 км/с. Відстань до цілі 130 км. Скільки секунд знадобиться сигналу?
+    correctAnswer: '1'
+    unit: с
+    conceptId: math_coordinates_motion
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l13-lab-header
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: 'Тепер — остання перевірка. Універсальна Лабораторія. Тут ми поєднуємо все: від дробів до об''ємів!'
+    emote: idea
+  - id: l13-lab-scaffold-1
+    type: block_notebook_task
+    title: 'Базовий рівень: Координати'
+    difficultyTier: scaffold
+    notebookPrompt: Запиши координати точки, яка знаходиться на 5 одиниць вправо від центру і на 2 одиниці вгору.
+    correctAnswer: 5; 2
+    unit: ''
+    conceptId: math_coordinates_motion
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l13-lab-core-1
+    type: block_notebook_task
+    title: 'Стандарт: Швидкість'
+    difficultyTier: core
+    vars:
+      v: pick(60, 80, 100)
+      t: pick(1.5, 2.5, 3.5)
+    notebookPrompt: Автомобіль їде зі швидкістю {{v}} км/год протягом {{t}} години. Який шлях він подолав?
+    correctAnswer: '{{v * t}}'
+    unit: км
+    conceptId: math_coordinates_motion
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l13-lab-extension-1
+    type: block_notebook_task
+    title: 'Просунутий рівень: Комплексна задача'
+    difficultyTier: extension
+    notebookPrompt: Кришталевий куб має об'єм 64 см³. Яка площа однієї його грані?
+    correctAnswer: '16'
+    unit: см²
+    hint: Спочатку знайди сторону куба (яке число в кубі дає 64?). Потім обчисли площу квадрата зі цією стороною.
+    conceptId: math_coordinates_motion
+  - id: final-scene-1
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: СИГНАЛ ПІШОВ! Дивіться... ми отримуємо відповідь! Це батьки Таї! Вони вже в дорозі до нас!
+    emote: joy
+  - id: final-scene-2
+    type: block_dialogue
+    speaker: Тая
+    avatar: taya_scout
+    text: Ми це зробили! Математика допомогла нам знайти сім'ю. Ви тепер — справжні дослідники Острова Мерідіан!
+    emote: joy
+  - id: final-scene-3
+    type: block_dialogue
+    speaker: Румб
+    avatar: rumb_lemur
+    text: '*Одягає маленький паперовий диплом Математика і радісно кружляє навколо всіх.*'
+    emote: joy
+subjectId: math-meridian
+gradeId: grade-05
+gradeBand: 5-6

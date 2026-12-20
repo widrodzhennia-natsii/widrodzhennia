@@ -1,0 +1,15 @@
+{
+  "engineId": "rumb-great-escape",
+  "title": "Велика втеча Румба",
+  "subject": "math",
+  "gradeBands": [
+    "5-6"
+  ],
+  "engineRole": "sandbox_game",
+  "sandboxPalette": "game_native",
+  "themePolicy": "user_toggle",
+  "supportsCompactCard": true,
+  "accessTier": "free_card",
+  "entryFile": "index.html",
+  "description": "Порівняй числа та обчисли найменшу відстань до цілі."
+}

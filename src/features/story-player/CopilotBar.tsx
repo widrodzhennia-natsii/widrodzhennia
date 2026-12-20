@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { RichBlockText } from '../../components/ui/RichBlockText';
+import type { VarMap } from '../../core/vars/var-engine';
 
 interface CopilotBarProps {
   guideText?: string;
+  vars?: VarMap;
 }
 
-export const CopilotBar: React.FC<CopilotBarProps> = ({ guideText }) => {
+export const CopilotBar: React.FC<CopilotBarProps> = ({ guideText, vars }) => {
   const [isOpen, setIsOpen] = useState(false);
 
   if (!guideText) return null;
@@ -24,7 +26,7 @@ export const CopilotBar: React.FC<CopilotBarProps> = ({ guideText }) => {
 
       {isOpen && (
         <div className="font-medium leading-relaxed pt-2 border-t border-[var(--hl-border)] text-xs">
-          <RichBlockText text={guideText} />
+          <RichBlockText text={guideText} vars={vars} />
         </div>
       )}
     </div>

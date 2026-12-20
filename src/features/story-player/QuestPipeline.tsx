@@ -30,7 +30,10 @@ import {
   autoEnrollFsrsFromTaskErrors,
 } from '../../core/pedagogy/autoFsrsService';
 import { evaluateZpdState } from '../../core/pedagogy/zpdRouter';
+import { resolveBlockVariability } from '../../core/vars/variabilityStrategy';
+import type { VarMap } from '../../core/vars/var-engine';
 import { Button } from '../../components/ui/Button';
+import { RichBlockText } from '../../components/ui/RichBlockText';
 import { StepFeedbackState } from './blocks/blockProps';
 import { isInteractiveTaskBlockType, resolveMicroAnchorLabel } from './blocks/blockCapabilities';
 import { StoryBlockRenderer } from './blocks/StoryBlockRenderer';
@@ -315,7 +318,8 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
     blockId: string,
     step: StoryBlock,
     theoryStepIndex: number | null,
-    forcedMode?: 'standard' | 'captcha' | 'alternatives'
+    forcedMode?: 'standard' | 'captcha' | 'alternatives',
+    vars?: VarMap
   ) => {
     const stats = byBlock[blockId];
     const autoMode =
@@ -324,6 +328,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
     openGate({
       blockId,
       hintText: (step as any).hint || (step as any).hints?.[0]?.explanation,
+      vars,
       hints: (step as any).hints,
       mode: autoMode,
       theoryStepIndex,
@@ -336,7 +341,8 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
     blockId: string,
     step: StoryBlock,
     theoryStepIndex: number | null,
-    signature: string
+    signature: string,
+    vars?: VarMap
   ) => {
     useLearningRhythmStore.getState().recordAttemptSample(subjectId, false);
     setCleanFirstTryStreakInLesson(0);
@@ -416,6 +422,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
       openGate({
         blockId,
         hintText: (step as any).hint || (step as any).hints?.[0]?.explanation,
+        vars,
         hints: (step as any).hints,
         mode: outcome.action,
         theoryStepIndex,
@@ -493,6 +500,15 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
     activeNearestTheoryIndex !== null ? activePipelineSteps[activeNearestTheoryIndex] : null;
   const microAnchorLabel = resolveMicroAnchorLabel(activeRawStep, nearestTheoryStep, questTitle);
   const profileSeed = String((profile as any).profileSeed || profile.id);
+
+  const activeStepId = activeRawStep.id || `step_${safeIndex}`;
+  const activeStepVars = resolveBlockVariability(activeRawStep, {
+    recommendedTier: forcedTierOverrides[activeStepId] || 'core',
+    profileSeed,
+    questId,
+    blockId: activeStepId,
+    variantNonce,
+  }).resolvedVars;
 
   const zpd = evaluateZpdState({
     steps: activePipelineSteps,
@@ -673,11 +689,15 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
               </Button>
             </div>
           </div>
-          <p className="font-semibold leading-relaxed">{zpd.scaffoldSupport.simplifiedTip}</p>
+          <div className="font-semibold leading-relaxed">
+            <RichBlockText text={zpd.scaffoldSupport.simplifiedTip} vars={activeStepVars} />
+          </div>
           {zpd.scaffoldSupport.steps.length > 0 && (
             <ul className="space-y-1 pl-4 list-disc text-[11px] font-medium opacity-95">
               {zpd.scaffoldSupport.steps.map((line, i) => (
-                <li key={i}>{line}</li>
+                <li key={i}>
+                  <RichBlockText text={line} vars={activeStepVars} />
+                </li>
               ))}
             </ul>
           )}
@@ -799,7 +819,10 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
         )}
 
       {/* CO-PILOT BAR for active step */}
-      <CopilotBar guideText={(activeRawStep as any).copilotAdvice || (activeRawStep as any).copilotHint} />
+      <CopilotBar
+        guideText={(activeRawStep as any).copilotAdvice || (activeRawStep as any).copilotHint}
+        vars={activeStepVars}
+      />
 
       {activeCareScenario && (
         <SomaticPauseModal

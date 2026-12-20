@@ -58,6 +58,33 @@ export const PEDAGOGICAL_FOCUS_OPTIONS: Array<{
 
 export type EngineSelectionMode = 'manual' | 'all_for_subject';
 export type PromptScopeMode = 'lesson' | 'book';
+export type PromptNarrativeMode = 'practical' | 'combined' | 'story_bible';
+export type ExternalGameTier = 'micro_arcade' | 'featured_boss';
+
+export const NARRATIVE_MODE_OPTIONS: Array<{
+  id: PromptNarrativeMode;
+  label: string;
+  promptHint: string;
+}> = [
+  {
+    id: 'practical',
+    label: 'Без сюжету (теорія + практика)',
+    promptHint:
+      'Чистий предметний виклад без персонажів/діалогів: факт, правило з SVG-схемою, різнорівневі задачі й тренажер.',
+  },
+  {
+    id: 'combined',
+    label: 'Комбінований (рамка + практика)',
+    promptHint:
+      'Коротка вступна репліка/кейс (1–2 речення), стисле правило та серія практичних вправ.',
+  },
+  {
+    id: 'story_bible',
+    label: 'Сюжетний квест + Біблія курсу',
+    promptHint:
+      'Канон BIBLE: 2–4 персонажі (id, роль, аватар), межі чисел класу, зв’язна арка без обрізаних глав.',
+  },
+];
 
 export const PLATFORM_CONCEPT_INTRO_BLOCK = [
   '# ПРО ПЛАТФОРМУ «ВІДРОДЖЕННЯ НАЦІЇ — НАВЧАЛЬНИЙ ПРОСТІР» (КОНЦЕПЦІЯ ТА ПІДХІД)',
@@ -91,6 +118,8 @@ export interface PromptComposeOptions {
   authorLabel?: string;
   lessonTitle?: string;
   pedagogicalFocus?: PedagogicalFocusId;
+  narrativeMode?: PromptNarrativeMode;
+  externalGameTier?: ExternalGameTier;
   selectedBlockTypes?: string[];
   selectedWidgetIds?: string[];
   selectedEngineParamKeys?: Record<string, string[]>;

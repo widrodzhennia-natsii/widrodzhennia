@@ -15,6 +15,7 @@ import {
 import { PROMPT_FEW_SHOT_EXAMPLES } from './promptFewShotExamples';
 import {
   ComposedPromptResult,
+  NARRATIVE_MODE_OPTIONS,
   PEDAGOGICAL_FOCUS_OPTIONS,
   PLATFORM_CONCEPT_INTRO_BLOCK,
   PromptComposeOptions,
@@ -105,6 +106,9 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   const focusMeta = options.pedagogicalFocus
     ? PEDAGOGICAL_FOCUS_OPTIONS.find((f) => f.id === options.pedagogicalFocus)
     : undefined;
+  const narrativeMeta = options.narrativeMode
+    ? NARRATIVE_MODE_OPTIONS.find((n) => n.id === options.narrativeMode)
+    : undefined;
 
   const isBookScope = options.promptScope === 'book';
   const contextMetadataParts = [
@@ -126,47 +130,52 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
 
   const formatInstruction = isBookScope
     ? options.outputFormat === 'json'
-      ? 'Поверни ОДИН чистий валідний JSON-об’єкт книги (`{"course":{...},"chapters":[...]}` без прози, коментарів `//`, `/* */`, `/ ... /`, `#` і хвостових ком; подвійні лапки, без HTML <font>/style=). Автоконвертація у YAML.'
+      ? 'Поверни ОДИН чистий валідний JSON (`{"course":{...},"chapters":[...]}` без прози, коментарів `// ... / /* ... */ / - ... / #`, хвостових ком і HTML <font>/style=). Автоконвертація у YAML.'
       : options.outputFormat === 'shorthand'
-      ? 'Формат (уся книга): `=== Урок 1: Назва ===` (всередині `> Факт`, `@Спікер: репліка`, `= Правило`, `? Питання` + `+`/`-`, `[Зошит: ... | відповідь: ...]`) АБО JSON/YAML нижче. Без `//`, `/* */`, `/ ... /`.'
-      : 'Поверни ОДИН YAML-пакет книги (`course:` + `chapters: [...]`) АБО файли `subject.yaml` + `01-*.yaml`. Відступи 2 пробіли, рядки з ":" у "...", без HTML (<font>, style=) і коментарів `//`, `/* */`, `/ ... /`, `#`.'
+      ? 'Формат (уся книга): `=== Урок 1: Назва ===` (`> Факт`, `@Спікер: репліка`, `= Правило`, `? Питання`, `[Зошит: ... | відповідь: ...]`) АБО JSON/YAML. Без `// ... / /* ... */ / - ... /`.'
+      : 'Поверни ОДИН YAML (`course:` + `chapters: [...]`) або `subject.yaml` + `01-*.yaml`. Відступи 2 пробіли, рядки з ":" у "...", без HTML (<font>, style=) і коментарів `// ... / /* ... */ / - ... / #`.'
     : options.outputFormat === 'json'
-    ? 'Поверни ОДИН чистий валідний JSON-об’єкт (без прози, коментарів `//`, `/* */`, `/ ... /`, `#` і хвостових ком; подвійні лапки, без HTML <font>/style=). Автоконвертація у YAML.'
+    ? 'Поверни ОДИН чистий валідний JSON-об’єкт (без прози, коментарів `// ... / /* ... */ / - ... / #`, хвостових ком і HTML <font>/style=). Автоконвертація у YAML.'
     : options.outputFormat === 'shorthand'
-    ? 'Формат: текстові теги (`# Назва`, `> Факт`, `@Спікер: репліка`, `= Правило`, `? Питання` + `+`/`-`, `[Зошит: умова | відповідь: ...]`) АБО JSON/YAML нижче. Без `//`, `/* */`, `/ ... /`.'
-    : 'Поверни ОДИН чистий YAML (відступи 2 пробіли, рядки з ":" у "..."). Без HTML (<font>, style=), вигаданих полів і коментарів `//`, `/* */`, `/ ... /`, `#`.';
+    ? 'Формат: текстові теги (`# Назва`, `> Факт`, `@Спікер: репліка`, `= Правило`, `? Питання` + `+`/`-`, `[Зошит: умова | відповідь: ...]`) АБО JSON/YAML. Без `// ... / /* ... */ / - ... /`.'
+    : 'Поверни ОДИН чистий YAML (відступи 2 пробіли, рядки з ":" у "..."). Без HTML (<font>, style=), вигаданих полів і коментарів `// ... / /* ... */ / - ... / #`.';
 
   const rootStructureLine = isBookScope
-    ? `Структура книги: course: { id, title${options.bookTitle?.trim() ? `: "${options.bookTitle.trim()}"` : ''}, subjectId: "${resolvedSubjectId}", gradeId: "${gradeMeta.defaultGradeId}", description, authorLabel }, chapters: [ { id, title, estimatedMinutes: 15, description, blocks[] } ].`
+    ? `Корінь книги: course: { id, title${options.bookTitle?.trim() ? `: "${options.bookTitle.trim()}"` : ''}, subjectId: "${resolvedSubjectId}", gradeId: "${gradeMeta.defaultGradeId}", description, authorLabel }, chapters: [{ id, title, estimatedMinutes: 15, description, blocks[] }].`
     : `Корінь уроку: id, title${options.lessonTitle?.trim() ? `: "${options.lessonTitle.trim()}"` : ''}, subjectId: "${resolvedSubjectId}", gradeId: "${gradeMeta.defaultGradeId}", gradeBand: "${gradeMeta.id}", estimatedMinutes: 15, description, blocks[].`;
 
   const layer1Lines: string[] = [
     scopeHeadline,
     contextMetadataParts.length > 0 ? contextMetadataParts.join(' · ') : '',
     focusMeta && focusMeta.id !== 'balanced'
-      ? `Педагогічний фокус (${focusMeta.label}): ${focusMeta.promptHint}`
+      ? `Фокус (${focusMeta.label}): ${focusMeta.promptHint}`
       : '',
-    `Правила ланки (${gradeMeta.id}): ${gradeMeta.pedagogicalNotes}`,
+    narrativeMeta
+      ? `Концепція (${narrativeMeta.label}): ${narrativeMeta.promptHint}`
+      : '',
+    narrativeMeta?.id === 'story_bible' && isBookScope
+      ? 'Канон BIBLE для курсу: задай course.canon (characters[], numericBounds, arc); у кожному розділі ≤2 персонажі й повний цикл без обрізаних глав.'
+      : '',
+    `Ланка (${gradeMeta.id}): ${gradeMeta.pedagogicalNotes}`,
     '',
-    '## Шар 1. Обов’язкова структура та правила валідності (ContentValidator)',
+    '## Шар 1. Структура та валідність (ContentValidator)',
     formatInstruction,
     rootStructureLine,
     isBookScope
-      ? 'Прогресія курсу: сплануй логічну серію уроків (розділів) від базових понять до практики й фінального узагальнення; у кожному уроці задай власний id, назву, 5–8 блоків, плавне ускладнення і зв’язок із попереднім розділом.'
+      ? 'Курс: у кожному розділі власні id/title/description і 5–8 повних блоків (теорія + 2+ вправи + підсумок) без обрізаних глав.'
       : '',
     options.includePedagogicalBridge
-      ? `Містки: додай у ${isBookScope ? 'кожен урок (chapter)' : 'корінь уроку'} teacherHook (мотиваційне питання для класу) та familyMission (міні-дослідження вдома).`
+      ? `Містки: додай у ${isBookScope ? 'кожен chapter' : 'корінь'} teacherHook (для класу) і familyMission (для дому).`
       : '',
-    'Допустимі типи blocks[] (використовуй ТОЧНО ці назви type):',
+    'Допустимі blocks[] (точні type):',
   ].filter(Boolean);
 
   for (const blk of allowedBlocks) {
     layer1Lines.push(`- ${blk.type}: ${blk.requiredFieldsSummary}`);
   }
   layer1Lines.push(
-    '- Тести: у block_recognition_quiz задавай options[].isCorrect або correctIndex + explanation (стисло).',
-    '- Ролі й формули: blockRoleTag ("theory"|"practice_task"|"engine_module"|"sandbox_game"), формули `$...$`, граф — nextBlockId.',
-    '- Без приміток `//`, `/* */`, `/ - ... /`, `#` після `blocks:` і між блоками.'
+    '- Тести: 3–4 правдоподібні варіанти (не 2) через options[].isCorrect/correctIndex + explanation; завданням став `conceptId` і `hint`/`diagnosticTraps`, довгій теорії (>250) — `microSummary` (≤150) або `microEligible: false`.',
+    '- Ролі й граф: blockRoleTag ("theory"|"practice_task"|"engine_module"|"sandbox_game"), формули `$...$`, nextBlockId; без коментарів `//`, `/* */`, `#`.'
   );
   sections.push(layer1Lines.join('\n'));
 
@@ -273,12 +282,12 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   const layer4Lines: string[] = [];
   if (options.includeVarsAndProfiles) {
     layer4Lines.push(
-      '- Параметрична генерація vars: оголошуй змінні послідовно зверху вниз (напр. w: "randInt(4, 9)", area: "w * 3"), підставляй як {{w}} або {{= w * 2 }} у текст і correctAnswer. За потреби додавай difficultyProfiles: { scaffold: {...}, core: {...}, extension: {...} }.'
+      '- DAG у vars (зверху вниз): вхід (`randInt`/`pick`/`[min,max,step]`, опц. `where`) → обчислення ЛИШЕ через `round, floor, ceil, abs, min, max, sqrt, pow` (ЗАБОРОНЕНО `Math.floor`/`Math.abs`) → підсумок `{{ans}}` у `correctAnswer`; додавай `difficultyProfiles` (`scaffold`/`core`/`extension`). Кома `0,5` і крапка `0.5` приймаються однаково.'
     );
   }
   if (options.includeAntiGuessing) {
     layer4Lines.push(
-      '- Діагностика й анти-вгадування: додавай conceptId (напр. "math.rect_area"), difficultyTier ("scaffold"|"core"|"extension"), theoryRefId: "id_теорії" та diagnosticTraps: [{ matchAnswer, misconceptionTag, diagnosticFeedback }]. Для задач можна додати distractorSpecs.'
+      '- Анти-вгадування: не зводь задачі до 2 очевидних кнопок (давай 3–4 дистрактори з типових помилок або числове введення), додавай `conceptId`, `difficultyTier`, `theoryRefId`, `diagnosticTraps`, `distractorSpecs`.'
     );
   }
   if (options.includeMicroAnchors) {

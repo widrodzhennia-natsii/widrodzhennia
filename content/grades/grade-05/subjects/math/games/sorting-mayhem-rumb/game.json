@@ -1,0 +1,15 @@
+{
+  "engineId": "sorting-mayhem-rumb",
+  "title": "Сортувальний переполох Румба",
+  "subject": "math",
+  "gradeBands": [
+    "5-6"
+  ],
+  "engineRole": "sandbox_game",
+  "sandboxPalette": "game_native",
+  "themePolicy": "user_toggle",
+  "supportsCompactCard": true,
+  "accessTier": "lesson_unlock",
+  "entryFile": "index.html",
+  "description": "Розкладай кристали на десятки й одиниці, виконуючи математичні накладні."
+}

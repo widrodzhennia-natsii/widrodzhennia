@@ -1,0 +1,155 @@
+id: ch-12-area-volume-final
+title: 'Загублене Місто: Архітектура Простору'
+estimatedMinutes: 110
+teacherHook: >-
+  Ви коли-небудь пробували зібрати складний конструктор LEGO? Створення реальних будівель починається з пласких схем
+  (розгорток), які потім перетворюються на об'ємні тіла.
+familyMission: >-
+  Знайдіть вдома коробку від зубної пасти або чаю. Виміряйте її довжину, ширину та висоту. Обчисліть об'єм цієї коробки.
+  Спробуйте уявити, скільки таких коробок поміститься у ваш рюкзак.
+description: Обчислення площі та периметра прямокутника. Об'єм куба та паралелепіпеда. Розгортки стереометричних фігур.
+blocks:
+  - id: n12-intro-1
+    type: block_dialogue
+    speaker: Архі
+    avatar: drone_archie
+    text: >-
+      Бзік! Я відновлюю архіви міста! Але щоб відкрити головні двері, нам треба створити ідеальний 'Ключ-Блок'. Він
+      повинен мати точні параметри площі та об'єму!
+    emote: joy
+  - id: n12-intro-2
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: >-
+      Для цього нам знадобляться знання про площу поверхні та об'єм. Пам'ятай: площі — це 2D (довжина $\cdot$ ширина), а
+      об'єм — це 3D (довжина $\cdot$ ширина $\cdot$ висота).
+    emote: idea
+  - id: n12-theory-1
+    type: block_theory_rule
+    title: 'Площа та Периметр: Основи'
+    ruleSummary: Периметр (P) — це довжина межі фігури. Площа (S) — це міра всієї поверхні всередині цієї межі.
+    stepByStepBreakdown:
+      - 'Периметр прямокутника: $P = 2 \cdot (a + b)$'
+      - 'Площа прямокутника: $S = a \cdot b$'
+    formulaText: $\text{P} \rightarrow \text{метрах (м)}; \text{S} \rightarrow \text{квадратних метрах (м}^2\text{)}$
+    microSummary: Периметр (P) — це довжина межі фігури.
+  - id: mer12-game-perimeter-fence
+    type: block_interactive_sandbox
+    blockRoleTag: sandbox_game
+    sandboxPalette: game_native
+    title: 'Мінігра: Огорожа ділянки'
+    engineId: perimeter-fence
+    instruction: Обчисли периметр і площу прямокутної ділянки за її розмірами.
+    theoryRefId: n12-theory-1
+    conceptId: math_area_vs_perimeter
+    difficultyTier: core
+    copilotAdvice: Периметр P = (a + b) · 2, площа S = a · b.
+  - id: n12-visual-1
+    type: block_anchor_fact
+    headline: 'Від 2D до 3D: Розгортки'
+    contentSummary: >-
+      Будь-яке об'ємне тіло можна 'розгорнути' в площину. Це як розібрати картонну коробку. Розгортка куба складається з
+      6 рівних квадратів. {{rect_geo:w=4;h=4;unit="см"}}
+    locationLabel: Майстерня Архітекторів
+    microSummary: Будь-яке об'ємне тіло можна 'розгорнути' в площину.
+  - id: n12-theory-2
+    type: block_theory_rule
+    title: 'Об''єм: Скільки місця всередині?'
+    ruleSummary: >-
+      Об'єм (V) показує, скільки простору займає тіло. Для прямокутного паралелепіпеда ми просто перемножимо три його
+      виміри.
+    stepByStepBreakdown:
+      - Визначаємо довжину (a), ширину (b) та висоту (h).
+      - 'Множимо їх: $V = a \cdot b \cdot h$.'
+    formulaText: $\text{Об'єм} \rightarrow \text{кубічні метри (м}^3\text{)}$
+    microSummary: Об'єм (V) показує, скільки простору займає тіло.
+  - id: mer12-game-volume-architect
+    type: block_interactive_sandbox
+    blockRoleTag: sandbox_game
+    sandboxPalette: game_native
+    title: 'Мінігра: Архітектор об’єму'
+    engineId: volume-architect
+    instruction: Порахуй кількість кубиків у споруді за її трьома вимірами.
+    theoryRefId: n12-theory-2
+    conceptId: math_volume_cuboid
+    difficultyTier: core
+    copilotAdvice: 'Перемнож довжину, ширину та висоту: V = a · b · c.'
+  - id: q12-quest-1
+    type: block_dialogue
+    speaker: Тая
+    avatar: taya_scout
+    text: >-
+      Архі хоче побудувати фундамент для нової антени. Він каже, що якщо основа буде квадратом зі стороною 4 м, то площа
+      буде 8 м². Чи не помилився він?
+    emote: question
+  - id: q12-quest-task-1
+    type: block_recognition_quiz
+    question: Яка площа квадрата зі стороною 4 м?
+    options:
+      - text: 8 м²
+        isCorrect: false
+        feedbackFail: Ні, Архі просто додав сторони (4+4), а треба було помножити (4*4).
+      - text: 16 м²
+        isCorrect: true
+        feedbackSuccess: Правильно! Площа квадрата = сторона $\cdot$ сторона.
+      - text: 12 м²
+        isCorrect: false
+        feedbackFail: Ні, 12 — це периметр квадрата ($4 \cdot 3$).
+    explanation: Площа квадрата обчислюється як $a \cdot a$. Отже, $4 \cdot 4 = 16$.
+    conceptId: math_area_perimeter_volume
+  - id: q12-quest-task-2
+    type: block_notebook_task
+    title: Об'єм Ключа-Блоку
+    vars:
+      a: pick(2, 3, 5)
+      b: pick(3, 4, 6)
+      h: pick(10, 12, 15)
+    notebookPrompt: Архі створює Ключ-Блок. Його довжина {{a}} см, ширина {{b}} см, а висота {{h}} см. Обчисли об'єм цього блока.
+    correctAnswer: '{{a * b * h}}'
+    unit: см³
+    conceptId: math_area_perimeter_volume
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l12-lab-header
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: Тепер перевіримо твої архітектурні здібності в Лабораторії Простору. Тут ми працюємо з реальними об'єктами!
+    emote: idea
+  - id: l12-lab-scaffold-1
+    type: block_notebook_task
+    title: 'Базовий рівень: Периметр'
+    difficultyTier: scaffold
+    notebookPrompt: Знайди периметр прямокутника зі сторонами 8 см і 5 см.
+    correctAnswer: '26'
+    unit: см
+    conceptId: math_area_perimeter_volume
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l12-lab-core-1
+    type: block_notebook_task
+    title: 'Стандарт: Розрахунок фарби'
+    difficultyTier: core
+    vars:
+      w: randInt(3, 6)
+      h: randInt(2, 5)
+    notebookPrompt: >-
+      Треба пофарбувати стіну прямокутної форми завширшки {{w}} м і завдовжки {{h}} м. Скільки квадратних метрів фарби
+      знадобиться?
+    correctAnswer: '{{w * h}}'
+    unit: м²
+    conceptId: math_area_perimeter_volume
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l12-lab-extension-1
+    type: block_notebook_task
+    title: 'Просунутий рівень: Складний об''єм'
+    difficultyTier: extension
+    notebookPrompt: >-
+      Об'єм прямокутного паралелепіпеда дорівнює 120 см³. Якщо його довжина 6 см, а ширина 4 см, знайди висоту цього
+      тіла.
+    correctAnswer: '5'
+    unit: см
+    hint: Спочатку знайди площу основи (6 * 4 = 24). Тепер розділи загальний об'єм на площу основи (120 / 24).
+    conceptId: math_area_perimeter_volume
+subjectId: math-meridian
+gradeId: grade-05
+gradeBand: 5-6

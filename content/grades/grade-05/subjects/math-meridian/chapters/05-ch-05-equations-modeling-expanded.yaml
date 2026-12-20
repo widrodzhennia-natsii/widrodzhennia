@@ -1,0 +1,168 @@
+id: ch-05-equations-modeling-expanded
+title: 'Долина Кристалів: Таємниця Рівноваги'
+estimatedMinutes: 100
+teacherHook: >-
+  Уявіть, що ви стоїте на мосту, який починає нахилятися. Що ви зробите, щоб він знову став рівним? Сьогодні ми
+  дізнаємося, що рівняння — це і є такі самі 'ваги' для чисел.
+familyMission: >-
+  Знайдіть вдома дві однакові склянки. Наповніть одну водою наполовину, а іншу — трохи більше. Подумайте, скільки саме
+  води треба долити в першу, щоб вони стали однаковими. Це і є ваше перше рівняння!
+description: Поняття рівняння та змінної. Розв'язування простих рівнянь. Моделювання реальних ситуацій.
+blocks:
+  - id: n5-intro-1
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: >-
+      Дивіться! Перед нами стародавній шлюз, але шлях заблоковано. Цей величний гірський козел пропустить нас, тільки
+      якщо ми відновимо ідеальну рівновагу на кам'яних плитах.
+    emote: question
+  - id: n5-intro-2
+    type: block_dialogue
+    speaker: Тая
+    avatar: taya_scout
+    text: >-
+      Я знаю цього хлопця! Він обожнює баланс. Якщо плити не будуть стояти ідеально горизонтально, він навіть не
+      поворухне вухом!
+    emote: joy
+  - id: n5-theory-1
+    type: block_theory_rule
+    title: Рівняння — це ваги
+    ruleSummary: >-
+      У математиці [[thesis:рівняння]] — це як терези. Знак «=» означає, що ліва частина має бути точно такою за
+      значенням, як і права. Якщо ми щось додаємо до одного боку, ми [[law_warn:мусимо додати те саме до іншого]], щоб
+      зберегти рівновагу.
+    stepByStepBreakdown:
+      - Ліва частина $\rightarrow$ те, що зліва від знака $=$
+      - Права частина $\rightarrow$ те, що справа від знака $=$
+      - Корінь рівняння $\rightarrow$ число, яке робить ці частини однаковими
+    formulaText: $\text{Ліва частина} = \text{Права частина}$
+    microSummary: У математиці рівняння — це як терези.
+  - id: n5-visual-1
+    type: block_anchor_fact
+    headline: Подивіться на плити Козла
+    contentSummary: >-
+      Якщо на лівій плиті лежить камінь 15 кг, а на правій — 10 кг, плити нахилені. Щоб вони стали рівними, треба додати
+      на праву плиту ще 5 кг. Це рівняння: {{balance:leftVal=15;rightVal=15;leftExpr="15";rightExpr="10 + x"}}
+    locationLabel: Кам'яні ваги
+    microSummary: Якщо на лівій плиті лежить камінь 15 кг, а на правій — 10 кг, плити нахилені.
+  - id: n5-theory-2
+    type: block_theory_rule
+    title: 'Таємничий ''x'': Що таке змінна?'
+    ruleSummary: >-
+      Коли ми не знаємо точної ваги каменя, ми називаємо його [[thesis:змінною]] і позначаємо літерою (найчастіше $x$).
+      Це як «закрита коробка», всередині якої ховається число.
+    stepByStepBreakdown:
+      - 'Записуємо рівняння: $x + 7 = 15$'
+      - 'Запитуємо себе: ''Яке число треба додати до 7, щоб отримати 15?'''
+      - 'Шукаємо відповідь: $x = 15 - 7$, отже $x = 8$'
+    formulaText: $\text{Якщо } x + a = b, \text{ то } x = b - a$
+    microSummary: Коли ми не знаємо точної ваги каменя, ми називаємо його змінною і позначаємо літерою (найчастіше $x$).
+  - id: n5-sandbox-1
+    type: block_interactive_sandbox
+    engineId: balance-physics
+    instruction: >-
+      Козел-балансир виставив завдання: на правій плиті кристал вагою 20 кг. На лівій — камінь 12 кг і один секретний
+      кристал $x$. Знайди вагу $x$, щоб плити застигли в рівновазі.
+    engineConfig:
+      mode: equation
+      leftConstant: 12
+      unknownValue: 8
+      targetSum: 20
+      unitLabel: кг
+    conceptId: math_equations_modeling
+    copilotAdvice: >-
+      Козел-балансир виставив завдання: на правій плиті кристал вагою 20 кг. На лівій — камінь 12 кг і один секретний
+      кристал $x$. Знайди вагу $x$
+  - id: mer5-game-tectonic-balance
+    type: block_interactive_sandbox
+    blockRoleTag: sandbox_game
+    sandboxPalette: game_native
+    title: 'Мінігра: Тектонічна рівновага'
+    engineId: tectonic-balance
+    instruction: Збалансуй тектонічну платформу, розв’язавши рівняння з невідомим x.
+    theoryRefId: n5-theory-1
+    conceptId: math_linear_equation_balance
+    difficultyTier: core
+    copilotAdvice: Застосуй обернену арифметичну дію, щоб знайти x.
+  - id: q5-quest-1
+    type: block_dialogue
+    speaker: Румб
+    avatar: rumb_lemur
+    text: >-
+      *Ритмічно стукає по плиті.* (Переклад: «Я знайшов ще один камінь! Якщо я покладу його сюди, чи залишиться все
+      рівним?»)
+    emote: joy
+  - id: q5-quest-task-1
+    type: block_recognition_quiz
+    question: 'Рівняння для плити: $x - 8 = 12$. Що це означає мовою реального світу?'
+    options:
+      - text: З ваги забрали 8 кг, і залишилося 12 кг
+        isCorrect: true
+        feedbackSuccess: Точно!
+      - text: До ваги додали 8 кг, і стало 12 кг
+        isCorrect: false
+        feedbackFail: Ні, знак 'мінус' означає зменшення.
+      - text: Вага була 8 кг, а стала 12 кг
+        isCorrect: false
+        feedbackFail: Це було б рівняння $8 + x = 12$.
+    explanation: >-
+      Рівняння $x - 8 = 12$ моделює ситуацію, де від невідомого цілого ($x$) відняли частину (8), і отримали результат
+      (12).
+    conceptId: math_equations_modeling
+  - id: q5-quest-task-2
+    type: block_notebook_task
+    title: Допомога Козлу
+    vars:
+      valA: randInt(10, 30)
+      valB: randInt(40, 60)
+    notebookPrompt: >-
+      На лівій плиті вже є {{valA}} кг. Скільки кілограмів ($x$) треба додати, щоб загальна вага стала {{valB}} кг?
+      Склади рівняння та знайди $x$.
+    correctAnswer: '{{valB - valA}}'
+    unit: кг
+    conceptId: math_equations_modeling
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l5-lab-header
+    type: block_dialogue
+    speaker: Професор Орест
+    avatar: professor_orest
+    text: >-
+      Тепер переходимо до Універсальної Лабораторії. Тут ми моделюємо реальні ситуації, де рівняння допомагають
+      вирішувати життєві задачі!
+    emote: idea
+  - id: l5-lab-scaffold-1
+    type: block_notebook_task
+    title: 'Базовий рівень: Прості рівняння'
+    difficultyTier: scaffold
+    notebookPrompt: 'Розв''яжи рівняння: $x + 14 = 30$.'
+    correctAnswer: '16'
+    unit: ''
+    conceptId: math_equations_modeling
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l5-lab-core-1
+    type: block_notebook_task
+    title: 'Стандарт: Фінансова логіка'
+    difficultyTier: core
+    vars:
+      cost: randInt(50, 150)
+      budget: randInt(200, 500)
+    notebookPrompt: >-
+      У тебе є {{budget}} грн. Ти купив книгу за {{cost}} грн. Скільки грошей залишилося ($x$)? Запиши це у вигляді
+      рівняння і розв'яжи його.
+    correctAnswer: '{{budget - cost}}'
+    unit: грн
+    conceptId: math_equations_modeling
+    hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
+  - id: l5-lab-extension-1
+    type: block_notebook_task
+    title: 'Просунутий рівень: Логічна загадка'
+    difficultyTier: extension
+    notebookPrompt: Сума двох чисел дорівнює 45. Одне з них на 11 більше за інше. Знайди ці числа, використовуючи рівняння.
+    correctAnswer: 17 і 28
+    unit: числа
+    hint: 'Нехай менше число буде $x$, тоді більше — $(x + 11)$. Разом: $x + (x + 11) = 45$.'
+    conceptId: math_equations_modeling
+subjectId: math-meridian
+gradeId: grade-05
+gradeBand: 5-6

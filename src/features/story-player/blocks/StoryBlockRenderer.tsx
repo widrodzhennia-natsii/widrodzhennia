@@ -141,9 +141,9 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
     onJumpToTheoryById: (theoryRefId?: string) =>
       onJumpToTheory(stepIndex, typeof theoryRefId === 'string' ? theoryRefId : undefined),
     onOpenHint,
-    onStepHint: (mode) => onOpenHint(blockId, currentStep, nearestTheoryStepIndex, mode),
+    onStepHint: (mode) => onOpenHint(blockId, currentStep, nearestTheoryStepIndex, mode, resolvedVars),
     onWrongAttempt,
-    onStepWrong: (sig) => onWrongAttempt(blockId, currentStep, nearestTheoryStepIndex, sig),
+    onStepWrong: (sig) => onWrongAttempt(blockId, currentStep, nearestTheoryStepIndex, sig, resolvedVars),
     onCorrectAttempt,
     onAddResilienceXp,
     onAddTraitPoints,

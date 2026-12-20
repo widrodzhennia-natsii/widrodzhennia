@@ -95,6 +95,11 @@ export function stripInlineMarkup(rawText: string): string {
     return body.trim();
   });
   text = text.replace(/\[\[((?:(?!\]\]).)+)\]\]/g, '$1');
+  text = text.replace(
+    /\[\[(?:subj|pred|attr|obj|adv|ortho|key_term|term|highlight|quote|citation|cite|thesis|note|important|fact|rule|tip|law_warn|warn|warning|attention|hint|morpheme):/gi,
+    ''
+  );
+  text = text.replace(/\]\]/g, '');
 
   // 4. Strip HTML comments and inline HTML formatting tags if present
   text = text

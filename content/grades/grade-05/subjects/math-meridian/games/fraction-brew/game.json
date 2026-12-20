@@ -1,0 +1,15 @@
+{
+  "engineId": "fraction-brew",
+  "title": "Звари точну порцію",
+  "subject": "math-meridian",
+  "gradeBands": [
+    "5-6"
+  ],
+  "engineRole": "sandbox_game",
+  "sandboxPalette": "game_native",
+  "themePolicy": "user_toggle",
+  "supportsCompactCard": true,
+  "accessTier": "free_card",
+  "entryFile": "index.html",
+  "description": "Узгодь звичайні й десяткові дроби, щоб зварити точну порцію."
+}

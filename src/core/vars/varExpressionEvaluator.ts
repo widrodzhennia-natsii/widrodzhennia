@@ -1,3 +1,5 @@
+import { normalizeNumericDecimalInput } from '../math/decimalNormalization';
+
 /**
  * Safe Recursive-Descent Tokenizer & Expression Evaluator (zero `eval` / `Function`).
  */
@@ -118,7 +120,7 @@ export interface ExpressionTraceResult {
 function toNum(v: VarPrimitive): number {
   if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
   if (typeof v === 'boolean') return v ? 1 : 0;
-  const cleaned = String(v).trim().replace(/(\d),(\d)/g, '$1.$2').replace(/\s+/g, '');
+  const cleaned = normalizeNumericDecimalInput(String(v));
   const parsed = Number(cleaned);
   return Number.isFinite(parsed) ? parsed : 0;
 }
