@@ -5,7 +5,7 @@ import { RichBlockText } from '../../../components/ui/RichBlockText';
 import { ReadAloudBar } from '../../../components/comfort/ReadAloudBar';
 import { ResolvedBlockContext } from './blockProps';
 import { normalizeMathExpressionDecimals } from '../../../core/math/decimalNormalization';
-import { areMathAnswersEquivalent } from '../../../core/math/mathEquivalence';
+import { areMathAnswersEquivalent, splitAnswerAlternatives } from '../../../core/math/mathEquivalence';
 
 interface ClozeFillBlockProps {
   step: StoryBlock;
@@ -61,10 +61,7 @@ function deterministicShuffle(items: string[], seedText: string): string[] {
 function matchesGapAnswer(actual: string, expectedRaw: string): boolean {
   const normActual = normalizeMathExpressionDecimals(actual).trim().toLowerCase();
   if (!normActual) return false;
-  const alternatives = expectedRaw
-    .split('|')
-    .map((a) => a.trim())
-    .filter(Boolean);
+  const alternatives = splitAnswerAlternatives(expectedRaw);
   return alternatives.some(
     (alt) =>
       normActual === normalizeMathExpressionDecimals(alt).trim().toLowerCase() ||

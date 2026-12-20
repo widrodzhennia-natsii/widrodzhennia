@@ -181,9 +181,35 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
           )}
         </div>
 
-        <span className="hidden sm:inline text-xs font-extrabold text-[var(--text-muted)] tabular-nums shrink-0 whitespace-nowrap">
-          {desktopStatusText}
-        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onSelectStep && (
+            <div className="inline-flex items-center gap-0.5">
+              <button
+                type="button"
+                disabled={activeIdx <= 0}
+                onClick={() => onSelectStep(Math.max(0, activeIdx - 1))}
+                aria-label="Попередній етап"
+                title="Попередній етап"
+                className="px-1.5 py-0.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-35 disabled:cursor-not-allowed text-xs font-extrabold cursor-pointer leading-none"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                disabled={activeIdx >= safeTotal - 1}
+                onClick={() => onSelectStep(Math.min(safeTotal - 1, activeIdx + 1))}
+                aria-label="Наступний етап"
+                title="Наступний етап"
+                className="px-1.5 py-0.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-35 disabled:cursor-not-allowed text-xs font-extrabold cursor-pointer leading-none"
+              >
+                ›
+              </button>
+            </div>
+          )}
+          <span className="hidden sm:inline text-xs font-extrabold text-[var(--text-muted)] tabular-nums whitespace-nowrap">
+            {desktopStatusText}
+          </span>
+        </div>
       </div>
     </div>
   );

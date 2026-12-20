@@ -92,6 +92,7 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
 
   const localFeedback = stepFeedback?.stepIndex === stepIndex ? stepFeedback : null;
   const isStacked = !previewMode && effectiveDensity !== 'slides';
+  const hideInlineNextCta = false;
   const stepLabel = extractStepLabel(currentStep);
 
   const ctx: ResolvedBlockContext = {
@@ -104,6 +105,7 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
     isLast,
     isCurrent,
     isStacked,
+    hideInlineNextCta,
     effectiveDensity,
     bookPageMode,
     autoPlayDialoguesInDoc,
@@ -330,8 +332,8 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
               vars={resolvedVars}
             />
           </div>
-          {!previewMode && (!isStacked || isCurrent) && !isBookPageFlow && (
-            <Button variant="primary" onClick={ctx.onStepAdvance} className="w-full text-xs font-bold py-3">
+          {!previewMode && !hideInlineNextCta && (!isStacked || isCurrent) && !isBookPageFlow && (
+            <Button variant="primary" onClick={ctx.onStepAdvance} className="w-full text-xs font-bold py-2.5">
               {isLast ? 'Завершити урок 🎯' : 'Продовжити далі →'}
             </Button>
           )}

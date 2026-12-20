@@ -1,7 +1,6 @@
 import React from 'react';
 import { Header } from './Header';
 import { ProgressBar } from './ProgressBar';
-import { BottomDock } from './BottomDock';
 import { ActiveView } from '../../app/appTypes';
 import { useActiveLessonSession } from '../../hooks/useActiveLessonSession';
 import { useLayoutPrefsStore } from '../../core/state/useLayoutPrefsStore';
@@ -50,12 +49,6 @@ export const AppShell: React.FC<AppShellProps> = ({
         >
           До основного змісту
         </a>
-        <a
-          href="#bottom-dock-nav"
-          className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] text-[var(--text)] text-xs font-extrabold"
-        >
-          До панелі дій
-        </a>
         <button
           type="button"
           onClick={() => openGlossary('', selectedSubjectId)}
@@ -103,12 +96,6 @@ export const AppShell: React.FC<AppShellProps> = ({
       >
         {children}
       </main>
-
-      <BottomDock
-        activeView={activeView}
-        onBackView={onOpenSelector}
-        onOpenProfile={onOpenProfile}
-      />
 
       <OfflineIndicator />
       <IrlenTintOverlay />

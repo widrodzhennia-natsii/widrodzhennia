@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   GAME_TO_HOST_TYPES,
   type CanvasGamePassport,
@@ -25,6 +25,7 @@ interface ExternalCanvasGameHostProps {
   compact?: boolean;
   isReadOnly?: boolean;
   resetSignal?: number | string;
+  headerActions?: React.ReactNode;
   onStateChange?: (state: unknown) => void;
   onWrongAttempt?: (details: EngineWrongAttemptDetails) => void;
   onSubmitAnswer?: (result: {
@@ -36,6 +37,77 @@ interface ExternalCanvasGameHostProps {
   onHintRequest?: () => void;
 }
 
+const VIEWPORT_FIT_MARKER = 'id="combine-viewport-fit"';
+const VIEWPORT_FIT_STYLE = `<style ${VIEWPORT_FIT_MARKER}>
+html, body { height: 100%; max-width: 100%; }
+body {
+  padding: clamp(4px, 1dvh, 10px) clamp(6px, 1.4vw, 12px) !important;
+  align-content: center;
+}
+.app {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.game {
+  width: min(100%, 880px, max(280px, calc((100dvh - 185px) * 1.6))) !important;
+  gap: clamp(5px, 1dvh, 10px) !important;
+}
+.stage canvas, canvas {
+  max-width: 100%;
+}
+.overlay .panel {
+  max-height: 100%;
+}
+@media (max-height: 620px) {
+  .hud .icon { min-width: 38px !important; min-height: 38px !important; font-size: 1.05rem !important; }
+  .chip { min-height: 30px !important; padding: 3px 8px !important; }
+  .ask { padding: 5px 10px !important; }
+  .controls { gap: 6px !important; }
+  .opt { min-height: 46px !important; padding: 5px 10px !important; }
+  .go, .hint { min-height: 38px !important; }
+}
+@media (max-height: 500px) {
+  .game {
+    width: min(100%, 880px, max(260px, calc((100dvh - 150px) * 1.6))) !important;
+  }
+  .opt { min-height: 40px !important; }
+  .panel h1 { font-size: clamp(1.05rem, 3.2vw, 1.45rem) !important; }
+  .panel p, .howto { font-size: 0.76rem !important; }
+}
+</style>`;
+
+/**
+ * Injects lightweight viewport-fit CSS into standalone HTML5/Canvas games
+ * so fixed-aspect stages (e.g. 8:5) scale smoothly inside both inline
+ * lesson iframes and 100dvh fullscreen dialogs without vertical clipping.
+ */
+export function enhanceCanvasGameHtmlForViewport(htmlContent: string): string {
+  if (!htmlContent || htmlContent.includes(VIEWPORT_FIT_MARKER)) {
+    return htmlContent;
+  }
+  const headCloseIdx = htmlContent.search(/<\/head>/i);
+  if (headCloseIdx >= 0) {
+    return (
+      htmlContent.slice(0, headCloseIdx) +
+      VIEWPORT_FIT_STYLE +
+      '\n' +
+      htmlContent.slice(headCloseIdx)
+    );
+  }
+  const bodyOpenIdx = htmlContent.search(/<body\b[^>]*>/i);
+  if (bodyOpenIdx >= 0) {
+    return (
+      htmlContent.slice(0, bodyOpenIdx) +
+      VIEWPORT_FIT_STYLE +
+      '\n' +
+      htmlContent.slice(bodyOpenIdx)
+    );
+  }
+  return `${VIEWPORT_FIT_STYLE}\n${htmlContent}`;
+}
+
 function clampString(value: unknown, maxLen: number): string | undefined {
   if (typeof value !== 'string') return undefined;
   const trimmed = value.trim();
@@ -45,7 +117,7 @@ function clampString(value: unknown, maxLen: number): string | undefined {
 /**
  * Runs imported or subject-colocated HTML5/Canvas games strictly inside
  * an opaque-origin `<iframe sandbox="allow-scripts">` (never `allow-same-origin`).
- * Synchronizes live theme tokens and completion events over validated postMessage.
+ * Synchronizes live theme tokens, fullscreen layout scaling, and completion events over validated postMessage.
  */
 export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
   htmlContent,
@@ -56,6 +128,7 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
   compact = false,
   isReadOnly = false,
   resetSignal,
+  headerActions,
   onStateChange,
   onWrongAttempt,
   onSubmitAnswer,
@@ -63,7 +136,13 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
 }) => {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const lastResetRef = useRef<number | string | undefined>(resetSignal);
+  const [isExpanded, setIsExpanded] = useState(false);
   const effectivePalette = resolveEffectivePaletteMode(passport.themePolicy, paletteMode);
+
+  const enhancedHtmlContent = useMemo(
+    () => enhanceCanvasGameHtmlForViewport(htmlContent),
+    [htmlContent]
+  );
 
   const postToGame = useCallback((message: HostToGameMessage) => {
     const win = iframeRef.current?.contentWindow;
@@ -85,10 +164,19 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
       paletteMode: effectivePalette,
       sandboxPalette: mapEnginePaletteToSandboxPalette(effectivePalette),
       themeTokens: readSystemThemeTokens(),
-      compact,
+      compact: compact && !isExpanded,
       isReadOnly,
     });
-  }, [passport.defaultConfig, config, topicPayload, effectivePalette, compact, isReadOnly, postToGame]);
+  }, [
+    passport.defaultConfig,
+    config,
+    topicPayload,
+    effectivePalette,
+    compact,
+    isExpanded,
+    isReadOnly,
+    postToGame,
+  ]);
 
   const sendTheme = useCallback(() => {
     postToGame({
@@ -133,6 +221,7 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
                 .map((x) => x.slice(0, 120))
                 .slice(0, 50)
             : undefined;
+          setIsExpanded(false);
           onSubmitAnswer?.({
             score,
             completed: data.completed !== false,
@@ -150,6 +239,18 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
   }, [sendInit, onStateChange, onWrongAttempt, onSubmitAnswer, onHintRequest]);
+
+  // Close fullscreen dialog on Escape key
+  useEffect(() => {
+    if (!isExpanded) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsExpanded(false);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isExpanded]);
 
   // Live theme push when palette toggle changes
   useEffect(() => {
@@ -179,21 +280,71 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
     });
   }, [resetSignal, passport.defaultConfig, config, postToGame]);
 
-  const heightClass = compact
-    ? 'h-[300px] sm:h-[340px]'
-    : 'h-[420px] sm:h-[500px]';
+  // Lock background page scroll while game is expanded fullscreen
+  useEffect(() => {
+    if (!isExpanded || typeof document === 'undefined') return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isExpanded]);
+
+  const inlineHeightClass = compact
+    ? 'h-[320px] sm:h-[360px]'
+    : 'h-[min(74dvh,640px)] min-h-[430px] max-sm:h-[min(66dvh,480px)] max-sm:min-h-[360px]';
 
   return (
-    <div className="w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
-      <iframe
-        ref={iframeRef}
-        title={passport.title}
-        srcDoc={htmlContent}
-        sandbox="allow-scripts"
-        referrerPolicy="no-referrer"
-        onLoad={sendInit}
-        className={`w-full ${heightClass} border-0 block bg-[var(--surface)]`}
-      />
+    <div
+      className={isExpanded ? 'safe-canvas-stage--expanded' : 'w-full'}
+      onClick={isExpanded ? () => setIsExpanded(false) : undefined}
+    >
+      <div
+        className={
+          isExpanded
+            ? 'w-full max-w-[min(1360px,calc(100vw-16px))] h-[calc(100dvh-16px)] bg-[var(--surface)] border-2 border-[var(--border-hover)] rounded-[var(--radius-lg)] shadow-[var(--shadow-modal)] flex flex-col overflow-hidden'
+            : 'w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] overflow-hidden flex flex-col'
+        }
+        onClick={isExpanded ? (e) => e.stopPropagation() : undefined}
+        role={isExpanded ? 'dialog' : undefined}
+        aria-modal={isExpanded ? true : undefined}
+        aria-label={isExpanded ? `${passport.title} — повноекранний режим` : undefined}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 bg-[var(--surface-alt)] border-b border-[var(--border)] min-w-0 max-w-full">
+          <span className="text-xs font-extrabold text-[var(--primary-dark)] truncate">
+            🕹️ {passport.title}
+          </span>
+
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+            {headerActions}
+            <button
+              type="button"
+              onClick={() => setIsExpanded((v) => !v)}
+              className="px-2.5 py-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] text-[11px] font-extrabold cursor-pointer whitespace-nowrap"
+              aria-label={isExpanded ? 'Вийти з повноекранного режиму' : 'Розгорнути гру на весь екран'}
+              title={isExpanded ? 'Вийти з повноекранного режиму (Esc)' : 'Розгорнути гру на весь екран'}
+            >
+              {isExpanded ? '✕ Вийти з повноекранного' : '⛶ На весь екран'}
+            </button>
+          </div>
+        </div>
+
+        <iframe
+          ref={iframeRef}
+          title={passport.title}
+          srcDoc={enhancedHtmlContent}
+          sandbox="allow-scripts"
+          referrerPolicy="no-referrer"
+          onLoad={sendInit}
+          className={`w-full border-0 block bg-[var(--surface)] ${
+            expandedClass(isExpanded, inlineHeightClass)
+          }`}
+        />
+      </div>
     </div>
   );
 };
+
+function expandedClass(isExpanded: boolean, inlineHeightClass: string): string {
+  return isExpanded ? 'flex-1 min-h-0 h-full' : inlineHeightClass;
+}

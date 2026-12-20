@@ -1,11 +1,12 @@
 import React from 'react';
 import {
+  FORMULA_VAR_BUTTONS,
   KeypadButtonSpec,
   NUM_KEYPAD_ROWS,
   SYMBOL_KEYPAD_BUTTONS,
 } from './mathKeypadLogic';
 
-export type KeypadTab = 'num' | 'sym';
+export type KeypadTab = 'num' | 'sym' | 'vars';
 
 interface MathKeypadPanelProps {
   activeTab: KeypadTab;
@@ -43,6 +44,13 @@ export const MathKeypadPanel: React.FC<MathKeypadPanelProps> = ({
   const opCls = `${keyBaseCls} bg-[var(--surface-alt)] text-[var(--primary-dark)] border-[var(--border)] hover:border-[var(--accent)] hover:bg-[var(--hl-bg)] text-sm font-mono`;
   const actionCls = `${keyBaseCls} bg-[var(--surface-alt)] text-[var(--text)] border-[var(--border)] hover:border-[var(--accent)] text-xs px-2`;
 
+  const tabButtonCls = (isActive: boolean) =>
+    `px-2 py-1 text-[11px] font-extrabold rounded-[var(--radius-sm)] cursor-pointer transition-colors ${
+      isActive
+        ? 'bg-[var(--accent)] text-[var(--accent-text)]'
+        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+    }`;
+
   return (
     <div
       role="group"
@@ -58,11 +66,7 @@ export const MathKeypadPanel: React.FC<MathKeypadPanelProps> = ({
             type="button"
             onClick={() => onChangeTab('num')}
             aria-pressed={activeTab === 'num'}
-            className={`px-2.5 py-1 text-[11px] font-extrabold rounded-[var(--radius-sm)] cursor-pointer transition-colors ${
-              activeTab === 'num'
-                ? 'bg-[var(--accent)] text-[var(--accent-text)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-            }`}
+            className={tabButtonCls(activeTab === 'num')}
           >
             123
           </button>
@@ -70,13 +74,18 @@ export const MathKeypadPanel: React.FC<MathKeypadPanelProps> = ({
             type="button"
             onClick={() => onChangeTab('sym')}
             aria-pressed={activeTab === 'sym'}
-            className={`px-2.5 py-1 text-[11px] font-extrabold rounded-[var(--radius-sm)] cursor-pointer transition-colors ${
-              activeTab === 'sym'
-                ? 'bg-[var(--accent)] text-[var(--accent-text)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-            }`}
+            className={tabButtonCls(activeTab === 'sym')}
           >
             √x π
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeTab('vars')}
+            aria-pressed={activeTab === 'vars'}
+            title="Змінні та літери для складання формул"
+            className={tabButtonCls(activeTab === 'vars')}
+          >
+            a b x
           </button>
         </div>
 
@@ -131,7 +140,7 @@ export const MathKeypadPanel: React.FC<MathKeypadPanelProps> = ({
 
       {/* Main compact keys */}
       {activeTab === 'num' ? (
-        <div className="grid grid-cols-5 gap-1">
+        <div className="grid grid-cols-6 gap-1">
           {NUM_KEYPAD_ROWS.map((row, rIdx) => (
             <React.Fragment key={rIdx}>
               {row.map((btn) => (
@@ -192,14 +201,14 @@ export const MathKeypadPanel: React.FC<MathKeypadPanelProps> = ({
         </div>
       ) : (
         <div className="space-y-1">
-          <div className="grid grid-cols-5 gap-1">
-            {SYMBOL_KEYPAD_BUTTONS.map((btn) => (
+          <div className="grid grid-cols-6 gap-1">
+            {(activeTab === 'sym' ? SYMBOL_KEYPAD_BUTTONS : FORMULA_VAR_BUTTONS).map((btn) => (
               <button
-                key={btn.label}
+                key={`${activeTab}_${btn.label}`}
                 type="button"
                 title={btn.title}
                 onClick={() => onInsert(btn)}
-                className={opCls}
+                className={btn.kind === 'digit' ? digitCls : opCls}
               >
                 {btn.label}
               </button>

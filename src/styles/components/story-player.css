@@ -297,21 +297,15 @@
 }
 
 .density-toolbar {
-  display: none;
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
+  gap: 6px;
+  padding: 4px 8px;
   background-color: var(--surface-alt);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-}
-
-@media (min-width: 768px) {
-  .density-toolbar {
-    display: flex;
-  }
 }
 
 .density-seg-group {
@@ -388,4 +382,41 @@
   width: 100%;
   height: auto;
   object-fit: contain;
+}
+
+/* Single-Viewport Compact Ergonomics for Active Slides Mode */
+.slides-viewport-compact .card,
+.slides-viewport-compact > section > div {
+  padding: clamp(0.75rem, 1.5vw, 1rem);
+}
+
+.slides-viewport-compact .reading-focus-item {
+  padding: 0.625rem 0.875rem;
+}
+
+.slides-viewport-compact .status-panel {
+  padding: 0.45rem 0.75rem;
+}
+
+.slides-viewport-compact .widget-frame {
+  padding: 6px 8px;
+}
+
+.slides-viewport-compact .widget-frame svg {
+  max-height: 195px;
+  width: auto;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.slides-viewport-compact .dialogue-avatar-frame {
+  width: 52px;
+  height: 52px;
+}
+
+@media (min-width: 640px) {
+  .slides-viewport-compact .dialogue-avatar-frame {
+    width: 58px;
+    height: 58px;
+  }
 }

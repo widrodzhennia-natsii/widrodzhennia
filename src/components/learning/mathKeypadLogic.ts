@@ -6,54 +6,98 @@ export interface KeypadButtonSpec {
   kind?: 'digit' | 'op' | 'sym';
 }
 
+/** Primary 123 tab: digits, decimal separators, and core operators including ·, /, +, −, =, x², % */
 export const NUM_KEYPAD_ROWS: KeypadButtonSpec[][] = [
   [
     { label: '7', insert: '7', title: '7', kind: 'digit' },
     { label: '8', insert: '8', title: '8', kind: 'digit' },
     { label: '9', insert: '9', title: '9', kind: 'digit' },
-    { label: '/', insert: '/', title: 'Дріб (чисельник/знаменник)', kind: 'op' },
+    { label: '·', insert: '·', title: 'Множення (·)', kind: 'op' },
+    { label: '/', insert: '/', title: 'Дріб або ділення (/)', kind: 'op' },
   ],
   [
     { label: '4', insert: '4', title: '4', kind: 'digit' },
     { label: '5', insert: '5', title: '5', kind: 'digit' },
     { label: '6', insert: '6', title: '6', kind: 'digit' },
+    { label: '+', insert: '+', title: 'Плюс', kind: 'op' },
     { label: '−', insert: '-', title: 'Мінус', kind: 'op' },
   ],
   [
     { label: '1', insert: '1', title: '1', kind: 'digit' },
     { label: '2', insert: '2', title: '2', kind: 'digit' },
     { label: '3', insert: '3', title: '3', kind: 'digit' },
-    { label: '+', insert: '+', title: 'Плюс', kind: 'op' },
+    { label: '=', insert: '=', title: 'Дорівнює', kind: 'op' },
+    { label: 'x²', insert: '^2', title: 'Квадрат (^2)', kind: 'op' },
   ],
   [
     { label: '0', insert: '0', title: '0', kind: 'digit' },
     { label: ',', insert: ',', title: 'Десяткова кома', kind: 'digit' },
     { label: '.', insert: '.', title: 'Десяткова крапка', kind: 'digit' },
-    { label: 'x²', insert: '^2', title: 'Квадрат (^2)', kind: 'op' },
+    { label: '%', insert: '%', title: 'Відсоток (%)', kind: 'op' },
+    { label: '␣', insert: ' ', title: 'Пробіл (для мішаного дробу 1 1/2 чи остачі)', kind: 'op' },
   ],
 ];
 
+/** Secondary √x π tab: powers, roots, modulus, relations (<, >, ≤, ≥, ≠, ≈), constants, logic & subscripts */
 export const SYMBOL_KEYPAD_BUTTONS: KeypadButtonSpec[] = [
-  { label: '□/□', insert: '/', title: 'Дріб (чисельник/знаменник)', kind: 'op' },
-  { label: 'x²', insert: '^2', title: 'Квадрат (^2)', kind: 'op' },
-  { label: 'xⁿ', insert: '^()', title: 'Степінь', cursorOffset: -1, kind: 'op' },
+  { label: 'xⁿ', insert: '^()', title: 'Степінь (уведіть показник)', cursorOffset: -1, kind: 'op' },
   { label: '√', insert: 'sqrt()', title: 'Квадратний корінь', cursorOffset: -1, kind: 'op' },
-  { label: '(', insert: '(', title: 'Відкрити дужку', kind: 'op' },
-  { label: ')', insert: ')', title: 'Закрити дужку', kind: 'op' },
-  { label: '·', insert: '·', title: 'Множення', kind: 'op' },
-  { label: '=', insert: '=', title: 'Дорівнює', kind: 'op' },
+  { label: '|x|', insert: 'abs()', title: 'Модуль числа або виразу', cursorOffset: -1, kind: 'op' },
+  { label: ':', insert: ':', title: 'Ділення / відношення (:)', kind: 'op' },
+  { label: '□/□', insert: '/', title: 'Дріб (чисельник/знаменник)', kind: 'op' },
+  { label: 'ост.', insert: ' ост. ', title: 'Остача від ділення', kind: 'sym' },
+
+  { label: '<', insert: '<', title: 'Менше (<)', kind: 'sym' },
+  { label: '>', insert: '>', title: 'Більше (>)', kind: 'sym' },
   { label: '≤', insert: '≤', title: 'Менше або дорівнює', kind: 'sym' },
   { label: '≥', insert: '≥', title: 'Більше або дорівнює', kind: 'sym' },
   { label: '≠', insert: '≠', title: 'Не дорівнює', kind: 'sym' },
   { label: '≈', insert: '≈', title: 'Приблизно дорівнює', kind: 'sym' },
-  { label: '±', insert: '±', title: 'Плюс-мінус', kind: 'sym' },
+
   { label: 'π', insert: 'π', title: 'Число Пі', kind: 'sym' },
-  { label: '∞', insert: '∞', title: 'Нескінченність', kind: 'sym' },
+  { label: '±', insert: '±', title: 'Плюс-мінус', kind: 'sym' },
   { label: '°', insert: '°', title: 'Градус', kind: 'sym' },
+  { label: '∞', insert: '∞', title: 'Нескінченність', kind: 'sym' },
   { label: '→', insert: '→', title: 'Стрілка реакції або наслідку', kind: 'sym' },
-  { label: '₂', insert: '₂', title: 'Хімічний індекс 2', kind: 'sym' },
-  { label: '₃', insert: '₃', title: 'Хімічний індекс 3', kind: 'sym' },
-  { label: '₄', insert: '₄', title: 'Хімічний індекс 4', kind: 'sym' },
+  { label: '⇔', insert: '⇔', title: 'Рівносильність / еквівалентність', kind: 'sym' },
+
+  { label: '∈', insert: '∈', title: 'Належить множині', kind: 'sym' },
+  { label: '∧', insert: '∧', title: 'Логічне І (кон’юнкція)', kind: 'sym' },
+  { label: '∨', insert: '∨', title: 'Логічне АБО (диз’юнкція)', kind: 'sym' },
+  { label: '₂', insert: '₂', title: 'Індекс 2', kind: 'sym' },
+  { label: '₃', insert: '₃', title: 'Індекс 3', kind: 'sym' },
+  { label: '₄', insert: '₄', title: 'Індекс 4', kind: 'sym' },
+];
+
+/** Formula & variable builder tab (a b x): variables + quick formula connectors */
+export const FORMULA_VAR_BUTTONS: KeypadButtonSpec[] = [
+  { label: 'x', insert: 'x', title: 'Змінна x', kind: 'op' },
+  { label: 'y', insert: 'y', title: 'Змінна y', kind: 'op' },
+  { label: 'z', insert: 'z', title: 'Змінна z', kind: 'op' },
+  { label: 'a', insert: 'a', title: 'Змінна a', kind: 'op' },
+  { label: 'b', insert: 'b', title: 'Змінна b', kind: 'op' },
+  { label: 'c', insert: 'c', title: 'Змінна c', kind: 'op' },
+
+  { label: 'n', insert: 'n', title: 'Змінна n', kind: 'op' },
+  { label: 'k', insert: 'k', title: 'Коефіцієнт k', kind: 'op' },
+  { label: 'm', insert: 'm', title: 'Маса / параметр m', kind: 'op' },
+  { label: 't', insert: 't', title: 'Час t', kind: 'op' },
+  { label: 'v', insert: 'v', title: 'Швидкість v', kind: 'op' },
+  { label: 's', insert: 's', title: 'Шлях s', kind: 'op' },
+
+  { label: 'S', insert: 'S', title: 'Площа S', kind: 'sym' },
+  { label: 'P', insert: 'P', title: 'Периметр P', kind: 'sym' },
+  { label: 'V', insert: 'V', title: 'Об’єм V', kind: 'sym' },
+  { label: 'R', insert: 'R', title: 'Радіус R', kind: 'sym' },
+  { label: 'h', insert: 'h', title: 'Висота h', kind: 'sym' },
+  { label: 'F', insert: 'F', title: 'Сила F', kind: 'sym' },
+
+  { label: '=', insert: '=', title: 'Дорівнює', kind: 'op' },
+  { label: '·', insert: '·', title: 'Множення (·)', kind: 'op' },
+  { label: '+', insert: '+', title: 'Плюс', kind: 'op' },
+  { label: '−', insert: '-', title: 'Мінус', kind: 'op' },
+  { label: '(', insert: '(', title: 'Відкрити дужку', kind: 'op' },
+  { label: ')', insert: ')', title: 'Закрити дужку', kind: 'op' },
 ];
 
 export interface EditCursorResult {
@@ -93,14 +137,16 @@ export function applyBackspace(
     return { nextValue: value, nextCursor: 0 };
   }
 
-  // Delete `sqrt(` as a single token for cleaner touch editing
+  // Delete `sqrt(` or `abs(` as a single token for cleaner touch editing
   const before = value.slice(0, start);
-  if (before.endsWith('sqrt(')) {
-    const cut = start - 5;
-    return {
-      nextValue: value.slice(0, cut) + value.slice(end),
-      nextCursor: cut,
-    };
+  for (const fnPrefix of ['sqrt(', 'abs(']) {
+    if (before.endsWith(fnPrefix)) {
+      const cut = start - fnPrefix.length;
+      return {
+        nextValue: value.slice(0, cut) + value.slice(end),
+        nextCursor: cut,
+      };
+    }
   }
 
   const cut = start - 1;
@@ -114,10 +160,12 @@ export function looksLikeNumericOrMathAnswer(expected: unknown): boolean {
   if (expected === undefined || expected === null) return false;
   const s = String(expected).trim();
   if (!s) return false;
-  // Pure/signed numbers, decimals, fractions, or short formulas with digits/operators
+  // Pure/signed numbers, decimals, fractions, inequalities, or formulas with math symbols/operators
   return (
     /^-?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:\s*\/\s*\d+)?$/.test(s) ||
     /^-?(?:\d+(?:[.,]\d+)?|[.,]\d+)\s*[а-яА-ЯїієґЇІЄҐa-zA-Z°%²³]+$/.test(s) ||
-    /[=^√≤≥≠≈π∞±·]/.test(s)
+    /[=<>^√≤≥≠≈π∞±·:→⇔∈∧∨]/.test(s) ||
+    /\b(?:sqrt|abs)\s*\(/i.test(s) ||
+    /^\|[^|]+\|$/.test(s)
   );
 }

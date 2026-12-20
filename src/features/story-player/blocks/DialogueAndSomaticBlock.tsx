@@ -34,6 +34,7 @@ export const DialogueStepBlock: React.FC<DialogueSomaticProps> = ({ step, ctx })
       }
       hideActionRow={
         ctx.previewMode ||
+        ctx.hideInlineNextCta ||
         (ctx.isStacked && !ctx.isCurrent) ||
         (ctx.bookPageMode && ctx.effectiveDensity === 'document' && !ctx.isLast)
       }

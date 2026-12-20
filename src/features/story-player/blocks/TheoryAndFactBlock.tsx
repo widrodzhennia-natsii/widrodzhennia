@@ -46,17 +46,17 @@ const FormulaTextBox: React.FC<{
 
   const containerCls =
     variant === 'rule'
-      ? 'p-4 bg-[var(--color-surface)] rounded border-2 border-[var(--color-primary)] text-center font-mono font-extrabold text-[var(--color-primary-dark)] shadow-sm'
-      : 'p-3 bg-[var(--color-bg)] rounded border-2 border-[var(--color-primary)] text-center font-mono font-extrabold text-[var(--color-primary-dark)] shadow-xs';
+      ? 'p-2.5 sm:p-3 bg-[var(--color-surface)] rounded border border-[var(--color-primary)] text-center font-mono font-extrabold text-[var(--color-primary-dark)] shadow-xs'
+      : 'p-2 sm:p-2.5 bg-[var(--color-bg)] rounded border border-[var(--color-primary)] text-center font-mono font-extrabold text-[var(--color-primary-dark)] shadow-xs';
 
   if (segments.length > 1) {
     return (
       <div className={containerCls}>
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
           {segments.map((seg, idx) => (
             <div
               key={idx}
-              className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] text-sm sm:text-base font-mono font-extrabold text-[var(--color-primary-dark)]"
+              className="px-2.5 py-1 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] text-xs sm:text-sm font-mono font-extrabold text-[var(--color-primary-dark)]"
             >
               <FormulaExpressionPart expr={seg} vars={vars} />
             </div>
@@ -67,7 +67,7 @@ const FormulaTextBox: React.FC<{
   }
 
   return (
-    <div className={`${containerCls} ${variant === 'rule' ? 'text-xl' : 'text-lg'}`}>
+    <div className={`${containerCls} ${variant === 'rule' ? 'text-base sm:text-lg' : 'text-sm sm:text-base'}`}>
       <FormulaExpressionPart expr={segments[0]} vars={vars} />
     </div>
   );
@@ -141,6 +141,7 @@ export const AnchorFactBlock: React.FC<TheoryFactProps> = ({ step, ctx }) => {
       <BlueprintDiagramCard blueprint={s.blueprint} geometry={s.geometry} />
 
       {!ctx.previewMode &&
+        !ctx.hideInlineNextCta &&
         (!ctx.isStacked || ctx.isCurrent) &&
         !(ctx.bookPageMode && ctx.effectiveDensity === 'document' && !ctx.isLast) && (
           <Button
@@ -149,7 +150,7 @@ export const AnchorFactBlock: React.FC<TheoryFactProps> = ({ step, ctx }) => {
               ctx.onAddTraitPoints('curiosity', 4);
               ctx.onStepAdvance();
             }}
-            className="w-full text-xs font-bold py-3 mt-2"
+            className="w-full text-xs font-bold py-2.5 mt-1"
           >
             {ctx.isLast ? 'Завершити розбір 🎯' : 'Зрозуміло! Продовжити →'}
           </Button>
@@ -163,8 +164,8 @@ export const TheoryRuleBlock: React.FC<TheoryFactProps> = ({ step, ctx }) => {
   const summaryText = extractTheoryRuleSummary(s);
 
   return (
-    <div className="p-5 sm:p-6 bg-[var(--color-theory-bg)] border-2 border-[var(--color-theory-border)] rounded-[var(--radius-md)] shadow-card space-y-5">
-      <div className="space-y-2">
+    <div className="p-4 sm:p-5 bg-[var(--color-theory-bg)] border-2 border-[var(--color-theory-border)] rounded-[var(--radius-md)] shadow-card space-y-3.5">
+      <div className="space-y-1">
         <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 max-w-full">
           <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--color-primary-dark)] uppercase tracking-wide">
             <span className="w-6 h-6 flex items-center justify-center bg-[var(--accent)] text-[var(--accent-text)] rounded-[var(--radius-sm)] text-[10px]">
@@ -185,12 +186,12 @@ export const TheoryRuleBlock: React.FC<TheoryFactProps> = ({ step, ctx }) => {
               .join('. ')}
           />
         </div>
-        <h3 className="text-xl font-extrabold text-[var(--color-text)] mt-1">
+        <h3 className="text-lg sm:text-xl font-extrabold text-[var(--color-text)]">
           {stripInlineMarkup(String(s.title || ''))}
         </h3>
       </div>
 
-      <div className="reading-focus-item p-4 sm:p-5 bg-[var(--color-theory-accent)] border border-[var(--color-fact-border)] rounded-[var(--radius-sm)] space-y-3">
+      <div className="reading-focus-item p-3.5 sm:p-4 bg-[var(--color-theory-accent)] border border-[var(--color-fact-border)] rounded-[var(--radius-sm)] space-y-2.5">
         <div className="text-[14px] font-semibold text-[var(--color-text)] leading-relaxed">
           <RichBlockText
             text={summaryText || s.title || 'Опорне правило уроку.'}
@@ -211,15 +212,15 @@ export const TheoryRuleBlock: React.FC<TheoryFactProps> = ({ step, ctx }) => {
       <BlueprintDiagramCard blueprint={s.blueprint} geometry={s.geometry} />
 
       {s.stepByStepBreakdown && s.stepByStepBreakdown.length > 0 && (
-        <div className="space-y-3">
+        <div className="space-y-2">
           <span className="text-[11px] font-extrabold text-[var(--color-muted)] uppercase tracking-wide">
             Покроковий алгоритм дій:
           </span>
-          <ul className="grid grid-cols-1 gap-2.5">
+          <ul className="grid grid-cols-1 gap-2">
             {s.stepByStepBreakdown.map((item: string, idx: number) => (
               <li
                 key={idx}
-                className="reading-focus-item p-3.5 bg-[var(--color-surface-subtle)] rounded-xl border border-[var(--color-border)] flex items-start gap-4 shadow-xs"
+                className="reading-focus-item p-2.5 sm:p-3 bg-[var(--color-surface-subtle)] rounded-xl border border-[var(--color-border)] flex items-start gap-3 shadow-xs"
               >
                 <span className="flex items-center justify-center w-6 h-6 bg-[var(--accent)] text-[var(--accent-text)] text-[11px] font-extrabold rounded-[var(--radius-sm)] shrink-0 shadow-sm">
                   {idx + 1}
@@ -234,6 +235,7 @@ export const TheoryRuleBlock: React.FC<TheoryFactProps> = ({ step, ctx }) => {
       )}
 
       {!ctx.previewMode &&
+        !ctx.hideInlineNextCta &&
         (!ctx.isStacked || ctx.isCurrent) &&
         !(ctx.bookPageMode && ctx.effectiveDensity === 'document' && !ctx.isLast) && (
           <Button
@@ -242,7 +244,7 @@ export const TheoryRuleBlock: React.FC<TheoryFactProps> = ({ step, ctx }) => {
               ctx.onAddTraitPoints('curiosity', 5);
               ctx.onStepAdvance();
             }}
-            className="w-full text-xs font-extrabold py-3.5 shadow-sm"
+            className="w-full text-xs font-extrabold py-2.5 shadow-sm"
           >
             {ctx.isLast ? 'Завершити розбір 🎯' : 'Зрозуміло! Перейти далі →'}
           </Button>

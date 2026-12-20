@@ -81,19 +81,16 @@ export const DualPurposeAnchorBanner: React.FC<DualPurposeAnchorBannerProps> = (
     <div
       role="note"
       aria-label="Асоціативний орієнтир підтеми"
-      className="mb-2.5 rounded-[var(--radius-sm)] border border-[var(--hl-border)] bg-[var(--hl-bg)] px-3.5 py-2.5 space-y-1.5 min-w-0 max-w-full"
+      className="mb-2 rounded-[var(--radius-sm)] border border-[var(--hl-border)] bg-[var(--hl-bg)] px-3 py-1.5 space-y-1 min-w-0 max-w-full"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[var(--hl-text)] min-w-0 max-w-full">
         <span className="flex-prose-safe">
           🔗 {resolved.title ? `${resolved.title} · Вхід у підтему` : 'Асоціативний орієнтир підтеми'}
         </span>
-        <span className="font-mono text-[10px] text-[var(--text-muted)]">
-          {resolved.conceptId ? `вузол: ${resolved.conceptId}` : 'урок ↔ стрічка'}
-        </span>
       </div>
 
       {resolved.hookText && (
-        <div className="text-[13px] font-semibold leading-snug text-[var(--text)] flex-prose-safe">
+        <div className="text-[12.5px] font-semibold leading-snug text-[var(--text)] flex-prose-safe">
           <RichBlockText
             text={resolved.hookText}
             vars={vars}
@@ -104,11 +101,11 @@ export const DualPurposeAnchorBanner: React.FC<DualPurposeAnchorBannerProps> = (
       )}
 
       {(resolved.distinctSummary || resolved.visualHint) && (
-        <details className="pt-0.5 text-xs">
+        <details className="text-xs">
           <summary className="cursor-pointer select-none text-[11px] font-bold text-[var(--text-muted)] hover:text-[var(--text)]">
             Теза для швидкого повторення (мікрокартка)
           </summary>
-          <div className="pt-1.5 space-y-1.5 text-[var(--text)] leading-relaxed flex-prose-safe">
+          <div className="pt-1 space-y-1 text-[var(--text)] leading-relaxed flex-prose-safe">
             {resolved.distinctSummary && (
               <RichBlockText
                 text={resolved.distinctSummary}

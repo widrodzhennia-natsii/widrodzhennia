@@ -83,6 +83,7 @@ export interface ResolvedBlockContext {
   isLast: boolean;
   isCurrent: boolean;
   isStacked: boolean;
+  hideInlineNextCta: boolean;
   effectiveDensity: ResolvedDensityMode;
   bookPageMode: boolean;
   autoPlayDialoguesInDoc: boolean;

@@ -110,7 +110,7 @@ export const INLINE_TEXT_TAG_SPECS: InlineTextTagSpec[] = [
     gradeBands: ['5-6', '7-9', '10-12'],
     subjects: 'all',
     snippet: '[[thesis:Ключове положення уроку]]',
-    hint: 'Акцентна теза (підсилюється лінзою «Факти»).',
+    hint: 'Новий абзац-теза (НЕ вживай посеред речення).',
   },
   {
     id: 'law_warn',
@@ -120,7 +120,7 @@ export const INLINE_TEXT_TAG_SPECS: InlineTextTagSpec[] = [
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: 'all',
     snippet: '[[law_warn:Важливий виняток із правила]]',
-    hint: 'Попередження або пастка-виняток (також аліас [[warn:...]]).',
+    hint: 'Новий абзац-виняток (НЕ посеред речення).',
   },
   {
     id: 'evidence',
@@ -130,7 +130,7 @@ export const INLINE_TEXT_TAG_SPECS: InlineTextTagSpec[] = [
     gradeBands: ['5-6', '7-9', '10-12'],
     subjects: ['history', 'science', 'biology', 'literature'],
     snippet: '[[evidence:археологічна знахідка]]',
-    hint: 'Роль доказу всередині sentence у block_text_marking.',
+    hint: 'Доказ у sentence (block_text_marking).',
   },
   {
     id: 'fine_print',
@@ -140,7 +140,7 @@ export const INLINE_TEXT_TAG_SPECS: InlineTextTagSpec[] = [
     gradeBands: ['5-6', '7-9', '10-12'],
     subjects: ['cybersecurity', 'history', 'math'],
     snippet: '[[fine_print:підозріле посилання]]',
-    hint: 'Прихована умова або фейковий маркер у block_text_marking.',
+    hint: 'Маніпуляція в block_text_marking.',
   },
   {
     id: 'gap',
@@ -150,7 +150,7 @@ export const INLINE_TEXT_TAG_SPECS: InlineTextTagSpec[] = [
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: 'all',
     snippet: '[[gap:правильна відповідь]]',
-    hint: 'Використовується лише в templateText усередині block_cloze_fill.',
+    hint: 'Пропуск лише у block_cloze_fill.templateText.',
   },
   {
     id: 'tangle',
@@ -160,7 +160,7 @@ export const INLINE_TEXT_TAG_SPECS: InlineTextTagSpec[] = [
     gradeBands: ['5-6', '7-9', '10-12'],
     subjects: ['math', 'physics', 'science', 'informatics'],
     snippet: '{{tangle:var="x";min=1;max=12;value=6;unit="см"}}',
-    hint: 'Інтерактивне число прямо у реченні; змінює пов’язаний {{scope_expr:...}} і віджети.',
+    hint: 'Живе число; керує scope_expr і varW/H/Num/Den/Deg.',
   },
   {
     id: 'scope_expr',
@@ -170,6 +170,6 @@ export const INLINE_TEXT_TAG_SPECS: InlineTextTagSpec[] = [
     gradeBands: ['5-6', '7-9', '10-12'],
     subjects: ['math', 'physics', 'science', 'informatics'],
     snippet: '{{scope_expr:expr="x * 2";label="P";unit="см"}}',
-    hint: 'Автоматично перераховується при русі повзунка {{tangle:...}}.',
+    hint: 'Живий перерахунок формули від tangle.',
   },
 ];

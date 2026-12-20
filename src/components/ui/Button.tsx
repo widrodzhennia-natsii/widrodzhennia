@@ -15,7 +15,7 @@ export const Button: React.FC<ButtonProps> = ({
 }) => {
   const variantClass = variant === 'accent' ? 'btn-accent' : variant === 'outline' ? 'btn-outline' : 'btn-primary';
   const sizeClass =
-    size === 'sm' ? 'btn-sm px-3 py-1.5 text-xs' : size === 'lg' ? 'btn-lg px-6 py-3 text-base' : '';
+    size === 'sm' ? 'btn-sm px-2.5 py-1 text-xs' : size === 'lg' ? 'btn-lg px-5 py-2.5 text-sm sm:text-base' : '';
 
   return (
     <button className={`btn min-w-0 max-w-full ${variantClass} ${sizeClass} ${className}`} {...props}>

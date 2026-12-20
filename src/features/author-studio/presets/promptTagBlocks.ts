@@ -84,7 +84,8 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     complexityTier: 'core',
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: 'all',
-    requiredFieldsSummary: 'id, type, title, notebookPrompt, correctAnswer (+ unit?, hint?, answerTolerance?)',
+    requiredFieldsSummary:
+      'id, type, title, notebookPrompt (+{{віджет}}), correctAnswer, unit?, hint?, blueprint?, calculationSteps[]',
     compactYamlExample: `- id: "task-1"
   type: "block_notebook_task"
   title: "Обчислення в зошиті"
@@ -100,7 +101,7 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     complexityTier: 'intermediate',
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: 'all',
-    requiredFieldsSummary: 'id, type, engineId, instruction, engineConfig (+ reactionZones?)',
+    requiredFieldsSummary: 'id, type, engineId, instruction, engineConfig, reactionZones?',
     compactYamlExample: `- id: "sim-1"
   type: "block_interactive_sandbox"
   engineId: "fraction-slicer"
@@ -127,7 +128,8 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     complexityTier: 'intermediate',
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: 'all',
-    requiredFieldsSummary: 'id, type, title, notebookPrompt, correctAnswer (+ unit?, hint?)',
+    requiredFieldsSummary:
+      'id, type, title, notebookPrompt (+{{...}}|blueprint), correctAnswer, unit?, hint?, engineId?',
     compactYamlExample: `- id: "boss-1"
   type: "block_boss_challenge"
   title: "Фінальна перевірка"
@@ -205,7 +207,7 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     gradeBands: ['5-6', '7-9', '10-12'],
     subjects: 'all',
     requiredFieldsSummary:
-      'id, type, title, scenarioPrompt, claimedLabel?, claimedValue?, expectedVerdict ("already_solved"|"error_found"|"missing_data"), verdictOptions?[{id,label}], followUpQuestion?, followUpAnswer?, explanation',
+      'id, type, title, scenarioPrompt, claimedLabel?, claimedValue?, expectedVerdict ("already_solved"|"error_found"|"missing_data"), verdictOptions?, followUpQuestion?, followUpAnswer?, explanation',
     compactYamlExample: `- id: "review-1"
   type: "block_logic_review"
   title: "Перевірка формули периметра"

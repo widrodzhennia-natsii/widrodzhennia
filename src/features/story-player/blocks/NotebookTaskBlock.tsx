@@ -38,7 +38,7 @@ export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx 
   const promptText = s.notebookPrompt || s.prompt || s.text || '';
 
   return (
-    <div className="p-5 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] shadow-card space-y-4">
+    <div className="p-4 sm:p-5 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] shadow-card space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-extrabold text-[var(--color-primary-dark)] uppercase tracking-wide">
           📝 Практичне завдання у чернетці
@@ -256,13 +256,15 @@ export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx 
               <div className="status-panel status-panel--success text-xs font-bold">
                 ✅ Усі приховані виміри креслення успішно обчислені та відкриті!
               </div>
-              <Button
-                variant="primary"
-                onClick={ctx.onStepAdvance}
-                className="w-full text-xs font-bold py-2.5"
-              >
-                {ctx.isLast ? 'Завершити завдання 🎯' : 'Продовжити далі →'}
-              </Button>
+              {!ctx.hideInlineNextCta && (
+                <Button
+                  variant="primary"
+                  onClick={ctx.onStepAdvance}
+                  className="w-full text-xs font-bold py-2"
+                >
+                  {ctx.isLast ? 'Завершити завдання 🎯' : 'Продовжити далі →'}
+                </Button>
+              )}
             </div>
           )
         ) : singleTargetAns !== undefined && String(singleTargetAns).trim() !== '' ? (
@@ -314,7 +316,7 @@ export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx 
               </div>
             );
           })()
-        ) : (
+        ) : !ctx.hideInlineNextCta ? (
           <Button
             variant="primary"
             onClick={() => {
@@ -329,11 +331,11 @@ export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx 
               );
               ctx.onStepAdvance();
             }}
-            className="w-full text-xs font-bold py-2.5"
+            className="w-full text-xs font-bold py-2"
           >
             {ctx.isLast ? 'Завершити завдання 🎯' : 'Позначити виконаним та далі →'}
           </Button>
-        ))}
+        ) : null)}
     </div>
   );
 };

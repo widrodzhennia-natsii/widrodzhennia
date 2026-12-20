@@ -66,25 +66,6 @@ export const DocumentNavigationStrips: React.FC<DocumentNavigationStripsProps> =
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-extrabold text-[var(--primary-dark)] uppercase tracking-wide">
             <span>{bookPageMode ? '📖 Сторінка книги' : '📑 Послідовний конспект уроку'}</span>
             <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
-              <button
-                type="button"
-                onClick={toggleBookPageMode}
-                aria-pressed={bookPageMode}
-                className={`md:hidden px-2 py-0.5 rounded-[var(--radius-sm)] border font-bold normal-case cursor-pointer ${
-                  bookPageMode
-                    ? 'bg-[var(--hl-bg)] border-[var(--hl-border)] text-[var(--hl-text)]'
-                    : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)]'
-                }`}
-              >
-                📖 Книга
-              </button>
-              <button
-                type="button"
-                onClick={toggleAutoPlayDialoguesInDoc}
-                className="md:hidden px-2 py-0.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text)] font-bold normal-case cursor-pointer"
-              >
-                {autoPlayDialoguesInDoc ? '💬 Друк: Авто' : '💬 Діалоги одразу'}
-              </button>
               {onOpenExport && (
                 <button
                   type="button"

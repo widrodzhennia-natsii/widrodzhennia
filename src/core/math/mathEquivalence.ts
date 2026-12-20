@@ -1,7 +1,9 @@
 /**
- * Safe AST parser & multi-point equivalence checker for math & scientific answers.
+ * Safe AST parser & multi-point equivalence checker for math, formula, inequality,
+ * logic, and scientific answers.
  * Zero eval / zero new Function. Supports fractions, decimals, percentages,
- * Unicode fractions/superscripts/subscripts, algebraic expressions, and equations.
+ * Unicode fractions/superscripts/subscripts, Cyrillic homoglyphs, algebraic expressions,
+ * equations, inequalities, absolute value, and logic/set notation.
  */
 
 import { normalizeMathExpressionDecimals } from './decimalNormalization';
@@ -19,6 +21,8 @@ type ExprNode =
   | { kind: 'unary'; op: '+' | '-'; arg: ExprNode }
   | { kind: 'bin'; op: '+' | '-' | '*' | '/' | '^'; left: ExprNode; right: ExprNode }
   | { kind: 'call'; fn: string; arg: ExprNode };
+
+type RelOp = '<=' | '>=' | '<' | '>' | '!=' | '≈';
 
 const UNICODE_FRACTIONS: Record<string, string> = {
   '½': '(1/2)',
@@ -64,7 +68,43 @@ const SUBSCRIPT_MAP: Record<string, string> = {
   '₉': '9',
 };
 
+/** Visual Cyrillic keyboard lookalikes that Ukrainian students often type in Latin formulas */
+const CYRILLIC_HOMOGLYPH_MAP: Record<string, string> = {
+  'А': 'A',
+  'а': 'a',
+  'В': 'B',
+  'Е': 'E',
+  'е': 'e',
+  'І': 'I',
+  'і': 'i',
+  'К': 'K',
+  'к': 'k',
+  'М': 'M',
+  'Н': 'H',
+  'О': 'O',
+  'о': 'o',
+  'Р': 'P',
+  'р': 'p',
+  'С': 'C',
+  'с': 'c',
+  'Т': 'T',
+  'У': 'Y',
+  'у': 'y',
+  'Х': 'X',
+  'х': 'x',
+};
+
 const ALLOWED_FUNCTIONS = new Set(['sqrt', 'abs', 'sin', 'cos', 'tan', 'ln', 'log']);
+
+function replaceCyrillicHomoglyphs(raw: string): string {
+  return raw.replace(/[АаВЕеІіКкМНОоРрСсТУуХх]/g, (ch) => CYRILLIC_HOMOGLYPH_MAP[ch] || ch);
+}
+
+function normalizeAbsoluteValueBars(raw: string): string {
+  if (!raw.includes('|')) return raw;
+  // Convert paired `|inner|` into `abs(inner)` when no relational op sits inside
+  return raw.replace(/\|([^|=<>]+)\|/g, 'abs($1)');
+}
 
 function normalizeUnicodeDigitsAndOps(raw: string): string {
   let out = raw.trim();
@@ -84,20 +124,25 @@ function normalizeUnicodeDigitsAndOps(raw: string): string {
     return digits ? `^(${digits})` : '';
   });
 
-  // Convert Unicode subscripts like `H₂O` -> `H2O`
+  // Convert Unicode subscripts (`H₂O`, `v₁`) and underscore subscripts (`v_1`, `x_0`) uniformly
   out = out.replace(/[₀₁₂₃₄₅₆₇₈₉]/g, (ch) => SUBSCRIPT_MAP[ch] || ch);
+  out = out.replace(/([a-zA-Zа-яА-ЯїієґЇІЄҐ])_(\d+)/g, '$1$2');
 
-  // Normalize LaTeX shortcuts (e.g. `\frac{a}{b}`, `\sqrt{x}`, `\cdot`, `\pi`)
+  // Normalize LaTeX shortcuts (e.g. `\frac{a}{b}`, `\sqrt{x}`, `\cdot`, `\pi`, `\left|x\right|`)
   out = out
+    .replace(/\\left\s*\|([^|]+)\\right\s*\|/g, 'abs($1)')
     .replace(/\\frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, '(($1)/($2))')
     .replace(/\\sqrt\s*\{([^{}]+)\}/g, 'sqrt($1)')
     .replace(/\\(?:cdot|times)/g, '*')
     .replace(/\\div/g, '/')
     .replace(/\\pi\b/g, 'pi')
-    .replace(/\\leq\b/g, '<=')
-    .replace(/\\geq\b/g, '>=')
-    .replace(/\\neq\b/g, '!=')
+    .replace(/\\le(?:q)?\b/g, '<=')
+    .replace(/\\ge(?:q)?\b/g, '>=')
+    .replace(/\\ne(?:q)?\b/g, '!=')
+    .replace(/\\tg\b/g, 'tan')
     .replace(/\\left|\\right/g, '');
+
+  out = normalizeAbsoluteValueBars(out);
 
   // Mixed numbers like `1 1/2` -> `(1+1/2)`
   out = out.replace(/\b(\d+)\s+(\d+)\s*\/\s*(\d+)\b/g, '($1+$2/$3)');
@@ -118,7 +163,7 @@ function normalizeUnicodeDigitsAndOps(raw: string): string {
     .replace(/[·×∗]/g, '*')
     .replace(/[÷:]/g, '/')
     .replace(/√\s*\(/g, 'sqrt(')
-    .replace(/√\s*([a-zA-Z0-9.]+)/g, 'sqrt($1)')
+    .replace(/√\s*([a-zA-Zа-яА-ЯїієґЇІЄҐ0-9.]+)/g, 'sqrt($1)')
     .replace(/π/g, 'pi')
     .replace(/≤/g, '<=')
     .replace(/≥/g, '>=')
@@ -132,7 +177,7 @@ function normalizeUnicodeDigitsAndOps(raw: string): string {
 }
 
 function tokenizeMath(raw: string): Token[] | null {
-  const s = normalizeUnicodeDigitsAndOps(raw);
+  const s = replaceCyrillicHomoglyphs(normalizeUnicodeDigitsAndOps(raw));
   if (!s) return null;
   const rawTokens: Token[] = [];
   let i = 0;
@@ -160,14 +205,10 @@ function tokenizeMath(raw: string): Token[] | null {
     if (/[a-zA-Z_α-ωΑ-Ω]/.test(ch)) {
       let j = i;
       while (j < s.length && /[a-zA-Z0-9_α-ωΑ-Ω]/.test(s[j])) j++;
-      const name = s.slice(i, j).toLowerCase();
+      let name = s.slice(i, j).toLowerCase();
+      if (name === 'tg') name = 'tan';
       if (name === 'pi') {
         rawTokens.push({ kind: 'num', value: Math.PI });
-      } else if (name === 'e' && (j >= s.length || s[j] !== '(')) {
-        // Treat standalone `e` as variable when comparing algebra, or Euler constant?
-        // Using variable `e` unless constant is safer for expressions like `e + 2`,
-        // except when both sides use `e` identically (both map identically!).
-        rawTokens.push({ kind: 'ident', name });
       } else {
         rawTokens.push({ kind: 'ident', name });
       }
@@ -281,8 +322,7 @@ function parseMathAst(tokens: Token[]): ExprNode | null {
         consume();
         return { kind: 'call', fn: tok.name, arg };
       }
-      // Split multi-letter variable product if not a known function or chemical lookalike?
-      // Single-letter product (`xy` -> `x * y`) when 2-3 lowercase ascii letters
+      // Single-letter product (`xy` -> `x * y`, `abc` -> `a * b * c`) when pure ASCII letters
       if (tok.name.length > 1 && /^[a-z]+$/.test(tok.name) && !ALLOWED_FUNCTIONS.has(tok.name)) {
         const chars = tok.name.split('');
         let acc: ExprNode = { kind: 'var', name: chars[0] };
@@ -385,12 +425,133 @@ export function evaluateSafeMathExpression(
 }
 
 function normalizeSymbolicFallback(raw: string): string {
-  return normalizeUnicodeDigitsAndOps(raw)
+  return replaceCyrillicHomoglyphs(normalizeUnicodeDigitsAndOps(raw))
     .replace(/\s+/g, '')
     .toLowerCase();
 }
 
 const SAMPLE_POINTS = [0.7, 1.3, 2.1, 3.7, 5.3, -1.7, 4.1];
+
+function compileTwoExpressions(
+  exprA: string,
+  exprB: string
+): {
+  astA: ExprNode;
+  astB: ExprNode;
+  allVars: string[];
+} | null {
+  const tokensA = tokenizeMath(exprA);
+  const tokensB = tokenizeMath(exprB);
+  if (!tokensA || !tokensB) return null;
+  const astA = parseMathAst(tokensA);
+  const astB = parseMathAst(tokensB);
+  if (!astA || !astB) return null;
+  const varsA = new Set<string>();
+  const varsB = new Set<string>();
+  collectVariables(astA, varsA);
+  collectVariables(astB, varsB);
+  return {
+    astA,
+    astB,
+    allVars: Array.from(new Set([...varsA, ...varsB])),
+  };
+}
+
+/**
+ * Checks whether `(exprA)` and `(exprB)` are proportional by a non-zero constant scalar `k`
+ * across multi-point sampling (used for equivalent rearranged equations and inequalities).
+ */
+function areExpressionsProportional(
+  exprA: string,
+  exprB: string,
+  signConstraint: 'any_nonzero' | 'positive'
+): boolean {
+  const compiled = compileTwoExpressions(exprA, exprB);
+  if (!compiled || compiled.allVars.length === 0) return false;
+  const { astA, astB, allVars } = compiled;
+
+  let expectedRatio: number | null = null;
+  let validSamples = 0;
+
+  for (let sIdx = 0; sIdx < SAMPLE_POINTS.length; sIdx++) {
+    const env: Record<string, number> = {};
+    allVars.forEach((vName, vIdx) => {
+      env[vName] = SAMPLE_POINTS[(sIdx + vIdx * 2) % SAMPLE_POINTS.length] + vIdx * 0.37;
+    });
+    const vA = evalAst(astA, env);
+    const vB = evalAst(astB, env);
+    if (vA === null || vB === null || Math.abs(vB) < 1e-9) continue;
+    const ratio = vA / vB;
+    if (!Number.isFinite(ratio) || Math.abs(ratio) < 1e-9) return false;
+    if (signConstraint === 'positive' && ratio <= 0) return false;
+    if (expectedRatio === null) {
+      expectedRatio = ratio;
+    } else {
+      const tol = 1e-4 * Math.max(1, Math.abs(expectedRatio), Math.abs(ratio));
+      if (Math.abs(ratio - expectedRatio) > tol) return false;
+    }
+    validSamples++;
+  }
+
+  return validSamples >= 3 && expectedRatio !== null;
+}
+
+function parseRelationalExpression(raw: string): { lhs: string; op: RelOp; rhs: string } | null {
+  const norm = normalizeUnicodeDigitsAndOps(raw);
+  const match = /^(.+?)\s*(<=|>=|!=|≈|<|>)\s*(.+)$/.exec(norm);
+  if (!match) return null;
+  const op = match[2] as RelOp;
+  const lhs = match[1].trim();
+  const rhs = match[3].trim();
+  // Reject chained inequalities like `1 < x < 5` from naive binary split
+  if (/(<=|>=|!=|≈|<|>|=)/.test(lhs) || /(<=|>=|!=|≈|<|>|=)/.test(rhs)) {
+    return null;
+  }
+  return { lhs, op, rhs };
+}
+
+function canonicalizeInequality(rel: { lhs: string; op: RelOp; rhs: string }): {
+  lhs: string;
+  op: '>=' | '>' | '!=' | '≈';
+  rhs: string;
+} {
+  if (rel.op === '<') return { lhs: rel.rhs, op: '>', rhs: rel.lhs };
+  if (rel.op === '<=') return { lhs: rel.rhs, op: '>=', rhs: rel.lhs };
+  return { lhs: rel.lhs, op: rel.op, rhs: rel.rhs };
+}
+
+function areLogicOrSetExpressionsEquivalent(actual: string, expected: string): boolean {
+  const logicRe = /[∧∨¬→⇔∈∉∪∩∅∀∃]|->|<->|=>|<=>|&&/;
+  if (!logicRe.test(actual) || !logicRe.test(expected)) return false;
+  const normLogic = (s: string) =>
+    replaceCyrillicHomoglyphs(s)
+      .replace(/<=>|<->/g, '⇔')
+      .replace(/=>|->/g, '→')
+      .replace(/&&/g, '∧')
+      .replace(/<=/g, '≤')
+      .replace(/>=/g, '≥')
+      .replace(/!=/g, '≠')
+      .replace(/\s+/g, '')
+      .toLowerCase();
+  return normLogic(actual) === normLogic(expected);
+}
+
+function isIsolatedSingleVarWithConstantRhs(expr: string): string | null {
+  const parts = expr.split('=');
+  if (parts.length !== 2) return null;
+  const lhs = replaceCyrillicHomoglyphs(parts[0].trim());
+  const rhs = parts[1].trim();
+  if (/^[a-zA-Z]$/.test(lhs)) {
+    const rhsVal = evaluateSafeMathExpression(rhs);
+    if (rhsVal !== null) return rhs;
+  }
+  const rhsAlt = replaceCyrillicHomoglyphs(parts[1].trim());
+  if (/^[a-zA-Z]$/.test(rhsAlt)) {
+    const lhsVal = evaluateSafeMathExpression(parts[0].trim());
+    if (lhsVal !== null) return parts[0].trim();
+  }
+  return null;
+}
 
 function areSingleExpressionsEquivalent(
   actualExpr: string,
@@ -402,12 +563,51 @@ function areSingleExpressionsEquivalent(
   if (!normA || !normB) return false;
   if (normA === normB) return true;
 
-  // Check if equation (`lhs = rhs`)
+  if (areLogicOrSetExpressionsEquivalent(actualExpr, expectedExpr)) {
+    return true;
+  }
+
+  // Relational inequalities (`<`, `<=`, `>`, `>=`, `!=`, `≈`)
+  const relA = parseRelationalExpression(actualExpr);
+  const relB = parseRelationalExpression(expectedExpr);
+  if (relA || relB) {
+    if (!relA || !relB) return false;
+    const canA = canonicalizeInequality(relA);
+    const canB = canonicalizeInequality(relB);
+    if (canA.op !== canB.op) return false;
+    if (canA.op === '≈') {
+      return (
+        (areSingleExpressionsEquivalent(canA.lhs, canB.lhs, numericTolerance) &&
+          areSingleExpressionsEquivalent(canA.rhs, canB.rhs, numericTolerance)) ||
+        (areSingleExpressionsEquivalent(canA.lhs, canB.rhs, numericTolerance) &&
+          areSingleExpressionsEquivalent(canA.rhs, canB.lhs, numericTolerance))
+      );
+    }
+    if (
+      areSingleExpressionsEquivalent(canA.lhs, canB.lhs, numericTolerance) &&
+      areSingleExpressionsEquivalent(canA.rhs, canB.rhs, numericTolerance)
+    ) {
+      return true;
+    }
+    if (
+      canA.op === '!=' &&
+      areSingleExpressionsEquivalent(canA.lhs, canB.rhs, numericTolerance) &&
+      areSingleExpressionsEquivalent(canA.rhs, canB.lhs, numericTolerance)
+    ) {
+      return true;
+    }
+    return areExpressionsProportional(
+      `(${canA.lhs})-(${canA.rhs})`,
+      `(${canB.lhs})-(${canB.rhs})`,
+      canA.op === '!=' ? 'any_nonzero' : 'positive'
+    );
+  }
+
+  // Equations (`lhs = rhs`)
   if (actualExpr.includes('=') && expectedExpr.includes('=')) {
     const aParts = actualExpr.split('=');
     const bParts = expectedExpr.split('=');
     if (aParts.length === 2 && bParts.length === 2) {
-      // Compare lhs-rhs up to scalar factor or exact lhs===lhs & rhs===rhs
       if (
         (areSingleExpressionsEquivalent(aParts[0], bParts[0], numericTolerance) &&
           areSingleExpressionsEquivalent(aParts[1], bParts[1], numericTolerance)) ||
@@ -416,28 +616,39 @@ function areSingleExpressionsEquivalent(
       ) {
         return true;
       }
-      return areSingleExpressionsEquivalent(
-        `(${aParts[0]})-(${aParts[1]})`,
-        `(${bParts[0]})-(${bParts[1]})`,
-        numericTolerance
-      );
+      if (
+        areExpressionsProportional(
+          `(${aParts[0]})-(${aParts[1]})`,
+          `(${bParts[0]})-(${bParts[1]})`,
+          'any_nonzero'
+        )
+      ) {
+        return true;
+      }
     }
+    return false;
   }
 
-  const tokensA = tokenizeMath(actualExpr);
-  const tokensB = tokenizeMath(expectedExpr);
-  if (!tokensA || !tokensB) return false;
+  // Root-only shortcut: e.g. student typed `x = 27` when expected is `27` (or vice versa)
+  if (actualExpr.includes('=') !== expectedExpr.includes('=')) {
+    const constFromA = actualExpr.includes('=')
+      ? isIsolatedSingleVarWithConstantRhs(actualExpr)
+      : null;
+    const constFromB = expectedExpr.includes('=')
+      ? isIsolatedSingleVarWithConstantRhs(expectedExpr)
+      : null;
+    if (constFromA !== null && evaluateSafeMathExpression(expectedExpr) !== null) {
+      return areSingleExpressionsEquivalent(constFromA, expectedExpr, numericTolerance);
+    }
+    if (constFromB !== null && evaluateSafeMathExpression(actualExpr) !== null) {
+      return areSingleExpressionsEquivalent(actualExpr, constFromB, numericTolerance);
+    }
+    return false;
+  }
 
-  const astA = parseMathAst(tokensA);
-  const astB = parseMathAst(tokensB);
-  if (!astA || !astB) return false;
-
-  const varsA = new Set<string>();
-  const varsB = new Set<string>();
-  collectVariables(astA, varsA);
-  collectVariables(astB, varsB);
-
-  const allVars = Array.from(new Set([...varsA, ...varsB]));
+  const compiled = compileTwoExpressions(actualExpr, expectedExpr);
+  if (!compiled) return false;
+  const { astA, astB, allVars } = compiled;
 
   if (allVars.length === 0) {
     const vA = evalAst(astA, {});
@@ -505,10 +716,42 @@ function stripExpectedUnit(raw: string, expectedUnit?: string): string {
   return trimmed;
 }
 
+function parseQuotientRemainderTuple(raw: string): { quotient: string; remainder: string } | null {
+  const cleaned = raw.trim().replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
+  const match =
+    /^(-?\d+)\s*(?:,|;)?\s*(?:остача|ост\.?|rem\.?|r)\s*[:=]?\s*(\d+)$/i.exec(cleaned);
+  if (!match) return null;
+  return {
+    quotient: String(Number(match[1])),
+    remainder: String(Number(match[2])),
+  };
+}
+
+/** Splits expected alternatives on `|` while preserving `|expr|` absolute-value bars. */
+export function splitAnswerAlternatives(expectedStr: string): string[] {
+  if (!expectedStr.includes('|')) return [expectedStr];
+  const tokens: string[] = [];
+  const masked = expectedStr.replace(
+    /(^|[=<>!≈+\-*/^(\s])\|([^|=<>]+)\|(?=$|[=<>!≈+\-*/^)\s])/g,
+    (_, lead: string, inner: string) => {
+      const idx = tokens.push(`|${inner}|`) - 1;
+      return `${lead}__ABS_TOKEN_${idx}__`;
+    }
+  );
+  return masked
+    .split('|')
+    .map((part) =>
+      part
+        .replace(/__ABS_TOKEN_(\d+)__/g, (_, i: string) => tokens[Number(i)] || '')
+        .trim()
+    )
+    .filter(Boolean);
+}
+
 /**
  * Checks if `actual` and `expected` represent the same mathematical, fractional,
- * percentage, chemical, or algebraic answer.
- * Also supports semicolon/pipe separated alternative accepted answers in `expected` (e.g. `0.5|1/2`).
+ * percentage, algebraic, formula, inequality, logic, or chemical answer.
+ * Also supports pipe-separated alternative accepted answers in `expected` (e.g. `0.5|1/2`).
  */
 export function areMathAnswersEquivalent(
   actual: string | number | undefined | null,
@@ -523,13 +766,21 @@ export function areMathAnswersEquivalent(
   if (rawActual.toLowerCase() === expectedStr.toLowerCase()) return true;
 
   const actualStr = stripExpectedUnit(rawActual, expectedUnit);
+  const actualRem = parseQuotientRemainderTuple(actualStr);
 
-  const alternatives = expectedStr.includes('|')
-    ? expectedStr.split('|').map((s) => s.trim()).filter(Boolean)
-    : [expectedStr];
+  const alternatives = splitAnswerAlternatives(expectedStr);
 
   return alternatives.some((alt) => {
     const cleanAlt = stripExpectedUnit(alt, expectedUnit);
+    if (actualRem) {
+      const altRem = parseQuotientRemainderTuple(cleanAlt);
+      if (altRem) {
+        return (
+          actualRem.quotient === altRem.quotient &&
+          actualRem.remainder === altRem.remainder
+        );
+      }
+    }
     return (
       actualStr.toLowerCase() === cleanAlt.toLowerCase() ||
       areSingleExpressionsEquivalent(actualStr, cleanAlt, tolerance)

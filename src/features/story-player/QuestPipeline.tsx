@@ -523,7 +523,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
   });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2 pb-2">
       <DensityToolbar
         densityMode={densityMode}
         effectiveDensity={effectiveDensity}
@@ -583,6 +583,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
           steps={activePipelineSteps}
           microAnchors={microAnchors}
           safeIndex={safeIndex}
+          defaultCollapsed={effectiveDensity !== 'document'}
           onJumpToStep={goToStep}
         />
       )}
@@ -708,7 +709,11 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
       <div
         ref={docContainerRef}
         className={
-          bookPageMode && effectiveDensity === 'document' ? 'book-page-mode space-y-6' : 'space-y-4'
+          bookPageMode && effectiveDensity === 'document'
+            ? 'book-page-mode space-y-6'
+            : effectiveDensity === 'slides'
+            ? 'slides-viewport-compact space-y-2.5'
+            : 'space-y-4'
         }
       >
         {visibleStepIndices.map((idx) => {

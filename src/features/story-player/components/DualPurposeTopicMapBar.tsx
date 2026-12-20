@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StoryBlock } from '../../../core/contracts/campaign.contract';
 import { MicroAnchorSpec } from '../../../core/contracts/microFeed.contract';
 import { extractMicroFramesFromChapter } from '../../../core/pedagogy/microFeedExtractor';
@@ -81,6 +81,7 @@ interface DualPurposeTopicMapBarProps {
   steps: StoryBlock[];
   microAnchors?: MicroAnchorSpec[];
   safeIndex: number;
+  defaultCollapsed?: boolean;
   onJumpToStep: (idx: number) => void;
 }
 
@@ -94,9 +95,15 @@ export const DualPurposeTopicMapBar: React.FC<DualPurposeTopicMapBarProps> = ({
   steps,
   microAnchors,
   safeIndex,
+  defaultCollapsed = false,
   onJumpToStep,
 }) => {
   const requestOpenFeed = useMicroFeedStore((s) => s.requestOpenFeed);
+  const [isExpanded, setIsExpanded] = useState<boolean>(!defaultCollapsed);
+
+  useEffect(() => {
+    setIsExpanded(!defaultCollapsed);
+  }, [questId, defaultCollapsed]);
 
   const nodes = useMemo(
     () => buildDualPurposeTopicNodes(steps, microAnchors),
@@ -137,15 +144,23 @@ export const DualPurposeTopicMapBar: React.FC<DualPurposeTopicMapBarProps> = ({
   return (
     <section
       aria-label="Асоціативна карта підтем уроку"
-      className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] px-3.5 py-2.5 space-y-2 min-w-0 max-w-full comfort-no-print"
+      className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] px-3 py-1.5 space-y-2 min-w-0 max-w-full comfort-no-print"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 max-w-full">
-        <div className="flex flex-wrap items-center gap-1.5 text-xs font-extrabold text-[var(--primary-dark)] min-w-0 flex-prose-safe">
-          <span>🧭 Асоціативна карта підтем</span>
-          <span className="font-semibold text-[var(--text-muted)]">
-            · {nodes.length} {nodes.length === 1 ? 'вузол' : nodes.length < 5 ? 'вузли' : 'вузлів'} (урок ↔ стрічка)
+        <button
+          type="button"
+          onClick={() => setIsExpanded((v) => !v)}
+          aria-expanded={isExpanded}
+          className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--primary-dark)] hover:text-[var(--accent)] cursor-pointer min-w-0 max-w-full text-left"
+        >
+          <span className="truncate">
+            🧭 Асоціативна карта підтем ({nodes.length}{' '}
+            {nodes.length === 1 ? 'вузол' : nodes.length < 5 ? 'вузли' : 'вузлів'})
           </span>
-        </div>
+          <span className="text-[11px] font-bold text-[var(--text-muted)] whitespace-nowrap">
+            {isExpanded ? '▴ Згорнути' : '▾ Показати'}
+          </span>
+        </button>
 
         <Button
           type="button"
@@ -157,33 +172,35 @@ export const DualPurposeTopicMapBar: React.FC<DualPurposeTopicMapBarProps> = ({
         </Button>
       </div>
 
-      <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
-        {nodes.map((node, idx) => {
-          const isCurrent = node.stepIndex !== null && node.stepIndex === safeIndex;
-          const isJumpable = node.stepIndex !== null;
-          return (
-            <Button
-              key={node.id}
-              type="button"
-              variant={isCurrent ? 'primary' : 'outline'}
-              size="sm"
-              disabled={!isJumpable}
-              title={stripInlineMarkup(node.hookText || node.title)}
-              onClick={() => {
-                if (node.stepIndex !== null) {
-                  onJumpToStep(node.stepIndex);
-                }
-              }}
-              className="text-left min-w-0 max-w-full"
-            >
-              <span className="truncate max-w-[240px] sm:max-w-[300px]">
-                {idx + 1}. {node.title}
-                {node.stepIndex !== null ? ` · кр. ${node.stepIndex + 1}` : ''}
-              </span>
-            </Button>
-          );
-        })}
-      </div>
+      {isExpanded && (
+        <div className="flex flex-wrap gap-1.5 pt-0.5 min-w-0 max-w-full">
+          {nodes.map((node, idx) => {
+            const isCurrent = node.stepIndex !== null && node.stepIndex === safeIndex;
+            const isJumpable = node.stepIndex !== null;
+            return (
+              <Button
+                key={node.id}
+                type="button"
+                variant={isCurrent ? 'primary' : 'outline'}
+                size="sm"
+                disabled={!isJumpable}
+                title={stripInlineMarkup(node.hookText || node.title)}
+                onClick={() => {
+                  if (node.stepIndex !== null) {
+                    onJumpToStep(node.stepIndex);
+                  }
+                }}
+                className="text-left min-w-0 max-w-full"
+              >
+                <span className="truncate max-w-[240px] sm:max-w-[300px]">
+                  {idx + 1}. {node.title}
+                  {node.stepIndex !== null ? ` · кр. ${node.stepIndex + 1}` : ''}
+                </span>
+              </Button>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 };

@@ -85,9 +85,26 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
 
   const isSandboxGame = engineRole === 'sandbox_game';
 
+  const paletteToggleButton = canTogglePalette ? (
+    <button
+      type="button"
+      onClick={() =>
+        setPaletteMode((prev) =>
+          prev === 'combine_theme' ? 'native_game' : 'combine_theme'
+        )
+      }
+      className="px-2 py-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] text-[11px] font-bold cursor-pointer whitespace-nowrap"
+      title="Перемкнути кольорову гаму гри між палітрою комбайна та власною палітрою гри"
+    >
+      {effectivePaletteMode === 'combine_theme'
+        ? '🎨 Палітра комбайна'
+        : '🎮 Палітра гри'}
+    </button>
+  ) : null;
+
   return (
-    <div className="space-y-2 sm:space-y-2.5">
-      <div className="px-2.5 py-2 bg-[var(--hl-bg)] border border-[var(--hl-border)] rounded-[var(--radius-sm)] text-xs font-bold text-[var(--hl-text)] flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-2">
+      <div className="px-2.5 py-1.5 bg-[var(--hl-bg)] border border-[var(--hl-border)] rounded-[var(--radius-sm)] text-xs font-bold text-[var(--hl-text)] flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-start gap-1.5 flex-prose-safe">
           <span aria-hidden="true">{isSandboxGame ? '🕹️' : '💡'}</span>
           <RichBlockText text={s.instruction} vars={ctx.resolvedVars} />
@@ -99,22 +116,7 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
               text={[s.title, s.instruction].filter(Boolean).join('. ')}
             />
           )}
-          {canTogglePalette && (
-            <button
-              type="button"
-              onClick={() =>
-                setPaletteMode((prev) =>
-                  prev === 'combine_theme' ? 'native_game' : 'combine_theme'
-                )
-              }
-              className="px-2 py-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] text-[11px] font-bold cursor-pointer"
-              title="Перемкнути кольорову гаму гри між палітрою комбайна та власною палітрою гри"
-            >
-              {effectivePaletteMode === 'combine_theme'
-                ? '🎨 Палітра комбайна'
-                : '🎮 Палітра гри'}
-            </button>
-          )}
+          {EngineComp && paletteToggleButton}
           {!ctx.previewMode && ctx.nearestTheoryStepIndex !== null && (
             <Button type="button" variant="outline" size="sm" onClick={() => ctx.onStepJumpTheory()}>
               📖 Теорія (0 ₴)
@@ -141,6 +143,7 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
           paletteMode={effectivePaletteMode}
           isReadOnly={ctx.previewMode}
           resetSignal={ctx.resetSignal}
+          headerActions={paletteToggleButton}
           onHintRequest={() => ctx.onStepHint()}
           onWrongAttempt={handleEngineWrongAttempt}
           onSubmitAnswer={() => {
@@ -197,6 +200,38 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
           />
         </Suspense>
       )}
+
+      {!ctx.previewMode &&
+        (!ctx.isStacked || ctx.isCurrent) &&
+        !(ctx.bookPageMode && ctx.effectiveDensity === 'document' && !ctx.isLast) && (
+          <Button
+            type="button"
+            variant={ctx.isCompleted || isSandboxGame ? 'primary' : 'outline'}
+            onClick={() => {
+              if (!ctx.isCompleted) {
+                ctx.onPlaySuccess();
+                ctx.onCorrectAttempt(ctx.blockId);
+                ctx.onAddResilienceXp(15);
+                ctx.onAddTraitPoints('engineering', 15);
+                ctx.onAddTraitPoints('spatial', 10);
+                ctx.onCompleteTask(
+                  ctx.blockId,
+                  s.reward || { wood: 10, stone: 5, energy: 10 },
+                  s.title || s.instruction,
+                  { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
+                );
+              }
+              ctx.onStepAdvance();
+            }}
+            className="w-full text-xs font-extrabold py-2"
+          >
+            {ctx.isLast
+              ? 'Завершити етап і урок 🎯'
+              : ctx.isCompleted || isSandboxGame
+              ? 'Продовжити квест далі →'
+              : 'Завершити гру та перейти далі →'}
+          </Button>
+        )}
     </div>
   );
 };

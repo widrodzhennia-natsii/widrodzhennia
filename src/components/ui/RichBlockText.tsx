@@ -164,6 +164,28 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
             </span>
           );
         case 'callout': {
+          const hasSurroundingProse = tokens.some(
+            (other, idx) =>
+              idx !== i && (other.kind !== 'text' || other.value.trim().length > 0)
+          );
+          if (hasSurroundingProse && tok.role !== 'quote') {
+            const inlineCls =
+              tok.role === 'thesis'
+                ? 'bg-[var(--sem-thesis-bg)] border-[var(--sem-thesis-border)] text-[var(--sem-thesis-text)]'
+                : 'bg-[var(--sem-warn-bg)] border-[var(--sem-warn-border)] text-[var(--sem-warn-text)]';
+            return (
+              <span
+                key={key}
+                className={`inline px-1.5 py-0.5 mx-0.5 rounded-[4px] border font-bold ${inlineCls} ${
+                  activeLens === 'facts' && tok.role === 'thesis'
+                    ? 'ring-2 ring-[var(--accent)]'
+                    : ''
+                }`}
+              >
+                {depth < 2 ? renderLineTokens(tok.value, `${key}_c`, depth + 1) : tok.value}
+              </span>
+            );
+          }
           const calloutCls =
             tok.role === 'quote'
               ? 'sem-quote'

@@ -24,12 +24,14 @@ const SimulatorLabView = React.lazy(() =>
 );
 import { useActiveLessonSession } from '../../hooks/useActiveLessonSession';
 import { useSessionStore } from '../../core/state/useSessionStore';
+import { useLayoutPrefsStore } from '../../core/state/useLayoutPrefsStore';
 import { useProfileStore } from '../../core/state/useProfileStore';
 import { ReadingRuler } from '../../components/comfort/ReadingRuler';
 
 export const MainHubRouter: React.FC = () => {
   const { nav, steps } = useActiveLessonSession();
   const { profile } = useProfileStore();
+  const isDocumentExpanded = useLayoutPrefsStore((s) => s.isDocumentExpanded);
   const {
     subjectViewMode,
     showLeftPanel,
@@ -150,9 +152,19 @@ export const MainHubRouter: React.FC = () => {
       );
       const isLeftPanelVisible = showLeftPanel && hasLeftContent;
 
+      const contentWidthClass = isLeftPanelVisible
+        ? 'two-zone-layout'
+        : isDocumentExpanded
+        ? 'max-w-[1200px] mx-auto w-full'
+        : 'max-w-[920px] mx-auto w-full';
+
       return (
-        <div className="space-y-3 sm:space-y-4">
-          <div className="hidden md:flex flex-wrap justify-between items-center gap-2 text-xs">
+        <div className="space-y-2 sm:space-y-2.5">
+          <div
+            className={`hidden md:flex flex-wrap justify-between items-center gap-2 text-xs ${
+              isLeftPanelVisible ? 'w-full' : contentWidthClass
+            }`}
+          >
             <button
               type="button"
               onClick={nav.navigateBack}
@@ -168,7 +180,7 @@ export const MainHubRouter: React.FC = () => {
           </div>
 
           <ReadingRuler>
-            <div className={isLeftPanelVisible ? 'two-zone-layout' : 'max-w-[960px] mx-auto w-full'}>
+            <div className={contentWidthClass}>
               {isLeftPanelVisible && (
                 <div className="scene-column">
                   {nav.currentChapter?.islandStageName && (

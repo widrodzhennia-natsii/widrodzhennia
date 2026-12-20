@@ -90,7 +90,7 @@ export const WIDGET_TAG_SPECS: WidgetTagSpec[] = [
     subjects: ['math', 'informatics'],
     signatureSummary: 'rows=3;cols=4;points="1:2|3:1"',
     snippet: '{{grid:rows=3;cols=4;points="1:2|3:1"}}',
-    notes: 'Сітка клітинок з опорними координатами.',
+    notes: 'Сітка з точками ЛИШЕ через двокрапку "x:y|..." (через кому "1,2" не малює).',
   },
   {
     id: 'formula',
@@ -99,7 +99,7 @@ export const WIDGET_TAG_SPECS: WidgetTagSpec[] = [
     subjects: ['math', 'physics', 'informatics', 'biology'],
     signatureSummary: 'expr="S = v · t";legend="S — шлях; v — швидкість"',
     snippet: '{{formula:expr="S = v · t";legend="S — шлях; v — швидкість; t — час"}}',
-    notes: 'Акцентна формула з розшифровкою величин.',
+    notes: 'Акцентна формула з легендою (замість текстового LaTeX \\text{...} у formulaText).',
   },
   {
     id: 'vectors',

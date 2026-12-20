@@ -81,7 +81,7 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
   );
 
   return (
-    <div className="p-5 sm:p-6 bg-[var(--color-boss-bg)] border-2 border-[var(--color-boss-border)] rounded-[var(--radius-md)] shadow-card space-y-4">
+    <div className="p-4 sm:p-5 bg-[var(--color-boss-bg)] border-2 border-[var(--color-boss-border)] rounded-[var(--radius-md)] shadow-card space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[var(--color-primary-dark)]">
           <span aria-hidden="true">🎯</span> Самостійна робота
@@ -154,9 +154,16 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
       )}
 
       {!EngineComp && externalGame && (
-        <div className="space-y-2">
-          {(!externalGame.themePolicy || externalGame.themePolicy === 'user_toggle') && (
-            <div className="flex justify-end">
+        <ExternalCanvasGameHost
+          htmlContent={externalGame.htmlContent}
+          passport={externalGame.passport}
+          config={engineConfig}
+          topicPayload={topicPayload}
+          paletteMode={effectiveBossPalette}
+          isReadOnly={ctx.previewMode}
+          resetSignal={ctx.resetSignal}
+          headerActions={
+            !externalGame.themePolicy || externalGame.themePolicy === 'user_toggle' ? (
               <button
                 type="button"
                 onClick={() =>
@@ -164,59 +171,50 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
                     prev === 'combine_theme' ? 'native_game' : 'combine_theme'
                   )
                 }
-                className="px-2 py-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] text-[11px] font-bold cursor-pointer"
+                className="px-2 py-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] text-[11px] font-bold cursor-pointer whitespace-nowrap"
               >
                 {effectiveBossPalette === 'combine_theme'
                   ? '🎨 Палітра комбайна'
                   : '🎮 Палітра гри'}
               </button>
-            </div>
-          )}
-          <ExternalCanvasGameHost
-            htmlContent={externalGame.htmlContent}
-            passport={externalGame.passport}
-            config={engineConfig}
-            topicPayload={topicPayload}
-            paletteMode={effectiveBossPalette}
-            isReadOnly={ctx.previewMode}
-            resetSignal={ctx.resetSignal}
-            onHintRequest={() =>
-              ctx.onOpenHint(ctx.blockId, activeBossHintStep, ctx.nearestTheoryStepIndex)
+            ) : undefined
+          }
+          onHintRequest={() =>
+            ctx.onOpenHint(ctx.blockId, activeBossHintStep, ctx.nearestTheoryStepIndex)
+          }
+          onWrongAttempt={(details: EngineWrongAttemptDetails) => {
+            if (ctx.previewMode) return;
+            ctx.onPlayError();
+            if (details.misconceptionHint) {
+              ctx.onSetStepFeedback({
+                stepIndex: ctx.stepIndex,
+                isError: true,
+                text: details.misconceptionHint,
+              });
             }
-            onWrongAttempt={(details: EngineWrongAttemptDetails) => {
-              if (ctx.previewMode) return;
-              ctx.onPlayError();
-              if (details.misconceptionHint) {
-                ctx.onSetStepFeedback({
-                  stepIndex: ctx.stepIndex,
-                  isError: true,
-                  text: details.misconceptionHint,
-                });
-              }
-              ctx.onWrongAttempt(
-                ctx.blockId,
-                activeBossHintStep,
-                ctx.nearestTheoryStepIndex,
-                details.signature || 'boss_engine_wrong'
-              );
-            }}
-            onSubmitAnswer={() => {
-              if (ctx.previewMode) return;
-              ctx.onPlaySuccess();
-              ctx.onCorrectAttempt(ctx.blockId);
-              ctx.onAddResilienceXp(35);
-              ctx.onAddTraitPoints('engineering', 15);
-              ctx.onAddTraitPoints('spatial', 10);
-              ctx.onCompleteTask(
-                ctx.blockId,
-                s.reward || { wood: 40, stone: 20, energy: 25 },
-                s.title,
-                { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
-              );
-              ctx.onStepAdvance();
-            }}
-          />
-        </div>
+            ctx.onWrongAttempt(
+              ctx.blockId,
+              activeBossHintStep,
+              ctx.nearestTheoryStepIndex,
+              details.signature || 'boss_engine_wrong'
+            );
+          }}
+          onSubmitAnswer={() => {
+            if (ctx.previewMode) return;
+            ctx.onPlaySuccess();
+            ctx.onCorrectAttempt(ctx.blockId);
+            ctx.onAddResilienceXp(35);
+            ctx.onAddTraitPoints('engineering', 15);
+            ctx.onAddTraitPoints('spatial', 10);
+            ctx.onCompleteTask(
+              ctx.blockId,
+              s.reward || { wood: 40, stone: 20, energy: 25 },
+              s.title,
+              { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
+            );
+            ctx.onStepAdvance();
+          }}
+        />
       )}
 
       {EngineComp && (
@@ -359,15 +357,15 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
                 </div>
               );
             })()
-          ) : (
+          ) : !ctx.hideInlineNextCta ? (
             <Button
               variant="primary"
               onClick={ctx.onStepAdvance}
-              className="w-full text-xs font-bold py-2.5"
+              className="w-full text-xs font-bold py-2"
             >
               {ctx.isLast ? 'Завершити урок 🏆' : 'Продовжити далі →'}
             </Button>
-          )
+          ) : null
         ) : (
           (() => {
             const submitBossAnswer = () => {

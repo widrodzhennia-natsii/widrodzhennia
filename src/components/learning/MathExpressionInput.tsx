@@ -29,11 +29,15 @@ function detectTouchPointer(): boolean {
 function toReadableLatexPreview(raw: string): string | null {
   const s = raw.trim();
   if (!s) return null;
-  if (!/[\/^_√≤≥≠≈±π∞→°₀-₉²³]/.test(s) && !s.includes('sqrt(')) return null;
+  if (!/[\/^_·√≤≥≠≈±π∞→⇔∈∧∨°₀-₉²³]/.test(s) && !/(?:sqrt|abs)\s*\(/i.test(s)) return null;
   return s
+    .replace(/\(([^()]+)\)\s*\/\s*\(([^()]+)\)/g, '\\frac{$1}{$2}')
+    .replace(/\(([^()]+)\)\s*\/\s*(\d+|[a-zA-Zа-яА-ЯїієґЇІЄҐ]+)/g, '\\frac{$1}{$2}')
     .replace(/(\d+|[a-zA-Zа-яА-ЯїієґЇІЄҐ]+)\s*\/\s*(\d+|[a-zA-Zа-яА-ЯїієґЇІЄҐ]+)/g, '\\frac{$1}{$2}')
+    .replace(/\^\(([^()]+)\)/g, '^{$1}')
     .replace(/sqrt\(([^)]+)\)/g, '\\sqrt{$1}')
     .replace(/√\(([^)]+)\)/g, '\\sqrt{$1}')
+    .replace(/abs\(([^)]+)\)/g, '\\left|$1\\right|')
     .replace(/·/g, '\\cdot ')
     .replace(/π/g, '\\pi ')
     .replace(/∞/g, '\\infty ')
@@ -44,6 +48,10 @@ function toReadableLatexPreview(raw: string): string | null {
     .replace(/±/g, '\\pm ')
     .replace(/°/g, '^\\circ ')
     .replace(/→/g, '\\rightarrow ')
+    .replace(/⇔/g, '\\Leftrightarrow ')
+    .replace(/∈/g, '\\in ')
+    .replace(/∧/g, '\\land ')
+    .replace(/∨/g, '\\lor ')
     .replace(/[₀₁₂₃₄₅₆₇₈₉]/g, (c) => `_${'₀₁₂₃₄₅₆₇₈₉'.indexOf(c)}`);
 }
 

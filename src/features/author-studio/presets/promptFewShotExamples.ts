@@ -43,7 +43,7 @@ blocks:
   },
   '5-6': {
     gradeBand: '5-6',
-    label: '5–6 класи · Математика (Змінні vars + місток)',
+    label: '5–6 класи · Математика (Живі числа + наочна задача)',
     subjectId: 'math',
     yaml: `id: "01-rect-area-vars-demo"
 title: "Площа прямокутника на практиці"
@@ -58,7 +58,12 @@ blocks:
   - id: "theory-1"
     type: "block_theory_rule"
     title: "Формула площі прямокутника"
-    ruleSummary: 'Площа дорівнює добутку ширини та довжини: {{rect_geo:w=6;h=4;unit="см"}}'
+    ruleSummary: |
+      [[thesis:Площа прямокутника дорівнює добутку його сторін.]]
+
+      Змінюйте сторони {{tangle:var="a";min=2;max=10;value=6;unit="см"}} та {{tangle:var="b";min=2;max=8;value=4;unit="см"}} — площа оновиться автоматично: {{scope_expr:expr="a*b";label="S";unit="см²"}}.
+
+      {{rect_geo:w=6;h=4;varW=a;varH=b;unit="см"}}
     formulaText: "S = a · b"
   - id: "task-1"
     type: "block_notebook_task"
@@ -70,9 +75,13 @@ blocks:
       w: "randInt(4, 9)"
       h: "randInt(3, 7)"
       area: "w * h"
-    notebookPrompt: "Обчисліть площу кімнати завширшки {{w}} м і завдовжки {{h}} м."
+    notebookPrompt: |
+      Обчисліть площу кімнати завширшки {{w}} м і завдовжки {{h}} м.
+
+      {{rect_geo:w=6;h=4;unit="м"}}
     correctAnswer: "{{area}}"
     unit: "м²"
+    hint: "Перемножте ширину та довжину: a · b."
     diagnosticTraps:
       - misconceptionTag: "perimeter_instead_area"
         diagnosticFeedback: "Ви додали сторони замість множення. Для площі перемножте a · b."`,

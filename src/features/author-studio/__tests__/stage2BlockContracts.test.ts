@@ -40,10 +40,32 @@ describe('Stage 2 Block Templates, LogicReview Parity & Answer Tolerance', () =>
     expect(spec!.compactYamlExample).toContain('expectedVerdict:');
   });
 
-  it('supports optional numeric answerTolerance in areMathAnswersEquivalent', () => {
+  it('supports optional numeric answerTolerance, quotient-remainder, formulas, inequalities, Cyrillic homoglyphs, and logic in areMathAnswersEquivalent', () => {
     expect(areMathAnswersEquivalent('3.14', '3.14159')).toBe(false);
     expect(areMathAnswersEquivalent('3.14', '3.14159', 0.01)).toBe(true);
     expect(areMathAnswersEquivalent('3.2', '3.14159', 0.01)).toBe(false);
+    expect(areMathAnswersEquivalent('14 ост 2', '14 (ост. 2)')).toBe(true);
+    expect(areMathAnswersEquivalent('14, ост. 2', '14 (ост. 2)')).toBe(true);
+    expect(areMathAnswersEquivalent('14 остача 2', '14 ост. 2')).toBe(true);
+    expect(areMathAnswersEquivalent('14 ост 3', '14 (ост. 2)')).toBe(false);
+
+    // Formulas & rearranged equations (including Cyrillic keyboard lookalikes)
+    expect(areMathAnswersEquivalent('S = а · b', 'S = a*b')).toBe(true);
+    expect(areMathAnswersEquivalent('a * b = S', 'S = a*b')).toBe(true);
+    expect(areMathAnswersEquivalent('P = 2a + 2b', 'P = 2*(a+b)')).toBe(true);
+    expect(areMathAnswersEquivalent('P/2 = a + b', 'P = 2*(a+b)')).toBe(true);
+    expect(areMathAnswersEquivalent('2x = 6', 'x = 3')).toBe(true);
+    expect(areMathAnswersEquivalent('х = 27', '27')).toBe(true);
+    expect(areMathAnswersEquivalent('27', 'x = 27')).toBe(true);
+    expect(areMathAnswersEquivalent('v₁', 'v_1')).toBe(true);
+
+    // Inequalities, absolute value & logic
+    expect(areMathAnswersEquivalent('5 ≤ x', 'x >= 5')).toBe(true);
+    expect(areMathAnswersEquivalent('2x > 6', 'x > 3')).toBe(true);
+    expect(areMathAnswersEquivalent('x < 5', 'x > 5')).toBe(false);
+    expect(areMathAnswersEquivalent('|x| = 5', 'abs(x) = 5')).toBe(true);
+    expect(areMathAnswersEquivalent('A && B', 'A ∧ B')).toBe(true);
+    expect(areMathAnswersEquivalent('A -> B', 'A → B')).toBe(true);
   });
 
   it('normalizes AI JSON quirks in block_logic_review and reports exact field paths on Zod failure', async () => {

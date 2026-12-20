@@ -398,6 +398,13 @@ pipeline:
     });
     expect(storyBookRes.promptText).toContain('Канон BIBLE для курсу');
     expect(storyBookRes.promptText).toContain('ЗАБОРОНЕНО `Math.floor`');
+    expect(storyBookRes.promptText).toContain('Квоти наочності:');
+    expect(storyBookRes.promptText).toContain('Відповіді: у notebookPrompt вказуй формат');
+    expect(storyBookRes.promptText).toContain('ділення з остачею');
+    expect(storyBookRes.promptText).toContain('formulaText — ЛИШЕ формула');
+    expect(storyBookRes.promptText).toContain('[[thesis]]/[[law_warn]] — ЛИШЕ з нового рядка');
+    expect(storyBookRes.promptText).toContain('points="1:2|3:1"');
+    expect(storyBookRes.promptText).toContain('{{tangle:var="a";...}} + {{scope_expr}}');
     expect(storyBookRes.estimatedTokens).toBeLessThanOrEqual(1500);
 
     const practicalRes = composeTieredPrompt({

@@ -161,6 +161,13 @@ export const RecognitionQuizBlock: React.FC<RecognitionQuizBlockProps> = ({ step
                   if (ctx.previewMode) return;
                   if (isCorrect && nextSet.has(idx)) {
                     ctx.onPlaySuccess();
+                    const allSolvedNow =
+                      builtQuiz.correctIndices.length > 0 &&
+                      nextSet.size === builtQuiz.correctIndices.length &&
+                      builtQuiz.correctIndices.every((ci: number) => nextSet.has(ci));
+                    if (allSolvedNow) {
+                      ctx.onCorrectAttempt(ctx.blockId);
+                    }
                   } else if (!isCorrect && nextSet.has(idx)) {
                     ctx.onPlayError();
                     ctx.onStepWrong(`quiz:${idx}`);
@@ -270,7 +277,7 @@ export const RecognitionQuizBlock: React.FC<RecognitionQuizBlockProps> = ({ step
         </div>
       )}
 
-      {!ctx.previewMode && solvedQuiz && (
+      {!ctx.previewMode && !ctx.hideInlineNextCta && solvedQuiz && (
         <Button
           variant="primary"
           onClick={() => {
