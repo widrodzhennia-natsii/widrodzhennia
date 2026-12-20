@@ -47,7 +47,7 @@
 
 ### 8. Зміни до Політики конфіденційності та контакти
 У разі оновлення функціоналу, що впливає на роботу з даними, ця Політика буде оновлена разом із новою версією Застосунку.  
-З усіх питань щодо конфіденційності звертайтеся за адресою розробника: `[support-email@example.com]`.
+З усіх питань щодо конфіденційності звертайтеся за адресою розробника: `[widrodzhennia@gmail.com]`.
 
 ---
 
@@ -92,4 +92,4 @@ Users can delete all locally stored learning progress and settings at any time f
 
 ### 8. Changes to This Policy & Contact
 If future updates change how the App handles data, this Privacy Policy will be updated accordingly.  
-For any privacy-related inquiries, please contact the developer at: `[support-email@example.com]`.
+For any privacy-related inquiries, please contact the developer at: `[widrodzhennia@gmail.com]`.
