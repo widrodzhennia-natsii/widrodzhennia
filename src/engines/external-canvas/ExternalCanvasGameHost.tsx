@@ -15,6 +15,7 @@ import {
   readSystemThemeTokens,
   resolveEffectivePaletteMode,
 } from './themeBridge';
+import { sanitizeOfflineHtmlGame } from '../../core/ingestion/canvasGameSanitizer';
 
 interface ExternalCanvasGameHostProps {
   htmlContent: string;
@@ -84,28 +85,30 @@ body {
  * lesson iframes and 100dvh fullscreen dialogs without vertical clipping.
  */
 export function enhanceCanvasGameHtmlForViewport(htmlContent: string): string {
-  if (!htmlContent || htmlContent.includes(VIEWPORT_FIT_MARKER)) {
-    return htmlContent;
+  if (!htmlContent) return htmlContent;
+  const sanitizedHtml = sanitizeOfflineHtmlGame(htmlContent);
+  if (sanitizedHtml.includes(VIEWPORT_FIT_MARKER)) {
+    return sanitizedHtml;
   }
-  const headCloseIdx = htmlContent.search(/<\/head>/i);
+  const headCloseIdx = sanitizedHtml.search(/<\/head>/i);
   if (headCloseIdx >= 0) {
     return (
-      htmlContent.slice(0, headCloseIdx) +
+      sanitizedHtml.slice(0, headCloseIdx) +
       VIEWPORT_FIT_STYLE +
       '\n' +
-      htmlContent.slice(headCloseIdx)
+      sanitizedHtml.slice(headCloseIdx)
     );
   }
-  const bodyOpenIdx = htmlContent.search(/<body\b[^>]*>/i);
+  const bodyOpenIdx = sanitizedHtml.search(/<body\b[^>]*>/i);
   if (bodyOpenIdx >= 0) {
     return (
-      htmlContent.slice(0, bodyOpenIdx) +
+      sanitizedHtml.slice(0, bodyOpenIdx) +
       VIEWPORT_FIT_STYLE +
       '\n' +
-      htmlContent.slice(bodyOpenIdx)
+      sanitizedHtml.slice(bodyOpenIdx)
     );
   }
-  return `${VIEWPORT_FIT_STYLE}\n${htmlContent}`;
+  return `${VIEWPORT_FIT_STYLE}\n${sanitizedHtml}`;
 }
 
 function clampString(value: unknown, maxLen: number): string | undefined {

@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/Button';
 import { ReadAloudBar } from '../../components/comfort/ReadAloudBar';
 import { stripInlineMarkup } from '../../core/utils/stripInlineMarkup';
 import { VarMap, interpolateVarTemplate } from '../../core/vars/var-engine';
+import { isExternalOrUnsafeUrl } from '../../core/ingestion/canvasGameSanitizer';
 
 interface DialogueCardProps {
   sourceId?: string;
@@ -61,12 +62,12 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
   const [resolvedAvatarUrl, setResolvedAvatarUrl] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const hasUnsafeAvatarUrl = Boolean(avatar && isExternalOrUnsafeUrl(avatar));
   const isImageAvatar = Boolean(
     avatar &&
+      !hasUnsafeAvatarUrl &&
       (avatar.includes('.') ||
-        avatar.startsWith('http://') ||
-        avatar.startsWith('https://') ||
-        avatar.startsWith('data:') ||
+        avatar.startsWith('data:image/') ||
         avatar.startsWith('blob:') ||
         avatar.startsWith('/'))
   );
@@ -74,7 +75,7 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
   useEffect(() => {
     if (isImageAvatar) {
       ContentResolver.resolveAssetUrl(avatar).then((url) => {
-        setResolvedAvatarUrl(url);
+        setResolvedAvatarUrl(url || null);
       });
     } else {
       setResolvedAvatarUrl(null);
@@ -219,6 +220,8 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
                   alt={speaker}
                   className="w-full h-full object-cover"
                 />
+              ) : hasUnsafeAvatarUrl ? (
+                '👤'
               ) : (
                 avatar || '👤'
               )}

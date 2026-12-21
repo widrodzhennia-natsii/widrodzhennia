@@ -135,6 +135,10 @@ export const ProfileBackupAndDataTab: React.FC<ProfileBackupAndDataTabProps> = (
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="password"
+            autoComplete="new-password"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             value={backupPassword}
             onChange={(e) => setBackupPassword(e.target.value)}
             placeholder="Пароль шифрування AES-GCM (необов’язково)"
@@ -185,6 +189,10 @@ export const ProfileBackupAndDataTab: React.FC<ProfileBackupAndDataTabProps> = (
             {inspectedManifest.encrypted && (
               <input
                 type="password"
+                autoComplete="new-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={restorePassword}
                 onChange={(e) => setRestorePassword(e.target.value)}
                 placeholder="Введіть пароль для розшифрування..."

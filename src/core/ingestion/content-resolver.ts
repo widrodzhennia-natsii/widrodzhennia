@@ -1,20 +1,27 @@
 import { db } from '../storage/db';
+import { isSafeOfflineAssetUrl } from './canvasGameSanitizer';
 
 export class ContentResolver {
   private static objectUrlCache = new Map<string, string>();
 
   /**
-   * Resolve an asset path (e.g. "./assets/avatar.png" or "games/khortytsia.html") to a usable Blob URL
+   * Resolve an asset path (e.g. "./assets/avatar.png" or "games/khortytsia.html") to a usable Blob URL.
+   * Rejects all external network URLs (`http:`, `https:`, `ws:`, `wss:`, `ftp:`, `file:`, `//`)
+   * and unsafe schemes (`javascript:`, `data:text/html`, etc.).
    */
   public static async resolveAssetUrl(path: string): Promise<string> {
     if (!path) return '';
-
-    // If it's already an absolute HTTP/HTTPS URL or data URL, return directly
-    if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
-      return path;
+    const trimmed = path.trim();
+    if (!trimmed || !isSafeOfflineAssetUrl(trimmed)) {
+      return '';
     }
 
-    const cleanPath = path.replace(/^\.\//, '');
+    // Allow only safe local image data URLs and in-memory blob URLs directly
+    if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
+      return trimmed;
+    }
+
+    const cleanPath = trimmed.replace(/^\.\//, '');
 
     // Check in-memory cache
     if (this.objectUrlCache.has(cleanPath)) {
@@ -33,8 +40,8 @@ export class ContentResolver {
       console.warn(`ContentResolver failed to fetch asset ${cleanPath}:`, err);
     }
 
-    // Fallback if not found in DB
-    return path;
+    // Fallback if not found in DB (only safe local relative path)
+    return trimmed;
   }
 
   /**

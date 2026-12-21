@@ -13,6 +13,7 @@ import {
   looksLikeCanvasGameHtml,
   parsePassportDescriptor,
 } from './canvasGamePassportParser';
+import { sanitizeOfflineHtmlGame } from './canvasGameSanitizer';
 
 const ALLOWED_EXTENSIONS = new Set([
   'yaml', 'yml', 'json', 'txt', 'md',
@@ -351,9 +352,11 @@ export class ArchiveExtractor {
         const blob = new Blob([contentBytes], { type: mimeType });
 
         if (ext === 'html') {
-          const htmlText = strFromU8(contentBytes);
-          if (looksLikeCanvasGameHtml(htmlText, relativePath)) {
-            const passport = extractOrSynthesizeGamePassport(htmlText, relativePath);
+          const rawHtmlText = strFromU8(contentBytes);
+          const sanitizedHtmlText = sanitizeOfflineHtmlGame(rawHtmlText);
+          if (looksLikeCanvasGameHtml(sanitizedHtmlText, relativePath)) {
+            const passport = extractOrSynthesizeGamePassport(sanitizedHtmlText, relativePath);
+            const sanitizedBlob = new Blob([sanitizedHtmlText], { type: 'text/html' });
             lessons.push({
               fileName: fileNameOnly,
               relativePath,
@@ -365,9 +368,9 @@ export class ArchiveExtractor {
               fileType: 'canvas_game',
               pipeline: [],
               canvasGameMeta: passport,
-              mediaBlob: blob,
+              mediaBlob: sanitizedBlob,
               mediaMimeType: 'text/html',
-              textContent: htmlText,
+              textContent: sanitizedHtmlText,
             });
             assetsCount++;
             continue;

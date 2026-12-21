@@ -1,7 +1,7 @@
 {
   "name": "widrodzhennia",
   "private": true,
-  "version": "0.1.16",
+  "version": "0.1.17",
   "license": "MPL-2.0",
   "type": "module",
   "scripts": {
@@ -32,7 +32,6 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@fontsource/andika": "^5.3.0",
     "@fontsource/noto-sans": "^5.3.0",
-    "@google/genai": "^3.7.0",
     "@neutralinojs/neu": "^11.8.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/api": "^2.13.0",
@@ -40,7 +39,6 @@
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-fs": "^2.8.0",
     "@tauri-apps/plugin-os": "^2.4.0",
-    "@tauri-apps/plugin-shell": "^2.6.0",
     "@types/js-yaml": "^4.0.9",
     "@types/katex": "^0.16.8",
     "@vitejs/plugin-react": "^6.3.1",

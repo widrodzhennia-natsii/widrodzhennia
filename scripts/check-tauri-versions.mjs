@@ -21,7 +21,6 @@ function readCargoVersions(cargoText) {
     'tauri-plugin-fs',
     'tauri-plugin-dialog',
     'tauri-plugin-os',
-    'tauri-plugin-shell',
   ];
   for (const name of crateNames) {
     const inlineMatch = cargoText.match(
@@ -77,7 +76,6 @@ async function main() {
     ['@tauri-apps/plugin-fs', 'tauri-plugin-fs'],
     ['@tauri-apps/plugin-dialog', 'tauri-plugin-dialog'],
     ['@tauri-apps/plugin-os', 'tauri-plugin-os'],
-    ['@tauri-apps/plugin-shell', 'tauri-plugin-shell'],
   ];
 
   for (const [npmPkg, crateName] of parityPairs) {

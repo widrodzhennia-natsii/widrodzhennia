@@ -118,6 +118,10 @@ export const AdultGateModal: React.FC = () => {
           <input
             type={gateMode === 'pin' ? 'password' : 'text'}
             inputMode="numeric"
+            autoComplete={gateMode === 'pin' ? 'new-password' : 'off'}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             value={inputValue}
             onChange={(e) => {
               setInputValue(e.target.value);

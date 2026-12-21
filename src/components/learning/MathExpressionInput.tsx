@@ -185,6 +185,10 @@ export const MathExpressionInput: React.FC<MathExpressionInputProps> = ({
           ref={inputRef}
           type="text"
           inputMode={inputModeValue}
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           value={value}
           onChange={(e) => {
             onChange(e.target.value);

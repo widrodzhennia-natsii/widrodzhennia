@@ -270,6 +270,10 @@ export const ClozeFillBlock: React.FC<ClozeFillBlockProps> = ({ step, ctx }) => 
             <input
               key={`gap_${gIdx}`}
               type="text"
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={val}
               disabled={ctx.previewMode}
               onFocus={() => setActiveGapIdx(gIdx)}

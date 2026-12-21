@@ -144,6 +144,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               <form onSubmit={handleSaveName} className="flex flex-wrap gap-2 mt-1 min-w-0">
                 <input
                   type="text"
+                  autoComplete="off"
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
                   className="input-field text-xs py-1"
