@@ -53,6 +53,7 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
   isFreshRetestActive = false,
   previewMode = false,
   matchedMicroAnchor,
+  suppressAnchorBanner = false,
   onSetInputDraft,
   onUpdateSandboxState = () => {},
   onSetStepFeedback,
@@ -279,7 +280,7 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
         </div>
       )}
 
-      {!isBookPageFlow && (
+      {!isBookPageFlow && !suppressAnchorBanner && (
         <DualPurposeAnchorBanner
           step={currentStep}
           matchedAnchor={matchedMicroAnchor}

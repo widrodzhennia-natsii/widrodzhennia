@@ -104,30 +104,39 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
 
   return (
     <div className="space-y-2">
-      <div className="px-2.5 py-1.5 bg-[var(--hl-bg)] border border-[var(--hl-border)] rounded-[var(--radius-sm)] text-xs font-bold text-[var(--hl-text)] flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-start gap-1.5 flex-prose-safe">
-          <span aria-hidden="true">{isSandboxGame ? '🕹️' : '💡'}</span>
-          <RichBlockText text={s.instruction} vars={ctx.resolvedVars} />
+      <div className="px-3 py-2 bg-[var(--hl-bg)] border border-[var(--hl-border)] rounded-[var(--radius-sm)] text-xs font-bold text-[var(--hl-text)] space-y-1.5 min-w-0">
+        {/* Row 1: short type label + action buttons */}
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <span className="inline-flex items-center gap-1.5 uppercase tracking-wide text-[11px] font-extrabold">
+            <span aria-hidden="true">{isSandboxGame ? '🕹️' : '💡'}</span>
+            {isSandboxGame ? 'Інтерактивна гра' : 'Інтерактивне завдання'}
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+            {!ctx.previewMode && s.instruction && (
+              <ReadAloudBar
+                sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
+                text={[s.title, s.instruction].filter(Boolean).join('. ')}
+              />
+            )}
+            {EngineComp && paletteToggleButton}
+            {!ctx.previewMode && ctx.nearestTheoryStepIndex !== null && (
+              <Button type="button" variant="outline" size="sm" onClick={() => ctx.onStepJumpTheory()}>
+                📖 Теорія (0 ₴)
+              </Button>
+            )}
+            {!ctx.previewMode && (
+              <Button type="button" variant="outline" size="sm" onClick={() => ctx.onStepHint()}>
+                💡 Підказка
+              </Button>
+            )}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {!ctx.previewMode && s.instruction && (
-            <ReadAloudBar
-              sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
-              text={[s.title, s.instruction].filter(Boolean).join('. ')}
-            />
-          )}
-          {EngineComp && paletteToggleButton}
-          {!ctx.previewMode && ctx.nearestTheoryStepIndex !== null && (
-            <Button type="button" variant="outline" size="sm" onClick={() => ctx.onStepJumpTheory()}>
-              📖 Теорія (0 ₴)
-            </Button>
-          )}
-          {!ctx.previewMode && (
-            <Button type="button" variant="outline" size="sm" onClick={() => ctx.onStepHint()}>
-              💡 Підказка
-            </Button>
-          )}
-        </div>
+        {/* Row 2: full-width instruction */}
+        {s.instruction && (
+          <div className="w-full text-[13px] font-semibold text-[var(--text)] leading-relaxed">
+            <RichBlockText text={s.instruction} vars={ctx.resolvedVars} />
+          </div>
+        )}
       </div>
 
       {!EngineComp && isLoadingExternalGame ? (

@@ -174,7 +174,7 @@ export const ViewportPopover: React.FC<ViewportPopoverProps> = ({
         position: 'fixed',
         top: coords ? `${coords.top}px` : '8px',
         left: coords ? `${coords.left}px` : '8px',
-        width: coords ? `${coords.width}px` : `min(${preferredWidth}px, calc(100vw - ${gutter * 2}px))`,
+        width: coords ? `${coords.width}px` : `min(${preferredWidth}px, calc(100% - ${gutter * 2}px))`,
         maxHeight: coords ? `${coords.maxHeight}px` : `calc(100dvh - ${gutter * 2}px)`,
         visibility: coords ? 'visible' : 'hidden',
       }}

@@ -4,6 +4,7 @@ import { buildQuizOptionsWithAntiGuessing } from '../../../core/vars/distractorG
 import { Button } from '../../../components/ui/Button';
 import { RichBlockText } from '../../../components/ui/RichBlockText';
 import { ReadAloudBar } from '../../../components/comfort/ReadAloudBar';
+import { TaskIllustrationCard } from '../components/TaskIllustrationCard';
 import { ResolvedBlockContext } from './blockProps';
 
 interface RecognitionQuizBlockProps {
@@ -86,61 +87,68 @@ export const RecognitionQuizBlock: React.FC<RecognitionQuizBlockProps> = ({ step
 
   return (
     <div className="p-5 bg-[var(--color-quiz-bg)] border border-[var(--color-quiz-border)] rounded-[var(--radius-md)] shadow-card space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-2 min-w-0">
-        <div className="reading-focus-item space-y-1 flex-prose-safe p-1">
+      <div className="space-y-2.5 min-w-0">
+        {/* Row 1: short type label + action buttons */}
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
           <span className="text-xs font-extrabold text-[var(--color-primary-dark)] uppercase tracking-wide">
-            🎯 {isMulti ? 'Тест (кілька правильних варіантів)' : 'Тест на розуміння'}
+            🎯 {isMulti ? 'Тест (кілька правильних)' : 'Тест на розуміння'}
           </span>
-          <h4 className="text-sm font-extrabold text-[var(--color-text)]">
-            <RichBlockText
-              text={questionPrompt}
-              codeSnippet={s.codeSnippet}
-              codeLanguage={s.codeLanguage}
-              vars={ctx.resolvedVars}
-            />
-          </h4>
+          {!ctx.previewMode && (
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+              <ReadAloudBar
+                sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
+                text={[
+                  questionPrompt,
+                  opts.length > 0
+                    ? `Варіанти відповіді: ${opts
+                        .map((opt, idx) => `${String.fromCharCode(1040 + idx)}. ${opt.text}`)
+                        .join('. ')}`
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join('. ')}
+              />
+              {ctx.hasBlockVars && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={ctx.onTriggerFreshRetest}
+                >
+                  🔄 Новий варіант
+                </Button>
+              )}
+              {(ctx.nearestTheoryStepIndex !== null || targetTheoryRef) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => ctx.onJumpToTheoryById(targetTheoryRef)}
+                >
+                  📖 Теорія (0 ₴)
+                </Button>
+              )}
+              <Button type="button" variant="outline" size="sm" onClick={() => ctx.onStepHint()}>
+                💡 Підказка
+              </Button>
+            </div>
+          )}
         </div>
-        {!ctx.previewMode && (
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
-            <ReadAloudBar
-              sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
-              text={[
-                questionPrompt,
-                opts.length > 0
-                  ? `Варіанти відповіді: ${opts
-                      .map((opt, idx) => `${String.fromCharCode(1040 + idx)}. ${opt.text}`)
-                      .join('. ')}`
-                  : '',
-              ]
-                .filter(Boolean)
-                .join('. ')}
-            />
-            {ctx.hasBlockVars && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={ctx.onTriggerFreshRetest}
-              >
-                🔄 Новий варіант
-              </Button>
-            )}
-            {(ctx.nearestTheoryStepIndex !== null || targetTheoryRef) && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => ctx.onJumpToTheoryById(targetTheoryRef)}
-              >
-                📖 Теорія (0 ₴)
-              </Button>
-            )}
-            <Button type="button" variant="outline" size="sm" onClick={() => ctx.onStepHint()}>
-              💡 Підказка
-            </Button>
-          </div>
-        )}
+
+        {/* Row 2: full-width question prompt */}
+        <h4 className="reading-focus-item w-full text-sm sm:text-[15px] font-extrabold text-[var(--color-text)] leading-relaxed p-1">
+          <RichBlockText
+            text={questionPrompt}
+            codeSnippet={s.codeSnippet}
+            codeLanguage={s.codeLanguage}
+            vars={ctx.resolvedVars}
+          />
+        </h4>
       </div>
+
+      {s.illustration && (
+        <TaskIllustrationCard illustration={s.illustration} vars={ctx.resolvedVars} />
+      )}
 
       <div className="combined-block-grid">
         {opts.map((opt, idx) => {
@@ -220,8 +228,8 @@ export const RecognitionQuizBlock: React.FC<RecognitionQuizBlockProps> = ({ step
               />
             </div>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-start gap-1.5 flex-prose-safe">
+            <div className="space-y-2">
+              <div className="flex items-start gap-1.5 w-full">
                 <span className="shrink-0">💡</span>
                 <RichBlockText
                   text={
@@ -268,7 +276,7 @@ export const RecognitionQuizBlock: React.FC<RecognitionQuizBlockProps> = ({ step
 
       {!ctx.previewMode && ctx.needsFreshRetest && ctx.hasBlockVars && !ctx.isFreshRetestActive && (
         <div className="p-3 rounded-[var(--radius-sm)] bg-[var(--hl-bg)] border border-[var(--hl-border)] flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-bold text-[var(--hl-text)]">
+          <span className="font-bold text-[var(--hl-text)] flex-prose-safe">
             🔄 Хочете перевірити правило на свіжому варіанті й відновити бал без підказки?
           </span>
           <Button type="button" variant="outline" size="sm" onClick={ctx.onTriggerFreshRetest}>

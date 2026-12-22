@@ -113,9 +113,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   const activeSubjectId = selectedSubjectId || storeSubjectId;
 
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [viewportWidth, setViewportWidth] = useState<number>(() =>
-    typeof window !== 'undefined' ? Math.max(280, Math.min(1040, window.innerWidth - 48)) : 840
-  );
+  const [viewportWidth, setViewportWidth] = useState<number>(360);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -127,11 +125,15 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
     };
 
     updateDims();
+    const rafId = typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame(updateDims) : 0;
 
     if (typeof ResizeObserver !== 'undefined') {
       const ro = new ResizeObserver(() => updateDims());
       ro.observe(el);
-      return () => ro.disconnect();
+      return () => {
+        if (rafId) cancelAnimationFrame(rafId);
+        ro.disconnect();
+      };
     }
 
     window.addEventListener('resize', updateDims);
@@ -269,7 +271,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 w-full min-w-0">
       <Card title={`🗺️ ${mapData.mapTitle || 'Сюжетна мапа предмета'}`}>
         <div className="flex flex-wrap justify-between items-center gap-2 mb-2.5">
           <p className="text-xs text-[var(--text-muted)] leading-relaxed font-medium">
@@ -294,12 +296,10 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
             maxHeight: isMapExpanded ? undefined : '58dvh',
           }}
         >
-          <div className="relative w-full" style={{ height: `${layout.canvasHeight}px` }}>
+          <div className="relative w-full min-w-0" style={{ height: `${layout.canvasHeight}px` }}>
             <svg
-              width={layout.canvasWidth}
-              height={layout.canvasHeight}
               viewBox={`0 0 ${layout.canvasWidth} ${layout.canvasHeight}`}
-              className="absolute inset-0 w-full h-full pointer-events-none z-0"
+              className="absolute inset-0 w-full h-full max-w-full block pointer-events-none z-0"
             >
               <defs>
                 <pattern id="mapSoftDots" width="22" height="22" patternUnits="userSpaceOnUse">

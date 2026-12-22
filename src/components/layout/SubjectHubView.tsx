@@ -103,11 +103,11 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
   const hasSeparateTitle = subjectTitle.trim().toLowerCase() !== subjectCategoryName.trim().toLowerCase();
 
   return (
-    <div className="space-y-2.5 sm:space-y-3.5 max-w-[1020px] mx-auto py-1 sm:py-2">
-      <div className="p-2 sm:p-3 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] shadow-xs space-y-2">
+    <div className="space-y-2.5 sm:space-y-3.5 max-w-[1020px] w-full min-w-0 mx-auto py-1 sm:py-2">
+      <div className="p-2 sm:p-3 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] shadow-xs space-y-2 min-w-0">
         {/* Row 1: Back, compact subject breadcrumb, and Map/Topics switcher */}
-        <div className="flex items-center justify-between gap-2 min-w-0">
-          <div className="flex items-center gap-1.5 sm:gap-2 text-xs min-w-0 flex-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 text-xs flex-prose-safe">
             <Button
               variant="outline"
               size="sm"
@@ -171,9 +171,9 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
           </div>
         </div>
 
-        {/* Row 2: Compact icon action dock (fits cleanly in one strip on mobile) */}
+        {/* Row 2: Compact icon action dock (wraps cleanly on narrow tablets and phones) */}
         <div
-          className="grid grid-flow-col auto-cols-fr sm:flex sm:flex-wrap sm:items-center gap-1 sm:gap-1.5 pt-1.5 border-t border-[var(--color-border)]"
+          className="flex flex-wrap items-center gap-1 sm:gap-1.5 pt-1.5 border-t border-[var(--color-border)] min-w-0"
           role="toolbar"
           aria-label="Інструменти книги предмета"
         >

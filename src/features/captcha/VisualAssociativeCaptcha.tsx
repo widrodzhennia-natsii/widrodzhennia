@@ -3,6 +3,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/ui/Button';
+import { RichBlockText } from '../../components/ui/RichBlockText';
 import type { BruteForceReason } from '../../hooks/useAttemptTracker';
 import { DevelopmentalContentService } from '../../services/developmentalContentService';
 import {
@@ -186,10 +187,14 @@ export function buildContextualCaptchaPuzzle(params: {
 const pickSubjectPuzzle = (
   subjectId: string,
   blockId: string,
-  questId?: string | null
+  questId?: string | null,
+  cycleIndex = 0
 ): VisualAssociativePuzzle => {
-  const contextual = buildContextualCaptchaPuzzle({ subjectId, blockId, questId });
-  if (contextual) return contextual;
+  // Rotate between contextual lesson puzzle and subject visual bank on subsequent cycles
+  if (cycleIndex % 2 === 0) {
+    const contextual = buildContextualCaptchaPuzzle({ subjectId, blockId, questId });
+    if (contextual) return contextual;
+  }
 
   const loaded = DevelopmentalContentService.getVisualCaptchaPuzzles();
   const bank: VisualAssociativePuzzle[] = loaded.length > 0 ? loaded : [FALLBACK_PUZZLE];
@@ -211,10 +216,10 @@ const pickSubjectPuzzle = (
   });
 
   const pool = candidates.length > 0 ? candidates : bank;
-  const picked = pool[hashSeed(blockId) % pool.length];
+  const picked = pool[(hashSeed(blockId) + cycleIndex) % pool.length];
   return {
     ...picked,
-    options: seededShuffle(picked.options, `${blockId}_${picked.id}`),
+    options: seededShuffle(picked.options, `${blockId}_${picked.id}_${cycleIndex}`),
   };
 };
 
@@ -361,29 +366,45 @@ export const VisualAssociativeCaptcha: React.FC<VisualAssociativeCaptchaProps> =
   const sessionQuestId = useSessionStore((s) => s.currentQuestId);
   const resolvedQuestId = questId ?? sessionQuestId;
   const puzzle = useMemo(
-    () => pickSubjectPuzzle(subjectId, blockId, resolvedQuestId),
-    [subjectId, blockId, resolvedQuestId]
+    () => pickSubjectPuzzle(subjectId, blockId, resolvedQuestId, captchaCyclesCompleted),
+    [subjectId, blockId, resolvedQuestId, captchaCyclesCompleted]
   );
   const [secondsLeft, setSecondsLeft] = useState(() => Math.max(5, durationSec));
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [wrongNotice, setWrongNotice] = useState<string | null>(null);
+  const [quickUnlockReady, setQuickUnlockReady] = useState(false);
 
   useEffect(() => {
     setSecondsLeft(Math.max(5, durationSec));
     setPickedId(null);
     setWrongNotice(null);
-  }, [blockId, durationSec]);
+    setQuickUnlockReady(false);
+  }, [blockId, durationSec, captchaCyclesCompleted]);
+
+  const isSolved = pickedId === puzzle.correctOptionId;
 
   useEffect(() => {
-    if (secondsLeft <= 0) return;
+    if (secondsLeft <= 0 || isSolved) return;
     const timer = window.setInterval(() => {
       setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [secondsLeft]);
+  }, [secondsLeft, isSolved]);
 
-  const timerReady = secondsLeft === 0;
-  const isSolved = pickedId === puzzle.correctOptionId;
+  // Immediately release artificial countdown wait after a correct answer (0.5s gentle transition)
+  useEffect(() => {
+    if (!isSolved) {
+      setQuickUnlockReady(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setQuickUnlockReady(true);
+      setSecondsLeft(0);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [isSolved]);
+
+  const timerReady = secondsLeft === 0 || quickUnlockReady;
   const canFinish = timerReady && isSolved;
 
   const reasonText =
@@ -391,7 +412,7 @@ export const VisualAssociativeCaptcha: React.FC<VisualAssociativeCaptchaProps> =
       ? 'Спроби надходили надто швидко поспіль. Зробіть спокійний вдих і перегляньте візуальну підказку.'
       : bruteForceReason === 'sequential_guessing'
       ? 'Помічено послідовний підбір варіантів. Коротке зіставлення допоможе згадати ключовий образ правила.'
-      : 'Кілька спроб не збіглися з еталоном. Спокійна 15-секундна асоціація поверне чіткість уваги.';
+      : 'Кілька спроб не збіглися з еталоном. Спокійна візуальна асоціація поверне чіткість уваги.';
 
   const handleSelectOption = (optionId: string) => {
     setPickedId(optionId);
@@ -456,7 +477,7 @@ export const VisualAssociativeCaptcha: React.FC<VisualAssociativeCaptchaProps> =
                 className="w-full justify-start text-left"
               >
                 <span>{selected ? (correct ? '✓' : '✕') : '○'}</span>
-                <span>{opt.label}</span>
+                <RichBlockText inline text={opt.label} />
               </Button>
             );
           })}
@@ -467,7 +488,7 @@ export const VisualAssociativeCaptcha: React.FC<VisualAssociativeCaptchaProps> =
         )}
         {isSolved && (
           <div className="status-panel status-panel--success text-xs">
-            ✓ Асоціацію знайдено точно! {timerReady ? 'Можна повертатися до завдання.' : `Зачекайте ще ${secondsLeft} с для рівного темпу.`}
+            ✓ Асоціацію знайдено точно! {timerReady ? 'Можна повертатися до завдання.' : 'Хвильку — відкриваємо повернення...'}
           </div>
         )}
       </div>

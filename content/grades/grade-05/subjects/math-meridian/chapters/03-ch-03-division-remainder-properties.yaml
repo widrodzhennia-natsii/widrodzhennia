@@ -102,6 +102,12 @@ blocks:
       divisors: pick(4, 6, 7)
       boxes: floor(totalItems / divisors)
       rem: totalItems % divisors
+    generatorSpecs:
+      where: totalItems > divisors
+      invariants:
+        - boxes >= 1
+        - rem >= 0
+        - rem < divisors
     notebookPrompt: >-
       У нас є {{totalItems}} батарейок. Потрібно розкласти їх у коробки по {{divisors}} штук. Скільки цілих коробок
       вийде і скільки батарейок залишиться як остача?
@@ -134,6 +140,12 @@ blocks:
       totalLessons: randInt(40, 60)
       fullWeeks: floor(200 / totalLessons)
       remLessons: 200 % totalLessons
+    generatorSpecs:
+      where: 200 > totalLessons
+      invariants:
+        - fullWeeks >= 1
+        - remLessons >= 0
+        - remLessons < totalLessons
     notebookPrompt: >-
       За один навчальний тиждень у школі проводиться по {{totalLessons}} уроків. Скільки повних тижнів вийде, якщо
       всього в семестрі 200 уроків, і скільки уроків залишиться в останньому, неповному тижні?

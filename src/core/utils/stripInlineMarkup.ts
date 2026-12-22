@@ -73,7 +73,7 @@ export function stripInlineMarkup(rawText: string): string {
     });
 
   // 2b. Convert stray raw LaTeX commands in prose (when authors forgot `$...$`)
-  if (/\\(?:d?frac|tfrac|sqrt|binom|cdot|times|div|pm|leq|le|geq|ge|neq|ne|approx|rho|alpha|beta|gamma|delta|Delta|pi|theta|mu|sigma|omega|Omega|infty|degree|circ|text|mathrm|left|right)\b/.test(text)) {
+  if (/\\(?:d?frac|tfrac|sqrt|binom|cdot|times|div|pm|leq|le|geq|ge|neq|ne|approx|rho|alpha|beta|gamma|delta|Delta|pi|theta|mu|sigma|omega|Omega|infty|degree|circ|text|mathrm|left|right|to|rightarrow|xrightarrow|xleftarrow|Rightarrow|Leftarrow|leftarrow|leftrightarrow|Leftrightarrow|rightleftharpoons|angle|perp|parallel)\b/.test(text)) {
     text = formatLatexToPlainText(text);
   }
 

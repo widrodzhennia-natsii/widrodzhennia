@@ -6,14 +6,14 @@ export interface KeypadButtonSpec {
   kind?: 'digit' | 'op' | 'sym';
 }
 
-/** Primary 123 tab: digits, decimal separators, and core operators including ·, /, +, −, =, x², % */
+/** Primary 123 tab: digits, decimal separators, fraction key, and core operators */
 export const NUM_KEYPAD_ROWS: KeypadButtonSpec[][] = [
   [
     { label: '7', insert: '7', title: '7', kind: 'digit' },
     { label: '8', insert: '8', title: '8', kind: 'digit' },
     { label: '9', insert: '9', title: '9', kind: 'digit' },
     { label: '·', insert: '·', title: 'Множення (·)', kind: 'op' },
-    { label: '/', insert: '/', title: 'Дріб або ділення (/)', kind: 'op' },
+    { label: '□/□', insert: '/', title: 'Звичайний дріб (чисельник / знаменник)', kind: 'op' },
   ],
   [
     { label: '4', insert: '4', title: '4', kind: 'digit' },
@@ -34,7 +34,7 @@ export const NUM_KEYPAD_ROWS: KeypadButtonSpec[][] = [
     { label: ',', insert: ',', title: 'Десяткова кома', kind: 'digit' },
     { label: '.', insert: '.', title: 'Десяткова крапка', kind: 'digit' },
     { label: '%', insert: '%', title: 'Відсоток (%)', kind: 'op' },
-    { label: '␣', insert: ' ', title: 'Пробіл (для мішаного дробу 1 1/2 чи остачі)', kind: 'op' },
+    { label: '␣', insert: ' ', title: 'Пробіл (для мішаного дробу 2 3/4 чи остачі)', kind: 'op' },
   ],
 ];
 
@@ -156,13 +156,76 @@ export function applyBackspace(
   };
 }
 
+export type MixedFractionStep = 'whole' | 'num' | 'den';
+
+export interface MixedFractionTransition extends EditCursorResult {
+  nextStep: MixedFractionStep | null;
+}
+
+/**
+ * Pure sequential builder for mixed fractions (`ціле` -> `чисельник` -> `знаменник`)
+ * producing clean `2 3/4` notation without requiring the learner to hunt for the spacebar.
+ */
+export function advanceMixedFractionStep(
+  value: string,
+  selStart: number,
+  selEnd: number,
+  currentStep: MixedFractionStep | null
+): MixedFractionTransition {
+  const start = Math.max(0, Math.min(selStart, value.length));
+  const end = Math.max(start, Math.min(selEnd, value.length));
+  const before = value.slice(0, start);
+
+  if (currentStep === null) {
+    // If learner already typed the whole part (digits), insert space and jump straight to numerator
+    if (/\d$/.test(before)) {
+      const inserted = applyTokenInsert(value, start, end, { insert: ' ' });
+      return { ...inserted, nextStep: 'num' };
+    }
+    return { nextValue: value, nextCursor: end, nextStep: 'whole' };
+  }
+
+  if (currentStep === 'whole') {
+    const needsSpace = before.length > 0 && !/\s$/.test(before);
+    const inserted = needsSpace
+      ? applyTokenInsert(value, start, end, { insert: ' ' })
+      : { nextValue: value, nextCursor: end };
+    return { ...inserted, nextStep: 'num' };
+  }
+
+  if (currentStep === 'num') {
+    const needsSlash = !before.endsWith('/');
+    const inserted = needsSlash
+      ? applyTokenInsert(value, start, end, { insert: '/' })
+      : { nextValue: value, nextCursor: end };
+    return { ...inserted, nextStep: 'den' };
+  }
+
+  // 'den' -> finish mixed fraction entry
+  return { nextValue: value, nextCursor: end, nextStep: null };
+}
+
+export function getMixedFractionStepLabel(step: MixedFractionStep | null): string | null {
+  switch (step) {
+    case 'whole':
+      return 'Мішане число · крок 1/3: введіть цілу частину';
+    case 'num':
+      return 'Мішане число · крок 2/3: введіть чисельник';
+    case 'den':
+      return 'Мішане число · крок 3/3: введіть знаменник';
+    default:
+      return null;
+  }
+}
+
 export function looksLikeNumericOrMathAnswer(expected: unknown): boolean {
   if (expected === undefined || expected === null) return false;
   const s = String(expected).trim();
   if (!s) return false;
-  // Pure/signed numbers, decimals, fractions, inequalities, or formulas with math symbols/operators
+  // Pure/signed numbers, decimals, fractions, mixed numbers, inequalities, or formulas with math symbols/operators
   return (
     /^-?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:\s*\/\s*\d+)?$/.test(s) ||
+    /^-?\d+\s+\d+\s*\/\s*\d+$/.test(s) ||
     /^-?(?:\d+(?:[.,]\d+)?|[.,]\d+)\s*[а-яА-ЯїієґЇІЄҐa-zA-Z°%²³]+$/.test(s) ||
     /[=<>^√≤≥≠≈π∞±·:→⇔∈∧∨]/.test(s) ||
     /\b(?:sqrt|abs)\s*\(/i.test(s) ||

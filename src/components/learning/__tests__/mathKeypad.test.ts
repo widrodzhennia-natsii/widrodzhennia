@@ -2,8 +2,10 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
+  advanceMixedFractionStep,
   applyBackspace,
   applyTokenInsert,
+  getMixedFractionStepLabel,
   looksLikeNumericOrMathAnswer,
 } from '../mathKeypadLogic';
 import { MathExpressionInput } from '../MathExpressionInput';
@@ -43,6 +45,7 @@ describe('mathKeypadLogic', () => {
     expect(looksLikeNumericOrMathAnswer('42')).toBe(true);
     expect(looksLikeNumericOrMathAnswer('-3,5')).toBe(true);
     expect(looksLikeNumericOrMathAnswer('3/4')).toBe(true);
+    expect(looksLikeNumericOrMathAnswer('2 3/4')).toBe(true);
     expect(looksLikeNumericOrMathAnswer('12 см')).toBe(true);
     expect(looksLikeNumericOrMathAnswer('x^2 + 1')).toBe(true);
     expect(looksLikeNumericOrMathAnswer('S = a·b')).toBe(true);
@@ -51,6 +54,29 @@ describe('mathKeypadLogic', () => {
     expect(looksLikeNumericOrMathAnswer('π')).toBe(true);
     expect(looksLikeNumericOrMathAnswer('кисень')).toBe(false);
     expect(looksLikeNumericOrMathAnswer('іменник')).toBe(false);
+  });
+
+  it('builds mixed fractions sequentially (ціле → чисельник → знаменник) without manual spacebar', () => {
+    // Path 1: start with □ □/□ from empty input
+    let s = advanceMixedFractionStep('', 0, 0, null);
+    expect(s).toEqual({ nextValue: '', nextCursor: 0, nextStep: 'whole' });
+    expect(getMixedFractionStepLabel(s.nextStep)).toContain('1/3');
+
+    const w = applyTokenInsert(s.nextValue, s.nextCursor, s.nextCursor, { insert: '2' });
+    s = advanceMixedFractionStep(w.nextValue, w.nextCursor, w.nextCursor, s.nextStep);
+    expect(s).toEqual({ nextValue: '2 ', nextCursor: 2, nextStep: 'num' });
+
+    const n = applyTokenInsert(s.nextValue, s.nextCursor, s.nextCursor, { insert: '3' });
+    s = advanceMixedFractionStep(n.nextValue, n.nextCursor, n.nextCursor, s.nextStep);
+    expect(s).toEqual({ nextValue: '2 3/', nextCursor: 4, nextStep: 'den' });
+
+    const d = applyTokenInsert(s.nextValue, s.nextCursor, s.nextCursor, { insert: '4' });
+    s = advanceMixedFractionStep(d.nextValue, d.nextCursor, d.nextCursor, s.nextStep);
+    expect(s).toEqual({ nextValue: '2 3/4', nextCursor: 5, nextStep: null });
+
+    // Path 2: type whole number first, then tap □ □/□
+    const p2 = advanceMixedFractionStep('5', 1, 1, null);
+    expect(p2).toEqual({ nextValue: '5 ', nextCursor: 2, nextStep: 'num' });
   });
 });
 
@@ -142,5 +168,50 @@ describe('MathExpressionInput & MathKeypadPanel SSR markup', () => {
     expect(varsHtml).toContain('>S<');
     expect(varsHtml).toContain('>P<');
     expect(varsHtml).toContain('>V<');
+  });
+
+  it('always reserves a fixed-height preview slot (zero CLS) and exposes ergonomic touch targets & mixed-fraction keys', () => {
+    const emptyHtml = renderToStaticMarkup(
+      React.createElement(MathExpressionInput, {
+        value: '',
+        onChange: () => {},
+        submitSlot: React.createElement('button', { type: 'button' }, 'Перевірити'),
+      })
+    );
+    expect(emptyHtml).toContain('min-h-[56px]');
+    expect(emptyHtml).toContain('Попередній вигляд формули');
+    expect(emptyHtml).toContain('2 3/4');
+    expect(emptyHtml).toContain('Перевірити');
+
+    const rootHtml = renderToStaticMarkup(
+      React.createElement(MathExpressionInput, {
+        value: '√9',
+        onChange: () => {},
+      })
+    );
+    expect(rootHtml).toContain('min-h-[56px]');
+    expect(rootHtml).toContain('√(9)');
+
+    const numHtml = renderToStaticMarkup(
+      React.createElement(MathKeypadPanel, {
+        activeTab: 'num',
+        onChangeTab: () => {},
+        onInsert: () => {},
+        onBackspace: () => {},
+        onClear: () => {},
+        onMoveCursor: () => {},
+        onSubmitOrDone: () => {},
+        onSwitchToSystemKeyboard: () => {},
+        onClose: () => {},
+        onMixedFractionAction: () => {},
+      })
+    );
+    expect(numHtml).toContain('min-h-[48px]');
+    expect(numHtml).toContain('sm:min-h-[52px]');
+    expect(numHtml).toContain('touch-manipulation');
+    expect(numHtml).toContain('min-h-[40px] min-w-[44px]');
+    expect(numHtml).toContain('□/□');
+    expect(numHtml).toContain('□ □/□');
+    expect(numHtml).toContain('Пробіл');
   });
 });

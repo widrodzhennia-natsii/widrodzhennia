@@ -136,7 +136,7 @@ export function sanitizeProseSegment(rawProse: string): string {
   // 3. Clean stray raw LaTeX commands written in prose without `$...$` delimiters
   //    while leaving `$...$`, `$$...$$`, inline code `` `...` ``, and `{{widget:...}}` untouched.
   const STRAY_LATEX_RE =
-    /\\(?:d?frac|tfrac|sqrt|binom|cdot|times|div|pm|leq|le|geq|ge|neq|ne|approx|rho|alpha|beta|gamma|delta|Delta|pi|theta|mu|sigma|omega|Omega|infty|degree|circ|text|mathrm|left|right)\b/;
+    /\\(?:d?frac|tfrac|sqrt|binom|cdot|times|div|pm|leq|le|geq|ge|neq|ne|approx|rho|alpha|beta|gamma|delta|Delta|pi|theta|mu|sigma|omega|Omega|infty|degree|circ|text|mathrm|left|right|to|rightarrow|xrightarrow|xleftarrow|Rightarrow|Leftarrow|leftarrow|leftrightarrow|Leftrightarrow|rightleftharpoons|angle|perp|parallel)\b/;
   if (!STRAY_LATEX_RE.test(joined)) return restoreCode(joined);
 
   const protectedSpans: string[] = [];

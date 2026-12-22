@@ -12,6 +12,9 @@ export interface BlockAttemptStats {
   captchaCyclesCompleted: number;
   bruteForceDetected: boolean;
   bruteForceReason: BruteForceReason;
+  hintUnlockedAtErrorCount?: number | null;
+  errorsAfterHintUnlock?: number;
+  hintLadderLevel?: 1 | 2 | 3 | 4;
 }
 
 const DEFAULT_STATS: BlockAttemptStats = {
@@ -22,7 +25,19 @@ const DEFAULT_STATS: BlockAttemptStats = {
   captchaCyclesCompleted: 0,
   bruteForceDetected: false,
   bruteForceReason: null,
+  hintUnlockedAtErrorCount: null,
+  errorsAfterHintUnlock: 0,
+  hintLadderLevel: 1,
 };
+
+export function shouldOfferRefreshEvent(stats?: BlockAttemptStats | null): boolean {
+  if (!stats) return false;
+  return (
+    stats.consecutiveErrors >= 3 ||
+    stats.captchaCyclesCompleted >= 2 ||
+    (stats.errorsAfterHintUnlock ?? 0) >= 1
+  );
+}
 
 interface AttemptSettings {
   captchaErrorThreshold: number;
@@ -33,6 +48,7 @@ interface AttemptOutcome {
   stats: BlockAttemptStats;
   action: EscalationAction;
   bruteForceReason: BruteForceReason;
+  shouldRefresh: boolean;
 }
 
 interface AttemptTrackerState {
@@ -44,6 +60,8 @@ interface AttemptTrackerState {
   ) => AttemptOutcome;
   recordCorrectAttempt: (blockId: string) => void;
   recordCaptchaCompleted: (blockId: string) => BlockAttemptStats;
+  recordHintOpened: (blockId: string) => void;
+  advanceHintLadder: (blockId: string, level: 1 | 2 | 3 | 4) => void;
   resetBlockAttempts: (blockId: string) => void;
   resetAllAttempts: () => void;
 }
@@ -102,6 +120,10 @@ export const useAttemptTracker = create<AttemptTrackerState>((set, get) => ({
     const totalErrors = prev.totalErrors + 1;
     const detectedReason = detectBruteForce(recentTimestamps, recentInputs);
     const bruteForceDetected = Boolean(detectedReason);
+    const errorsAfterHintUnlock =
+      prev.hintUnlockedAtErrorCount !== null && prev.hintUnlockedAtErrorCount !== undefined
+        ? (prev.errorsAfterHintUnlock ?? 0) + 1
+        : prev.errorsAfterHintUnlock ?? 0;
 
     const nextStats: BlockAttemptStats = {
       ...prev,
@@ -111,6 +133,7 @@ export const useAttemptTracker = create<AttemptTrackerState>((set, get) => ({
       recentInputs,
       bruteForceDetected,
       bruteForceReason: detectedReason,
+      errorsAfterHintUnlock,
     };
 
     set((state) => ({
@@ -120,8 +143,9 @@ export const useAttemptTracker = create<AttemptTrackerState>((set, get) => ({
       },
     }));
 
+    const shouldRefresh = shouldOfferRefreshEvent(nextStats);
     let action: EscalationAction = 'soft_hint';
-    if (prev.captchaCyclesCompleted >= settings.captchaMaxCycles) {
+    if (prev.captchaCyclesCompleted >= settings.captchaMaxCycles || errorsAfterHintUnlock >= 1) {
       action = 'alternatives';
     } else if (bruteForceDetected || consecutiveErrors >= settings.captchaErrorThreshold) {
       action = 'captcha';
@@ -131,6 +155,7 @@ export const useAttemptTracker = create<AttemptTrackerState>((set, get) => ({
       stats: nextStats,
       action,
       bruteForceReason: detectedReason,
+      shouldRefresh,
     };
   },
 
@@ -145,6 +170,7 @@ export const useAttemptTracker = create<AttemptTrackerState>((set, get) => ({
             consecutiveErrors: 0,
             bruteForceDetected: false,
             bruteForceReason: null,
+            errorsAfterHintUnlock: 0,
           },
         },
       };
@@ -169,6 +195,37 @@ export const useAttemptTracker = create<AttemptTrackerState>((set, get) => ({
       },
     }));
     return nextStats;
+  },
+
+  recordHintOpened: (blockId) => {
+    set((state) => {
+      const prev = state.byBlock[blockId] || DEFAULT_STATS;
+      if (prev.hintUnlockedAtErrorCount !== null) return state;
+      return {
+        byBlock: {
+          ...state.byBlock,
+          [blockId]: {
+            ...prev,
+            hintUnlockedAtErrorCount: prev.totalErrors,
+          },
+        },
+      };
+    });
+  },
+
+  advanceHintLadder: (blockId, level) => {
+    set((state) => {
+      const prev = state.byBlock[blockId] || DEFAULT_STATS;
+      return {
+        byBlock: {
+          ...state.byBlock,
+          [blockId]: {
+            ...prev,
+            hintLadderLevel: level,
+          },
+        },
+      };
+    });
   },
 
   resetBlockAttempts: (blockId) => {

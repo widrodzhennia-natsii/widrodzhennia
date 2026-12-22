@@ -37,7 +37,7 @@ export const FeedbackHost: React.FC = () => {
       {/* In-app Toast Stack */}
       {toasts.length > 0 && (
         <div
-          className="toast-host-layer fixed bottom-2 right-2 sm:bottom-4 sm:right-4 z-[200] flex flex-col gap-2 max-w-sm w-[calc(100vw-16px)] sm:w-[calc(100%-2rem)] pointer-events-none"
+          className="toast-host-layer fixed bottom-2 right-2 sm:bottom-4 sm:right-4 z-[200] flex flex-col gap-2 max-w-sm w-[calc(100%-16px)] sm:w-[calc(100%-2rem)] pointer-events-none"
           aria-live="polite"
         >
           {toasts.map((toast) => (

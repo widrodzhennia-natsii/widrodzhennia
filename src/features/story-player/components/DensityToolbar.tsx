@@ -21,6 +21,9 @@ interface DensityToolbarProps {
   lessonScopeChanged: boolean;
   resetLessonScope: () => void;
   activeStepType?: StoryBlock['type'];
+  onBackToSubject?: () => void;
+  breadcrumbPath?: string;
+  topicMapSlot?: React.ReactNode;
   onOpenNotebook?: () => void;
   onOpenAudiobook?: () => void;
   onOpenExport?: () => void;
@@ -50,7 +53,9 @@ export const DensityToolbar: React.FC<DensityToolbarProps> = ({
   setActiveTextLens,
   lessonScopeChanged,
   resetLessonScope,
-  activeStepType,
+  onBackToSubject,
+  breadcrumbPath,
+  topicMapSlot,
   onOpenNotebook,
   onOpenAudiobook,
   onOpenExport,
@@ -62,30 +67,44 @@ export const DensityToolbar: React.FC<DensityToolbarProps> = ({
 
   return (
     <>
-      {/* Desktop Compact Single-Row Toolbar + Optional Secondary Tools Drawer */}
+      {/* Compact Single-Row Toolbar (Back + Density + Topic Map Chip + Tools) */}
       <div
         className="density-toolbar comfort-no-print"
         role="region"
         aria-label="Панель режимів та контексту уроку"
       >
-        <div className="density-seg-group">
-          {DENSITY_OPTIONS.map((opt) => (
+        <div className="flex items-center gap-1.5 flex-wrap min-w-0 max-w-full">
+          {onBackToSubject && (
             <button
-              key={opt.id}
               type="button"
-              onClick={() => setDensityMode(opt.id)}
-              className={`density-seg-btn ${densityMode === opt.id ? 'density-seg-btn--active' : ''}`}
-              aria-pressed={densityMode === opt.id}
+              onClick={onBackToSubject}
+              className="hidden md:inline-flex items-center gap-1 density-seg-btn font-extrabold text-[var(--primary-dark)]"
+              title={breadcrumbPath ? `Повернутися до тем предмета (${breadcrumbPath})` : 'Повернутися до тем предмета'}
             >
-              {opt.label}
-              {opt.id === 'auto'
-                ? ` (${effectiveDensity === 'slides' ? 'сл.' : effectiveDensity === 'cascade' ? 'каск.' : 'консп.'})`
-                : ''}
+              ← Теми
             </button>
-          ))}
+          )}
+          <div className="density-seg-group">
+            {DENSITY_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setDensityMode(opt.id)}
+                className={`density-seg-btn ${densityMode === opt.id ? 'density-seg-btn--active' : ''}`}
+                aria-pressed={densityMode === opt.id}
+              >
+                {opt.label}
+                {opt.id === 'auto'
+                  ? ` (${effectiveDensity === 'slides' ? 'сл.' : effectiveDensity === 'cascade' ? 'каск.' : 'консп.'})`
+                  : ''}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap min-w-0 max-w-full">
+          {topicMapSlot}
+
           {hasContext && onToggleContextPanel && (
             <button
               type="button"

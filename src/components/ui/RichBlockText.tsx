@@ -23,6 +23,7 @@ interface RichBlockTextProps {
   hideWidgetSliders?: boolean;
   resetSignal?: string;
   activeLens?: TextLensMode;
+  inline?: boolean;
   onWidgetParamChange?: (event: WidgetParamChangeEvent) => void;
 }
 
@@ -36,6 +37,7 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
   hideWidgetSliders = false,
   resetSignal = '',
   activeLens = 'all',
+  inline = false,
   onWidgetParamChange,
 }) => {
   const openGlossary = useSessionStore((s) => s.openGlossary);
@@ -259,6 +261,31 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
     }
   };
 
+  if (inline) {
+    return (
+      <span className={className} onDoubleClick={handleProseDoubleClick}>
+        {parts.map((part, idx) => {
+          if (part.kind === 'math') {
+            return <MathFormulaRenderer key={`part_${idx}`} latex={part.content} displayMode={false} />;
+          }
+          if (part.kind === 'code') {
+            return (
+              <code key={`part_${idx}`} className="code-inline">
+                {part.content}
+              </code>
+            );
+          }
+          const singleLine = part.content.replace(/\r?\n\s*/g, ' ');
+          return (
+            <React.Fragment key={`part_${idx}`}>
+              {renderLineTokens(singleLine, `pi_${idx}`)}
+            </React.Fragment>
+          );
+        })}
+      </span>
+    );
+  }
+
   return (
     <div className={`space-y-3 ${className}`} onDoubleClick={handleProseDoubleClick}>
       {parts.map((part, idx) => {
@@ -282,7 +309,20 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
           );
         }
 
-        const lines = part.content.split(/\r?\n/);
+        // Shield $$...$$ and multiline inline $...$ BEFORE splitting lines so YAML line wraps do not break math
+        const shieldedMath: string[] = [];
+        const protectedContent = part.content
+          .replace(/\$\$[\s\S]+?\$\$/g, (m) => `\uE010${shieldedMath.push(m) - 1}\uE011`)
+          .replace(/(?<!\\)\$([^$\n]*\n(?:(?!\n\s*\n)[^$])*?)(?<!\\)\$/g, (m, inner: string) => {
+            const trimmedInner = inner.trim();
+            if (!trimmedInner) return m;
+            const looksCurrency = /^\d/.test(trimmedInner) && !/[\\^_=<>+\-*/(){}]/.test(trimmedInner);
+            if (looksCurrency) return m;
+            return `\uE010${shieldedMath.push(m.replace(/\r?\n\s*/g, ' ')) - 1}\uE011`;
+          });
+        const restoreMath = (s: string) =>
+          s.replace(/\uE010(\d+)\uE011/g, (_m, i: string) => shieldedMath[Number(i)] || '');
+        const lines = protectedContent.split(/\r?\n/).map(restoreMath);
         return (
           <div key={`part_${idx}`} className="space-y-1.5 leading-relaxed">
             {lines.map((line, lIdx) => {

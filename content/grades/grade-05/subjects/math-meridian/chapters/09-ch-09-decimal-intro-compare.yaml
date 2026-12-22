@@ -103,10 +103,12 @@ blocks:
     vars:
       val1: pick(0.4, 1.5, 2.1)
       val2: pick(0.35, 1.49, 2.08)
+    generatorSpecs:
+      where: val1 != val2
     notebookPrompt: >-
       Астролябія знайшла два зразки мінералів. Вага першого — {{val1}} кг, другого — {{val2}} кг. Який зразок важчий?
       Запиши лише число.
-    correctAnswer: '{{val1 > val2 ? val1 : val2}}'
+    correctAnswer: '{{max(val1, val2)}}'
     unit: кг
     conceptId: math_decimals_intro
     hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.
@@ -134,10 +136,12 @@ blocks:
     vars:
       time1: pick(10.45, 11.20, 12.05)
       time2: pick(10.50, 11.15, 12.10)
+    generatorSpecs:
+      where: time1 != time2
     notebookPrompt: >-
       Два атлети пробігли дистанцію. Перший за {{time1}} сек, другий за {{time2}} сек. Хто прибіг першим (запиши час
       переможця)?
-    correctAnswer: '{{time1 < time2 ? time1 : time2}}'
+    correctAnswer: '{{min(time1, time2)}}'
     unit: сек
     conceptId: math_decimals_intro
     hint: Звір умову задачі зі схемою та виконуй обчислення крок за кроком.

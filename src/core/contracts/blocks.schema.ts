@@ -29,6 +29,20 @@ export const DifficultyTierSchema = z.enum(['scaffold', 'core', 'extension']);
 export const BlockRoleTagSchema = z.enum(['theory', 'practice_task', 'engine_module', 'sandbox_game']);
 export const SandboxPaletteModeSchema = z.enum(['game_native', 'combine_theme']);
 
+export const TaskIllustrationSchema = z.object({
+  kind: z.enum(['svg_preset', 'image', 'canvas_static']).default('svg_preset'),
+  preset: z
+    .enum(['fraction_circle', 'fraction_bar', 'balance_scale', 'number_jump'])
+    .optional(),
+  params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+  src: z.string().optional(),
+  alt: z.string().optional(),
+  caption: z.string().optional(),
+  placement: z.enum(['above_input', 'side', 'subtle_bg']).optional(),
+  ambientEffect: z.enum(['none', 'pulse_highlight']).optional(),
+  collapsible: z.boolean().optional(),
+});
+
 export const DifficultyProfileSchema = z.object({
   scaffold: z.record(z.string(), z.any()).optional(),
   core: z.record(z.string(), z.any()).optional(),
@@ -79,6 +93,8 @@ export const DomainGeneratorSpecSchema = z.object({
 export const GeneratorSpecSchema = z.object({
   vars: z.record(z.string(), z.any()).optional(),
   where: z.string().optional(),
+  invariants: z.array(z.string()).optional(),
+  autoScale: z.boolean().optional(),
   promptTemplate: z.string().optional(),
   answerFormula: z.string().optional(),
   unit: z.string().optional(),
@@ -172,6 +188,7 @@ export const BlockTheoryRuleSchema = z.object({
   blueprintId: z.string().optional(),
   blueprint: z.record(z.string(), z.any()).optional(),
   geometry: z.record(z.string(), z.any()).optional(),
+  illustration: TaskIllustrationSchema.optional(),
   hints: z.array(BlockHintSchema).optional(),
   copilotAdvice: z.string().optional(),
   copilotHint: z.string().optional(),
@@ -197,6 +214,7 @@ export const BlockRecognitionQuizSchema = z
     feedbackFail: z.string().optional(),
     codeSnippet: z.string().optional(),
     codeLanguage: z.string().optional(),
+    illustration: TaskIllustrationSchema.optional(),
     hints: z.array(BlockHintSchema).optional(),
     copilotAdvice: z.string().optional(),
     copilotHint: z.string().optional(),
@@ -265,6 +283,7 @@ export const BlockNotebookTaskSchema = z.object({
   blueprintId: z.string().optional(),
   blueprint: z.record(z.string(), z.any()).optional(),
   geometry: z.record(z.string(), z.any()).optional(),
+  illustration: TaskIllustrationSchema.optional(),
   blueprintMode: z.enum(['progressive', 'reference', 'audit']).optional(),
   targetField: z.string().optional(),
   calculationSteps: z.array(BlueprintCalculationStepSchema).optional(),

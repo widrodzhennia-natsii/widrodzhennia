@@ -4,6 +4,7 @@ import { Button } from '../../../components/ui/Button';
 import { RichBlockText } from '../../../components/ui/RichBlockText';
 import { ReadAloudBar } from '../../../components/comfort/ReadAloudBar';
 import { BlueprintDiagramCard } from '../BlueprintDiagramCard';
+import { TaskIllustrationCard } from '../components/TaskIllustrationCard';
 import { extractAnchorFactSummary, extractTheoryRuleSummary } from './blockCapabilities';
 import { ResolvedBlockContext } from './blockProps';
 import {
@@ -210,6 +211,9 @@ export const TheoryRuleBlock: React.FC<TheoryFactProps> = ({ step, ctx }) => {
       </div>
 
       <BlueprintDiagramCard blueprint={s.blueprint} geometry={s.geometry} />
+      {s.illustration && (
+        <TaskIllustrationCard illustration={s.illustration} vars={ctx.resolvedVars} />
+      )}
 
       {s.stepByStepBreakdown && s.stepByStepBreakdown.length > 0 && (
         <div className="space-y-2">

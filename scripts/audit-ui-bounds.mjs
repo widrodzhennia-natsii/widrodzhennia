@@ -50,8 +50,8 @@ if (!/\.btn\s*\{[^}]*?white-space:\s*normal;/.test(componentsCss) || !/\.btn\s*\
 if (!/\.card\s*\{[^}]*?min-width:\s*0;/.test(componentsCss) || !/\.card\s*\{[^}]*?max-width:\s*100%;/.test(componentsCss)) {
   errors.push('src/styles/components.css: `.card` must declare `min-width: 0` and `max-width: 100%`.');
 }
-if (!/\.modal-overlay\s*\{[^}]*?overflow-y:\s*auto;/.test(componentsCss) || !/\.modal-overlay\s*\{[^}]*?max-width:\s*100vw;/.test(componentsCss)) {
-  errors.push('src/styles/components.css: `.modal-overlay` must declare `overflow-y: auto` and `max-width: 100vw`.');
+if (!/\.modal-overlay\s*\{[^}]*?overflow-y:\s*auto;/.test(componentsCss) || !/\.modal-overlay\s*\{[^}]*?max-width:\s*100(?:vw|%);/.test(componentsCss)) {
+  errors.push('src/styles/components.css: `.modal-overlay` must declare `overflow-y: auto` and `max-width: 100%` (or `100vw`).');
 }
 if (
   !/\.modal-content\s*\{[^}]*?min-width:\s*0;/.test(componentsCss) ||
@@ -62,10 +62,10 @@ if (
 }
 if (
   !/\.viewport-popover\s*\{[^}]*?position:\s*fixed;/.test(componentsCss) ||
-  !/\.viewport-popover\s*\{[^}]*?max-width:\s*calc\(100vw\s*-\s*16px\);/.test(componentsCss) ||
+  !/\.viewport-popover\s*\{[^}]*?max-width:\s*calc\(100(?:vw|%)\s*-\s*16px\);/.test(componentsCss) ||
   !/\.viewport-popover\s*\{[^}]*?max-height:\s*calc\(100dvh\s*-\s*16px\);/.test(componentsCss)
 ) {
-  errors.push('src/styles/components.css: `.viewport-popover` must declare `position: fixed`, `max-width: calc(100vw - 16px)`, and `max-height: calc(100dvh - 16px)`.');
+  errors.push('src/styles/components.css: `.viewport-popover` must declare `position: fixed`, `max-width: calc(100% - 16px)` (or `100vw`), and `max-height: calc(100dvh - 16px)`.');
 }
 if (/\.(radial-theme-popover|settings-popover)\s*\{[^}]*?position:\s*absolute;/.test(componentsCss)) {
   errors.push('src/styles/components.css: Popover classes must not use `position: absolute`; use `<ViewportPopover>` (`position: fixed` + viewport clamping).');
@@ -104,7 +104,7 @@ if (!/\.main-container\s*\{[^}]*?min-width:\s*0;/.test(layoutCss)) {
   errors.push('src/styles/layout.css: `.main-container` must declare `min-width: 0`.');
 }
 if (
-  !/\.flex-prose-safe\s*\{[^}]*?min\(240px,\s*100%\)/.test(componentsCss) ||
+  !/\.flex-prose-safe\s*\{[^}]*?min\((?:240|340)px,\s*100%\)/.test(componentsCss) ||
   !/\.combined-block-grid\s*\{[^}]*?auto-fit/.test(componentsCss)
 ) {
   errors.push('src/styles/components/primitives.css: Missing `.flex-prose-safe` or `.combined-block-grid` anti-narrow-strip rules.');

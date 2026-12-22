@@ -1,5 +1,6 @@
 import React from 'react';
 import { ValidationResult } from '../../services/validationService';
+import { RichBlockText } from '../ui/RichBlockText';
 
 interface FeedbackMessageProps {
   result: ValidationResult | null;
@@ -45,7 +46,7 @@ export const FeedbackMessage: React.FC<FeedbackMessageProps> = ({
           : 'bg-[var(--color-error-bg)] border-[var(--color-error)] text-[var(--color-error)]'
       }`}
     >
-      <p>{result.message}</p>
+      <RichBlockText text={result.message} />
     </div>
   );
 };

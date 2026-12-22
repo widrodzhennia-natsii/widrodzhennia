@@ -75,6 +75,12 @@ blocks:
       w: "randInt(4, 9)"
       h: "randInt(3, 7)"
       area: "w * h"
+    generatorSpecs:
+      where: "w != h"
+      invariants:
+        - "w > 0"
+        - "h > 0"
+        - "area > 0"
     notebookPrompt: |
       Обчисліть площу кімнати завширшки {{w}} м і завдовжки {{h}} м.
 

@@ -135,6 +135,9 @@ const PLAIN_LATEX_SYMBOL_MAP: Record<string, string> = {
   '\\Rightarrow': '⇒',
   '\\Leftarrow': '⇐',
   '\\Leftrightarrow': '⇔',
+  '\\rightleftharpoons': '⇌',
+  '\\xrightarrow': '→',
+  '\\xleftarrow': '←',
   '\\to': '→',
   '\\degree': '°',
   '\\circ': '°',
@@ -332,6 +335,12 @@ export function formatLatexToPlainText(rawLatex: string): string {
     .replace(/\\\}/g, '}')
     .replace(/\\\$/g, '$')
     .replace(/\\_/g, '_');
+
+  // Labeled arrows: \xrightarrow{label} / \xleftarrow{label} (optional [...] args stripped first)
+  text = text.replace(/\\xrightarrow\s*\[[^\]]*\]/g, '\\xrightarrow');
+  text = text.replace(/\\xleftarrow\s*\[[^\]]*\]/g, '\\xleftarrow');
+  text = replaceLatexCommandWithArgs(text, '\\xrightarrow', 1, (label) => `—(${label.trim()})→`);
+  text = replaceLatexCommandWithArgs(text, '\\xleftarrow', 1, (label) => `←(${label.trim()})—`);
 
   // Replace known Greek & math symbols
   for (const [cmd, sym] of Object.entries(PLAIN_LATEX_SYMBOL_MAP)) {

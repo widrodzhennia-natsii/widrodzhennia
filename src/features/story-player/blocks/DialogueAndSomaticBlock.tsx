@@ -89,22 +89,22 @@ export const SomaticPauseStepBlock: React.FC<DialogueSomaticProps> = ({ step, ct
   }
 
   return (
-    <div className="p-4 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-md)] flex flex-wrap items-center justify-between gap-3">
-      <div className="space-y-0.5 flex-prose-safe">
+    <div className="p-4 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-md)] space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
         <div className="text-xs font-extrabold text-[var(--primary-dark)]">
           {resolvedScenario?.title || '🌬️ Дихальна та мовленнєва пауза'} ({durationSec} с)
         </div>
-        <p className="text-xs text-[var(--text-muted)]">
-          {s.guideVoiceText ||
-            resolvedScenario?.subtitle ||
-            'Спокійне відновлення концентрації перед наступним блоком.'}
-        </p>
+        {!ctx.previewMode && (
+          <Button type="button" variant="outline" size="sm" onClick={() => ctx.onFocusStep(ctx.stepIndex)}>
+            ▶ Розпочати вправу
+          </Button>
+        )}
       </div>
-      {!ctx.previewMode && (
-        <Button type="button" variant="outline" size="sm" onClick={() => ctx.onFocusStep(ctx.stepIndex)}>
-          ▶ Розпочати вправу
-        </Button>
-      )}
+      <p className="w-full text-xs text-[var(--text-muted)] leading-relaxed">
+        {s.guideVoiceText ||
+          resolvedScenario?.subtitle ||
+          'Спокійне відновлення концентрації перед наступним блоком.'}
+      </p>
     </div>
   );
 };

@@ -719,7 +719,7 @@ function stripExpectedUnit(raw: string, expectedUnit?: string): string {
 function parseQuotientRemainderTuple(raw: string): { quotient: string; remainder: string } | null {
   const cleaned = raw.trim().replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
   const match =
-    /^(-?\d+)\s*(?:,|;)?\s*(?:остача|ост\.?|rem\.?|r)\s*[:=]?\s*(\d+)$/i.exec(cleaned);
+    /^(-?\d+)\s*(?:,|;)?\s*(?:остача|ост\.?|rem\.?|r|та|і)\s*[:=]?\s*(\d+)$/i.exec(cleaned);
   if (!match) return null;
   return {
     quotient: String(Number(match[1])),

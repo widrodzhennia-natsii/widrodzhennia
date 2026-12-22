@@ -41,7 +41,10 @@ import { useDocumentScrollTracker } from './hooks/useDocumentScrollTracker';
 import { usePracticeTaskFilter } from './hooks/usePracticeTaskFilter';
 import { DensityToolbar } from './components/DensityToolbar';
 import { DocumentNavigationStrips } from './components/DocumentNavigationStrips';
-import { DualPurposeTopicMapBar } from './components/DualPurposeTopicMapBar';
+import {
+  DualPurposeTopicMapBar,
+  buildDualPurposeTopicNodes,
+} from './components/DualPurposeTopicMapBar';
 import { QuestCompletionSummary } from './components/QuestCompletionSummary';
 import { SomaticPauseModal } from './SomaticPauseModal';
 import { DevelopmentalContentService } from '../../services/developmentalContentService';
@@ -67,6 +70,7 @@ interface QuestPipelineProps {
   nextChapterTitle?: string;
   onNextChapter?: () => void;
   onBackToSubject?: () => void;
+  breadcrumbPath?: string;
   hasContext?: boolean;
   showContextPanel?: boolean;
   onToggleContextPanel?: () => void;
@@ -85,6 +89,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
   nextChapterTitle,
   onNextChapter,
   onBackToSubject,
+  breadcrumbPath,
   hasContext = false,
   showContextPanel = false,
   onToggleContextPanel,
@@ -143,6 +148,8 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
   const [stepFeedback, setStepFeedback] = useState<StepFeedbackState | null>(null);
   const [cleanFirstTryStreakInLesson, setCleanFirstTryStreakInLesson] = useState<number>(0);
   const [dismissedFastTrack, setDismissedFastTrack] = useState<boolean>(false);
+  const [fastTrackCooldownUntilStep, setFastTrackCooldownUntilStep] = useState<number>(0);
+  const [scaffoldExpanded, setScaffoldExpanded] = useState<boolean>(false);
   const [activeCareScenario, setActiveCareScenario] = useState<DevelopmentalScenario | null>(null);
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
   const [freshRetestBlocks, setFreshRetestBlocks] = useState<Record<string, boolean>>({});
@@ -170,12 +177,15 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
 
   useEffect(() => {
     setStepFeedback(null);
+    setScaffoldExpanded(false);
     stepEnteredAtRef.current = Date.now();
   }, [currentStepIndex, questId]);
 
   useEffect(() => {
     setCleanFirstTryStreakInLesson(0);
     setDismissedFastTrack(false);
+    setFastTrackCooldownUntilStep(0);
+    setScaffoldExpanded(false);
     setFreshRetestBlocks({});
     setFreshCleanEligible({});
     setForcedTierOverrides({});
@@ -314,6 +324,29 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
     bumpVariantNonce();
   };
 
+  const buildHintActionCallbacks = (blockId: string, step: StoryBlock) => ({
+    step,
+    theoryStep:
+      activeNearestTheoryIndex !== null
+        ? activePipelineSteps[activeNearestTheoryIndex]
+        : undefined,
+    questId,
+    profileSeed: String((profile as any).profileSeed || profile.id),
+    variantNonce,
+    onRetryFreshVariant: () => handleTriggerFreshRetest(blockId),
+    onRequestWarmupScaffold: () => {
+      setForcedTierOverrides((prev) => ({ ...prev, [blockId]: 'scaffold' }));
+      setInputDraft(blockId, '');
+      setStepFeedback(null);
+      bumpVariantNonce();
+    },
+    onRequestCareBreak: () => {
+      const gNum = extractGradeNumber(String(profile.currentGrade || 'grade_5'));
+      const nextSc = DevelopmentalContentService.pickNextScenario('somatic_pause', gNum);
+      if (nextSc) setActiveCareScenario(nextSc);
+    },
+  });
+
   const handleOpenHint = (
     blockId: string,
     step: StoryBlock,
@@ -334,6 +367,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
       theoryStepIndex,
       subjectId,
       bruteForceReason: stats?.bruteForceReason ?? null,
+      ...buildHintActionCallbacks(blockId, step),
     });
   };
 
@@ -418,16 +452,17 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
       });
     }
 
-    if (outcome.action === 'captcha' || outcome.action === 'alternatives') {
+    if (outcome.action === 'captcha' || outcome.action === 'alternatives' || outcome.shouldRefresh) {
       openGate({
         blockId,
         hintText: (step as any).hint || (step as any).hints?.[0]?.explanation,
         vars,
         hints: (step as any).hints,
-        mode: outcome.action,
+        mode: outcome.action === 'captcha' ? 'captcha' : 'alternatives',
         theoryStepIndex,
         subjectId,
         bruteForceReason: outcome.bruteForceReason,
+        ...buildHintActionCallbacks(blockId, step),
       });
     }
   };
@@ -522,6 +557,19 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
     cleanFirstTryStreakInLesson,
   });
 
+  const topicMapNodes = buildDualPurposeTopicNodes(activePipelineSteps, microAnchors);
+  const hasExplicitMicroAnchors = Array.isArray(microAnchors) && microAnchors.length > 0;
+  const hasTopicMapChip =
+    !(bookPageMode && effectiveDensity === 'document') &&
+    topicMapNodes.length > 0 &&
+    (hasExplicitMicroAnchors || topicMapNodes.length >= 2);
+  const canShowFastTrackChip = Boolean(
+    zpd.fastTrackOffer &&
+      !dismissedFastTrack &&
+      completedBlockIds.includes(activeStepId) &&
+      safeIndex >= fastTrackCooldownUntilStep
+  );
+
   return (
     <div className="space-y-2 pb-2">
       <DensityToolbar
@@ -542,6 +590,25 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
         lessonScopeChanged={lessonScopeChanged}
         resetLessonScope={resetLessonScope}
         activeStepType={activeRawStep.type}
+        onBackToSubject={onBackToSubject}
+        breadcrumbPath={breadcrumbPath}
+        topicMapSlot={
+          hasTopicMapChip ? (
+            <DualPurposeTopicMapBar
+              questId={questId}
+              questTitle={questTitle}
+              questDescription={questDescription}
+              questStoryText={questStoryText}
+              subjectId={subjectId}
+              gradeId={gradeId || String(profile.currentGrade || 'grade_5')}
+              steps={activePipelineSteps}
+              microAnchors={microAnchors}
+              safeIndex={safeIndex}
+              variant="chip"
+              onJumpToStep={goToStep}
+            />
+          ) : undefined
+        }
         onOpenNotebook={() => useNotebookStore.getState().openWithTab('current')}
         onOpenAudiobook={openAudiobook}
         onOpenExport={() => setIsExportModalOpen(true)}
@@ -572,70 +639,15 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
         onOpenExport={() => setIsExportModalOpen(true)}
       />
 
-      {!(bookPageMode && effectiveDensity === 'document') && (
-        <DualPurposeTopicMapBar
-          questId={questId}
-          questTitle={questTitle}
-          questDescription={questDescription}
-          questStoryText={questStoryText}
-          subjectId={subjectId}
-          gradeId={gradeId || String(profile.currentGrade || 'grade_5')}
-          steps={activePipelineSteps}
-          microAnchors={microAnchors}
-          safeIndex={safeIndex}
-          defaultCollapsed={effectiveDensity !== 'document'}
-          onJumpToStep={goToStep}
-        />
-      )}
-
-      {/* ZPD High-Mastery Fast-Track Banner */}
-      {zpd.fastTrackOffer && !dismissedFastTrack && (
-        <div
-          role="region"
-          aria-label="Адаптивний перехід до складнішого кейсу"
-          className="p-3 rounded-[var(--radius-md)] bg-[var(--ok-bg)] border border-[var(--ok-border)] text-[var(--ok-text)] flex flex-wrap items-center justify-between gap-2 text-xs"
-        >
-          <div className="space-y-0.5 flex-prose-safe">
-            <div className="font-extrabold">
-              ⚡ {zpd.fastTrackOffer.reason} · Зона найближчого розвитку
-            </div>
-            <p className="opacity-90">
-              Можете перейти одразу до просунутого завдання «{zpd.fastTrackOffer.targetTitle}», не витрачаючи час на прості кроки.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                setDismissedFastTrack(true);
-                goToStep(zpd.fastTrackOffer!.targetIndex);
-              }}
-            >
-              До складного кейсу →
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setDismissedFastTrack(true)}
-            >
-              Йти по порядку
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* ZPD Dynamic Scaffolding Support Card */}
+      {/* ZPD Dynamic Scaffolding Support — Collapsed to 1 line by default */}
       {zpd.scaffoldSupport && (
         <div
           role="region"
           aria-label="Підвідна опора при ускладненні"
-          className="p-3.5 rounded-[var(--radius-md)] bg-[var(--hl-bg)] border border-[var(--hl-border)] text-[var(--text)] space-y-2 text-xs"
+          className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--hl-bg)] border border-[var(--hl-border)] text-[var(--text)] space-y-2 text-xs"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="font-extrabold text-[var(--hl-text)]">
+            <div className="font-extrabold text-[var(--hl-text)] flex-prose-safe">
               🪜 {zpd.scaffoldSupport.headline}
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -646,61 +658,77 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
                   size="sm"
                   onClick={() => handleJumpToTheory(safeIndex)}
                 >
-                  📖 Повернутися до правила (0 ₴)
+                  📖 Теорія (0 ₴)
                 </Button>
               )}
-              {zpd.scaffoldSupport.scaffoldStepIndex !== null && (
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  onClick={() => goToStep(zpd.scaffoldSupport!.scaffoldStepIndex!)}
-                >
-                  🧩 Розминка-опора
-                </Button>
-              )}
-              {zpd.scaffoldSupport.canSynthesizeScaffold &&
-                forcedTierOverrides[activeRawStep.id || `step_${safeIndex}`] !== 'scaffold' && (
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    onClick={() => {
-                      const bId = activeRawStep.id || `step_${safeIndex}`;
-                      setForcedTierOverrides((prev) => ({ ...prev, [bId]: 'scaffold' }));
-                      setInputDraft(bId, '');
-                      setStepFeedback(null);
-                      bumpVariantNonce();
-                    }}
-                  >
-                    🪜 Спробувати спрощений варіант
-                  </Button>
-                )}
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  const gNum = extractGradeNumber(String(profile.currentGrade || 'grade_5'));
-                  const nextSc = DevelopmentalContentService.pickNextScenario('somatic_pause', gNum);
-                  if (nextSc) setActiveCareScenario(nextSc);
-                }}
+                aria-expanded={scaffoldExpanded}
+                onClick={() => setScaffoldExpanded((v) => !v)}
               >
-                🌿 25-сек пауза
+                {scaffoldExpanded ? '▴ Згорнути' : '▾ Показати кроки'}
               </Button>
             </div>
           </div>
-          <div className="font-semibold leading-relaxed">
-            <RichBlockText text={zpd.scaffoldSupport.simplifiedTip} vars={activeStepVars} />
-          </div>
-          {zpd.scaffoldSupport.steps.length > 0 && (
-            <ul className="space-y-1 pl-4 list-disc text-[11px] font-medium opacity-95">
-              {zpd.scaffoldSupport.steps.map((line, i) => (
-                <li key={i}>
-                  <RichBlockText text={line} vars={activeStepVars} />
-                </li>
-              ))}
-            </ul>
+
+          {scaffoldExpanded && (
+            <div className="space-y-2 pt-1.5 border-t border-[var(--hl-border)]">
+              <div className="font-semibold leading-relaxed">
+                <RichBlockText text={zpd.scaffoldSupport.simplifiedTip} vars={activeStepVars} />
+              </div>
+              {zpd.scaffoldSupport.steps.length > 0 && (
+                <ul className="space-y-1 pl-4 list-disc text-[11px] font-medium opacity-95">
+                  {zpd.scaffoldSupport.steps.map((line, i) => (
+                    <li key={i}>
+                      <RichBlockText text={line} vars={activeStepVars} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                {zpd.scaffoldSupport.scaffoldStepIndex !== null && (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => goToStep(zpd.scaffoldSupport!.scaffoldStepIndex!)}
+                  >
+                    🧩 Розминка-опора
+                  </Button>
+                )}
+                {zpd.scaffoldSupport.canSynthesizeScaffold &&
+                  forcedTierOverrides[activeRawStep.id || `step_${safeIndex}`] !== 'scaffold' && (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        const bId = activeRawStep.id || `step_${safeIndex}`;
+                        setForcedTierOverrides((prev) => ({ ...prev, [bId]: 'scaffold' }));
+                        setInputDraft(bId, '');
+                        setStepFeedback(null);
+                        bumpVariantNonce();
+                      }}
+                    >
+                      🪜 Спрощений варіант
+                    </Button>
+                  )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const gNum = extractGradeNumber(String(profile.currentGrade || 'grade_5'));
+                    const nextSc = DevelopmentalContentService.pickNextScenario('somatic_pause', gNum);
+                    if (nextSc) setActiveCareScenario(nextSc);
+                  }}
+                >
+                  🌿 25-сек пауза
+                </Button>
+              </div>
+            </div>
           )}
         </div>
       )}
@@ -776,6 +804,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
               needsFreshRetest={needsFresh}
               isFreshRetestActive={Boolean(freshRetestBlocks[bId])}
               matchedMicroAnchor={matchedMicroAnchor}
+              suppressAnchorBanner={hasTopicMapChip}
               onSetInputDraft={setInputDraft}
               onUpdateSandboxState={updateSandboxState}
               onSetStepFeedback={setStepFeedback}
@@ -796,6 +825,39 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
           );
         })}
       </div>
+
+      {/* Compact bottom ZPD fast-track chip (only after step completion with >= 2-step cooldown) */}
+      {canShowFastTrackChip && zpd.fastTrackOffer && (
+        <div
+          role="region"
+          aria-label="Швидкий перехід до виклику"
+          className="flex flex-wrap items-center justify-end gap-2 pt-0.5 comfort-no-print"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setFastTrackCooldownUntilStep(safeIndex + 2);
+              setDismissedFastTrack(true);
+              goToStep(zpd.fastTrackOffer!.targetIndex);
+            }}
+            title={`Перейти до «${zpd.fastTrackOffer.targetTitle}» (${zpd.fastTrackOffer.reason})`}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-sm)] border border-[var(--ok-border)] bg-[var(--ok-bg)] text-[var(--ok-text)] text-xs font-extrabold cursor-pointer hover:opacity-90"
+          >
+            ⚡ Перейти до виклику
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setFastTrackCooldownUntilStep(safeIndex + 2);
+              setDismissedFastTrack(true);
+            }}
+            aria-label="Сховати пропозицію переходу до виклику"
+            className="px-2 py-1.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text-muted)] text-xs font-bold cursor-pointer hover:text-[var(--text)]"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Gentle Care Break Offer after 5+ rich steps when no somatic pause is active */}
       {totalSteps >= 6 &&

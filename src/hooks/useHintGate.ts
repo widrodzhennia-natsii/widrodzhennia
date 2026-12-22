@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { BlockHintItem } from '../core/contracts/campaign.contract';
+import { BlockHintItem, StoryBlock } from '../core/contracts/campaign.contract';
 import { HistoryHintQuestion } from '../curriculum/types';
 import { BruteForceReason } from './useAttemptTracker';
 import type { VarMap } from '../core/vars/var-engine';
@@ -21,6 +21,11 @@ interface HintGateStoreState {
   activeBlockId: string;
   activeHintText: string;
   activeVars?: VarMap;
+  activeStep?: StoryBlock;
+  activeTheoryStep?: StoryBlock;
+  activeQuestId?: string;
+  activeProfileSeed?: string;
+  activeVariantNonce?: number;
   activeHints: HintGateQuestion[];
   currentQuestionIndex: number;
   userAnswer: string;
@@ -28,15 +33,26 @@ interface HintGateStoreState {
   theoryStepIndex: number | null;
   subjectId: string;
   bruteForceReason: BruteForceReason;
+  onRetryFreshVariant?: () => void;
+  onRequestWarmupScaffold?: () => void;
+  onRequestCareBreak?: () => void;
   openGate: (params?: {
     blockId?: string;
     hintText?: string;
     vars?: VarMap;
+    step?: StoryBlock;
+    theoryStep?: StoryBlock;
+    questId?: string;
+    profileSeed?: string;
+    variantNonce?: number;
     hints?: HintGateQuestion[];
     mode?: HintGateMode;
     theoryStepIndex?: number | null;
     subjectId?: string;
     bruteForceReason?: BruteForceReason;
+    onRetryFreshVariant?: () => void;
+    onRequestWarmupScaffold?: () => void;
+    onRequestCareBreak?: () => void;
   }) => void;
   setMode: (mode: HintGateMode) => void;
   closeGate: () => void;
@@ -51,6 +67,11 @@ export const useHintGate = create<HintGateStoreState>((set, get) => ({
   activeBlockId: '',
   activeHintText: '',
   activeVars: undefined,
+  activeStep: undefined,
+  activeTheoryStep: undefined,
+  activeQuestId: undefined,
+  activeProfileSeed: undefined,
+  activeVariantNonce: undefined,
   activeHints: [defaultNeutralHint],
   currentQuestionIndex: 0,
   userAnswer: '',
@@ -58,6 +79,9 @@ export const useHintGate = create<HintGateStoreState>((set, get) => ({
   theoryStepIndex: null,
   subjectId: '',
   bruteForceReason: null,
+  onRetryFreshVariant: undefined,
+  onRequestWarmupScaffold: undefined,
+  onRequestCareBreak: undefined,
 
   openGate: (params) => {
     const rawHints = params?.hints && params.hints.length > 0 ? params.hints : [defaultNeutralHint];
@@ -72,6 +96,11 @@ export const useHintGate = create<HintGateStoreState>((set, get) => ({
       activeBlockId: params?.blockId || '',
       activeHintText: hintText,
       activeVars: params?.vars,
+      activeStep: params?.step,
+      activeTheoryStep: params?.theoryStep,
+      activeQuestId: params?.questId,
+      activeProfileSeed: params?.profileSeed,
+      activeVariantNonce: params?.variantNonce,
       activeHints: rawHints,
       currentQuestionIndex: 0,
       userAnswer: '',
@@ -79,6 +108,9 @@ export const useHintGate = create<HintGateStoreState>((set, get) => ({
       theoryStepIndex: params?.theoryStepIndex ?? null,
       subjectId: params?.subjectId || '',
       bruteForceReason: params?.bruteForceReason ?? null,
+      onRetryFreshVariant: params?.onRetryFreshVariant,
+      onRequestWarmupScaffold: params?.onRequestWarmupScaffold,
+      onRequestCareBreak: params?.onRequestCareBreak,
     });
   },
 

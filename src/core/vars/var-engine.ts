@@ -133,7 +133,7 @@ function looksLikeVarExpression(rawStr: string, knownKeys: Set<string>): boolean
   const s = rawStr.trim();
   if (!s) return false;
   if (s.startsWith('=')) return true;
-  if (/^(?:randInt|rand|pick|round|floor|ceil|abs|min|max|sqrt|pow)\s*\(/i.test(s)) return true;
+  if (/^(?:randInt|rand|pick|round|floor|ceil|abs|min|max|sqrt|pow|gcd)\s*\(/i.test(s)) return true;
   if (/^[0-9a-zA-Z_а-яА-ЯіІїЇєЄґҐ().+\-*/%^<>=!&|?:,\s]+$/.test(s)) {
     const fnCallMatch = /^[a-zA-Z_][a-zA-Z0-9_]*\(([^()]*)\)$/.exec(s);
     if (fnCallMatch) {
@@ -182,6 +182,8 @@ export interface VarsTraceReport {
   traceLines: string[];
   undefinedVars: Array<{ key: string; expr: string; missing: string[] }>;
   unknownFunctions: Array<{ key: string; expr: string; fns: string[] }>;
+  constraintSatisfied: boolean;
+  failedConstraints: string[];
 }
 
 function resolveSingleVarsPassWithTrace(
@@ -306,12 +308,53 @@ function resolveSingleVarsPassWithTrace(
       expr: info.expr,
       fns: info.fns,
     })),
+    constraintSatisfied: true,
+    failedConstraints: [],
   };
 }
 
 /**
+ * Checks whether a `vars` object combines discrete `pick(...)` values with
+ * numeric ranges (`randInt`, `rand`, `[min, max]`, `{ range }`), where blind
+ * independent scaling can break domain relationships (e.g. numerator >= denominator).
+ */
+export function hasMixedPickAndRange(
+  varsSpec: Record<string, VarDefinition> | undefined
+): boolean {
+  if (!varsSpec || typeof varsSpec !== 'object') return false;
+  let hasPick = false;
+  let hasRange = false;
+  for (const def of Object.values(varsSpec)) {
+    if (Array.isArray(def)) {
+      hasRange = true;
+    } else if (def !== null && typeof def === 'object') {
+      if (Array.isArray(def.range)) hasRange = true;
+      if (Array.isArray(def.pick) && def.pick.length > 0) hasPick = true;
+    } else if (typeof def === 'string') {
+      if (parsePickCall(def)) hasPick = true;
+      else if (/^=?\s*(?:randInt|rand)\s*\(/i.test(def.trim())) hasRange = true;
+    }
+    if (hasPick && hasRange) return true;
+  }
+  return false;
+}
+
+function collectConstraintList(where?: string, invariants?: string[]): string[] {
+  const list: string[] = [];
+  const trimmedWhere = where?.trim();
+  if (trimmedWhere) list.push(trimmedWhere);
+  if (Array.isArray(invariants)) {
+    for (const inv of invariants) {
+      const t = typeof inv === 'string' ? inv.trim() : '';
+      if (t) list.push(t);
+    }
+  }
+  return list;
+}
+
+/**
  * Resolves a `vars` specification deterministically and returns both the resolved map
- * and a step-by-step mathematical trace with any undefined variables/functions.
+ * and a step-by-step mathematical trace with any undefined variables/functions or failed constraints.
  */
 export function resolveVarsSpecWithTrace(
   varsSpec: Record<string, VarDefinition> | undefined,
@@ -321,31 +364,46 @@ export function resolveVarsSpecWithTrace(
     chapterId?: string;
     variantNonce?: number;
     where?: string;
+    invariants?: string[];
   } = {}
 ): VarsTraceReport {
   if (!varsSpec || typeof varsSpec !== 'object') {
-    return { vars: {}, traceLines: [], undefinedVars: [], unknownFunctions: [] };
+    return {
+      vars: {},
+      traceLines: [],
+      undefinedVars: [],
+      unknownFunctions: [],
+      constraintSatisfied: true,
+      failedConstraints: [],
+    };
   }
 
   const baseSeed = `${seedContext.profileSeed || 'guest'}::${seedContext.lessonId || 'lesson'}::${
     seedContext.chapterId || 'chapter'
   }::${seedContext.variantNonce ?? 0}`;
 
-  const whereExpr = seedContext.where?.trim();
-  const maxAttempts = whereExpr ? 40 : 1;
+  const constraints = collectConstraintList(seedContext.where, seedContext.invariants);
+  const maxAttempts = constraints.length > 0 ? 40 : 1;
   let lastReport: VarsTraceReport = {
     vars: {},
     traceLines: [],
     undefinedVars: [],
     unknownFunctions: [],
+    constraintSatisfied: true,
+    failedConstraints: [],
   };
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const attemptSeed = attempt === 0 ? baseSeed : `${baseSeed}::where_${attempt}`;
     const candidate = resolveSingleVarsPassWithTrace(varsSpec, attemptSeed);
-    lastReport = candidate;
-    if (!whereExpr || evaluateBooleanCondition(whereExpr, candidate.vars)) {
-      return candidate;
+    const failed = constraints.filter((expr) => !evaluateBooleanCondition(expr, candidate.vars));
+    lastReport = {
+      ...candidate,
+      constraintSatisfied: failed.length === 0,
+      failedConstraints: failed,
+    };
+    if (failed.length === 0) {
+      return lastReport;
     }
   }
 
@@ -355,7 +413,7 @@ export function resolveVarsSpecWithTrace(
 /**
  * Resolves a `vars` specification deterministically using Mulberry32 seeded by
  * `profileSeed + lessonId + chapterId + variantOffset`.
- * Supports optional `where` boolean expression filtering out trivial combinations.
+ * Supports optional `where` / `invariants` boolean expressions filtering out invalid combinations.
  */
 export function resolveVarsSpec(
   varsSpec: Record<string, VarDefinition> | undefined,
@@ -365,6 +423,7 @@ export function resolveVarsSpec(
     chapterId?: string;
     variantNonce?: number;
     where?: string;
+    invariants?: string[];
   } = {}
 ): VarMap {
   return resolveVarsSpecWithTrace(varsSpec, seedContext).vars;
@@ -448,10 +507,14 @@ export function scaleVarDefinitionForTier(
 
 export function scaleVarsSpecForTier(
   varsSpec: Record<string, VarDefinition> | undefined,
-  tier: 'scaffold' | 'core' | 'extension'
+  tier: 'scaffold' | 'core' | 'extension',
+  options: { autoScale?: boolean } = {}
 ): Record<string, VarDefinition> {
   if (!varsSpec || typeof varsSpec !== 'object') return {};
-  if (tier === 'core') return varsSpec;
+  if (tier === 'core' || options.autoScale === false) return varsSpec;
+  // Never blindly scale numeric ranges when coupled with discrete `pick(...)` values
+  // (e.g. `num: randInt(1, 7)` + `den: pick(8, 10, 12)` would break `num < den`).
+  if (hasMixedPickAndRange(varsSpec)) return varsSpec;
   const out: Record<string, VarDefinition> = {};
   for (const [key, def] of Object.entries(varsSpec)) {
     out[key] = scaleVarDefinitionForTier(def, tier);
@@ -461,7 +524,8 @@ export function scaleVarsSpecForTier(
 
 /**
  * Generates an effective variable scope combining optional `difficultyProfiles[tier]`,
- * optional `domainGenerator`, and optional `where` guard.
+ * optional `domainGenerator`, and optional `where` / `invariants` guards.
+ * Falls back to unscaled `baseVars` if synthetic tier scaling cannot satisfy constraints.
  */
 export function generateVarScope(
   baseVars: Record<string, VarDefinition> | undefined,
@@ -469,6 +533,8 @@ export function generateVarScope(
     difficultyProfiles?: Partial<Record<'scaffold' | 'core' | 'extension', Record<string, any>>>;
     tier?: 'scaffold' | 'core' | 'extension';
     where?: string;
+    invariants?: string[];
+    autoScale?: boolean;
     domainVars?: VarMap;
     seedContext?: {
       profileSeed?: string;
@@ -496,19 +562,36 @@ export function generateVarScope(
         }
       : rawTierOverrides;
   const hasExplicitProfile = Boolean(options.difficultyProfiles && options.difficultyProfiles[tier]);
-  const scaledBase =
-    !hasExplicitProfile && tier !== 'core' && baseVars
-      ? scaleVarsSpecForTier(baseVars, tier)
-      : baseVars || {};
+  const shouldSynthesize =
+    !hasExplicitProfile && tier !== 'core' && Boolean(baseVars) && options.autoScale !== false;
+  const scaledBase = shouldSynthesize
+    ? scaleVarsSpecForTier(baseVars, tier, { autoScale: options.autoScale })
+    : baseVars || {};
   const mergedSpec: Record<string, VarDefinition> = {
     ...(options.domainVars || {}),
     ...scaledBase,
     ...tierOverrides,
   };
-  return resolveVarsSpec(mergedSpec, {
+  const report = resolveVarsSpecWithTrace(mergedSpec, {
     ...(options.seedContext || {}),
     where: options.where,
+    invariants: options.invariants,
   });
+
+  if (shouldSynthesize && !report.constraintSatisfied && scaledBase !== baseVars) {
+    const safeMergedSpec: Record<string, VarDefinition> = {
+      ...(options.domainVars || {}),
+      ...(baseVars || {}),
+      ...tierOverrides,
+    };
+    return resolveVarsSpec(safeMergedSpec, {
+      ...(options.seedContext || {}),
+      where: options.where,
+      invariants: options.invariants,
+    });
+  }
+
+  return report.vars;
 }
 
 /**

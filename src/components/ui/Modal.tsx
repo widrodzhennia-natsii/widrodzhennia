@@ -80,7 +80,7 @@ export const Modal: React.FC<ModalProps> = ({
     ? undefined
     : ({
         '--modal-max-w': resolveModalMaxWidth(maxWidthClass),
-        maxWidth: `min(${resolveModalMaxWidth(maxWidthClass)}, calc(100vw - 16px))`,
+        maxWidth: `min(${resolveModalMaxWidth(maxWidthClass)}, calc(100% - 16px))`,
       } as React.CSSProperties);
 
   return createPortal(

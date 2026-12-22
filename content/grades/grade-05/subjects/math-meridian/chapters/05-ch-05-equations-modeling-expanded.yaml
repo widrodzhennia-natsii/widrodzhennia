@@ -116,6 +116,10 @@ blocks:
     vars:
       valA: randInt(10, 30)
       valB: randInt(40, 60)
+    generatorSpecs:
+      where: valB > valA
+      invariants:
+        - valB - valA > 0
     notebookPrompt: >-
       На лівій плиті вже є {{valA}} кг. Скільки кілограмів ($x$) треба додати, щоб загальна вага стала {{valB}} кг?
       Склади рівняння та знайди $x$.
@@ -147,6 +151,10 @@ blocks:
     vars:
       cost: randInt(50, 150)
       budget: randInt(200, 500)
+    generatorSpecs:
+      where: budget > cost
+      invariants:
+        - budget - cost > 0
     notebookPrompt: >-
       У тебе є {{budget}} грн. Ти купив книгу за {{cost}} грн. Скільки грошей залишилося ($x$)? Запиши це у вигляді
       рівняння і розв'яжи його.

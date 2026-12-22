@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '../ui/Button';
+import { RichBlockText } from '../ui/RichBlockText';
 
 interface FormulaPiece {
   id: string;
@@ -36,11 +37,15 @@ export const CatchFormulaMiniGame: React.FC<CatchFormulaMiniGameProps> = ({
   const [pieces, setPieces] = useState<FormulaPiece[]>(() => buildPieces(steps));
   const [placedPieces, setPlacedPieces] = useState<FormulaPiece[]>([]);
   const [isCompleted, setIsCompleted] = useState(false);
+  const [wrongPieceId, setWrongPieceId] = useState<string | null>(null);
+  const [wrongNotice, setWrongNotice] = useState<string | null>(null);
 
   useEffect(() => {
     setPieces(buildPieces(steps));
     setPlacedPieces([]);
     setIsCompleted(false);
+    setWrongPieceId(null);
+    setWrongNotice(null);
   }, [steps]);
 
   const totalCount = (steps && steps.length >= 2 ? steps.length : DEFAULT_CALM_STEPS.length);
@@ -50,6 +55,8 @@ export const CatchFormulaMiniGame: React.FC<CatchFormulaMiniGameProps> = ({
 
     const nextOrder = placedPieces.length + 1;
     if (piece.order === nextOrder) {
+      setWrongPieceId(null);
+      setWrongNotice(null);
       const nextPlaced = [...placedPieces, piece];
       setPlacedPieces(nextPlaced);
       setPieces((prev) => prev.filter((p) => p.id !== piece.id));
@@ -59,8 +66,14 @@ export const CatchFormulaMiniGame: React.FC<CatchFormulaMiniGameProps> = ({
         playSuccessSound?.();
         setTimeout(() => {
           onUnlockHint();
-        }, 650);
+        }, 550);
       }
+    } else {
+      setWrongPieceId(piece.id);
+      setWrongNotice(`Спершу обери крок №${nextOrder} — спробуй ще раз, ти близько!`);
+      window.setTimeout(() => {
+        setWrongPieceId((curr) => (curr === piece.id ? null : curr));
+      }, 650);
     }
   };
 
@@ -86,7 +99,7 @@ export const CatchFormulaMiniGame: React.FC<CatchFormulaMiniGameProps> = ({
               key={p.id}
               className="px-2.5 py-1 status-panel--success border rounded-[var(--radius-sm)] font-bold text-xs"
             >
-              ✓ {p.label}
+              ✓ <RichBlockText inline text={p.label} />
             </span>
           ))
         )}
@@ -94,17 +107,28 @@ export const CatchFormulaMiniGame: React.FC<CatchFormulaMiniGameProps> = ({
 
       {!isCompleted && (
         <div className="flex flex-wrap gap-2 pt-1">
-          {pieces.map((piece) => (
-            <Button
-              key={piece.id}
-              variant="outline"
-              size="sm"
-              onClick={() => handleSelectPiece(piece)}
-              className="font-semibold text-left"
-            >
-              ✨ {piece.label}
-            </Button>
-          ))}
+          {pieces.map((piece) => {
+            const isWrong = wrongPieceId === piece.id;
+            return (
+              <Button
+                key={piece.id}
+                variant="outline"
+                size="sm"
+                onClick={() => handleSelectPiece(piece)}
+                className={`font-semibold text-left transition-colors ${
+                  isWrong ? '!border-[var(--warn-border)] !bg-[var(--warn-bg)] !text-[var(--warn-text)]' : ''
+                }`}
+              >
+                {isWrong ? '↺' : '✨'} <RichBlockText inline text={piece.label} />
+              </Button>
+            );
+          })}
+        </div>
+      )}
+
+      {wrongNotice && !isCompleted && (
+        <div className="status-panel status-panel--warning text-xs" role="status">
+          {wrongNotice}
         </div>
       )}
 

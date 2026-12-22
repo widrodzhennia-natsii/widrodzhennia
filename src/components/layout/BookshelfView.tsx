@@ -84,7 +84,7 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
   };
 
   return (
-    <div key={refreshKey} className="space-y-4 max-w-[960px] mx-auto py-2">
+    <div key={refreshKey} className="space-y-4 max-w-[960px] w-full min-w-0 mx-auto py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button variant="outline" size="sm" onClick={onBackToDoors} className="text-xs font-bold">
           ← До вибору класу

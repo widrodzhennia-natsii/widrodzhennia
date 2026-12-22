@@ -295,7 +295,7 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   const layer4Lines: string[] = [];
   if (options.includeVarsAndProfiles) {
     layer4Lines.push(
-      '- DAG vars: вхід (randInt/pick/[min,max,step], where?) → ЛИШЕ round,floor,ceil,abs,min,max,sqrt,pow (ЗАБОРОНЕНО `Math.floor`/`Math.abs`) → {{ans}} у correctAnswer; difficultyProfiles (scaffold/core/extension); 0,5=0.5.'
+      '- DAG vars: вхід (randInt/pick/[min,max,step]) → ЛИШЕ round,floor,ceil,abs,min,max,sqrt,pow,gcd (ЗАБОРОНЕНО `Math.floor`/`Math.abs`) → {{ans}} у correctAnswer (ЗАБОРОНЕНО статичну відповідь при динамічних vars). Обовʼязково задавай `generatorSpecs.where` для звʼязаних змінних (наприклад: `num < den`, `a > b`, `a % b == 0`, `num % den != 0` для мішаних дробів без `0/n`) та `generatorSpecs.invariants` для реалістичних меж входу/результату (без відʼємних залишків чи ділення на 0). Якщо змішуєш `randInt` і `pick`, додавай `difficultyProfiles` (scaffold/core/extension) або `autoScale: false`; 0,5=0.5.'
     );
   }
   if (options.includeAntiGuessing) {

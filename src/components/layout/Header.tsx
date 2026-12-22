@@ -104,7 +104,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="Запустити мікрострічку (5–60 сек)"
           >
             <span>⚡</span>
-            <span className="hidden xl:inline">Мікрострічка</span>
+            <span className="hidden xl:inline header-secondary-label">Мікрострічка</span>
           </Button>
 
           <Button
@@ -129,7 +129,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="Глобальний записничок учня"
           >
             <span>📓</span>
-            <span className="hidden lg:inline">Записник</span>
+            <span className="hidden lg:inline header-secondary-label">Записник</span>
           </Button>
 
           <Button
@@ -141,7 +141,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="Офлайн-довідник і повторення"
           >
             <span>📚</span>
-            <span className="hidden md:inline">Довідник</span>
+            <span className="hidden md:inline header-secondary-label">Довідник</span>
           </Button>
 
           <Button
@@ -150,9 +150,10 @@ export const Header: React.FC<HeaderProps> = ({
             size="sm"
             onClick={onOpenProfile}
             aria-label="Відкрити профіль учня"
+            title="Профіль учня"
           >
             <span>👤</span>
-            <span className="hidden sm:inline">Профіль</span>
+            <span className="hidden sm:inline header-secondary-label">Профіль</span>
           </Button>
 
           <button
@@ -165,7 +166,7 @@ export const Header: React.FC<HeaderProps> = ({
             className="btn btn-outline btn-sm"
           >
             <span>⚙️</span>
-            <span className="hidden md:inline">Налаштування</span>
+            <span className="hidden md:inline header-secondary-label">Налаштування</span>
           </button>
 
           <HeaderSettingsMenu

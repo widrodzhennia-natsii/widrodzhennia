@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StoryBlock } from '../../../core/contracts/campaign.contract';
 import { MicroAnchorSpec } from '../../../core/contracts/microFeed.contract';
 import { extractMicroFramesFromChapter } from '../../../core/pedagogy/microFeedExtractor';
 import { useMicroFeedStore } from '../../../core/state/useMicroFeedStore';
 import { Button } from '../../../components/ui/Button';
+import { ViewportPopover } from '../../../components/ui/ViewportPopover';
 import { extractStepLabel } from '../blocks/blockCapabilities';
 import { stripInlineMarkup } from '../../../core/utils/stripInlineMarkup';
 
@@ -82,6 +83,7 @@ interface DualPurposeTopicMapBarProps {
   microAnchors?: MicroAnchorSpec[];
   safeIndex: number;
   defaultCollapsed?: boolean;
+  variant?: 'bar' | 'chip';
   onJumpToStep: (idx: number) => void;
 }
 
@@ -96,14 +98,18 @@ export const DualPurposeTopicMapBar: React.FC<DualPurposeTopicMapBarProps> = ({
   microAnchors,
   safeIndex,
   defaultCollapsed = false,
+  variant = 'bar',
   onJumpToStep,
 }) => {
   const requestOpenFeed = useMicroFeedStore((s) => s.requestOpenFeed);
-  const [isExpanded, setIsExpanded] = useState<boolean>(!defaultCollapsed);
+  const [isExpanded, setIsExpanded] = useState<boolean>(
+    variant === 'chip' ? false : !defaultCollapsed
+  );
+  const chipTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    setIsExpanded(!defaultCollapsed);
-  }, [questId, defaultCollapsed]);
+    setIsExpanded(variant === 'chip' ? false : !defaultCollapsed);
+  }, [questId, defaultCollapsed, variant]);
 
   const nodes = useMemo(
     () => buildDualPurposeTopicNodes(steps, microAnchors),
@@ -135,11 +141,97 @@ export const DualPurposeTopicMapBar: React.FC<DualPurposeTopicMapBarProps> = ({
       chapterIndex: 0,
     });
     if (extracted.length === 0) return;
+    setIsExpanded(false);
     requestOpenFeed({
       customFrames: extracted,
       previewLabel: questTitle ? `Мікроповторення: ${questTitle}` : 'Мікроповторення уроку',
     });
   };
+
+  if (variant === 'chip') {
+    return (
+      <>
+        <button
+          ref={chipTriggerRef}
+          type="button"
+          onClick={() => setIsExpanded((v) => !v)}
+          aria-expanded={isExpanded}
+          aria-haspopup="dialog"
+          className={`density-seg-btn ${isExpanded ? 'density-seg-btn--active' : ''}`}
+          title="Асоціативна карта підтем та швидке мікроповторення"
+        >
+          🗺️ Карта теми ({nodes.length})
+        </button>
+
+        <ViewportPopover
+          isOpen={isExpanded}
+          onClose={() => setIsExpanded(false)}
+          triggerRef={chipTriggerRef}
+          preferredWidth={360}
+          preferredMaxHeight={420}
+          align="end"
+          ariaLabel="Асоціативна карта підтем уроку"
+        >
+          <div className="p-3 space-y-2.5 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-md)] shadow-lg">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
+              <span className="text-xs font-extrabold text-[var(--primary-dark)]">
+                🧭 Карта підтем ({nodes.length})
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleOpenChapterMicroFeed}
+              >
+                ⚡ Мікрострічка
+              </Button>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              {nodes.map((node, idx) => {
+                const isCurrent = node.stepIndex !== null && node.stepIndex === safeIndex;
+                const isJumpable = node.stepIndex !== null;
+                const cleanHook = stripInlineMarkup(node.hookText || '');
+                return (
+                  <button
+                    key={node.id}
+                    type="button"
+                    disabled={!isJumpable}
+                    onClick={() => {
+                      if (node.stepIndex !== null) {
+                        setIsExpanded(false);
+                        onJumpToStep(node.stepIndex);
+                      }
+                    }}
+                    className={`w-full text-left px-2.5 py-2 rounded-[var(--radius-sm)] border text-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                      isCurrent
+                        ? 'bg-[var(--hl-bg)] border-[var(--hl-border)] text-[var(--hl-text)] font-extrabold'
+                        : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)] font-semibold'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-bold">
+                        {idx + 1}. {node.title}
+                      </span>
+                      {node.stepIndex !== null && (
+                        <span className="text-[10px] font-mono text-[var(--text-muted)] shrink-0">
+                          кр. {node.stepIndex + 1}
+                        </span>
+                      )}
+                    </div>
+                    {cleanHook && (
+                      <p className="text-[11px] font-normal text-[var(--text-muted)] line-clamp-2 mt-0.5 leading-snug">
+                        {cleanHook}
+                      </p>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </ViewportPopover>
+      </>
+    );
+  }
 
   return (
     <section

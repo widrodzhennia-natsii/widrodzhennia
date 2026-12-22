@@ -3,6 +3,7 @@ import {
   evaluateSafeExpressionWithTrace,
   interpolateVarTemplate,
   resolveVarsSpecWithTrace,
+  scaleVarsSpecForTier,
   VarDefinition,
   VarMap,
 } from './var-engine';
@@ -13,7 +14,10 @@ export interface GenerativeIssue {
     | 'UNDEFINED_VAR_IN_FORMULA'
     | 'UNKNOWN_FUNCTION_IN_FORMULA'
     | 'UNRESOLVED_ANSWER_TEMPLATE'
-    | 'EMPTY_OR_NAN_GENERATED_ANSWER';
+    | 'EMPTY_OR_NAN_GENERATED_ANSWER'
+    | 'INVARIANT_VIOLATION'
+    | 'DEGENERATE_MIXED_FRACTION'
+    | 'STATIC_ANSWER_WITH_DYNAMIC_VARS';
   path: string;
   message: string;
   suggestion: string;
@@ -179,18 +183,35 @@ export function verifyGenerativeBlock(
     ...(rawBlock.vars || {}),
   };
 
+  const hasExplicitProfileFor = (t: DifficultyTier) =>
+    Boolean(
+      rawBlock.difficultyProfiles &&
+        typeof rawBlock.difficultyProfiles === 'object' &&
+        rawBlock.difficultyProfiles[t] &&
+        typeof rawBlock.difficultyProfiles[t] === 'object'
+    );
+
   const tiers: DifficultyTier[] = ['core'];
-  if (rawBlock.difficultyProfiles && typeof rawBlock.difficultyProfiles === 'object') {
-    (['scaffold', 'extension'] as DifficultyTier[]).forEach((t) => {
-      if (rawBlock.difficultyProfiles[t] && typeof rawBlock.difficultyProfiles[t] === 'object') {
-        tiers.push(t);
-      }
-    });
-  }
+  const hasParametricVars = Object.values(baseVars).some((v) => {
+    if (Array.isArray(v)) return true;
+    if (v && typeof v === 'object' && (Array.isArray((v as any).range) || Array.isArray((v as any).pick))) {
+      return true;
+    }
+    return typeof v === 'string' && /randInt|rand\(|pick\(/i.test(v);
+  });
+  (['scaffold', 'extension'] as DifficultyTier[]).forEach((t) => {
+    if (
+      hasExplicitProfileFor(t) ||
+      (hasParametricVars && rawBlock.generatorSpecs?.autoScale !== false)
+    ) {
+      tiers.push(t);
+    }
+  });
 
   const errors: GenerativeIssue[] = [];
   const warnings: GenerativeIssue[] = [];
   const seenErrorKeys = new Set<string>();
+  const seenWarningKeys = new Set<string>();
   const formulaTraceLines: string[] = [];
   const samples: GenerativeSampleTrace[] = [];
 
@@ -199,6 +220,13 @@ export function verifyGenerativeBlock(
     if (seenErrorKeys.has(key)) return;
     seenErrorKeys.add(key);
     errors.push(err);
+  };
+
+  const pushWarning = (warn: GenerativeIssue) => {
+    const key = `${warn.code}::${warn.path}::${warn.message}`;
+    if (seenWarningKeys.has(key)) return;
+    seenWarningKeys.add(key);
+    warnings.push(warn);
   };
 
   const bType = String(rawBlock.type || 'unknown');
@@ -210,14 +238,51 @@ export function verifyGenerativeBlock(
   const hasCalcSteps = Array.isArray(rawBlock.calculationSteps) && rawBlock.calculationSteps.length > 0;
   const hasEngine = Boolean(typeof rawBlock.engineId === 'string' && rawBlock.engineId.trim());
 
+  // Warn if a task has dynamic vars but a hardcoded static answer (no {{...}} and no answerFormula)
+  if (
+    (bType === 'block_notebook_task' || bType === 'block_boss_challenge') &&
+    !hasEngine &&
+    !hasCalcSteps &&
+    hasParametricVars &&
+    !answerFormula
+  ) {
+    const rawAns =
+      rawBlock.correctAnswer !== undefined
+        ? String(rawBlock.correctAnswer)
+        : rawBlock.expectedValue !== undefined
+        ? String(rawBlock.expectedValue)
+        : rawBlock.expected !== undefined
+        ? String(rawBlock.expected)
+        : '';
+    const trimmedAns = rawAns.trim();
+    const isDynamicAnswer =
+      trimmedAns.includes('{{') ||
+      trimmedAns.startsWith('=') ||
+      trimmedAns.toLowerCase().startsWith('expr:') ||
+      Object.keys(baseVars).some((k) => new RegExp(`\\b${k}\\b`).test(trimmedAns));
+    if (trimmedAns && !isDynamicAnswer) {
+      pushWarning({
+        code: 'STATIC_ANSWER_WITH_DYNAMIC_VARS',
+        path: `${blockPathPrefix}: correctAnswer`,
+        message: `Блок має випадкові змінні у vars, але відповідь «${trimmedAns}» задана статично.`,
+        suggestion: 'Обчислюйте відповідь через {{...}} або generatorSpecs.answerFormula, щоб вона відповідала згенерованій умові.',
+      });
+    }
+  }
+
   for (const tier of tiers) {
+    const hasExplicitTier = hasExplicitProfileFor(tier);
     const tierOverrides = unwrapTierVars(rawBlock.difficultyProfiles?.[tier]);
+    const effectiveBase =
+      !hasExplicitTier && tier !== 'core'
+        ? scaleVarsSpecForTier(baseVars, tier, { autoScale: rawBlock.generatorSpecs?.autoScale })
+        : baseVars;
     const mergedSpec: Record<string, VarDefinition> = {
-      ...baseVars,
+      ...effectiveBase,
       ...tierOverrides,
     };
 
-    const noncesForTier = tier === 'core' ? sampleNonces : [sampleNonces[0]];
+    const noncesForTier = sampleNonces;
     for (const nonce of noncesForTier) {
       const traceReport = resolveVarsSpecWithTrace(mergedSpec, {
         profileSeed: 'verify',
@@ -225,6 +290,7 @@ export function verifyGenerativeBlock(
         chapterId: 'verify_quest',
         variantNonce: nonce,
         where: rawBlock.generatorSpecs?.where,
+        invariants: rawBlock.generatorSpecs?.invariants,
       });
 
       const resolved = resolveBlockVariability(rawBlock as StoryBlock, {
@@ -238,6 +304,15 @@ export function verifyGenerativeBlock(
 
       const resolvedStep = resolved.step as Record<string, any>;
       const resolvedAnswer = extractResolvedAnswer(resolvedStep);
+
+      if (!traceReport.constraintSatisfied && traceReport.failedConstraints.length > 0) {
+        pushError({
+          code: 'INVARIANT_VIOLATION',
+          path: `${blockPathPrefix}: generatorSpecs`,
+          message: `Рівень «${tier}» (#${nonce + 1}) порушує обмеження: ${traceReport.failedConstraints.join('; ')}.`,
+          suggestion: 'Додайте явний difficultyProfiles для цього рівня, звузьте діапазони vars або встановіть autoScale: false.',
+        });
+      }
 
       // Report undefined variables & unknown functions in `vars` expressions
       for (const uv of traceReport.undefinedVars) {
@@ -253,7 +328,7 @@ export function verifyGenerativeBlock(
           code: 'UNKNOWN_FUNCTION_IN_FORMULA',
           path: `${blockPathPrefix}: vars.${uf.key}`,
           message: `У формулі «${uf.key} = ${uf.expr}» викликано невідому функцію: ${uf.fns.join(', ')}.`,
-          suggestion: 'Використовуйте підтримувані функції: pick, randInt, rand, round, floor, ceil, abs, min, max, sqrt, pow.',
+          suggestion: 'Використовуйте підтримувані функції: pick, randInt, rand, round, floor, ceil, abs, min, max, sqrt, pow, gcd.',
         });
       }
 
@@ -319,7 +394,7 @@ export function verifyGenerativeBlock(
         }
       }
 
-      // Check empty/NaN answer for numeric/notebook/boss tasks (without engine or calculationSteps)
+      // Check empty/NaN answer and degenerate mixed fractions for numeric/notebook/boss tasks
       if (
         (bType === 'block_notebook_task' || bType === 'block_boss_challenge') &&
         !hasEngine &&
@@ -332,6 +407,13 @@ export function verifyGenerativeBlock(
             path: `${blockPathPrefix}: correctAnswer`,
             message: `Після генерації (${tier}, #${nonce + 1}) еталонна відповідь порожня або NaN.`,
             suggestion: 'Перевірте формулу у vars або задайте коректний correctAnswer / generatorSpecs.answerFormula.',
+          });
+        } else if (/^-?\d+\s+0\s*\/\s*\d+$/.test(ansStr)) {
+          pushWarning({
+            code: 'DEGENERATE_MIXED_FRACTION',
+            path: `${blockPathPrefix}: correctAnswer`,
+            message: `Згенеровано вироджений мішаний дріб «${ansStr}» (${tier}, #${nonce + 1}).`,
+            suggestion: 'Додайте generatorSpecs.where: "num % den != 0", щоб чисельник не ділився націло без остачі.',
           });
         }
       }

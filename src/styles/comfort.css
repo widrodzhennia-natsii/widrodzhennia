@@ -34,19 +34,21 @@ html[data-font-scale='1.5'] {
   font-size: clamp(18.5px, 1.5rem, 24px);
 }
 
-/* Нижній поріг читабельності для мікропідписів та захист від переповнення при масштабі */
-.card,
-.card p,
-.card li,
-.btn,
-td,
-th {
-  overflow-wrap: anywhere;
-}
+@layer components {
+  /* Нижній поріг читабельності для мікропідписів та захист від переповнення при масштабі */
+  .card,
+  .card p,
+  .card li,
+  .btn,
+  td,
+  th {
+    overflow-wrap: anywhere;
+  }
 
-.text-\[9px\],
-.text-\[10px\] {
-  font-size: max(0.72rem, var(--text-micro, 0.72rem));
+  .text-\[9px\],
+  .text-\[10px\] {
+    font-size: max(0.72rem, var(--text-micro, 0.72rem));
+  }
 }
 
 html[data-font-scale]:not([data-font-scale='1']) .text-\[10\.5px\] {
@@ -135,24 +137,33 @@ body[data-calm-mode='true'] *::after {
   }
 }
 
-/* Універсальні адаптивні сітки без горизонтального скролу на масштабах до 1.5× */
-.comfort-auto-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-  gap: 0.75rem;
-  min-width: 0;
-  max-width: 100%;
-}
+@layer components {
+  /* Універсальні адаптивні сітки без горизонтального скролу на масштабах до 1.5× */
+  .comfort-auto-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+    gap: 0.75rem;
+    min-width: 0;
+    max-width: 100%;
+  }
 
-/* Сенсорна ергономіка: мінімальні зони торкання >= 44×44px для мобільних і грубих вказівників */
-@media (pointer: coarse), (max-width: 640px) {
-  .comfort-touch-target,
-  .btn,
-  .bottom-dock-btn,
-  .radial-theme-petal,
-  .theme-choice-btn {
-    min-height: 44px;
-    min-width: 44px;
+  /* Сенсорна ергономіка: мінімальні зони торкання >= 44×44px для мобільних і грубих вказівників */
+  @media (pointer: coarse), (max-width: 640px) {
+    .comfort-touch-target,
+    .btn,
+    .bottom-dock-btn,
+    .radial-theme-petal,
+    .theme-choice-btn {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
+
+  /* На планшетах із сенсорним екраном (<1280px) переводимо другорядні кнопки шапки у компактні іконки */
+  @media (max-width: 1279px) and (pointer: coarse) {
+    .header-secondary-label {
+      display: none !important;
+    }
   }
 }
 

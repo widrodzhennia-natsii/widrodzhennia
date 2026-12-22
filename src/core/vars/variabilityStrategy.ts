@@ -7,6 +7,7 @@ import {
   applyVarsToValue,
   evaluateSafeExpressionWithTrace,
   generateVarScope,
+  hasMixedPickAndRange,
   hashSeedString,
   interpolateVarTemplate,
   resolveTypedVarsValue,
@@ -165,8 +166,11 @@ export function resolveExactScienceVariation(
     Boolean(rawStep.difficultyProfiles) ||
     Boolean(rawStep.domainGenerator);
 
+  const autoScaleDisabled = rawStep.generatorSpecs?.autoScale === false;
+  const canScaleRanges =
+    hasRangeVars && !autoScaleDisabled && !hasMixedPickAndRange(baseVars);
   const canSynthesize =
-    requestedTier !== 'core' && !hasExplicitProfile && (hasRangeVars || hasNumericDomain);
+    requestedTier !== 'core' && !hasExplicitProfile && (canScaleRanges || hasNumericDomain);
   const effectiveTier: DifficultyTier =
     hasExplicitProfile || canSynthesize || requestedTier === 'core'
       ? requestedTier
@@ -185,6 +189,8 @@ export function resolveExactScienceVariation(
     difficultyProfiles: rawStep.difficultyProfiles,
     tier: effectiveTier,
     where: rawStep.generatorSpecs?.where,
+    invariants: rawStep.generatorSpecs?.invariants,
+    autoScale: rawStep.generatorSpecs?.autoScale,
     domainVars: domainScope.vars,
     seedContext: {
       profileSeed,

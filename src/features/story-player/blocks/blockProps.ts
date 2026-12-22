@@ -38,6 +38,7 @@ export interface StepBlockCardProps {
   isFreshRetestActive?: boolean;
   previewMode?: boolean;
   matchedMicroAnchor?: MicroAnchorSpec;
+  suppressAnchorBanner?: boolean;
   onSetInputDraft: (blockId: string, val: string | number) => void;
   onUpdateSandboxState?: (key: string, value: any) => void;
   onSetStepFeedback: (fb: StepFeedbackState | null) => void;

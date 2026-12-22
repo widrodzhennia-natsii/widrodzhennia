@@ -13,10 +13,15 @@ import { BruteForceReason } from '../../hooks/useAttemptTracker';
 import { RichBlockText } from '../ui/RichBlockText';
 import type { VarMap } from '../../core/vars/var-engine';
 import { VisualAssociativeCaptcha } from '../../features/captcha/VisualAssociativeCaptcha';
+import type { StoryBlock } from '../../core/contracts/campaign.contract';
 import {
   DEFAULT_HINT_OPERATING_COST,
   useEconomyAccountsStore,
 } from '../../features/economy/useEconomyAccountsStore';
+import {
+  buildAlternativePerspectiveText,
+  buildHintLadder,
+} from './hintLadderBuilder';
 
 interface HintGateProps {
   isOpen: boolean;
@@ -28,10 +33,20 @@ interface HintGateProps {
   questId?: string | null;
   hintText: string;
   vars?: VarMap;
+  step?: StoryBlock;
+  theoryStep?: StoryBlock;
+  profileSeed?: string;
+  variantNonce?: number;
   question: HintGateQuestion;
   customSteps?: string[];
   isUnlocked: boolean;
+  initialLadderLevel?: 1 | 2 | 3 | 4;
+  showRefreshEvent?: boolean;
   onUnlock: () => void;
+  onAdvanceLadder?: (level: 1 | 2 | 3 | 4) => void;
+  onRetryFreshVariant?: () => void;
+  onRequestWarmupScaffold?: () => void;
+  onRequestCareBreak?: () => void;
   playHintUnlockedSound?: () => void;
   captchaDurationSec: number;
   captchaCyclesCompleted: number;
@@ -57,10 +72,20 @@ export const HintGate: React.FC<HintGateProps> = ({
   questId = null,
   hintText,
   vars,
+  step,
+  theoryStep,
+  profileSeed,
+  variantNonce,
   question,
   customSteps,
   isUnlocked,
+  initialLadderLevel = 1,
+  showRefreshEvent = false,
   onUnlock,
+  onAdvanceLadder,
+  onRetryFreshVariant,
+  onRequestWarmupScaffold,
+  onRequestCareBreak,
   playHintUnlockedSound,
   captchaDurationSec,
   captchaCyclesCompleted,
@@ -73,6 +98,8 @@ export const HintGate: React.FC<HintGateProps> = ({
   onSpendForHint,
 }) => {
   const [unlockedState, setUnlockedState] = useState(isUnlocked);
+  const [ladderLevel, setLadderLevel] = useState<1 | 2 | 3 | 4>(initialLadderLevel);
+  const [showAltPerspective, setShowAltPerspective] = useState(false);
   const [activeTab, setActiveTab] = useState<AlternativesTab>('resources');
   const [miniGameKind, setMiniGameKind] = useState<MiniGameKind>('pairs');
   const [resourceFeedback, setResourceFeedback] = useState<string | null>(null);
@@ -81,14 +108,43 @@ export const HintGate: React.FC<HintGateProps> = ({
 
   useEffect(() => {
     setUnlockedState(isUnlocked);
+    setLadderLevel(initialLadderLevel);
+    setShowAltPerspective(false);
     setResourceFeedback(null);
     if (isOpen) {
       setActiveTab(mode === 'alternatives' ? 'minigame' : 'resources');
     }
-  }, [isUnlocked, isOpen, question.id, mode]);
+  }, [isUnlocked, isOpen, question.id, mode, blockId, initialLadderLevel]);
+
+  const ladderSteps = React.useMemo(
+    () =>
+      buildHintLadder({
+        hintText,
+        explanation: question.explanation,
+        step,
+        theoryStep,
+        vars,
+        profileSeed,
+        questId: questId || undefined,
+        blockId,
+        variantNonce,
+      }),
+    [hintText, question.explanation, step, theoryStep, vars, profileSeed, questId, blockId, variantNonce]
+  );
+
+  const altPerspectiveText = React.useMemo(
+    () => buildAlternativePerspectiveText({ step, theoryStep, hintText }),
+    [step, theoryStep, hintText]
+  );
+
+  const setStepLevel = (lvl: 1 | 2 | 3 | 4) => {
+    setLadderLevel(lvl);
+    onAdvanceLadder?.(lvl);
+  };
 
   const handleSuccess = () => {
     setUnlockedState(true);
+    setStepLevel(1);
     onUnlock();
     playHintUnlockedSound?.();
   };
@@ -126,15 +182,65 @@ export const HintGate: React.FC<HintGateProps> = ({
     onClose();
   };
 
+  const refreshSupportPanel = showRefreshEvent ? (
+    <div
+      role="region"
+      aria-label="Освіжаючі варіанти підтримки"
+      className="p-3 bg-[var(--ok-bg)] border border-[var(--ok-border)] rounded-[var(--radius-sm)] space-y-2 text-xs"
+    >
+      <div className="font-extrabold text-[var(--ok-text)]">
+        🌱 Відчуваєш, що задача трохи втомила? Це нормально — обери, як зручніше продовжити:
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setShowAltPerspective((v) => !v)}
+        >
+          🔍 Інший погляд
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            onClose();
+            if (onRequestWarmupScaffold) onRequestWarmupScaffold();
+            else onRetryFreshVariant?.();
+          }}
+        >
+          🧩 Розігрів (легші числа)
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            onClose();
+            onRequestCareBreak?.();
+          }}
+        >
+          🌿 Пауза 20 с (без штрафу)
+        </Button>
+      </div>
+      {showAltPerspective && (
+        <div className="p-2.5 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] leading-relaxed">
+          <RichBlockText text={altPerspectiveText} vars={vars} />
+        </div>
+      )}
+    </div>
+  ) : null;
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={mode === 'captcha' ? () => {} : onClose}
       title={
         unlockedState
-          ? 'Відкрита підказка'
+          ? 'Покрокова підказка'
           : mode === 'captcha'
-          ? 'Когнітивна пауза осмислення'
+          ? 'Коротка пауза осмислення'
           : 'Підказки та безкоштовний конспект'
       }
       maxWidthClass="max-w-lg"
@@ -143,7 +249,7 @@ export const HintGate: React.FC<HintGateProps> = ({
         {/* Always-free return to nearest theory rule */}
         {canReturnToTheory && onJumpToTheory && (
           <div className="p-3 bg-[var(--ok-bg)] border border-[var(--ok-border)] rounded-[var(--radius-sm)] flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold text-[var(--ok-text)]">
+            <span className="text-xs font-bold text-[var(--ok-text)] flex-prose-safe">
               📖 Повернення до правила теорії завжди безкоштовне (0 ₴ · чернетка збережеться)
             </span>
             <Button
@@ -161,39 +267,113 @@ export const HintGate: React.FC<HintGateProps> = ({
         )}
 
         {unlockedState ? (
-          <div className="p-4 bg-[var(--hl-bg)] border border-[var(--hl-border)] rounded-[var(--radius-sm)] space-y-2">
-            <h4 className="text-xs font-extrabold text-[var(--hl-text)] uppercase tracking-wide">
-              💡 Підказка відкрита:
-            </h4>
-            <div className="text-sm font-semibold text-[var(--text)] leading-relaxed">
-              <RichBlockText text={hintText} vars={vars} />
+          <div className="space-y-3">
+            {/* Progressive 4-step hint ladder selector */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5" role="tablist" aria-label="Рівні підказки">
+              {ladderSteps.map((ls) => {
+                const isActive = ls.level === ladderLevel;
+                const isRevealed = ls.level <= ladderLevel;
+                return (
+                  <button
+                    key={ls.level}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setStepLevel(ls.level)}
+                    className={`px-2 py-1.5 rounded-[var(--radius-sm)] border text-[11px] font-bold transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-text)]'
+                        : isRevealed
+                        ? 'bg-[var(--hl-bg)] border-[var(--hl-border)] text-[var(--hl-text)]'
+                        : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--accent)]'
+                    }`}
+                  >
+                    {ls.level}. {ls.shortLabel}
+                  </button>
+                );
+              })}
             </div>
-            {question.explanation && question.explanation !== hintText && (
-              <div className="text-xs text-[var(--text-muted)] pt-2 border-t border-[var(--border)]">
-                <RichBlockText text={question.explanation} vars={vars} />
-              </div>
-            )}
-            <div className="pt-2">
-              <Button type="button" variant="primary" size="sm" onClick={onClose} className="w-full">
-                Повернутися до завдання
+
+            {/* Revealed steps up to current ladderLevel */}
+            <div className="space-y-2">
+              {ladderSteps
+                .filter((ls) => ls.level <= ladderLevel)
+                .map((ls) => (
+                  <div
+                    key={ls.level}
+                    className={`p-3.5 rounded-[var(--radius-sm)] border space-y-1.5 ${
+                      ls.level === ladderLevel
+                        ? 'bg-[var(--hl-bg)] border-[var(--hl-border)]'
+                        : 'bg-[var(--surface-alt)] border-[var(--border)] opacity-90'
+                    }`}
+                  >
+                    <h4 className="text-xs font-extrabold text-[var(--hl-text)] uppercase tracking-wide">
+                      {ls.level === 1 ? '🧭' : ls.level === 2 ? '🧩' : ls.level === 3 ? '📘' : '💡'}{' '}
+                      {ls.title}
+                    </h4>
+                    <div className="text-sm font-semibold text-[var(--text)] leading-relaxed">
+                      <RichBlockText text={ls.body} vars={ls.vars} />
+                    </div>
+                  </div>
+                ))}
+            </div>
+
+            {/* Next step / Active consolidation action */}
+            <div className="flex flex-col sm:flex-row gap-2">
+              {ladderLevel < 4 ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setStepLevel((ladderLevel + 1) as 1 | 2 | 3 | 4)}
+                  className="flex-1"
+                >
+                  {ladderLevel === 1
+                    ? '🧩 Показати перший хід / формулу →'
+                    : ladderLevel === 2
+                    ? '📘 Розібрати схожий приклад →'
+                    : '💡 Показати повне пояснення →'}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    onClose();
+                    onRetryFreshVariant?.();
+                  }}
+                  className="flex-1"
+                >
+                  ✨ Зрозумів(ла) принцип — спробую новий варіант
+                </Button>
+              )}
+              <Button type="button" variant="outline" size="sm" onClick={onClose}>
+                До завдання
               </Button>
             </div>
+
+            {refreshSupportPanel}
           </div>
         ) : mode === 'captcha' ? (
-          <VisualAssociativeCaptcha
-            blockId={blockId || question.id || 'hint_captcha'}
-            subjectId={subjectId}
-            questId={questId}
-            durationSec={captchaDurationSec}
-            bruteForceReason={bruteForceReason}
-            captchaCyclesCompleted={captchaCyclesCompleted}
-            captchaMaxCycles={captchaMaxCycles}
-            onComplete={handleConfirmCaptcha}
-            onSwitchToAlternatives={() => onChangeMode('alternatives')}
-          />
+          <div className="space-y-3">
+            <VisualAssociativeCaptcha
+              blockId={blockId || question.id || 'hint_captcha'}
+              subjectId={subjectId}
+              questId={questId}
+              durationSec={captchaDurationSec}
+              bruteForceReason={bruteForceReason}
+              captchaCyclesCompleted={captchaCyclesCompleted}
+              captchaMaxCycles={captchaMaxCycles}
+              onComplete={handleConfirmCaptcha}
+              onSwitchToAlternatives={() => onChangeMode('alternatives')}
+            />
+            {refreshSupportPanel}
+          </div>
         ) : (
           <div className="space-y-3">
-            {mode === 'alternatives' && (
+            {refreshSupportPanel}
+            {mode === 'alternatives' && !showRefreshEvent && (
               <div className="status-panel status-panel--warning text-xs">
                 Ви вже доклали чимало зусиль! Оберіть спосіб відкрити підказку: спокійну міні-гру без витрат, контрольне запитання або оплату з операційного рахунку.
               </div>

@@ -2,6 +2,7 @@ import React from 'react';
 import {
   FORMULA_VAR_BUTTONS,
   KeypadButtonSpec,
+  MixedFractionStep,
   NUM_KEYPAD_ROWS,
   SYMBOL_KEYPAD_BUTTONS,
 } from './mathKeypadLogic';
@@ -18,6 +19,8 @@ interface MathKeypadPanelProps {
   onSubmitOrDone: () => void;
   onSwitchToSystemKeyboard: () => void;
   onClose: () => void;
+  onMixedFractionAction?: () => void;
+  mixedStep?: MixedFractionStep | null;
   hasEnterAction?: boolean;
 }
 
@@ -35,21 +38,35 @@ export const MathKeypadPanel: React.FC<MathKeypadPanelProps> = ({
   onSubmitOrDone,
   onSwitchToSystemKeyboard,
   onClose,
+  onMixedFractionAction,
+  mixedStep = null,
   hasEnterAction = false,
 }) => {
   const keyBaseCls =
-    'flex items-center justify-center rounded-[var(--radius-sm)] border font-extrabold transition-colors cursor-pointer select-none active:scale-[0.97] min-h-[40px] sm:min-h-[36px]';
+    'flex items-center justify-center rounded-[var(--radius-sm)] border font-bold transition-colors cursor-pointer select-none touch-manipulation active:scale-[0.97] min-h-[48px] sm:min-h-[52px]';
 
-  const digitCls = `${keyBaseCls} bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:border-[var(--accent)] hover:bg-[var(--hl-bg)] text-base font-mono`;
-  const opCls = `${keyBaseCls} bg-[var(--surface-alt)] text-[var(--primary-dark)] border-[var(--border)] hover:border-[var(--accent)] hover:bg-[var(--hl-bg)] text-sm font-mono`;
-  const actionCls = `${keyBaseCls} bg-[var(--surface-alt)] text-[var(--text)] border-[var(--border)] hover:border-[var(--accent)] text-xs px-2`;
+  const digitCls = `${keyBaseCls} bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:border-[var(--accent)] hover:bg-[var(--hl-bg)] text-base sm:text-lg font-mono`;
+  const opCls = `${keyBaseCls} bg-[var(--surface-alt)] text-[var(--primary-dark)] border-[var(--border)] hover:border-[var(--accent)] hover:bg-[var(--hl-bg)] text-base sm:text-lg font-mono`;
+  const actionCls = `${keyBaseCls} bg-[var(--surface-alt)] text-[var(--text)] border-[var(--border)] hover:border-[var(--accent)] text-sm sm:text-base px-2`;
+
+  const topCtrlCls =
+    'flex items-center justify-center px-2.5 min-h-[40px] min-w-[44px] text-xs font-extrabold rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] cursor-pointer touch-manipulation select-none';
 
   const tabButtonCls = (isActive: boolean) =>
-    `px-2 py-1 text-[11px] font-extrabold rounded-[var(--radius-sm)] cursor-pointer transition-colors ${
+    `flex items-center justify-center px-3 min-h-[40px] min-w-[48px] text-xs font-extrabold rounded-[var(--radius-sm)] cursor-pointer transition-colors touch-manipulation select-none ${
       isActive
         ? 'bg-[var(--accent)] text-[var(--accent-text)]'
         : 'text-[var(--text-muted)] hover:text-[var(--text)]'
     }`;
+
+  const mixedBtnLabel =
+    mixedStep === 'whole'
+      ? 'ціле →'
+      : mixedStep === 'num'
+      ? 'чис/зн →'
+      : mixedStep === 'den'
+      ? '✓ готово'
+      : '□ □/□';
 
   return (
     <div
@@ -57,11 +74,11 @@ export const MathKeypadPanel: React.FC<MathKeypadPanelProps> = ({
       aria-label="Вбудована клавіатура цифр і математичних символів"
       onMouseDown={keepFocus}
       onPointerDown={keepFocus}
-      className="p-2 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)] shadow-xs space-y-1.5 max-w-full"
+      className="w-full p-2 sm:p-2.5 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)] shadow-xs space-y-2 max-w-full"
     >
-      {/* Compact top control bar: Tabs | Cursor / Clear | System KB | Close */}
-      <div className="flex flex-wrap items-center justify-between gap-1">
-        <div className="inline-flex rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] p-0.5">
+      {/* Top control bar: Tabs | Cursor / Clear | System KB | Close (>=40×44px touch targets) */}
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <div className="inline-flex rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] p-0.5 gap-0.5">
           <button
             type="button"
             onClick={() => onChangeTab('num')}
@@ -89,13 +106,13 @@ export const MathKeypadPanel: React.FC<MathKeypadPanelProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
             title="Курсор ліворуч"
             aria-label="Перемістити курсор ліворуч"
             onClick={() => onMoveCursor(-1)}
-            className="px-2 py-1 min-w-[30px] text-xs font-extrabold rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] cursor-pointer"
+            className={topCtrlCls}
           >
             ←
           </button>
@@ -104,7 +121,7 @@ export const MathKeypadPanel: React.FC<MathKeypadPanelProps> = ({
             title="Курсор праворуч"
             aria-label="Перемістити курсор праворуч"
             onClick={() => onMoveCursor(1)}
-            className="px-2 py-1 min-w-[30px] text-xs font-extrabold rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] cursor-pointer"
+            className={topCtrlCls}
           >
             →
           </button>
@@ -113,7 +130,7 @@ export const MathKeypadPanel: React.FC<MathKeypadPanelProps> = ({
             title="Очистити поле"
             aria-label="Очистити поле відповіді"
             onClick={onClear}
-            className="px-2 py-1 text-[11px] font-extrabold rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--text)] cursor-pointer"
+            className={`${topCtrlCls} text-[var(--text-muted)] hover:text-[var(--text)]`}
           >
             C
           </button>
@@ -122,7 +139,7 @@ export const MathKeypadPanel: React.FC<MathKeypadPanelProps> = ({
             title="Перемкнути на клавіатуру пристрою (для літер і слів)"
             aria-label="Увімкнути клавіатуру пристрою"
             onClick={onSwitchToSystemKeyboard}
-            className="px-2 py-1 text-[11px] font-extrabold rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] cursor-pointer"
+            className={topCtrlCls}
           >
             Aa
           </button>
@@ -131,77 +148,111 @@ export const MathKeypadPanel: React.FC<MathKeypadPanelProps> = ({
             title="Сховати клавіатуру"
             aria-label="Сховати вбудовану клавіатуру"
             onClick={onClose}
-            className="px-2 py-1 text-xs font-extrabold rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--text)] cursor-pointer"
+            className={`${topCtrlCls} text-[var(--text-muted)] hover:text-[var(--text)]`}
           >
             ✕
           </button>
         </div>
       </div>
 
-      {/* Main compact keys */}
+      {/* Main enlarged touch keys */}
       {activeTab === 'num' ? (
-        <div className="grid grid-cols-6 gap-1">
-          {NUM_KEYPAD_ROWS.map((row, rIdx) => (
-            <React.Fragment key={rIdx}>
-              {row.map((btn) => (
-                <button
-                  key={btn.label}
-                  type="button"
-                  title={btn.title}
-                  onClick={() => onInsert(btn)}
-                  className={btn.kind === 'digit' ? digitCls : opCls}
-                >
-                  {btn.label}
-                </button>
-              ))}
-              {rIdx === 0 && (
-                <button
-                  type="button"
-                  title="Стерти символ"
-                  aria-label="Стерти символ"
-                  onClick={onBackspace}
-                  className={actionCls}
-                >
-                  ⌫
-                </button>
-              )}
-              {rIdx === 1 && (
-                <button
-                  type="button"
-                  title="Відкрити дужку"
-                  onClick={() => onInsert({ label: '(', insert: '(', title: 'Дужка (' })}
-                  className={opCls}
-                >
-                  (
-                </button>
-              )}
-              {rIdx === 2 && (
-                <button
-                  type="button"
-                  title="Закрити дужку"
-                  onClick={() => onInsert({ label: ')', insert: ')', title: 'Дужка )' })}
-                  className={opCls}
-                >
-                  )
-                </button>
-              )}
-              {rIdx === 3 && (
-                <button
-                  type="button"
-                  title={hasEnterAction ? 'Перевірити відповідь' : 'Готово'}
-                  aria-label={hasEnterAction ? 'Перевірити відповідь' : 'Готово'}
-                  onClick={onSubmitOrDone}
-                  className={`${keyBaseCls} bg-[var(--accent)] text-[var(--accent-text)] border-[var(--accent)] text-sm font-extrabold hover:opacity-90`}
-                >
-                  ✓
-                </button>
-              )}
-            </React.Fragment>
-          ))}
+        <div className="space-y-1.5">
+          <div className="grid grid-cols-6 gap-1.5">
+            {NUM_KEYPAD_ROWS.map((row, rIdx) => (
+              <React.Fragment key={rIdx}>
+                {row.map((btn) => (
+                  <button
+                    key={btn.label}
+                    type="button"
+                    title={btn.title}
+                    onClick={() => onInsert(btn)}
+                    className={btn.kind === 'digit' ? digitCls : opCls}
+                  >
+                    {btn.label}
+                  </button>
+                ))}
+                {rIdx === 0 && (
+                  <button
+                    type="button"
+                    title="Стерти символ"
+                    aria-label="Стерти символ"
+                    onClick={onBackspace}
+                    className={actionCls}
+                  >
+                    ⌫
+                  </button>
+                )}
+                {rIdx === 1 && (
+                  <button
+                    type="button"
+                    title="Відкрити дужку"
+                    onClick={() => onInsert({ label: '(', insert: '(', title: 'Дужка (' })}
+                    className={opCls}
+                  >
+                    (
+                  </button>
+                )}
+                {rIdx === 2 && (
+                  <button
+                    type="button"
+                    title="Закрити дужку"
+                    onClick={() => onInsert({ label: ')', insert: ')', title: 'Дужка )' })}
+                    className={opCls}
+                  >
+                    )
+                  </button>
+                )}
+                {rIdx === 3 && (
+                  <button
+                    type="button"
+                    title={hasEnterAction ? 'Перевірити відповідь' : 'Готово'}
+                    aria-label={hasEnterAction ? 'Перевірити відповідь' : 'Готово'}
+                    onClick={onSubmitOrDone}
+                    className={`${keyBaseCls} bg-[var(--accent)] text-[var(--accent-text)] border-[var(--accent)] text-base sm:text-lg font-bold hover:opacity-90`}
+                  >
+                    ✓
+                  </button>
+                )}
+              </React.Fragment>
+            ))}
+          </div>
+
+          {/* Dedicated ergonomic fraction & spacebar strip on main 123 tab */}
+          <div className="grid grid-cols-6 gap-1.5">
+            <button
+              type="button"
+              title="Послідовний конструктор мішаного числа: ціле → чисельник → знаменник (без пошуку пробілу)"
+              aria-pressed={mixedStep !== null}
+              onClick={() => {
+                if (onMixedFractionAction) {
+                  onMixedFractionAction();
+                } else {
+                  onInsert({ label: '□ □/□', insert: ' ', title: 'Мішане число' });
+                }
+              }}
+              className={`${keyBaseCls} col-span-3 px-2 text-sm sm:text-base whitespace-nowrap ${
+                mixedStep !== null
+                  ? 'bg-[var(--hl-bg)] border-[var(--accent)] text-[var(--primary-dark)]'
+                  : 'bg-[var(--surface)] border-[var(--border)] text-[var(--primary-dark)] hover:border-[var(--accent)] hover:bg-[var(--hl-bg)]'
+              }`}
+            >
+              {mixedBtnLabel}
+            </button>
+            <button
+              type="button"
+              title="Пробіл (для мішаного дробу 2 3/4 чи остачі)"
+              aria-label="Пробіл"
+              onClick={() => onInsert({ label: '␣', insert: ' ', title: 'Пробіл' })}
+              className={`${keyBaseCls} col-span-3 px-2 text-sm sm:text-base bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:border-[var(--accent)] hover:bg-[var(--hl-bg)]`}
+            >
+              ␣ Пробіл
+            </button>
+          </div>
         </div>
       ) : (
-        <div className="space-y-1">
-          <div className="grid grid-cols-6 gap-1">
+        <div className="space-y-1.5">
+          <div className="grid grid-cols-6 gap-1.5">
             {(activeTab === 'sym' ? SYMBOL_KEYPAD_BUTTONS : FORMULA_VAR_BUTTONS).map((btn) => (
               <button
                 key={`${activeTab}_${btn.label}`}
@@ -214,7 +265,7 @@ export const MathKeypadPanel: React.FC<MathKeypadPanelProps> = ({
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-3 gap-1">
+          <div className="grid grid-cols-3 gap-1.5">
             <button
               type="button"
               onClick={() => onChangeTab('num')}
@@ -235,7 +286,7 @@ export const MathKeypadPanel: React.FC<MathKeypadPanelProps> = ({
               type="button"
               title={hasEnterAction ? 'Перевірити відповідь' : 'Готово'}
               onClick={onSubmitOrDone}
-              className={`${keyBaseCls} bg-[var(--accent)] text-[var(--accent-text)] border-[var(--accent)] text-xs font-extrabold hover:opacity-90`}
+              className={`${keyBaseCls} bg-[var(--accent)] text-[var(--accent-text)] border-[var(--accent)] text-sm sm:text-base font-bold hover:opacity-90`}
             >
               ✓ {hasEnterAction ? 'Готово' : 'Сховати'}
             </button>
@@ -245,3 +296,4 @@ export const MathKeypadPanel: React.FC<MathKeypadPanelProps> = ({
     </div>
   );
 };
+

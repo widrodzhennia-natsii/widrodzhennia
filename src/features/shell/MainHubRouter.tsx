@@ -158,27 +158,10 @@ export const MainHubRouter: React.FC = () => {
         ? 'max-w-[1200px] mx-auto w-full'
         : 'max-w-[920px] mx-auto w-full';
 
+      const breadcrumbPath = `${nav.currentGrade?.name || 'Клас'} ➔ ${nav.activeSubject?.name || 'Предмет'} ➔ ${nav.currentChapter?.title || 'Урок'}`;
+
       return (
-        <div className="space-y-2 sm:space-y-2.5">
-          <div
-            className={`hidden md:flex flex-wrap justify-between items-center gap-2 text-xs ${
-              isLeftPanelVisible ? 'w-full' : contentWidthClass
-            }`}
-          >
-            <button
-              type="button"
-              onClick={nav.navigateBack}
-              className="font-bold text-[var(--primary-dark)] hover:underline flex items-center gap-1 cursor-pointer"
-            >
-              ← Повернутися до тем предмета
-            </button>
-
-            <span className="font-semibold text-[var(--text-muted)] truncate max-w-[460px]">
-              🚪 {nav.currentGrade?.name || 'Клас'} ➔ {nav.activeSubject?.iconName || '📘'}{' '}
-              {nav.activeSubject?.name || 'Предмет'} ➔ {nav.currentChapter?.title || 'Урок'}
-            </span>
-          </div>
-
+        <div className="space-y-2">
           <ReadingRuler>
             <div className={contentWidthClass}>
               {isLeftPanelVisible && (
@@ -195,7 +178,7 @@ export const MainHubRouter: React.FC = () => {
                 </div>
               )}
 
-              <div className="learning-column space-y-4 min-w-0">
+              <div className="learning-column space-y-2.5 min-w-0">
                 <Suspense
                   fallback={
                     <div className="p-6 text-center text-sm font-bold text-[var(--text-muted)]">
@@ -216,6 +199,7 @@ export const MainHubRouter: React.FC = () => {
                     nextChapterTitle={nextChapter?.title}
                     onNextChapter={() => nav.goToNextChapter()}
                     onBackToSubject={() => nav.navigateBack()}
+                    breadcrumbPath={breadcrumbPath}
                     hasContext={hasLeftContent}
                     showContextPanel={showLeftPanel}
                     onToggleContextPanel={() => setShowLeftPanel(!showLeftPanel)}

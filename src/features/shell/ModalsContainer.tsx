@@ -71,7 +71,7 @@ import { useAudioEngine } from '../../hooks/useAudioEngine';
 import { useHintGate, defaultNeutralHint } from '../../hooks/useHintGate';
 import { useProfileStore } from '../../core/state/useProfileStore';
 import { useSettingsStore } from '../../core/state/useSettingsStore';
-import { useAttemptTracker } from '../../hooks/useAttemptTracker';
+import { useAttemptTracker, shouldOfferRefreshEvent } from '../../hooks/useAttemptTracker';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { GuidedScheduleHost } from '../diary/GuidedScheduleHost';
 
@@ -80,7 +80,12 @@ export const ModalsContainer: React.FC = () => {
   const audio = useAudioEngine();
   const hintGate = useHintGate();
   const { captchaDurationSec, captchaMaxCycles } = useSettingsStore();
-  const { byBlock, recordCaptchaCompleted } = useAttemptTracker();
+  const {
+    byBlock,
+    recordCaptchaCompleted,
+    recordHintOpened,
+    advanceHintLadder,
+  } = useAttemptTracker();
   const { isStudioModalOpen, setStudioModalOpen } = useMusicStudioStore();
   const isAuthorGateOpen = useAuthorGateStore((s) => s.isGateModalOpen);
   const isComfortPanelOpen = useComfortStore((s) => s.isPanelOpen);
@@ -150,16 +155,31 @@ export const ModalsContainer: React.FC = () => {
             onChangeMode={hintGate.setMode}
             blockId={hintGate.activeBlockId}
             subjectId={hintGate.subjectId || selectedSubjectId}
-            questId={currentQuestId}
+            questId={hintGate.activeQuestId || currentQuestId}
             hintText={hintGate.activeHintText || currentQuestion.explanation || 'Перевірте умову та формулу уроку.'}
             vars={hintGate.activeVars}
+            step={hintGate.activeStep}
+            theoryStep={hintGate.activeTheoryStep}
+            profileSeed={hintGate.activeProfileSeed}
+            variantNonce={hintGate.activeVariantNonce}
             question={currentQuestion}
             isUnlocked={isHintUnlockedForTask}
+            initialLadderLevel={attemptStats?.hintLadderLevel ?? 1}
+            showRefreshEvent={shouldOfferRefreshEvent(attemptStats)}
             onUnlock={() => {
               if (hintGate.activeBlockId) {
                 unlockHintForTask(hintGate.activeBlockId);
+                recordHintOpened(hintGate.activeBlockId);
               }
             }}
+            onAdvanceLadder={(lvl) => {
+              if (hintGate.activeBlockId) {
+                advanceHintLadder(hintGate.activeBlockId, lvl);
+              }
+            }}
+            onRetryFreshVariant={hintGate.onRetryFreshVariant}
+            onRequestWarmupScaffold={hintGate.onRequestWarmupScaffold}
+            onRequestCareBreak={hintGate.onRequestCareBreak}
             playHintUnlockedSound={audio.playHintUnlocked}
             captchaDurationSec={captchaDurationSec}
             captchaCyclesCompleted={attemptStats?.captchaCyclesCompleted ?? 0}

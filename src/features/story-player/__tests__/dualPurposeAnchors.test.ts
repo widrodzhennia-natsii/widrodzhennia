@@ -150,5 +150,22 @@ describe('Dual-purpose associative anchors in Lesson Player', () => {
     expect(collapsedMapHtml).toContain('Асоціативна карта підтем');
     expect(collapsedMapHtml).toContain('Показати');
     expect(collapsedMapHtml).not.toContain('Ціле та частини');
+
+    const chipMapHtml = renderToStaticMarkup(
+      React.createElement(DualPurposeTopicMapBar, {
+        questId: 'q_frac',
+        questTitle: 'Звичайні дроби',
+        subjectId: 'math',
+        gradeId: 'grade_5',
+        steps: sampleSteps,
+        microAnchors: sampleAnchors,
+        safeIndex: 0,
+        variant: 'chip',
+        onJumpToStep: vi.fn(),
+      })
+    );
+    expect(chipMapHtml).toContain('Карта теми (2)');
+    expect(chipMapHtml).toContain('aria-expanded="false"');
+    expect(chipMapHtml).not.toContain('section');
   });
 });

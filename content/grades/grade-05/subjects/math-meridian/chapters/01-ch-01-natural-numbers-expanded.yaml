@@ -33,9 +33,7 @@ blocks:
       - 10 одиниць $\rightarrow$ 1 десяток
       - 10 десятків $\rightarrow$ 1 сотня
       - 10 сотень $\rightarrow$ 1 тисяча
-    formulaText: >-
-      $\text{Одиниця} \xrightarrow{\times 10} \text{Десяток} \xrightarrow{\times 10} \text{Сотня} \xrightarrow{\times
-      10} \text{Тисяча}$
+    formulaText: '$\text{Одиниця} \xrightarrow{\times 10} \text{Десяток} \xrightarrow{\times 10} \text{Сотня} \xrightarrow{\times 10} \text{Тисяча}$'
     microSummary: У математиці все будується на числі 10.
   - id: mer1-game-sorting-mayhem
     type: block_interactive_sandbox

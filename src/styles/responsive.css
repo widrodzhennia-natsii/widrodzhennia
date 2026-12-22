@@ -1,5 +1,6 @@
 /* Centralized Responsive Rules (Fluid clamp/auto-fit + Compact Mobile Header & Thumb Zone) */
 
+@layer components {
 @media (min-width: 768px) {
   .main-container {
     padding-bottom: clamp(16px, 2.4vw, 28px);
@@ -95,6 +96,7 @@
   background-color: var(--surface-alt);
   color: var(--primary-dark);
   border: 1px solid var(--accent);
+}
 }
 
 @media print {

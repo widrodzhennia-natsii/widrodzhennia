@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import * as yaml from 'js-yaml';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -168,3 +171,98 @@ describe('raw formatting elimination across plain text and React rendering', () 
     expect(html).toContain('ρ — густина');
   });
 });
+
+describe('Stage 2: LaTeX arrows, inline RichBlockText, and math-meridian markup sweep', () => {
+  it('formats equilibrium, implication, geometry symbols, and labeled arrows cleanly', () => {
+    expect(formatLatexToPlainText('\\text{A} \\rightleftharpoons \\text{B}')).toBe('A ⇌ B');
+    expect(formatLatexToPlainText('x \\Rightarrow y \\Leftarrow z')).toBe('x ⇒ y ⇐ z');
+    expect(formatLatexToPlainText('\\angle ABC \\perp DE \\parallel FG')).toBe('∠ ABC ⊥ DE ∥ FG');
+    expect(
+      formatLatexToPlainText(
+        '\\text{Одиниця} \\xrightarrow{\\times 10} \\text{Десяток} \\xleftarrow{-10} \\text{Сотня}'
+      )
+    ).toBe('Одиниця —(× 10)→ Десяток ←(-10)— Сотня');
+    expect(formatLatexToPlainText('A \\xrightarrow[нижній]{+5} B')).toBe('A —(+5)→ B');
+  });
+
+  it('converts stray arrow commands in sanitizeProseSegment and stripInlineMarkup', () => {
+    const raw = 'Перехід \\xrightarrow{\\times 10}, рівновага \\rightleftharpoons, кут \\angle A';
+    expect(sanitizeProseSegment(raw)).not.toMatch(/\\(?:xrightarrow|rightleftharpoons|angle|times)\b/);
+    expect(stripInlineMarkup(raw)).toBe('Перехід —(× 10)→, рівновага ⇌, кут ∠ A');
+  });
+
+  it('recognizes extended arrow commands in looksLikeLatexFormula', () => {
+    expect(looksLikeLatexFormula('A \\xrightarrow{\\times 10} B')).toBe(true);
+    expect(looksLikeLatexFormula('A \\xleftarrow{-1} B')).toBe(true);
+    expect(looksLikeLatexFormula('A \\rightleftharpoons B')).toBe(true);
+    expect(looksLikeLatexFormula('A \\leftrightarrow B')).toBe(true);
+    expect(looksLikeLatexFormula('A \\Leftarrow B')).toBe(true);
+  });
+
+  it('supports inline RichBlockText without wrapping in div and protects multiline inline $...$', () => {
+    const inlineHtml = renderToStaticMarkup(
+      React.createElement(RichBlockText, {
+        inline: true,
+        text: '10 одиниць $\\rightarrow$ 1 десяток [[thesis:важливо]]',
+      })
+    );
+    expect(inlineHtml).not.toContain('<div');
+    expect(inlineHtml).toContain('→');
+    expect(inlineHtml).not.toContain('\\rightarrow');
+    expect(inlineHtml).not.toContain('[[thesis:');
+
+    const multilineHtml = renderToStaticMarkup(
+      React.createElement(RichBlockText, {
+        text: 'Перетворення:\n$\\text{Одиниця} \\xrightarrow{\\times\n10} \\text{Десяток}$\nГотово.',
+      })
+    );
+    expect(multilineHtml).toContain('—(× 10)→');
+    expect(multilineHtml).not.toContain('\\xrightarrow');
+    expect(multilineHtml).not.toContain('\\text');
+  });
+
+  it('ensures zero raw LaTeX arrows or markup tags leak in any math-meridian Grade 5 chapter', () => {
+    const chaptersDir = path.resolve(
+      process.cwd(),
+      'content/grades/grade-05/subjects/math-meridian/chapters'
+    );
+    const files = fs
+      .readdirSync(chaptersDir)
+      .filter((f) => f.endsWith('.yaml') || f.endsWith('.yml'))
+      .sort();
+
+    const leakedRegex = /\\(?:rightarrow|xrightarrow|xleftarrow|rightleftharpoons|text|times)\b|\[\[/;
+
+    for (const file of files) {
+      const parsed = yaml.load(fs.readFileSync(path.join(chaptersDir, file), 'utf8')) as {
+        blocks?: Array<Record<string, unknown>>;
+      } | null;
+      const blocks = Array.isArray(parsed?.blocks) ? parsed.blocks : [];
+
+      for (const block of blocks) {
+        const texts: string[] = [];
+        for (const field of ['hint', 'explanation', 'ruleSummary', 'formulaText', 'microSummary']) {
+          if (typeof block[field] === 'string') texts.push(block[field]);
+        }
+        if (Array.isArray(block.stepByStepBreakdown)) {
+          for (const item of block.stepByStepBreakdown) {
+            if (typeof item === 'string') texts.push(item);
+          }
+        }
+
+        for (const raw of texts) {
+          const plain = stripInlineMarkup(raw);
+          expect(plain, `Leaked raw token in stripInlineMarkup(${file}#${block.id}): ${plain}`).not.toMatch(
+            leakedRegex
+          );
+
+          const html = renderToStaticMarkup(React.createElement(RichBlockText, { text: raw }));
+          expect(html, `Leaked raw token in RichBlockText(${file}#${block.id}): ${html}`).not.toMatch(
+            leakedRegex
+          );
+        }
+      }
+    }
+  });
+});
+

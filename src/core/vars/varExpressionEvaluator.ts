@@ -108,6 +108,16 @@ const MATH_FUNCTIONS: Record<string, (...args: number[]) => number> = {
   max: (...args) => (args.length ? Math.max(...args) : 0),
   sqrt: (x) => (x >= 0 ? Math.sqrt(x) : 0),
   pow: (x, y) => Math.pow(x, y),
+  gcd: (a, b) => {
+    let x = Math.abs(Math.trunc(Number.isFinite(a) ? a : 0));
+    let y = Math.abs(Math.trunc(Number.isFinite(b) ? b : 0));
+    while (y !== 0) {
+      const t = y;
+      y = x % y;
+      x = t;
+    }
+    return x || 1;
+  },
 };
 
 export interface ExpressionTraceResult {

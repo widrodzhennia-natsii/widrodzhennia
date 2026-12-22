@@ -15,6 +15,7 @@ import {
   formatBlueprintSpec,
   isInternalBlueprintMetaKey,
 } from '../story-player/diagrams/blueprintSpecMeta';
+import { buildTaskIllustrationExportHtml } from '../story-player/diagrams/taskIllustrationSvg';
 import { resolveMetricLabel } from '../story-player/blocks/BranchConsequenceMap';
 import {
   escapeHtml,
@@ -348,6 +349,7 @@ function renderStepHtml(
         )}</div>
         ${s.formulaText ? renderFormulaBlockHtml(String(s.formulaText), palette, includeWidgetStoryboards) : ''}
         ${buildBlueprintHtml(s.blueprint || s.geometry, palette)}
+        ${buildTaskIllustrationExportHtml(s.illustration, palette)}
         ${stepsList}
         ${visualHtml}
       </section>`;
@@ -419,6 +421,7 @@ function renderStepHtml(
       <section class="export-step export-step--task">
         <div class="export-step-tag">🎯 Перевірка розуміння (Крок ${stepIdx + 1})</div>
         <div class="export-step-body">${renderExportRichHtml(s.question || s.prompt || '', s.codeSnippet, s.codeLanguage, palette)}</div>
+        ${buildTaskIllustrationExportHtml(s.illustration, palette)}
         <ul class="export-options-list ${gridClass}">
           ${optionTexts
             .map((txt, idx) => {
@@ -466,6 +469,7 @@ function renderStepHtml(
         ${s.contextStory && s.contextStory !== prompt ? `<div class="export-meta-line">${renderExportRichHtml(s.contextStory, undefined, undefined, palette)}</div>` : ''}
         <div class="export-step-body">${renderExportRichHtml(prompt, s.codeSnippet, s.codeLanguage, palette)}</div>
         ${buildBlueprintHtml(s.blueprint || s.geometry, palette)}
+        ${buildTaskIllustrationExportHtml(s.illustration, palette)}
         ${calcHtml}
         ${s.scaffoldTemplate ? `<div class="export-layer-window"><strong>Шаблон запису:</strong> ${renderExportRichHtml(s.scaffoldTemplate, undefined, undefined, palette)}</div>` : ''}
         ${visualHtml}

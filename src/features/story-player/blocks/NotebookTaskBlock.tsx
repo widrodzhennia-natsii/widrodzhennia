@@ -4,6 +4,7 @@ import { Button } from '../../../components/ui/Button';
 import { RichBlockText } from '../../../components/ui/RichBlockText';
 import { ReadAloudBar } from '../../../components/comfort/ReadAloudBar';
 import { BlueprintDiagramCard } from '../BlueprintDiagramCard';
+import { TaskIllustrationCard } from '../components/TaskIllustrationCard';
 import { resolveBlueprintProgression } from '../blueprintProgression';
 import { ResolvedBlockContext } from './blockProps';
 import { MathExpressionInput } from '../../../components/learning/MathExpressionInput';
@@ -94,6 +95,9 @@ export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx 
         maskedKeys={bpState.maskedKeys}
         unlockedKeys={bpState.unlockedKeys}
       />
+      {s.illustration && (
+        <TaskIllustrationCard illustration={s.illustration} vars={ctx.resolvedVars} />
+      )}
 
       <div className="reading-focus-item p-4 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)] space-y-2.5">
         <span className="text-xs font-extrabold text-[var(--primary-dark)] block">
@@ -228,27 +232,27 @@ export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx 
                 }
               };
               return (
-                <div className="flex flex-col sm:flex-row sm:items-start gap-2">
-                  <MathExpressionInput
-                    value={ctx.inputValue}
-                    onChange={(val) => {
-                      ctx.onSetInputDraft(ctx.blockId, val);
-                      ctx.onSetStepFeedback(null);
-                    }}
-                    onEnter={submitCalcStep}
-                    unit={bpState.activeCalcStep.unit || s.unit}
-                    placeholder={`Введіть значення (${bpState.activeCalcStep.label})...`}
-                  />
-                  <Button
-                    variant="primary"
-                    onClick={submitCalcStep}
-                    className="text-xs font-bold px-6 shrink-0"
-                  >
-                    {bpState.activeCalcStepIndex < bpState.calcSteps.length - 1
-                      ? 'Відкрити на кресленні →'
-                      : 'Перевірити та завершити'}
-                  </Button>
-                </div>
+                <MathExpressionInput
+                  value={ctx.inputValue}
+                  onChange={(val) => {
+                    ctx.onSetInputDraft(ctx.blockId, val);
+                    ctx.onSetStepFeedback(null);
+                  }}
+                  onEnter={submitCalcStep}
+                  unit={bpState.activeCalcStep.unit || s.unit}
+                  placeholder={`Введіть значення (${bpState.activeCalcStep.label})...`}
+                  submitSlot={
+                    <Button
+                      variant="primary"
+                      onClick={submitCalcStep}
+                      className="text-xs font-bold px-6 shrink-0 min-h-[44px]"
+                    >
+                      {bpState.activeCalcStepIndex < bpState.calcSteps.length - 1
+                        ? 'Відкрити на кресленні →'
+                        : 'Перевірити та завершити'}
+                    </Button>
+                  }
+                />
               );
             })()
           ) : (
@@ -295,25 +299,25 @@ export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx 
               }
             };
             return (
-              <div className="flex flex-col sm:flex-row sm:items-start gap-2">
-                <MathExpressionInput
-                  value={ctx.inputValue}
-                  onChange={(val) => {
-                    ctx.onSetInputDraft(ctx.blockId, val);
-                    ctx.onSetStepFeedback(null);
-                  }}
-                  onEnter={submitSingleAns}
-                  unit={s.unit}
-                  placeholder="Введіть відповідь або вираз (напр., 1/2, 0.5, 2x+1)..."
-                />
-                <Button
-                  variant="primary"
-                  onClick={submitSingleAns}
-                  className="text-xs font-bold px-6 shrink-0"
-                >
-                  Перевірити
-                </Button>
-              </div>
+              <MathExpressionInput
+                value={ctx.inputValue}
+                onChange={(val) => {
+                  ctx.onSetInputDraft(ctx.blockId, val);
+                  ctx.onSetStepFeedback(null);
+                }}
+                onEnter={submitSingleAns}
+                unit={s.unit}
+                placeholder="Введіть відповідь або вираз (напр., 1/2, 2 3/4, 0.5)..."
+                submitSlot={
+                  <Button
+                    variant="primary"
+                    onClick={submitSingleAns}
+                    className="text-xs font-bold px-6 shrink-0 min-h-[44px]"
+                  >
+                    Перевірити
+                  </Button>
+                }
+              />
             );
           })()
         ) : !ctx.hideInlineNextCta ? (

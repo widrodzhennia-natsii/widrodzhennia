@@ -76,6 +76,8 @@ export interface DomainGeneratorSpec {
 export interface GeneratorSpec {
   vars?: Record<string, any>;
   where?: string;
+  invariants?: string[];
+  autoScale?: boolean;
   promptTemplate?: string;
   answerFormula?: string;
   unit?: string;
@@ -150,6 +152,7 @@ export type StoryBlockRaw =
       blueprintId?: string;
       blueprint?: Record<string, any>;
       geometry?: Record<string, any>;
+      illustration?: TaskIllustrationSpec;
       hints?: BlockHintItem[];
       copilotAdvice?: string;
     }
@@ -182,6 +185,7 @@ export type StoryBlockRaw =
       feedbackFail?: string;
       codeSnippet?: string;
       codeLanguage?: string;
+      illustration?: TaskIllustrationSpec;
       hints?: BlockHintItem[];
       copilotAdvice?: string;
     }
@@ -204,6 +208,7 @@ export type StoryBlockRaw =
       blueprintId?: string;
       blueprint?: Record<string, any>;
       geometry?: Record<string, any>;
+      illustration?: TaskIllustrationSpec;
       blueprintMode?: 'progressive' | 'reference' | 'audit';
       targetField?: string;
       calculationSteps?: BlueprintCalculationStep[];
@@ -451,6 +456,27 @@ export interface StoryBlockMeta {
   associativeHook?: string;
   anchorVisualHint?: string;
   microSummary?: string;
+}
+
+export type TaskIllustrationKind = 'svg_preset' | 'image' | 'canvas_static';
+export type TaskIllustrationPreset =
+  | 'fraction_circle'
+  | 'fraction_bar'
+  | 'balance_scale'
+  | 'number_jump';
+export type TaskIllustrationPlacement = 'above_input' | 'side' | 'subtle_bg';
+export type TaskIllustrationAmbientEffect = 'none' | 'pulse_highlight';
+
+export interface TaskIllustrationSpec {
+  kind: TaskIllustrationKind;
+  preset?: TaskIllustrationPreset;
+  params?: Record<string, string | number | boolean>;
+  src?: string;
+  alt?: string;
+  caption?: string;
+  placement?: TaskIllustrationPlacement;
+  ambientEffect?: TaskIllustrationAmbientEffect;
+  collapsible?: boolean;
 }
 
 export type StoryBlock = StoryBlockRaw & StoryBlockMeta;

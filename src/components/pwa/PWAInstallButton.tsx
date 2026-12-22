@@ -22,7 +22,7 @@ export const PWAInstallButton: React.FC = () => {
         aria-label="Встановити як застосунок"
       >
         <span>📲</span>
-        <span className="hidden lg:inline">Офлайн-додаток</span>
+        <span className="hidden lg:inline header-secondary-label">Офлайн-додаток</span>
       </Button>
     );
   }
@@ -39,7 +39,7 @@ export const PWAInstallButton: React.FC = () => {
           aria-label="Встановити на iOS"
         >
           <span>📲</span>
-          <span className="hidden lg:inline">На екран iOS</span>
+          <span className="hidden lg:inline header-secondary-label">На екран iOS</span>
         </Button>
 
         <Modal

@@ -95,7 +95,7 @@ export function looksLikeLatexFormula(text?: string): boolean {
   if (!t) return false;
   return (
     t.includes('$') ||
-    /\\(?:d?frac|tfrac|sqrt|binom|sum|int|lim|prod|cdot|times|div|pm|mp|leq|le|geq|ge|neq|ne|approx|equiv|propto|alpha|beta|gamma|delta|Delta|rho|mu|sigma|omega|Omega|lambda|pi|theta|phi|varphi|varepsilon|eta|tau|infty|to|rightarrow|leftarrow|Rightarrow|Leftrightarrow|in|notin|subset|subseteq|cup|cap|emptyset|angle|triangle|perp|parallel|degree|circ|vec|overline|underline|text|mathrm|mathbf|left|right|begin|end)\b/.test(
+    /\\(?:d?frac|tfrac|sqrt|binom|sum|int|lim|prod|cdot|times|div|pm|mp|leq|le|geq|ge|neq|ne|approx|equiv|propto|alpha|beta|gamma|delta|Delta|rho|mu|sigma|omega|Omega|lambda|pi|theta|phi|varphi|varepsilon|eta|tau|infty|to|rightarrow|xrightarrow|xleftarrow|leftarrow|leftrightarrow|Rightarrow|Leftarrow|Leftrightarrow|rightleftharpoons|in|notin|subset|subseteq|cup|cap|emptyset|angle|triangle|perp|parallel|degree|circ|vec|overline|underline|text|mathrm|mathbf|left|right|begin|end)\b/.test(
       t
     ) ||
     /[A-Za-z\u0400-\u04FF0-9)\]]\s*[\^_]\s*\{[^}]+\}/.test(t) ||
