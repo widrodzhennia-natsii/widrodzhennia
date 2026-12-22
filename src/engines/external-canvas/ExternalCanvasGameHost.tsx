@@ -36,53 +36,148 @@ interface ExternalCanvasGameHostProps {
     answer?: unknown;
   }) => void;
   onHintRequest?: () => void;
+  characters?: Record<string, { name: string; role?: string; moods: Record<string, string> }>;
+  onSfxRequest?: (sfxId: string, volume?: number) => void;
 }
 
 const VIEWPORT_FIT_MARKER = 'id="combine-viewport-fit"';
+const LEGACY_STAGE_FIT_MARKER = 'id="combine-legacy-stage-fit"';
 const VIEWPORT_FIT_STYLE = `<style ${VIEWPORT_FIT_MARKER}>
-html, body { height: 100%; max-width: 100%; }
+html, body {
+  height: 100%;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+}
 body {
-  padding: clamp(4px, 1dvh, 10px) clamp(6px, 1.4vw, 12px) !important;
-  align-content: center;
+  min-height: 0 !important;
+  padding: clamp(4px, 0.8%, 10px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: center !important;
 }
 .app {
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  display: flex !important;
+  justify-content: center !important;
+  align-items: stretch !important;
 }
-.game {
-  width: min(100%, 880px, max(280px, calc((100dvh - 185px) * 1.6))) !important;
-  gap: clamp(5px, 1dvh, 10px) !important;
+.game, .shell, [data-combine-root] {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: clamp(4px, 0.8%, 8px) !important;
+  overflow: hidden !important;
 }
-.stage canvas, canvas {
+.game > *:not(.stage),
+.shell > *:not(.stage),
+[data-combine-root] > *:not([data-combine-stage]) {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.stage, [data-combine-stage] {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  aspect-ratio: auto !important;
+  width: 100% !important;
+  position: relative;
+}
+.stage canvas, [data-combine-stage] canvas, canvas {
   max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .overlay .panel {
   max-height: 100%;
+  overflow-y: auto;
 }
 @media (max-height: 620px) {
-  .hud .icon { min-width: 38px !important; min-height: 38px !important; font-size: 1.05rem !important; }
-  .chip { min-height: 30px !important; padding: 3px 8px !important; }
-  .ask { padding: 5px 10px !important; }
+  .hud .icon { min-width: 36px !important; min-height: 36px !important; font-size: 1rem !important; }
+  .chip { min-height: 28px !important; padding: 3px 8px !important; }
+  .ask { padding: 4px 10px !important; }
   .controls { gap: 6px !important; }
-  .opt { min-height: 46px !important; padding: 5px 10px !important; }
+  .opt, .lane, .turn { min-height: 44px !important; padding: 5px 10px !important; }
   .go, .hint { min-height: 38px !important; }
 }
 @media (max-height: 500px) {
-  .game {
-    width: min(100%, 880px, max(260px, calc((100dvh - 150px) * 1.6))) !important;
-  }
-  .opt { min-height: 40px !important; }
-  .panel h1 { font-size: clamp(1.05rem, 3.2vw, 1.45rem) !important; }
+  .opt, .lane, .turn { min-height: 38px !important; }
+  .panel h1 { font-size: clamp(1rem, 3vw, 1.4rem) !important; }
   .panel p, .howto { font-size: 0.76rem !important; }
 }
 </style>`;
 
+// Tiny ResizeObserver shim solely for legacy .game > .stage templates that
+// position DOM overlays (% coordinates) and compute pointer hits directly on .stage.
+const LEGACY_STAGE_FIT_SCRIPT = `<script ${LEGACY_STAGE_FIT_MARKER}>
+(function () {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  function fitLegacyStages() {
+    var stages = document.querySelectorAll('.game > .stage:not([data-combine-stage])');
+    for (var i = 0; i < stages.length; i++) {
+      var st = stages[i];
+      var root = st.parentElement;
+      if (!root) continue;
+      var rootStyle = window.getComputedStyle(root);
+      var gap = parseFloat(rootStyle.rowGap || rootStyle.gap || '0') || 0;
+      var padY = (parseFloat(rootStyle.paddingTop) || 0) + (parseFloat(rootStyle.paddingBottom) || 0);
+      var padX = (parseFloat(rootStyle.paddingLeft) || 0) + (parseFloat(rootStyle.paddingRight) || 0);
+      var otherH = 0;
+      var visibleSiblings = 0;
+      for (var j = 0; j < root.children.length; j++) {
+        var ch = root.children[j];
+        if (ch === st) continue;
+        var cs = window.getComputedStyle(ch);
+        if (cs.display === 'none' || cs.position === 'absolute' || cs.position === 'fixed') continue;
+        otherH += ch.getBoundingClientRect().height;
+        visibleSiblings++;
+      }
+      var availW = Math.max(200, root.clientWidth - padX);
+      var availH = Math.max(120, root.clientHeight - padY - otherH - gap * visibleSiblings);
+      var cv = st.querySelector('canvas');
+      var ratio = cv && cv.width > 0 && cv.height > 0 ? cv.width / cv.height : 1.6;
+      var fitW = Math.min(availW, availH * ratio);
+      var fitH = fitW / ratio;
+      st.style.setProperty('width', Math.floor(fitW) + 'px', 'important');
+      st.style.setProperty('height', Math.floor(fitH) + 'px', 'important');
+      st.style.setProperty('flex', '0 0 auto', 'important');
+      st.style.setProperty('align-self', 'center', 'important');
+      st.style.setProperty('margin', '0 auto', 'important');
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', fitLegacyStages, { once: true });
+  } else {
+    fitLegacyStages();
+  }
+  window.addEventListener('resize', fitLegacyStages);
+  if (typeof ResizeObserver === 'function') {
+    var ro = new ResizeObserver(function () { window.requestAnimationFrame(fitLegacyStages); });
+    var attach = function () {
+      var roots = document.querySelectorAll('.game');
+      for (var i = 0; i < roots.length; i++) ro.observe(roots[i]);
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', attach, { once: true });
+    } else {
+      attach();
+    }
+  }
+})();
+</script>`;
+
 /**
- * Injects lightweight viewport-fit CSS into standalone HTML5/Canvas games
- * so fixed-aspect stages (e.g. 8:5) scale smoothly inside both inline
- * lesson iframes and 100dvh fullscreen dialogs without vertical clipping.
+ * Injects flex-column viewport-fit CSS (and a tiny aspect-ratio shim for legacy
+ * `.game > .stage` overlays) into standalone HTML5/Canvas games so they fill both
+ * inline lesson iframes and fullscreen dialogs without clipping or 880px ceilings.
  */
 export function enhanceCanvasGameHtmlForViewport(htmlContent: string): string {
   if (!htmlContent) return htmlContent;
@@ -90,12 +185,12 @@ export function enhanceCanvasGameHtmlForViewport(htmlContent: string): string {
   if (sanitizedHtml.includes(VIEWPORT_FIT_MARKER)) {
     return sanitizedHtml;
   }
+  const injectedHead = `${VIEWPORT_FIT_STYLE}\n${LEGACY_STAGE_FIT_SCRIPT}\n`;
   const headCloseIdx = sanitizedHtml.search(/<\/head>/i);
   if (headCloseIdx >= 0) {
     return (
       sanitizedHtml.slice(0, headCloseIdx) +
-      VIEWPORT_FIT_STYLE +
-      '\n' +
+      injectedHead +
       sanitizedHtml.slice(headCloseIdx)
     );
   }
@@ -103,12 +198,11 @@ export function enhanceCanvasGameHtmlForViewport(htmlContent: string): string {
   if (bodyOpenIdx >= 0) {
     return (
       sanitizedHtml.slice(0, bodyOpenIdx) +
-      VIEWPORT_FIT_STYLE +
-      '\n' +
+      injectedHead +
       sanitizedHtml.slice(bodyOpenIdx)
     );
   }
-  return `${VIEWPORT_FIT_STYLE}\n${sanitizedHtml}`;
+  return `${injectedHead}${sanitizedHtml}`;
 }
 
 function clampString(value: unknown, maxLen: number): string | undefined {
@@ -136,6 +230,8 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
   onWrongAttempt,
   onSubmitAnswer,
   onHintRequest,
+  characters,
+  onSfxRequest,
 }) => {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const lastResetRef = useRef<number | string | undefined>(resetSignal);
@@ -169,6 +265,7 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
       themeTokens: readSystemThemeTokens(),
       compact: compact && !isExpanded,
       isReadOnly,
+      ...(characters ? { characters } : {}),
     });
   }, [
     passport.defaultConfig,
@@ -178,6 +275,7 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
     compact,
     isExpanded,
     isReadOnly,
+    characters,
     postToGame,
   ]);
 
@@ -236,12 +334,23 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
         case 'GAME_HINT_REQUEST':
           onHintRequest?.();
           break;
+        case 'GAME_SFX': {
+          const sfxId = clampString(data.sfxId, 64);
+          if (sfxId && onSfxRequest) {
+            const safeVol =
+              typeof data.volume === 'number' && Number.isFinite(data.volume)
+                ? Math.max(0, Math.min(1, data.volume))
+                : undefined;
+            onSfxRequest(sfxId, safeVol);
+          }
+          break;
+        }
       }
     };
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [sendInit, onStateChange, onWrongAttempt, onSubmitAnswer, onHintRequest]);
+  }, [sendInit, onStateChange, onWrongAttempt, onSubmitAnswer, onHintRequest, onSfxRequest]);
 
   // Close fullscreen dialog on Escape key
   useEffect(() => {
@@ -305,7 +414,7 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
       <div
         className={
           isExpanded
-            ? 'w-full max-w-[min(1360px,calc(100vw-16px))] h-[calc(100dvh-16px)] bg-[var(--surface)] border-2 border-[var(--border-hover)] rounded-[var(--radius-lg)] shadow-[var(--shadow-modal)] flex flex-col overflow-hidden'
+            ? 'w-full max-w-[calc(100%-16px)] h-[calc(100dvh-16px)] bg-[var(--surface)] border-2 border-[var(--border-hover)] rounded-[var(--radius-lg)] shadow-[var(--shadow-modal)] flex flex-col overflow-hidden'
             : 'w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] overflow-hidden flex flex-col'
         }
         onClick={isExpanded ? (e) => e.stopPropagation() : undefined}

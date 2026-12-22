@@ -66,6 +66,7 @@ export type HostToGameMessage =
       themeTokens: CanvasGameThemeTokens;
       compact: boolean;
       isReadOnly: boolean;
+      characters?: Record<string, { name: string; role?: string; moods: Record<string, string> }>;
     }
   | {
       type: 'COMBINE_THEME';
@@ -95,7 +96,8 @@ export type GameToHostMessage =
       missedItems?: string[];
       answer?: unknown;
     }
-  | { type: 'GAME_HINT_REQUEST' };
+  | { type: 'GAME_HINT_REQUEST' }
+  | { type: 'GAME_SFX'; sfxId: string; volume?: number };
 
 export const HOST_TO_GAME_TYPES = new Set<HostToGameMessage['type']>([
   'COMBINE_INIT',
@@ -109,4 +111,5 @@ export const GAME_TO_HOST_TYPES = new Set<GameToHostMessage['type']>([
   'GAME_WRONG',
   'GAME_SUBMIT',
   'GAME_HINT_REQUEST',
+  'GAME_SFX',
 ]);

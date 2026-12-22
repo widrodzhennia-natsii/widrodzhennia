@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Button } from '../ui/Button';
 import { SpeechSnapshot, systemSpeechService } from '../../core/audio/systemSpeechService';
+import { bufferedAmbientEngine } from '../../core/audio/bufferedAmbientEngine';
 
 interface ReadAloudBarProps {
   sourceId: string;
@@ -33,6 +34,14 @@ export const ReadAloudBar: React.FC<ReadAloudBarProps> = ({
   const isSpeakingHere = isThisActive && snapshot.status === 'speaking';
   const isPausedHere = isThisActive && snapshot.status === 'paused';
   const isUnavailableHere = isThisActive && snapshot.status === 'unavailable';
+
+  useEffect(() => {
+    if (!isSpeakingHere) return;
+    bufferedAmbientEngine.setDucking(true);
+    return () => {
+      bufferedAmbientEngine.setDucking(false);
+    };
+  }, [isSpeakingHere]);
 
   const handleReadClick = () => {
     if (!snapshot.supported) {

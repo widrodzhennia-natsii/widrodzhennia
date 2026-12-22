@@ -24,9 +24,23 @@ import {
   selectBlocksForLayer1,
 } from './promptSpecHelpers';
 import { composeExternalGamePrompt } from './promptExternalGameSpec';
+import {
+  ANTI_SPOILER_RULE_BLOCK,
+  ANSWER_FORMAT_RULES_BLOCK,
+  ASSET_MANIFEST_MODULE_BLOCK,
+  CAST_PROFILE_MODULE_BLOCK,
+  FOUR_STAGE_LEARNING_ARC_BLOCK,
+  PIPELINE_SEQUENCE_GUIDE_BLOCK,
+  PLANNED_LIGHT_WIDGETS_BLOCK,
+  RELICS_MODULE_BLOCK,
+  buildMinigameBibleModule,
+  composeCastAndRelicsPrompt,
+  composeCourseBlueprintPrompt,
+} from './promptNarrativeModules';
 import { safeLoadYaml } from '../../../services/yaml/yamlSyntaxSanitizer';
 
 export * from './promptSpecHelpers';
+export * from './promptNarrativeModules';
 
 export function composeTieredPrompt(options: PromptComposeOptions): ComposedPromptResult {
   if (options.developmentalMode === 'external_game') {
@@ -40,6 +54,12 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
       Boolean(options.includePlatformConceptIntro),
       options.outputFormat
     );
+  }
+  if (options.outputPipelineStage === 'course_blueprint') {
+    return composeCourseBlueprintPrompt(options);
+  }
+  if (options.outputPipelineStage === 'cast_pack') {
+    return composeCastAndRelicsPrompt(options);
   }
 
   const gradeMeta =
@@ -174,10 +194,10 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
     layer1Lines.push(`- ${blk.type}: ${blk.requiredFieldsSummary.replace(/^id,\s*type,\s*/, '')}`);
   }
   layer1Lines.push(
-    '- Тести: 3–4 опції (не 2) + explanation; задачам: conceptId, hint/diagnosticTraps; теорії >250: microSummary≤150 або microEligible:false.',
-    '- Відповіді: у notebookPrompt вказуй формат (число/дріб/формула/calculationSteps[]); ділення з остачею — 2 кроки або частка чи остача; альт. `|`.',
-    '- Запис: formulaText — ЛИШЕ формула (S=a·b), БЕЗ $\\text{...}$ ({{flow}}/{{formula}}); [[thesis]]/[[law_warn]] — ЛИШЕ з нового рядка (у тексті — **жирний**).',
-    '- Граф: blockRoleTag ("theory"|"practice_task"|"engine_module"|"sandbox_game"), $...$, nextBlockId; без `// ... / /* ... */ / - ... / #`.'
+    '- Тести: 3–4 опції + explanation; задачам: conceptId, hint/diagnosticTraps; теорія >250: microSummary≤150 або microEligible:false.',
+    '- Відповіді: у notebookPrompt вказуй формат (число/дріб/формула/calculationSteps[]); ділення з остачею — 2 кроки; альт. `|`.',
+    '- formulaText — ЛИШЕ формула (S=a·b, без $\\text{...}$); [[thesis]]/[[law_warn]] — ЛИШЕ з нового рядка.',
+    '- blockRoleTag ("theory"|"practice_task"|"engine_module"|"sandbox_game"), $...$, nextBlockId; без `//`/`/* */`/`#`.'
   );
   sections.push(layer1Lines.join('\n'));
 
@@ -295,7 +315,7 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   const layer4Lines: string[] = [];
   if (options.includeVarsAndProfiles) {
     layer4Lines.push(
-      '- DAG vars: вхід (randInt/pick/[min,max,step]) → ЛИШЕ round,floor,ceil,abs,min,max,sqrt,pow,gcd (ЗАБОРОНЕНО `Math.floor`/`Math.abs`) → {{ans}} у correctAnswer (ЗАБОРОНЕНО статичну відповідь при динамічних vars). Обовʼязково задавай `generatorSpecs.where` для звʼязаних змінних (наприклад: `num < den`, `a > b`, `a % b == 0`, `num % den != 0` для мішаних дробів без `0/n`) та `generatorSpecs.invariants` для реалістичних меж входу/результату (без відʼємних залишків чи ділення на 0). Якщо змішуєш `randInt` і `pick`, додавай `difficultyProfiles` (scaffold/core/extension) або `autoScale: false`; 0,5=0.5.'
+      '- DAG vars: randInt/pick/[min,max,step] → ЛИШЕ round,floor,ceil,abs,min,max,sqrt,pow,gcd (ЗАБОРОНЕНО `Math.floor`/`Math.abs`) → {{ans}} у correctAnswer (без статики). Задавай `generatorSpecs.where` (`num<den`, `a>b`, `a%b==0`, `num%den!=0`) і `invariants` (без ділення на 0/від’ємних). Мікс randInt+pick → `difficultyProfiles` або `autoScale:false`; 0,5=0.5.'
     );
   }
   if (options.includeAntiGuessing) {
@@ -322,6 +342,34 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
         '- Для гуманітарних та природничих тем варіюй контекст ситуацій, ролі об’єктів або рівень самостійності формулювань (а не механічно ускладнюй термінологію).',
       ].join('\n')
     );
+  }
+
+  if (options.includeFourStageArc) {
+    sections.push('', FOUR_STAGE_LEARNING_ARC_BLOCK);
+  }
+  if (options.includeAntiSpoilerRule) {
+    sections.push('', ANTI_SPOILER_RULE_BLOCK);
+  }
+  if (options.includeCastProfile) {
+    sections.push('', CAST_PROFILE_MODULE_BLOCK);
+  }
+  if (options.includeRelicsModule) {
+    sections.push('', RELICS_MODULE_BLOCK);
+  }
+  if (options.includeAnswerFormatRules) {
+    sections.push('', ANSWER_FORMAT_RULES_BLOCK);
+  }
+  if (options.includePlannedWidgetsGuide) {
+    sections.push('', PLANNED_LIGHT_WIDGETS_BLOCK);
+  }
+  if (options.includeMinigameBible) {
+    sections.push('', buildMinigameBibleModule(options));
+  }
+  if (options.includeAssetManifest) {
+    sections.push('', ASSET_MANIFEST_MODULE_BLOCK);
+  }
+  if (options.includePipelineGuide) {
+    sections.push('', PIPELINE_SEQUENCE_GUIDE_BLOCK);
   }
 
   if (options.includeFewShot) {

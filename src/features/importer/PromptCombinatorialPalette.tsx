@@ -45,7 +45,12 @@ export const PromptCombinatorialPalette: React.FC<PromptCombinatorialPaletteProp
       const next = current.includes(type)
         ? current.filter((t) => t !== type)
         : [...current, type];
-      return { ...prev, developmentalMode: 'none', selectedBlockTypes: next };
+      return {
+        ...prev,
+        outputPipelineStage: 'standard',
+        developmentalMode: 'none',
+        selectedBlockTypes: next,
+      };
     });
   };
 
@@ -53,7 +58,12 @@ export const PromptCombinatorialPalette: React.FC<PromptCombinatorialPaletteProp
     onUpdateOptions((prev) => {
       const current = prev.selectedWidgetIds || [];
       const next = current.includes(id) ? current.filter((w) => w !== id) : [...current, id];
-      return { ...prev, developmentalMode: 'none', selectedWidgetIds: next };
+      return {
+        ...prev,
+        outputPipelineStage: 'standard',
+        developmentalMode: 'none',
+        selectedWidgetIds: next,
+      };
     });
   };
 
@@ -195,6 +205,73 @@ export const PromptCombinatorialPalette: React.FC<PromptCombinatorialPaletteProp
             </span>
           </span>
         </label>
+
+        {options.developmentalMode !== 'developmental' &&
+          options.developmentalMode !== 'life_cartridge' && (
+            <div className="pt-2 border-t border-[var(--border)] space-y-1.5">
+              <div className="font-bold text-[10px] text-[var(--text-muted)] uppercase tracking-wide">
+                Модулі сюжетного курсу, персонажів та виробництва ресурсів
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1.5">
+                {[
+                  {
+                    key: 'includeFourStageArc' as const,
+                    label: '4-крокова подача (без методичного жаргону)',
+                  },
+                  {
+                    key: 'includeAntiSpoilerRule' as const,
+                    label: 'Правило «Анти-спойлер» для схем і кроків',
+                  },
+                  {
+                    key: 'includeAnswerFormatRules' as const,
+                    label: 'Мультивідповіді, підказки в полі, depthMode',
+                  },
+                  {
+                    key: 'includeCastProfile' as const,
+                    label: 'Персонажі (cast[], унікальні ID, тон підтримки)',
+                  },
+                  {
+                    key: 'includeRelicsModule' as const,
+                    label: 'Пам’ятки / дощечки й нейтральні штампики',
+                  },
+                  {
+                    key: 'includePlannedWidgetsGuide' as const,
+                    label: 'Перспективні легкі діаграми (table_calc, сили...)',
+                  },
+                  {
+                    key: 'includeMinigameBible' as const,
+                    label: 'Окрема біблія міні-ігор + masterKeys',
+                  },
+                  {
+                    key: 'includeAssetManifest' as const,
+                    label: 'Реєстр асетів (2×2 + вільні джерела)',
+                  },
+                  {
+                    key: 'includePipelineGuide' as const,
+                    label: 'Пам’ятка послідовності запуску (1 або кілька ШІ)',
+                  },
+                ].map((mod) => (
+                  <label
+                    key={mod.key}
+                    className="inline-flex items-start gap-1.5 cursor-pointer font-semibold leading-snug"
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 shrink-0"
+                      checked={Boolean(options[mod.key])}
+                      onChange={(e) =>
+                        onUpdateOptions((p) => ({
+                          ...p,
+                          [mod.key]: e.target.checked,
+                        }))
+                      }
+                    />
+                    <span>{mod.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
       </div>
 
       {/* Format & Mode */}

@@ -150,6 +150,7 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
           config={mergedConfig}
           topicPayload={topicPayload}
           paletteMode={effectivePaletteMode}
+          compact={Boolean(externalGame.supportsCompactCard)}
           isReadOnly={ctx.previewMode}
           resetSignal={ctx.resetSignal}
           headerActions={paletteToggleButton}

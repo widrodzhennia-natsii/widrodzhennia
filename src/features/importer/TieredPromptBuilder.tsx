@@ -178,7 +178,12 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
     if (!preset) return;
     setActivePresetId(presetId);
     setEditedPromptText(null);
-    setOptions((prev) => preset.apply(prev));
+    setOptions((prev) =>
+      preset.apply({
+        ...prev,
+        outputPipelineStage: 'standard',
+      })
+    );
   };
 
   const toggleEngine = (engineId: string) => {
@@ -187,6 +192,7 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
       if (exists) {
         return {
           ...prev,
+          outputPipelineStage: 'standard',
           developmentalMode: 'none',
           selectedEngineIds: prev.selectedEngineIds.filter((id) => id !== engineId),
         };
@@ -195,7 +201,12 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
         prev.selectedEngineIds.length >= 3
           ? [...prev.selectedEngineIds.slice(1), engineId]
           : [...prev.selectedEngineIds, engineId];
-      return { ...prev, developmentalMode: 'none', selectedEngineIds: nextIds };
+      return {
+        ...prev,
+        outputPipelineStage: 'standard',
+        developmentalMode: 'none',
+        selectedEngineIds: nextIds,
+      };
     });
   };
 
@@ -226,6 +237,10 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
               ? 'шаблон автономної canvas-гри для портування'
               : options.developmentalMode !== 'none'
               ? 'позапрограмний контур'
+              : options.outputPipelineStage === 'course_blueprint'
+              ? 'біблія курсу, masterKeys, ігри й реєстр асетів'
+              : options.outputPipelineStage === 'cast_pack'
+              ? 'пакет персонажів, пам’яток і сітка 2×2'
               : `${composed.includedBlockTypes.length} типів блоків, ${composed.includedWidgetIds.length} схем, ${composed.includedEngineIds.length} тренажерів`}
           </span>
         </div>

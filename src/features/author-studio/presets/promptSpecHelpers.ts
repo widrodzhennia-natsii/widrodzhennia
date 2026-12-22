@@ -87,16 +87,19 @@ export const NARRATIVE_MODE_OPTIONS: Array<{
 ];
 
 export const PLATFORM_CONCEPT_INTRO_BLOCK = [
-  '# ПРО ПЛАТФОРМУ «ВІДРОДЖЕННЯ НАЦІЇ — НАВЧАЛЬНИЙ ПРОСТІР» (КОНЦЕПЦІЯ ТА ПІДХІД)',
-  'Ти створюєш матеріали для української модульної освітньої платформи (1–12 класи), де навчання побудоване як осмислена дія й дослідження, а не пасивне зазубрювання:',
-  '- Жива взаємодія замість «стін тексту»: теорія подається короткими концентрованими тезами (1–2 думки на картку/крок) і одразу підкріплюється діалогом, наочною SVG-схемою, реактивними змінними чи інтерактивним симулятором.',
-  '- Підтримка мислення замість покарання за помилку: завдання діагностують типові хибні уявлення, дають м’які підказки, диференціюються за рівнями (scaffold → core → extension) і варіюють дані (vars), щоб учень опанував спосіб дії.',
-  '- Нейрокомфорт і повна доступність: контент працює офлайн, поважає увагу дитини (соматичні паузи, жодного візуального шуму, сумісність із 12 темами — зокрема Ч/Б режимами зі штриховкою й подвійним кодуванням без опори лише на колір).',
-  '- Зв’язок із життям і мотивація «за науку»: кожна тема має місток до класу й родини, формує критичне мислення та життєві навички, а поглиблені лабораторії й ігри відкриваються як винагорода за реальні знання.',
+  '# ПРО ПЛАТФОРМУ «ВІДРОДЖЕННЯ НАЦІЇ — НАВЧАЛЬНИЙ ПРОСТІР»',
+  'Модульна українська платформа (1–12 кл.): навчання як дія й дослідження, а не зазубрювання:',
+  '- Жива історія замість «стіни номерів»: короткі тези (1–2 думки) + діалог, SVG-схема, `vars` чи доречний симулятор.',
+  '- Підтримка й нейрокомфорт: діагностика помилок, м’які підказки, `support`/`standard`/`challenge`, гендерно-нейтральні відзнаки (без «дослідник/переможець»), офлайн, Ч/Б-режим.',
+  '- Зміст важливіший за ефекти; розширені теги (аватари, `storyContext`, `thinkPrompt`, пам’ятки) суворо опціональні.',
+  '- Зв’язок із життям і мотивація «за науку»: побутова/фінансова грамотність (PISA+), лабораторії за реальні знання.',
 ].join('\n');
+
+export type PromptPipelineStage = 'standard' | 'course_blueprint' | 'cast_pack';
 
 export interface PromptComposeOptions {
   promptScope?: PromptScopeMode;
+  outputPipelineStage?: PromptPipelineStage;
   gradeBand: GradeBandId;
   subject: PromptSubjectId;
   outputFormat: PromptOutputFormat;
@@ -106,6 +109,15 @@ export interface PromptComposeOptions {
   includeAllInlinesWithHints?: boolean;
   includeComplexityVariation?: boolean;
   includePlatformConceptIntro?: boolean;
+  includeFourStageArc?: boolean;
+  includeAntiSpoilerRule?: boolean;
+  includeCastProfile?: boolean;
+  includeRelicsModule?: boolean;
+  includeAnswerFormatRules?: boolean;
+  includeMinigameBible?: boolean;
+  includeAssetManifest?: boolean;
+  includePlannedWidgetsGuide?: boolean;
+  includePipelineGuide?: boolean;
   includeVarsAndProfiles: boolean;
   includeAntiGuessing: boolean;
   includePedagogicalBridge: boolean;
@@ -239,11 +251,67 @@ export const PROMPT_PRESETS: PromptPresetDefinition[] = [
     description: 'Автономна canvas-гра для браузера, яка одразу готова до тем і перенесення в проєкт.',
     apply: (base) => ({
       ...base,
+      outputPipelineStage: 'standard',
       selectedEngineIds: [],
       includeVarsAndProfiles: false,
       includeAntiGuessing: false,
       includePedagogicalBridge: false,
       developmentalMode: 'external_game',
+      includeFewShot: false,
+    }),
+  },
+  {
+    id: 'new_subject_blueprint',
+    label: '🗺️ Новий предмет: біблія + ігри + асети',
+    description: 'Фаза 1 без повного коду уроків: біблія курсу, masterKeys, персонажі, пам’ятки, біблія ігор і реєстр асетів.',
+    apply: (base) => ({
+      ...base,
+      promptScope: 'book',
+      outputPipelineStage: 'course_blueprint',
+      developmentalMode: 'none',
+      narrativeMode: 'story_bible',
+      selectedEngineIds: [],
+      includePlatformConceptIntro: true,
+      includeCastProfile: true,
+      includeRelicsModule: true,
+      includeAntiSpoilerRule: true,
+      includeMinigameBible: true,
+      includeAssetManifest: true,
+      includePipelineGuide: true,
+      includeFewShot: false,
+    }),
+  },
+  {
+    id: 'story_lesson_4stage',
+    label: '✨ Сюжетний урок (4 кроки + анти-спойлер)',
+    description: 'Урок із прихованою 4-стадійною подачею, правилом анти-спойлера та чіткими форматами відповідей.',
+    apply: (base) => ({
+      ...base,
+      promptScope: 'lesson',
+      outputPipelineStage: 'standard',
+      developmentalMode: 'none',
+      narrativeMode: 'combined',
+      includeFourStageArc: true,
+      includeAntiSpoilerRule: true,
+      includeAnswerFormatRules: true,
+      includeAntiGuessing: true,
+      includeVarsAndProfiles: true,
+      includePedagogicalBridge: true,
+      includeFewShot: false,
+    }),
+  },
+  {
+    id: 'cast_and_relics_pack',
+    label: '🎭 Персонажі, пам’ятки й сітка 2×2',
+    description: 'Компактний пакет під subject.yaml (окремі ID, нейтральні штампики) і чеклист графіки.',
+    apply: (base) => ({
+      ...base,
+      outputPipelineStage: 'cast_pack',
+      developmentalMode: 'none',
+      selectedEngineIds: [],
+      includeCastProfile: true,
+      includeRelicsModule: true,
+      includeAssetManifest: true,
       includeFewShot: false,
     }),
   },

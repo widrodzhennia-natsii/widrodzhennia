@@ -9,5 +9,5 @@
 - [x] **Етап 5 (P1):** Зручна математична клавіатура та мішані дроби → [`05-math-keypad-ergonomics.md`](./05-math-keypad-ergonomics.md)
 - [x] **Етап 6 (P2):** Психологія та прогресивна драбина підказок → [`06-hint-psychology-and-scaffolding.md`](./06-hint-psychology-and-scaffolding.md)
 - [x] **Етап 7 (P2):** Легкі ілюстрації (SVG + опціональний Canvas) → [`07-static-canvas-illustrations.md`](./07-static-canvas-illustrations.md)
-- [ ] **Етап 8 (P1):** Масштабування міні-ігор у iframe та стандарт промтів → [`08-mini-game-iframe-scaling-and-prompt-spec.md`](./08-mini-game-iframe-scaling-and-prompt-spec.md)
-- [ ] **Етап 9 (P3, опц.):** Пак персонажів, буферизовані ембієнти й разовий Canvas предмета → [`09-subject-characters-and-buffered-audio.md`](./09-subject-characters-and-buffered-audio.md)
+- [x] **Етап 8 (P1):** Масштабування міні-ігор у iframe та стандарт промтів → [`08-mini-game-iframe-scaling-and-prompt-spec.md`](./08-mini-game-iframe-scaling-and-prompt-spec.md)
+- [x] **Етап 9 (P3, опц.):** Пак персонажів, буферизовані ембієнти й разовий Canvas предмета → [`09-subject-characters-and-buffered-audio.md`](./09-subject-characters-and-buffered-audio.md)

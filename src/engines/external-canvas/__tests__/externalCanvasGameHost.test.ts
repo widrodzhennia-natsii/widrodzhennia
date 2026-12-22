@@ -22,26 +22,34 @@ const SAMPLE_PASSPORT: CanvasGamePassport = {
 };
 
 describe('ExternalCanvasGameHost viewport scaling and fullscreen controls', () => {
-  it('injects viewport-fit responsive styles cleanly before </head> and stays idempotent', () => {
+  it('injects flex-column viewport-fit styles without 880px or magic calc ceilings and stays idempotent', () => {
     const rawHtml =
       '<!doctype html><html><head><title>Game</title></head><body><main class="game"></main></body></html>';
     const enhanced = enhanceCanvasGameHtmlForViewport(rawHtml);
 
     expect(enhanced).toContain('id="combine-viewport-fit"');
-    expect(enhanced).toContain('100dvh');
+    expect(enhanced).toContain('id="combine-legacy-stage-fit"');
+    expect(enhanced).toContain('flex-direction: column');
+    expect(enhanced).toContain('.shell');
+    expect(enhanced).toContain('[data-combine-root]');
+    expect(enhanced).toContain('[data-combine-stage]');
+    expect(enhanced).toContain('object-fit: contain');
+    expect(enhanced).not.toContain('880px');
+    expect(enhanced).not.toContain('calc((100dvh');
     expect(enhanced.indexOf('combine-viewport-fit')).toBeLessThan(
       enhanced.indexOf('</head>')
     );
     expect(enhanceCanvasGameHtmlForViewport(enhanced)).toBe(enhanced);
   });
 
-  it('renders a fullscreen expand trigger and sandboxed iframe without allow-same-origin', () => {
+  it('renders a fullscreen expand trigger, compact support, and sandboxed iframe without allow-same-origin or 100vw', () => {
     const html = renderToStaticMarkup(
       React.createElement(ExternalCanvasGameHost, {
         htmlContent: '<html><head></head><body><main class="game"></main></body></html>',
         passport: SAMPLE_PASSPORT,
         config: {},
         paletteMode: 'combine_theme',
+        compact: true,
       })
     );
 
@@ -49,9 +57,37 @@ describe('ExternalCanvasGameHost viewport scaling and fullscreen controls', () =
     expect(html).toContain('На весь екран');
     expect(html).toContain('sandbox="allow-scripts"');
     expect(html).not.toContain('allow-same-origin');
+    expect(html).not.toContain('100vw');
+    expect(html).toContain('h-[320px]');
     expect(html).toContain('combine-viewport-fit');
     expect(html).toContain('combine-sandbox-csp');
     expect(html).toContain('combine-offline-guard');
+  });
+
+  it('includes adaptive scaling contract and frugal effects budget in external game prompt spec', async () => {
+    const { composeExternalGamePrompt } = await import(
+      '../../../features/author-studio/presets/promptExternalGameSpec'
+    );
+    const result = composeExternalGamePrompt({
+      gradeBand: '5-6',
+      subject: 'math',
+      lessonTitle: 'Звичайні дроби',
+      outputFormat: 'yaml',
+      selectedEngineIds: [],
+      includeVarsAndProfiles: true,
+      includeAntiGuessing: true,
+      includePedagogicalBridge: true,
+      developmentalMode: 'external_game',
+      includeFewShot: false,
+    });
+
+    expect(result.promptText).toContain('Контракт адаптивного масштабування');
+    expect(result.promptText).toContain('[data-combine-root]');
+    expect(result.promptText).toContain('[data-combine-stage]');
+    expect(result.promptText).toContain('ResizeObserver');
+    expect(result.promptText).toContain('Math.min(rect.width / W, rect.height / H)');
+    expect(result.promptText).toContain('Економний бюджет ефектів');
+    expect(result.promptText).toContain('featured_boss');
   });
 
   it('strips external network schemes (http, https, ws, wss, ftp, file, //) and active payloads in HTML5 games while keeping local inline SVG and JS math intact', async () => {

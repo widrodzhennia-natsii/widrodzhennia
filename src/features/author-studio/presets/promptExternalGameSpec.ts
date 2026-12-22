@@ -62,31 +62,37 @@ export function composeExternalGamePrompt(
         ]
       : []),
     '',
-    '## 1. Формат і безпека для `<iframe sandbox="allow-scripts">`',
-    '- ОДИН самодостатній `index.html` (`<canvas>` + компактний DOM HUD/кнопки без CDN, зовнішніх шрифтів, мережі чи `innerHTML` з текстом).',
-    '- Ізольований iframe БЕЗ `allow-same-origin`: ЗАБОРОНЕНО `cookie`, `window.persistentStorage`, `eval`, `new Function` і небезпечний `localStorage` (якщо є рекорди у featured — ЛИШЕ всередині `try { ... } catch {}`).',
-    '- Чиста модель без DOM: `clampConfig(cfg)`, `generateSession()`, `stepState(dt)` з `dt = Math.min(0.05, rawDt)`, паузою на `visibilitychange`, Canvas під `ResizeObserver`/container rect (НЕ `100vw` чи `position: fixed`).',
-    '- У `COMBINE_INIT.config` підтримай `GAME_CONFIG.compact` (`true` — 1 швидкий раунд у картці уроку; `false` — повна сесія) і `isReadOnly`.',
+    '## 1. Формат, вхідні дані і безпека (`<iframe sandbox="allow-scripts">`)',
+    '- ОДИН самодостатній `index.html` (`<canvas>` + компактний DOM HUD без CDN, шрифтів, мережі й `innerHTML` з текстом). БЕЗ `cookie`, `eval`, `new Function` і прямого `localStorage` (`try/catch` лише для рекордів `featured`).',
+    '- Чиста модель: `clampConfig(cfg)`, `generateSession()`, `stepState(dt)` (`dt = Math.min(0.05, rawDt)`), пауза на `visibilitychange`. У `COMBINE_INIT.config` підтримай `GAME_CONFIG.compact`, `isReadOnly`, `tasks[]` і `storyContext` (із запасним вбудованим генератором).',
+    '- Персонажі: якщо задано `characterId`, бери графіку з `COMBINE_INIT.characters[id]` (окремий ключ на кожного!), fallback — статичний кружечок із літерою.',
     '',
-    '## 2. Теми, палітра та Ч/Б доступність (обов’язково)',
-    '- Без зашитих темних/світлих кольорів у модалках чи кнопках (`#0d3032`, `rgba(...)` тощо): усі кольори бери через CSS-змінні (`--bg`, `--surface`, `--surface-alt`, `--border`, `--text`, `--ink`, `--accent`, `--ok`, `--warn`) та об’єкт `PALETTE`.',
-    '- Підтримай обидва режими: `combine_theme` (читає `themeTokens`: `bg, surface, surfaceAlt, border, text, textMuted, accent, ok, warn, err, isMono`; при `isMono: true` дублюй різницю формою або штриховкою) і `game_native` (авторська палітра всередині кореня гри).',
+    '## 2. Теми, палітра та гендерна нейтральність',
+    '- Усі кольори через CSS-змінні (`--bg`, `--surface`, `--surface-alt`, `--border`, `--text`, `--accent`, `--ok`, `--warn`) і `PALETTE` (без зашитих кольорів). Підтримай `combine_theme` (`isMono: true` → форма/штриховка) і стриману `game_native` (без неону/гіперстимуляції).',
+    '- Усі підписи/відзнаки — гендерно-нейтральні (без «дослідник/переможець/упорався»; вживай «Точність», «Витримка», «Вдалося»).',
     '',
-    '## 3. Протокол мосту `postMessage` + паспорт',
-    '- Одразу додай у `<head>` `<script type="application/json" id="game-passport">` з полями: `engineId` (kebab-case), `title`, `subject`, `gradeBands`, `engineRole: "sandbox_game"`, `sandboxPalette: "combine_theme" | "game_native"`, `themePolicy: "user_toggle"`, `supportsCompactCard: true|false`, `accessTier: "free_card" | "lesson_unlock" | "invest_exclusive"`, `unlockCostInvestment` (0 або ціна в балах), `defaultConfig`.',
-    '- Міст: при старті шле `GAME_READY` (`{ type: "GAME_READY", supportsThemeBridge: true, version: 1 }`); слухає `COMBINE_INIT` / `COMBINE_THEME` (застосовує `themeTokens` і `sandboxPalette`) та `COMBINE_RESET`; при помилці/завершенні шле `GAME_WRONG` (`{ signature, misconceptionHint }`) і `GAME_SUBMIT` (`{ completed: true, score, missedItems }`).',
-    '- Додай компактний Dev-бар (показується лише коли `window.parent === window`) для перемикання `combine_theme ↔ game_native` і тесту в браузері.',
+    '## 3. Міст `postMessage` + паспорт',
+    '- У `<head>` `<script type="application/json" id="game-passport">`: `engineId`, `title`, `subject`, `gradeBands`, `engineRole: "sandbox_game"`, `sandboxPalette: "combine_theme" | "game_native"`, `themePolicy: "user_toggle"`, `supportsCompactCard`, `accessTier`, `unlockCostInvestment`, `defaultConfig`.',
+    '- Події: надсилає `GAME_READY`, `GAME_WRONG` (`{ signature, misconceptionHint }`), `GAME_REQUEST_INPUT` (компактний ввід комбайна: `int`|`decimal`|`signed`|`fraction`|`pair`) та `GAME_SUBMIT` (`{ completed, score, missedItems, roundsLog[], reflectionSummary? }`). Слухає `COMBINE_INIT`, `COMBINE_THEME`, `COMBINE_INPUT_VALUE`, `COMBINE_RESET`. Dev-бар (`window.parent === window`) для перемикання тем.',
     '',
-    '## 4. Анти-вгадування та введення чисел',
-    '- ЗАБОРОНЕНО будувати всю гру на виборі з 2 кнопок, де відповідь можна вгадати без обчислень! Давай 3–4 правдоподібні дистрактори з типових помилок АБО пряме числове введення / перетягування / приціл на Canvas у складніших раундах.',
-    '- Якщо є поле числового вводу, приймай і `.`, і `,` (включно з випадковими клавішами розкладки `б`/`ю` між цифрами) без відхилення коректної відповіді.',
+    '## 4. Анти-вгадування, `Freeze & Confirm` і ввід',
+    '- БЕЗ 2-кнопкового вгадування: 3–4 правдоподібні дистрактори або прямий ввід/перетягування/Canvas (приймай `.`, `,`, `б`/`ю` між цифрами).',
+    '- `Freeze & Confirm`: після відповіді ЗАМОРОЗЬ результат і пояснення на екрані до натискання `[Далі →]` (без миттєвого автоскидання!). Закріпи кнопки `Підтвердити` і `Скасувати / Підказка`.',
+    '',
+    '## 5. Контракт адаптивного масштабування (без фіксованих розмірів)',
+    '- ЗАБОРОНЕНО: `max-width: 880px`, `max-width: 1280px`, `min-height: 100dvh`, `calc(100dvh - 185px)`, `100vw` / `100vh`.',
+    '- ОБОВ’ЯЗКОВО flex-стовпець: `html, body { height: 100%; overflow: hidden; }`, `[data-combine-root] { height: 100%; width: 100%; display: flex; flex-direction: column; }`, `[data-combine-stage] { flex: 1; min-height: 0; }`.',
+    '- ОБОВ’ЯЗКОВО `ResizeObserver` на `[data-combine-stage]` + `scale = Math.min(rect.width / W, rect.height / H)` (чистий fit). Адаптивна сітка варіантів: `1` в ряд (вузький екран), `2×2` (планшет), `4` в ряд (широкий екран).',
+    '',
+    '## 6. Економний бюджет ефектів',
+    '- 600–750 рядків, 1 ясна механіка: ≤15 частинок (краще 0), без `backdrop-filter`/blur і важких `box-shadow` (посилені ефекти — лише у `featured_boss`). Без мерехтіння у спокої.',
   ];
 
   if (options.includeComplexityVariation) {
     lines.push(
       '',
-      '## 5. Складність і варіативність (де доречно)',
-      '- Заклади 3 рівні (`scaffold` / `core` / `extension`: у фіналі вимагай точне число або 3–4 близькі дистрактори) і параметри (`seed`, швидкість, `tolerance`).'
+      '## 7. Складність і варіативність (де доречно)',
+      '- 3 рівні (`scaffold`/`core`/`extension`) і параметри (`seed`, швидкість, `tolerance`).'
     );
   }
 
