@@ -37,14 +37,18 @@ export interface ScenarioContractInput {
   extraEngineIds?: string[];
 }
 
-function getEffectiveEngineConfig(block: Record<string, any>): Record<string, any> {
-  return {
-    ...(block.config && typeof block.config === 'object' ? block.config : {}),
-    ...(block.engineConfig && typeof block.engineConfig === 'object' ? block.engineConfig : {}),
-  };
+type UnknownRecord = Record<string, unknown>;
+
+function getEffectiveEngineConfig(block: UnknownRecord): UnknownRecord {
+  const cfg = block.config && typeof block.config === 'object' ? (block.config as UnknownRecord) : {};
+  const engCfg =
+    block.engineConfig && typeof block.engineConfig === 'object'
+      ? (block.engineConfig as UnknownRecord)
+      : {};
+  return { ...cfg, ...engCfg };
 }
 
-function hasAnyHint(block: Record<string, any>): boolean {
+function hasAnyHint(block: UnknownRecord): boolean {
   if (typeof block.hint === 'string' && block.hint.trim().length > 0) return true;
   if (Array.isArray(block.hints) && block.hints.length > 0) return true;
   if (typeof block.copilotAdvice === 'string' && block.copilotAdvice.trim().length > 0) return true;
@@ -52,18 +56,17 @@ function hasAnyHint(block: Record<string, any>): boolean {
   return false;
 }
 
-function hasDiagnosticTraps(block: Record<string, any>): boolean {
+function hasDiagnosticTraps(block: UnknownRecord): boolean {
   if (Array.isArray(block.diagnosticTraps) && block.diagnosticTraps.length > 0) return true;
   if (Array.isArray(block.distractorSpecs) && block.distractorSpecs.length > 0) return true;
   if (
     block.type === 'block_recognition_quiz' &&
     Array.isArray(block.options) &&
-    block.options.some(
-      (opt: any) =>
-        opt &&
-        typeof opt === 'object' &&
-        (opt.misconceptionTag || opt.diagnosticFeedback || opt.feedbackFail)
-    )
+    block.options.some((opt: unknown) => {
+      if (!opt || typeof opt !== 'object') return false;
+      const o = opt as UnknownRecord;
+      return Boolean(o.misconceptionTag || o.diagnosticFeedback || o.feedbackFail);
+    })
   ) {
     return true;
   }
@@ -73,7 +76,7 @@ function hasDiagnosticTraps(block: Record<string, any>): boolean {
 function hasEngineConfigKeyOrAlias(
   engineId: string,
   requiredKey: string,
-  cfg: Record<string, any>
+  cfg: UnknownRecord
 ): boolean {
   const isPresent = (val: unknown) => val !== undefined && val !== null && val !== '';
   if (isPresent(cfg[requiredKey])) return true;
@@ -151,7 +154,7 @@ export class ScenarioContractValidator {
 
     const blockIds = new Set<string>(
       blocks
-        .map((b) => (b && typeof b === 'object' ? (b as Record<string, any>).id : undefined))
+        .map((b) => (b && typeof b === 'object' ? (b as UnknownRecord).id : undefined))
         .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
         .map((id) => id.trim())
     );
@@ -163,7 +166,7 @@ export class ScenarioContractValidator {
 
     blocks.forEach((rawBlock, idx) => {
       if (!rawBlock || typeof rawBlock !== 'object') return;
-      const blk = rawBlock as Record<string, any>;
+      const blk = rawBlock as UnknownRecord;
       const bType = String(blk.type || 'unknown');
       const blockPathPrefix = `Блок #${idx + 1} (${bType})`;
 
@@ -220,9 +223,10 @@ export class ScenarioContractValidator {
         }
       }
       if (bType === 'block_recognition_quiz' && Array.isArray(blk.options)) {
-        blk.options.forEach((opt: any, oIdx: number) => {
-          if (opt && typeof opt === 'object' && typeof opt.theoryRefId === 'string' && opt.theoryRefId.trim()) {
-            const optRef = opt.theoryRefId.trim();
+        blk.options.forEach((opt: unknown, oIdx: number) => {
+          const optRec = opt && typeof opt === 'object' ? (opt as UnknownRecord) : null;
+          if (optRec && typeof optRec.theoryRefId === 'string' && optRec.theoryRefId.trim()) {
+            const optRef = optRec.theoryRefId.trim();
             if (!blockIds.has(optRef)) {
               errors.push({
                 severity: 'error',
@@ -240,12 +244,17 @@ export class ScenarioContractValidator {
       // 4. Practice task answer / check criteria integrity -> Critical error
       if (bType === 'block_recognition_quiz') {
         const opts = Array.isArray(blk.options) ? blk.options : [];
-        const hasEmptyOption = opts.some((opt: any) => {
-          const text = typeof opt === 'string' ? opt : opt?.text;
+        const hasEmptyOption = opts.some((opt: unknown) => {
+          const text =
+            typeof opt === 'string'
+              ? opt
+              : opt && typeof opt === 'object'
+              ? (opt as UnknownRecord).text
+              : undefined;
           return !String(text || '').trim();
         });
         const hasOptionCorrect = opts.some(
-          (opt: any) => opt && typeof opt === 'object' && opt.isCorrect === true
+          (opt: unknown) => opt && typeof opt === 'object' && (opt as UnknownRecord).isCorrect === true
         );
         const hasIdx =
           typeof blk.correctIndex === 'number' &&
@@ -256,7 +265,7 @@ export class ScenarioContractValidator {
           Array.isArray(blk.correctIndices) &&
           blk.correctIndices.length > 0 &&
           blk.correctIndices.every(
-            (i: any) => typeof i === 'number' && Number.isInteger(i) && i >= 0 && i < opts.length
+            (i: unknown) => typeof i === 'number' && Number.isInteger(i) && i >= 0 && i < opts.length
           );
 
         const distractorCount = Array.isArray(blk.distractorSpecs) ? blk.distractorSpecs.length : 0;
@@ -276,11 +285,16 @@ export class ScenarioContractValidator {
           });
         }
       } else if (bType === 'block_notebook_task') {
+        const genSpecs =
+          blk.generatorSpecs && typeof blk.generatorSpecs === 'object'
+            ? (blk.generatorSpecs as UnknownRecord)
+            : null;
         const hasAnswer =
           (blk.correctAnswer !== undefined && String(blk.correctAnswer).trim() !== '') ||
           (blk.expectedValue !== undefined && String(blk.expectedValue).trim() !== '') ||
-          Boolean(blk.vars && Object.keys(blk.vars).length > 0) ||
-          Boolean(blk.generatorSpecs?.answerFormula) ||
+          (Array.isArray(blk.answerFields) && blk.answerFields.length > 0) ||
+          Boolean(blk.vars && typeof blk.vars === 'object' && Object.keys(blk.vars).length > 0) ||
+          Boolean(genSpecs?.answerFormula) ||
           Boolean(blk.domainGenerator) ||
           (Array.isArray(blk.calculationSteps) && blk.calculationSteps.length > 0);
         if (!hasAnswer) {
@@ -290,7 +304,7 @@ export class ScenarioContractValidator {
             blockIndex: idx,
             path: `${blockPathPrefix}: correctAnswer`,
             message: 'Письмова/числова вправа не містить еталону перевірки (correctAnswer або vars/steps).',
-            suggestion: 'Вкажіть correctAnswer, expectedValue, vars або calculationSteps.',
+            suggestion: 'Вкажіть correctAnswer, expectedValue, answerFields, vars або calculationSteps.',
           });
         }
       } else if (bType === 'block_boss_challenge') {
@@ -298,6 +312,7 @@ export class ScenarioContractValidator {
           Boolean(typeof blk.engineId === 'string' && blk.engineId.trim()) ||
           (blk.correctAnswer !== undefined && String(blk.correctAnswer).trim() !== '') ||
           (blk.expected !== undefined && String(blk.expected).trim() !== '') ||
+          (Array.isArray(blk.answerFields) && blk.answerFields.length > 0) ||
           Boolean(blk.validation) ||
           Boolean(blk.vars && Object.keys(blk.vars).length > 0) ||
           (Array.isArray(blk.calculationSteps) && blk.calculationSteps.length > 0);
@@ -308,7 +323,7 @@ export class ScenarioContractValidator {
             blockIndex: idx,
             path: `${blockPathPrefix}: correctAnswer / engineId`,
             message: 'Підсумковий блок не містить ні критерію відповіді, ні рушія перевірки.',
-            suggestion: 'Задайте engineId або correctAnswer.',
+            suggestion: 'Задайте engineId, answerFields або correctAnswer.',
           });
         }
       } else if (bType === 'block_cloze_fill') {
@@ -363,6 +378,60 @@ export class ScenarioContractValidator {
             message: 'У вправі немає ані підказки (hint), ані діагностичних пасток (diagnosticTraps).',
             suggestion: 'Додайте коротку підказку або типову оману для м’якого зворотного зв’язку.',
           });
+        }
+
+        if (
+          bType === 'block_notebook_task' ||
+          bType === 'block_boss_challenge' ||
+          bType === 'block_logic_review'
+        ) {
+          const rawExpected = String(
+            blk.correctAnswer ?? blk.expectedValue ?? blk.expected ?? blk.followUpAnswer ?? ''
+          ).trim();
+          const hasDynamicVarTemplate = /\{\{[^}]+\}\}/.test(rawExpected);
+          const hasExplicitAnswerMeta =
+            Boolean(blk.answerMode) ||
+            (Array.isArray(blk.answerFields) && blk.answerFields.length > 0) ||
+            Boolean(blk.answerFormatHint);
+          if (rawExpected && !hasDynamicVarTemplate && !hasExplicitAnswerMeta) {
+            if (/;|\s+(?:і|та)\s+|^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/i.test(rawExpected)) {
+              warnings.push({
+                severity: 'warning',
+                code: 'AMBIGUOUS_MULTI_ANSWER_FORMAT',
+                blockIndex: idx,
+                path: `${blockPathPrefix}: answerMode / answerFields`,
+                message: 'Очікувана відповідь містить кілька значень, але не задано answerMode, answerFields або answerFormatHint.',
+                suggestion: 'Додайте answerMode: "multi_field", answerFields[] або answerFormatHint (напр., «Два числа через кому: 30, 60»).',
+              });
+            } else if (/=/.test(rawExpected)) {
+              warnings.push({
+                severity: 'warning',
+                code: 'UNSPECIFIED_EQUATION_FORMAT',
+                blockIndex: idx,
+                path: `${blockPathPrefix}: answerMode`,
+                message: 'Очікувана відповідь містить знак «=» (рівняння), але не вказано answerMode: "equation" або answerFormatHint.',
+                suggestion: 'Додайте answerMode: "equation" та expressionCheck або answerFormatHint.',
+              });
+            }
+          }
+          if (
+            rawExpected &&
+            !hasDynamicVarTemplate &&
+            rawExpected.includes('°') &&
+            !blk.unitPolicy &&
+            !blk.unit &&
+            !blk.answerUnit &&
+            !blk.answerFormatHint
+          ) {
+            warnings.push({
+              severity: 'warning',
+              code: 'UNSPECIFIED_UNIT_POLICY',
+              blockIndex: idx,
+              path: `${blockPathPrefix}: unitPolicy`,
+              message: 'Очікувана відповідь містить символ «°», але не задано unitPolicy чи answerUnit.',
+              suggestion: 'Уточніть unitPolicy ("template_outside" | "optional_strip" | "required_inline") та answerUnit: "°".',
+            });
+          }
         }
       }
 

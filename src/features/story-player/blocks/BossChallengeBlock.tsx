@@ -10,8 +10,7 @@ import { ReadAloudBar } from '../../../components/comfort/ReadAloudBar';
 import { BlueprintDiagramCard } from '../BlueprintDiagramCard';
 import { resolveBlueprintProgression } from '../blueprintProgression';
 import { ResolvedBlockContext } from './blockProps';
-import { MathExpressionInput } from '../../../components/learning/MathExpressionInput';
-import { areMathAnswersEquivalent } from '../../../core/math/mathEquivalence';
+import { StructuredAnswerInput } from '../components/StructuredAnswerInput';
 import { ExternalCanvasGameHost } from '../../../engines/external-canvas/ExternalCanvasGameHost';
 import { useResolvedCanvasGame } from '../../../engines/external-canvas/useResolvedCanvasGame';
 import { resolveEffectivePaletteMode } from '../../../engines/external-canvas/themeBridge';
@@ -199,7 +198,7 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
               details.signature || 'boss_engine_wrong'
             );
           }}
-          onSubmitAnswer={() => {
+          onSubmitAnswer={(res) => {
             if (ctx.previewMode) return;
             ctx.onPlaySuccess();
             ctx.onCorrectAttempt(ctx.blockId);
@@ -210,7 +209,19 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
               ctx.blockId,
               s.reward || { wood: 40, stone: 20, energy: 25 },
               s.title,
-              { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
+              { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars },
+              {
+                sourceKind: 'mini_game_round',
+                promptText: s.notebookPrompt || s.instruction || s.title,
+                score: res?.score,
+                missedItems: res?.missedItems,
+                roundsLog: res?.roundsLog,
+                practicalTotals: res?.practicalTotals,
+                storyContext: {
+                  location: ctx.questTitle,
+                  roleLine: s.contextStory,
+                },
+              }
             );
             ctx.onStepAdvance();
           }}
@@ -249,7 +260,7 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
                 details.signature || 'boss_engine_wrong'
               );
             }}
-            onSubmitAnswer={() => {
+            onSubmitAnswer={(res) => {
               if (ctx.previewMode) return;
               ctx.onPlaySuccess();
               ctx.onCorrectAttempt(ctx.blockId);
@@ -260,7 +271,17 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
                 ctx.blockId,
                 s.reward || { wood: 40, stone: 20, energy: 25 },
                 s.title,
-                { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
+                { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars },
+                {
+                  sourceKind: 'mini_game_round',
+                  promptText: s.notebookPrompt || s.instruction || s.title,
+                  score: res?.score,
+                  missedItems: res?.missedItems,
+                  storyContext: {
+                    location: ctx.questTitle,
+                    roleLine: s.contextStory,
+                  },
+                }
               );
               ctx.onStepAdvance();
             }}
@@ -279,81 +300,88 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
         (bossBpState.calcSteps.length > 0 ? (
           bossBpState.activeCalcStep ? (
             (() => {
-              const submitCalcBoss = () => {
-                const sub = bossBpState.activeCalcStep!;
-                if (
-                  areMathAnswersEquivalent(
-                    ctx.inputValue,
-                    sub.correctAnswer,
-                    sub.answerTolerance ?? s.answerTolerance,
-                    sub.unit || s.unit
-                  )
-                ) {
-                  const nextUnlocked = Array.from(new Set([...bossBpState.unlockedKeys, sub.fieldKey]));
-                  ctx.onPlaySuccess();
-                  ctx.onSetInputDraft(`${ctx.blockId}__unlocked`, nextUnlocked.join(','));
-                  ctx.onSetInputDraft(ctx.blockId, '');
-                  if (nextUnlocked.length < bossBpState.calcSteps.length) {
-                    ctx.onSetStepFeedback({
-                      stepIndex: ctx.stepIndex,
-                      isError: false,
-                      text: `✅ «${sub.label}» відкрито на кресленні! Переходьте до наступної частини.`,
-                    });
-                  } else {
-                    ctx.onCorrectAttempt(ctx.blockId);
-                    ctx.onAddResilienceXp(35);
-                    ctx.onAddTraitPoints('analytics', 20);
-                    ctx.onCompleteTask(
-                      ctx.blockId,
-                      s.reward || { wood: 40, stone: 20, energy: 25 },
-                      s.title,
-                      { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
-                    );
-                    ctx.onStepAdvance();
-                  }
-                } else {
-                  ctx.onPlayError();
-                  ctx.onSetStepFeedback({
-                    stepIndex: ctx.stepIndex,
-                    isError: true,
-                    text: 'Перевірте розрахунки ще раз, перегляньте правило теорії або відкрийте «💡 Підказка».',
-                  });
-                  ctx.onWrongAttempt(
-                    ctx.blockId,
-                    activeBossHintStep,
-                    ctx.nearestTheoryStepIndex,
-                    `${sub.fieldKey}:${ctx.inputValue}`
-                  );
-                }
-              };
+              const sub = bossBpState.activeCalcStep!;
               return (
                 <div className="space-y-2.5">
                   <div className="p-3 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-sm)] text-xs font-bold text-[var(--color-text)]">
-                    <RichBlockText text={bossBpState.activeCalcStep.prompt} vars={ctx.resolvedVars} />
+                    <RichBlockText text={sub.prompt} vars={ctx.resolvedVars} />
                   </div>
-                  <div className="flex flex-col sm:flex-row sm:items-start gap-2">
-                    <MathExpressionInput
-                      value={ctx.inputValue}
-                      onChange={(val) => {
-                        ctx.onSetInputDraft(ctx.blockId, val);
-                        ctx.onSetStepFeedback(null);
-                      }}
-                      onEnter={submitCalcBoss}
-                      unit={bossBpState.activeCalcStep.unit || s.unit}
-                      placeholder={`Введіть значення (${bossBpState.activeCalcStep.label})...`}
-                    />
-                    <Button
-                      variant="primary"
-                      onClick={submitCalcBoss}
-                      className="text-xs font-bold px-6 shrink-0"
-                    >
-                      {bossBpState.activeCalcStepIndex < bossBpState.calcSteps.length - 1
+                  <StructuredAnswerInput
+                    value={ctx.inputValue}
+                    onChange={(val) => {
+                      ctx.onSetInputDraft(ctx.blockId, val);
+                      ctx.onSetStepFeedback(null);
+                    }}
+                    expected={sub.correctAnswer}
+                    unit={sub.unit || s.unit}
+                    unitPolicy={sub.unitPolicy ?? s.unitPolicy}
+                    answerMode={sub.answerMode}
+                    answerFormatHint={sub.answerFormatHint}
+                    inputPlaceholder={
+                      sub.inputPlaceholder || `Введіть значення (${sub.label})...`
+                    }
+                    expressionCheck={sub.expressionCheck ?? s.expressionCheck}
+                    answerTolerance={sub.answerTolerance ?? s.answerTolerance}
+                    submitLabel={
+                      bossBpState.activeCalcStepIndex < bossBpState.calcSteps.length - 1
                         ? 'Відкрити на кресленні →'
                         : ctx.isLast
                         ? 'Завершити урок 🏆'
-                        : 'Перевірити відповідь'}
-                    </Button>
-                  </div>
+                        : 'Перевірити відповідь'
+                    }
+                    onEvaluated={(res) => {
+                      if (res.isCorrect) {
+                        const nextUnlocked = Array.from(
+                          new Set([...bossBpState.unlockedKeys, sub.fieldKey])
+                        );
+                        ctx.onPlaySuccess();
+                        ctx.onSetInputDraft(`${ctx.blockId}__unlocked`, nextUnlocked.join(','));
+                        ctx.onSetInputDraft(ctx.blockId, '');
+                        if (nextUnlocked.length < bossBpState.calcSteps.length) {
+                          ctx.onSetStepFeedback({
+                            stepIndex: ctx.stepIndex,
+                            isError: false,
+                            text: `✅ «${sub.label}» відкрито на кресленні! Переходьте до наступної частини.`,
+                          });
+                        } else {
+                          ctx.onCorrectAttempt(ctx.blockId);
+                          ctx.onAddResilienceXp(35);
+                          ctx.onAddTraitPoints('analytics', 20);
+                          ctx.onCompleteTask(
+                            ctx.blockId,
+                            s.reward || { wood: 40, stone: 20, energy: 25 },
+                            s.title,
+                            { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars },
+                            {
+                              promptText: s.notebookPrompt || s.instruction || s.title,
+                              userAnswer: String(ctx.inputValue || sub.correctAnswer || ''),
+                              expectedAnswer: String(sub.correctAnswer ?? bossTargetAns ?? '—'),
+                              storyContext: {
+                                location: ctx.questTitle,
+                                roleLine: s.contextStory,
+                              },
+                            }
+                          );
+                          ctx.onStepAdvance();
+                        }
+                      } else {
+                        ctx.onPlayError();
+                        ctx.onSetStepFeedback({
+                          stepIndex: ctx.stepIndex,
+                          isError: true,
+                          text:
+                            res.feedback ||
+                            'Перевірте розрахунки ще раз, перегляньте правило теорії або відкрийте «💡 Підказка».',
+                        });
+                        ctx.onWrongAttempt(
+                          ctx.blockId,
+                          activeBossHintStep,
+                          ctx.nearestTheoryStepIndex,
+                          `${sub.fieldKey}:${ctx.inputValue}`
+                        );
+                      }
+                    }}
+                  />
                 </div>
               );
             })()
@@ -367,13 +395,31 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
             </Button>
           ) : null
         ) : (
-          (() => {
-            const submitBossAnswer = () => {
-              if (
-                bossTargetAns === undefined ||
-                String(bossTargetAns).trim() === '' ||
-                areMathAnswersEquivalent(ctx.inputValue, bossTargetAns, s.answerTolerance, s.unit)
-              ) {
+          <StructuredAnswerInput
+            value={ctx.inputValue}
+            onChange={(val) => {
+              ctx.onSetInputDraft(ctx.blockId, val);
+              ctx.onSetStepFeedback(null);
+            }}
+            expected={bossTargetAns}
+            answerFields={s.answerFields}
+            answerMode={s.answerMode}
+            answerFormatHint={s.answerFormatHint}
+            inputPlaceholder={
+              s.inputPlaceholder || 'Введіть підсумковий результат (число, дріб або вираз)...'
+            }
+            unit={s.unit}
+            answerUnit={s.answerUnit}
+            unitPolicy={s.unitPolicy}
+            answerOrder={s.answerOrder}
+            answerTolerance={s.answerTolerance}
+            expressionCheck={s.expressionCheck}
+            submitLabel={ctx.isLast ? 'Завершити урок 🏆' : 'Перевірити відповідь'}
+            onEvaluated={(res, rawSummary) => {
+              const noTargetNeeded =
+                !Array.isArray(s.answerFields) &&
+                (bossTargetAns === undefined || String(bossTargetAns).trim() === '');
+              if (noTargetNeeded || res.isCorrect) {
                 ctx.onPlaySuccess();
                 ctx.onCorrectAttempt(ctx.blockId);
                 ctx.onAddResilienceXp(35);
@@ -382,7 +428,20 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
                   ctx.blockId,
                   s.reward || { wood: 40, stone: 20, energy: 25 },
                   s.title,
-                  { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
+                  { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars },
+                  {
+                    promptText: s.notebookPrompt || s.instruction || s.title,
+                    userAnswer: String(rawSummary || ctx.inputValue || bossTargetAns || ''),
+                    expectedAnswer: String(
+                      Array.isArray(s.answerFields) && s.answerFields.length > 0
+                        ? s.answerFields.map((f: any) => `${f.label || f.id}: ${f.expected}`).join(', ')
+                        : bossTargetAns ?? '—'
+                    ),
+                    storyContext: {
+                      location: ctx.questTitle,
+                      roleLine: s.contextStory,
+                    },
+                  }
                 );
                 ctx.onStepAdvance();
               } else {
@@ -390,33 +449,14 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
                 ctx.onSetStepFeedback({
                   stepIndex: ctx.stepIndex,
                   isError: true,
-                  text: 'Перевірте розрахунки ще раз, перегляньте правило теорії або відкрийте «💡 Підказка».',
+                  text:
+                    res.feedback ||
+                    'Перевірте розрахунки ще раз, перегляньте правило теорії або відкрийте «💡 Підказка».',
                 });
-                ctx.onStepWrong(String(ctx.inputValue));
+                ctx.onStepWrong(rawSummary || String(ctx.inputValue));
               }
-            };
-            return (
-              <div className="flex flex-col sm:flex-row sm:items-start gap-2">
-                <MathExpressionInput
-                  value={ctx.inputValue}
-                  onChange={(val) => {
-                    ctx.onSetInputDraft(ctx.blockId, val);
-                    ctx.onSetStepFeedback(null);
-                  }}
-                  onEnter={submitBossAnswer}
-                  unit={s.unit}
-                  placeholder="Введіть підсумковий результат (число, дріб або вираз)..."
-                />
-                <Button
-                  variant="primary"
-                  onClick={submitBossAnswer}
-                  className="text-xs font-bold px-6 shrink-0"
-                >
-                  {ctx.isLast ? 'Завершити урок 🏆' : 'Перевірити відповідь'}
-                </Button>
-              </div>
-            );
-          })()
+            }}
+          />
         ))}
     </div>
   );

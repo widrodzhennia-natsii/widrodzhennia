@@ -101,12 +101,19 @@ function adaptDomainSpecForTier(
   return spec;
 }
 
+type StepRecord = Record<string, unknown>;
+
+function asStepRecord(step: unknown): StepRecord {
+  return (step && typeof step === 'object' ? step : {}) as StepRecord;
+}
+
 function isRangeOrParametricSpec(varsObj: Record<string, VarDefinition> | undefined): boolean {
   if (!varsObj || typeof varsObj !== 'object') return false;
   return Object.values(varsObj).some((v) => {
     if (Array.isArray(v)) return true;
-    if (v && typeof v === 'object' && (Array.isArray((v as any).range) || Array.isArray((v as any).pick))) {
-      return true;
+    if (v && typeof v === 'object') {
+      const spec = v as { range?: unknown; pick?: unknown };
+      if (Array.isArray(spec.range) || Array.isArray(spec.pick)) return true;
     }
     if (typeof v === 'string' && /randInt|rand\(/i.test(v)) return true;
     return false;
@@ -118,18 +125,21 @@ function isRangeOrParametricSpec(varsObj: Record<string, VarDefinition> | undefi
  * or `extension` variation inside the Combine Engine without authored duplicate blocks.
  */
 export function blockSupportsSyntheticVariability(
-  step: Partial<StoryBlock> | Record<string, any> | null | undefined
+  step: Partial<StoryBlock> | StepRecord | null | undefined
 ): boolean {
   if (!step) return false;
-  const s = step as any;
+  const s = asStepRecord(step);
+  const generatorSpecs = asStepRecord(s.generatorSpecs);
+  const genVars = generatorSpecs.vars;
+  const ownVars = s.vars;
   const hasVars =
     Boolean(s.difficultyProfiles) ||
     Boolean(s.domainGenerator) ||
-    Boolean(s.generatorSpecs?.vars && Object.keys(s.generatorSpecs.vars).length > 0) ||
-    Boolean(s.vars && Object.keys(s.vars).length > 0);
+    Boolean(genVars && typeof genVars === 'object' && Object.keys(genVars).length > 0) ||
+    Boolean(ownVars && typeof ownVars === 'object' && Object.keys(ownVars).length > 0);
   const hasPool = Array.isArray(s.taskPool) && s.taskPool.length > 0;
   const hasChoices =
-    Array.isArray(s.distractorSpecs) && s.distractorSpecs.length > 0 ||
+    (Array.isArray(s.distractorSpecs) && s.distractorSpecs.length > 0) ||
     (Array.isArray(s.options) && s.options.length >= 3) ||
     (Array.isArray(s.distractors) && s.distractors.length >= 2);
   return hasVars || hasPool || hasChoices;
@@ -146,7 +156,7 @@ export function resolveExactScienceVariation(
   rawStep: StoryBlock,
   options: BlockVariabilityOptions = {}
 ): ExactScienceVariationResult {
-  const s = rawStep as any;
+  const s = asStepRecord(rawStep);
   const requestedTier: DifficultyTier =
     options.recommendedTier && options.recommendedTier !== 'core'
       ? options.recommendedTier
@@ -265,8 +275,8 @@ export function resolveHumanitiesPoolVariation(
   rawStep: StoryBlock,
   options: BlockVariabilityOptions = {}
 ): HumanitiesPoolVariationResult {
-  const s = rawStep as any;
-  const pool = Array.isArray(s.taskPool) ? s.taskPool : [];
+  const s = asStepRecord(rawStep);
+  const pool = Array.isArray(s.taskPool) ? (s.taskPool as unknown[]) : [];
   const tier: DifficultyTier =
     options.recommendedTier && options.recommendedTier !== 'core'
       ? options.recommendedTier
@@ -387,11 +397,11 @@ export function resolveBlockVariability(
   const exact = resolveExactScienceVariation(humanities.pooledStep, options);
 
   const hasExactVars = exact.hasParametricVars;
-  const rawStepWithInverse = exact.stepWithInverse as any;
+  const rawStepWithInverse = asStepRecord(exact.stepWithInverse);
   let finalStep =
     Object.keys(exact.resolvedVars).length > 0 || hasExactVars
       ? ({
-          ...applyVarsToValue(rawStepWithInverse, exact.resolvedVars),
+          ...applyVarsToValue(exact.stepWithInverse, exact.resolvedVars),
           ...(rawStepWithInverse.config !== undefined
             ? { config: resolveTypedVarsValue(rawStepWithInverse.config, exact.resolvedVars) }
             : {}),
@@ -407,14 +417,13 @@ export function resolveBlockVariability(
       : exact.stepWithInverse;
 
   if (Object.keys(exact.resolvedVars).length > 0) {
-    const fs = { ...(finalStep as any) };
+    const fs: StepRecord = { ...asStepRecord(finalStep) };
     const vars = exact.resolvedVars;
 
     // Evaluate generatorSpecs.answerFormula when no explicit answer is set (and not inverse mode)
+    const genSpecs = asStepRecord(rawStepWithInverse.generatorSpecs);
     const answerFormula =
-      typeof rawStepWithInverse.generatorSpecs?.answerFormula === 'string'
-        ? rawStepWithInverse.generatorSpecs.answerFormula.trim()
-        : '';
+      typeof genSpecs.answerFormula === 'string' ? genSpecs.answerFormula.trim() : '';
     if (
       !exact.isInverseActive &&
       answerFormula &&
@@ -458,11 +467,15 @@ export function resolveBlockVariability(
       fs.followUpAnswer = resolveAnswerField(fs.followUpAnswer, vars);
     }
     if (Array.isArray(fs.calculationSteps)) {
-      fs.calculationSteps = fs.calculationSteps.map((cs: any) =>
-        cs && typeof cs === 'object' && cs.correctAnswer !== undefined
-          ? { ...cs, correctAnswer: resolveAnswerField(cs.correctAnswer, vars) }
-          : cs
-      );
+      fs.calculationSteps = fs.calculationSteps.map((cs: unknown) => {
+        if (cs && typeof cs === 'object') {
+          const csRec = cs as StepRecord;
+          if (csRec.correctAnswer !== undefined) {
+            return { ...csRec, correctAnswer: resolveAnswerField(csRec.correctAnswer, vars) };
+          }
+        }
+        return cs;
+      });
     }
 
     // For quizzes with templated options + correctAnswer, re-match correctIndex after interpolation
@@ -473,8 +486,9 @@ export function resolveBlockVariability(
       !isEmptyAnswerValue(fs.correctAnswer)
     ) {
       const targetAns = String(fs.correctAnswer).trim();
-      const matchedIdx = fs.options.findIndex((opt: any) => {
-        const label = String(typeof opt === 'string' ? opt : opt?.text ?? '').trim();
+      const matchedIdx = fs.options.findIndex((opt: unknown) => {
+        const optRec = opt && typeof opt === 'object' ? (opt as StepRecord) : null;
+        const label = String(typeof opt === 'string' ? opt : optRec?.text ?? '').trim();
         return (
           label.toLowerCase() === targetAns.toLowerCase() ||
           areMathAnswersEquivalent(label, targetAns)
@@ -485,7 +499,7 @@ export function resolveBlockVariability(
       }
     }
 
-    finalStep = fs as StoryBlock;
+    finalStep = fs as unknown as StoryBlock;
   }
 
   const strategyUsed: UnifiedBlockVariabilityResult['strategyUsed'] =

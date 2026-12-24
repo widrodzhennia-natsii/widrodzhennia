@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { readRaw, writeRaw } from '../storage/safeLocalStorage';
+import { STORAGE_KEYS } from '../storage/storageRegistry';
 
 export type ThemeMode =
   | 'cream'
@@ -37,20 +39,15 @@ export const THEME_OPTIONS: ThemeOption[] = [
   { id: 'mono-dark', label: '🖤 Ч/Б Графіт OLED', group: 'mono' },
 ];
 
-const THEME_STORAGE_KEY = 'nush_theme_v1';
+const THEME_STORAGE_KEY = STORAGE_KEYS.THEME;
 const ALLOWED_THEMES = new Set<ThemeMode>(THEME_OPTIONS.map((t) => t.id));
 const DARK_THEMES = new Set<ThemeMode>(['focus', 'cozy', 'comfort-dark', 'contrast-dark', 'mono-dark']);
 
 const getInitialTheme = (): ThemeMode => {
-  if (typeof window === 'undefined') return 'cream';
-  try {
-    const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (raw === 'paper') return 'cream';
-    if (raw && ALLOWED_THEMES.has(raw as ThemeMode)) {
-      return raw as ThemeMode;
-    }
-  } catch {
-    // ignore storage errors
+  const raw = readRaw(THEME_STORAGE_KEY);
+  if (raw === 'paper') return 'cream';
+  if (raw && ALLOWED_THEMES.has(raw as ThemeMode)) {
+    return raw as ThemeMode;
   }
   return 'cream';
 };
@@ -68,11 +65,7 @@ export const applyThemeToDom = (mode: ThemeMode) => {
     document.body.classList.add(`theme-${mode}`);
   }
 
-  try {
-    window.localStorage.setItem(THEME_STORAGE_KEY, mode);
-  } catch {
-    // ignore storage errors
-  }
+  writeRaw(THEME_STORAGE_KEY, mode);
 };
 
 const initialTheme = getInitialTheme();

@@ -28,7 +28,7 @@ const PROMPT_ROLE_HINTS: Array<{ pattern: RegExp; role: string; label: string }>
   { pattern: /ключов/i, role: 'key_term', label: 'Ключове слово (key_term)' },
 ];
 
-export function validateTextMarkingParity(block: any, blockIndex: number): ValidationIssue[] {
+export function validateTextMarkingParity(block: Record<string, unknown>, blockIndex: number): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   if (!block || block.type !== 'block_text_marking') return issues;
 
@@ -59,8 +59,11 @@ export function validateTextMarkingParity(block: any, blockIndex: number): Valid
   }
 
   if (Array.isArray(block.targetTokens)) {
-    block.targetTokens.forEach((tk: any) => {
-      if (tk?.role) refRoles.add(String(tk.role).trim().toLowerCase());
+    block.targetTokens.forEach((tk: unknown) => {
+      if (tk && typeof tk === 'object') {
+        const role = (tk as { role?: unknown }).role;
+        if (role) refRoles.add(String(role).trim().toLowerCase());
+      }
     });
   }
 
@@ -105,17 +108,19 @@ export class ContentValidator {
     const issues: ValidationIssue[] = [];
 
     blocks.forEach((block, index) => {
+      const blockRec = block && typeof block === 'object' ? (block as Record<string, unknown>) : null;
       const result = BlockSchema.safeParse(block);
       if (result.success) {
         validBlocks.push(result.data as StoryBlockZod);
-        if ((block as any)?.type === 'block_text_marking') {
-          issues.push(...validateTextMarkingParity(block, index));
+        if (blockRec?.type === 'block_text_marking') {
+          issues.push(...validateTextMarkingParity(blockRec, index));
         }
       } else {
         result.error.issues.forEach((issue) => {
           const fieldPath = issue.path.join('.');
           const ukrMessage = this.formatUkrMessage(issue);
-          const blockLabel = `Блок #${index + 1} (${(block as any)?.type || 'невідомий'})`;
+          const blockType = typeof blockRec?.type === 'string' && blockRec.type ? blockRec.type : 'невідомий';
+          const blockLabel = `Блок #${index + 1} (${blockType})`;
           issues.push({
             path: fieldPath ? `${blockLabel}: ${fieldPath}` : blockLabel,
             message: ukrMessage,
@@ -151,15 +156,20 @@ export class ContentValidator {
   }
 
   private static formatUkrMessage(issue: z.ZodIssue): string {
-    const anyIssue = issue as any;
+    const extra = issue as z.ZodIssue & {
+      expected?: unknown;
+      received?: unknown;
+      minimum?: unknown;
+      values?: unknown[];
+    };
     switch (issue.code) {
       case 'invalid_type':
-        return `Очікувався тип "${anyIssue.expected}", отримано "${anyIssue.received ?? 'некоректне значення'}".`;
+        return `Очікувався тип "${String(extra.expected ?? 'unknown')}", отримано "${String(extra.received ?? 'некоректне значення')}".`;
       case 'too_small':
-        return `Значення надто коротке або менше за мінімальне (мін. ${anyIssue.minimum}).`;
+        return `Значення надто коротке або менше за мінімальне (мін. ${String(extra.minimum ?? 0)}).`;
       case 'invalid_value':
-        return Array.isArray(anyIssue.values) && anyIssue.values.length > 0
-          ? `Неприпустиме значення. Дозволено: ${anyIssue.values.join(', ')}.`
+        return Array.isArray(extra.values) && extra.values.length > 0
+          ? `Неприпустиме значення. Дозволено: ${extra.values.join(', ')}.`
           : issue.message || 'Неприпустиме значення поля.';
       case 'invalid_union':
         return 'Невідомий або некоректний тип блоку (перевірте поле type).';

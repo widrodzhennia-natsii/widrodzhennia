@@ -34,7 +34,7 @@ export const WORKSHOP_CATALOG: WorkshopCatalogItem[] = [
     id: 'badge_engineer_explorer',
     category: 'badge',
     icon: '🏅',
-    title: 'Відзнака «Інженер-дослідник»',
+    title: 'Відзнака «Інженерне дослідження»',
     description: 'Колекційний штамп у друковане портфоліо за сталу роботу з моделями та деталями майстерні.',
     certificateSubtitle: 'Системний підхід до моделювання й перевірки гіпотез',
     cost: { details: 2, tokens: 1 },

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Button } from '../../components/ui/Button';
 import { useProfileStore } from '../../core/state/useProfileStore';
 import { DevelopmentalContentService } from '../../services/developmentalContentService';
@@ -90,7 +91,13 @@ export const RealWorldBridgeCard: React.FC<RealWorldBridgeCardProps> = ({
   customTeacherHook,
   customFamilyMission,
 }) => {
-  const { addJournalEntry, addResilienceXp, addTraitPoints } = useProfileStore();
+  const { addJournalEntry, addResilienceXp, addTraitPoints } = useProfileStore(
+    useShallow((s) => ({
+      addJournalEntry: s.addJournalEntry,
+      addResilienceXp: s.addResilienceXp,
+      addTraitPoints: s.addTraitPoints,
+    }))
+  );
   const [activeBridge, setActiveBridge] = useState<'teacher' | 'family'>('teacher');
 
   const content = useMemo(

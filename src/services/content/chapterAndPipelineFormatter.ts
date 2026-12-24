@@ -1,7 +1,15 @@
+import { StoryBlock } from '../../core/contracts/campaign.contract';
 import { Chapter } from '../../curriculum/types';
 import { ParsedYamlQuest } from '../yamlCurriculumParser';
 
 const questChapterCache = new WeakMap<ParsedYamlQuest, Chapter>();
+
+type AnchorFactBlock = Extract<StoryBlock, { type: 'block_anchor_fact' }>;
+type TheoryRuleBlock = Extract<StoryBlock, { type: 'block_theory_rule' }>;
+type DialogueBlock = Extract<StoryBlock, { type: 'block_dialogue' | 'dialogue' }>;
+type QuizBlock = Extract<StoryBlock, { type: 'block_recognition_quiz' }>;
+type NotebookBlock = Extract<StoryBlock, { type: 'block_notebook_task' }>;
+type BossBlock = Extract<StoryBlock, { type: 'block_boss_challenge' }>;
 
 export function formatQuestToChapter(quest: ParsedYamlQuest): Chapter {
   const cached = questChapterCache.get(quest);
@@ -21,15 +29,18 @@ export function formatQuestToChapter(quest: ParsedYamlQuest): Chapter {
     if (quest.topic) {
       cleanDesc = `Тема: ${quest.topic}. `;
     }
-    const factBlock: any = quest.pipeline?.find(
-      (b: any) => b.type === 'block_anchor_fact' || b.type === 'block_theory_rule'
+    const factBlock = quest.pipeline?.find(
+      (b): b is AnchorFactBlock | TheoryRuleBlock =>
+        b.type === 'block_anchor_fact' || b.type === 'block_theory_rule'
     );
     if (factBlock) {
       const textVal =
-        factBlock.contentSummary || factBlock.factText || factBlock.text || factBlock.content || factBlock.ruleSummary;
+        factBlock.type === 'block_anchor_fact' ? factBlock.contentSummary : factBlock.ruleSummary;
       if (textVal) cleanDesc += textVal;
     } else {
-      const dialogueBlock: any = quest.pipeline?.find((b: any) => b.type === 'block_dialogue' && b.text);
+      const dialogueBlock = quest.pipeline?.find(
+        (b): b is DialogueBlock => b.type === 'block_dialogue' && Boolean(b.text)
+      );
       if (dialogueBlock?.text) {
         cleanDesc += dialogueBlock.text;
       } else {
@@ -39,17 +50,25 @@ export function formatQuestToChapter(quest: ParsedYamlQuest): Chapter {
     }
   }
 
-  const quizBlock: any = quest.pipeline?.find((b: any) => b.type === 'block_recognition_quiz');
-  const notebookBlock: any = quest.pipeline?.find((b: any) => b.type === 'block_notebook_task');
-  const bossBlock: any = quest.pipeline?.find((b: any) => b.type === 'block_boss_challenge');
-  const theoryBlock: any = quest.pipeline?.find((b: any) => b.type === 'block_theory_rule');
+  const quizBlock = quest.pipeline?.find(
+    (b): b is QuizBlock => b.type === 'block_recognition_quiz'
+  );
+  const notebookBlock = quest.pipeline?.find(
+    (b): b is NotebookBlock => b.type === 'block_notebook_task'
+  );
+  const bossBlock = quest.pipeline?.find(
+    (b): b is BossBlock => b.type === 'block_boss_challenge'
+  );
+  const theoryBlock = quest.pipeline?.find(
+    (b): b is TheoryRuleBlock => b.type === 'block_theory_rule'
+  );
 
   const recognitionQuestion = quizBlock
     ? {
         id: quizBlock.id || `rec_${quest.id}`,
-        question: quizBlock.prompt || quizBlock.question || 'Перевірка розуміння матеріалу:',
+        question: quizBlock.question || 'Перевірка розуміння матеріалу:',
         options:
-          quizBlock.options?.map((o: any) => (typeof o === 'string' ? o : o.text)) || ['Так', 'Ні'],
+          quizBlock.options?.map((o) => (typeof o === 'string' ? o : o.text)) || ['Так', 'Ні'],
         correctIndex: quizBlock.correctIndex ?? 0,
         explanation: quizBlock.explanation || quizBlock.feedbackSuccess || 'Вірно!',
       }
@@ -65,8 +84,8 @@ export function formatQuestToChapter(quest: ParsedYamlQuest): Chapter {
     ? {
         id: notebookBlock.id || `manual_${quest.id}`,
         title: notebookBlock.title || 'Практичне завдання',
-        contextStory: notebookBlock.contextStory || cleanDesc,
-        notebookPrompt: notebookBlock.prompt || notebookBlock.notebookPrompt || 'Виконайте розрахунок:',
+        contextStory: cleanDesc,
+        notebookPrompt: notebookBlock.notebookPrompt || 'Виконайте розрахунок:',
         question: 'Результат:',
         correctAnswer: notebookBlock.expectedValue ?? notebookBlock.correctAnswer ?? '',
         hint: notebookBlock.hint || 'Скористайтеся матеріалами уроку.',
@@ -84,6 +103,9 @@ export function formatQuestToChapter(quest: ParsedYamlQuest): Chapter {
         reward: { wood: 25, stone: 10, energy: 15 },
       };
 
+  const rawTarget = bossBlock?.engineConfig?.targetNumber;
+  const normalizedTarget =
+    typeof rawTarget === 'string' || typeof rawTarget === 'number' ? rawTarget : undefined;
   const bossChallenge = bossBlock
     ? {
         id: bossBlock.id || `challenge_${quest.id}`,
@@ -91,7 +113,7 @@ export function formatQuestToChapter(quest: ParsedYamlQuest): Chapter {
         contextStory: bossBlock.contextStory || 'Самостійне виконання вправи',
         notebookPrompt: bossBlock.instruction || bossBlock.notebookPrompt || 'Виконайте завдання:',
         question: 'Результат:',
-        correctAnswer: bossBlock.expected ?? bossBlock.engineConfig?.targetNumber ?? bossBlock.correctAnswer ?? '',
+        correctAnswer: bossBlock.expected ?? normalizedTarget ?? bossBlock.correctAnswer ?? '',
         hint: bossBlock.hint || 'Перевірте власні обчислення.',
         hints: bossBlock.hints,
         reward: bossBlock.reward || { wood: 40, stone: 20, energy: 25 },
@@ -130,6 +152,9 @@ export function formatQuestToChapter(quest: ParsedYamlQuest): Chapter {
     gradeId: quest.gradeId,
     mapTopology: quest.mapTopology,
     microAnchors: quest.microAnchors,
+    keepsakes: quest.keepsakes,
+    authorLabel: quest.authorLabel,
+    attribution: quest.attribution,
     lesson: {
       id: quest.id,
       title: cleanTitle,

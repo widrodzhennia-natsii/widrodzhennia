@@ -1,4 +1,5 @@
 import { WorldMapSchema } from '../../curriculum/types';
+import { asRecord } from './yamlFieldExtractors';
 import { safeLoadYaml } from './yamlSyntaxSanitizer';
 
 export function resolveMapNodeCollisions(nodes: WorldMapSchema['nodes']): void {
@@ -15,12 +16,14 @@ export function resolveMapNodeCollisions(nodes: WorldMapSchema['nodes']): void {
   }
 }
 
-export function normalizeWorldMapObject(doc: any, fallbackTitle: string): WorldMapSchema {
+export function normalizeWorldMapObject(rawDoc: unknown, fallbackTitle: string): WorldMapSchema {
+  const doc = asRecord(rawDoc);
   const mapTitle = String(doc?.mapTitle || doc?.title || fallbackTitle || 'Сюжетна мапа курсу');
   const nodes: WorldMapSchema['nodes'] = [];
 
-  if (doc?.mapTopology?.spine && Array.isArray(doc.mapTopology.spine)) {
-    const spineList = doc.mapTopology.spine;
+  const topology = asRecord(doc?.mapTopology);
+  if (topology && Array.isArray(topology.spine)) {
+    const spineList = topology.spine;
     const itemsPerRow = 3;
     const startX = 160;
     const colSpacing = 260;
@@ -32,8 +35,9 @@ export function normalizeWorldMapObject(doc: any, fallbackTitle: string): WorldM
 
       let rowHasUpperBranch = false;
       let rowHasLowerBranch = false;
-      rowSlice.forEach((sNode: any) => {
-        if (Array.isArray(sNode.branches) && sNode.branches.length > 0) {
+      rowSlice.forEach((rawNode: unknown) => {
+        const sNode = asRecord(rawNode);
+        if (sNode && Array.isArray(sNode.branches) && sNode.branches.length > 0) {
           rowHasUpperBranch = true;
           if (sNode.branches.length > 1) rowHasLowerBranch = true;
         }
@@ -43,14 +47,16 @@ export function normalizeWorldMapObject(doc: any, fallbackTitle: string): WorldM
         currentRowY = Math.max(currentRowY, 175);
       }
 
-      rowSlice.forEach((sNode: any, colIdx: number) => {
+      rowSlice.forEach((rawNode: unknown, colIdx: number) => {
+        const sNode = asRecord(rawNode) || {};
         const globalIdx = rowIdx * itemsPerRow + colIdx;
         const actualCol = isEvenRow ? colIdx : itemsPerRow - 1 - colIdx;
         const x = Math.round(startX + actualCol * colSpacing);
         const y = Math.round(currentRowY);
 
         const rawId = String(sNode.id || `spine_node_${globalIdx + 1}`);
-        const prevSpineId = globalIdx > 0 ? String(spineList[globalIdx - 1]?.id || `spine_node_${globalIdx}`) : undefined;
+        const prevSpine = globalIdx > 0 ? asRecord(spineList[globalIdx - 1]) : null;
+        const prevSpineId = globalIdx > 0 ? String(prevSpine?.id || `spine_node_${globalIdx}`) : undefined;
         const lessonFile = sNode.lessonFile ? String(sNode.lessonFile) : '';
         const qId = lessonFile
           ? lessonFile.replace(/^.*[/\\]/, '').replace(/\.[^/.]+$/, '') || rawId
@@ -71,7 +77,8 @@ export function normalizeWorldMapObject(doc: any, fallbackTitle: string): WorldM
         });
 
         if (Array.isArray(sNode.branches)) {
-          sNode.branches.forEach((bNode: any, bIdx: number) => {
+          sNode.branches.forEach((rawBranch: unknown, bIdx: number) => {
+            const bNode = asRecord(rawBranch) || {};
             const bFile = bNode.lessonFile ? String(bNode.lessonFile) : '';
             const bQuestId = bFile
               ? bFile.replace(/^.*[/\\]/, '').replace(/\.[^/.]+$/, '')
@@ -102,18 +109,42 @@ export function normalizeWorldMapObject(doc: any, fallbackTitle: string): WorldM
     }
 
     resolveMapNodeCollisions(nodes);
-  } else if (Array.isArray(doc?.nodes)) {
-    doc.nodes.forEach((n: any, idx: number) => {
+  } else if (doc && Array.isArray(doc.nodes)) {
+    const rawNodes = doc.nodes;
+    rawNodes.forEach((rawN: unknown, idx: number) => {
+      const n = asRecord(rawN) || {};
+      const prevNode = idx > 0 ? asRecord(rawNodes[idx - 1]) : null;
+      const rawNodeType = n.type;
+      const nodeType: WorldMapSchema['nodes'][number]['type'] =
+        rawNodeType === 'exercise' ||
+        rawNodeType === 'quest' ||
+        rawNodeType === 'quest_episode' ||
+        rawNodeType === 'region' ||
+        rawNodeType === 'region_main'
+          ? rawNodeType
+          : 'quest_episode';
+      const rawLane = n.lane;
+      const lane: WorldMapSchema['nodes'][number]['lane'] =
+        rawLane === 'spine' || rawLane === 'upper' || rawLane === 'lower' ? rawLane : 'spine';
+      const questId =
+        typeof (n.questId ?? n.quest) === 'string' ? String(n.questId ?? n.quest) : undefined;
+      const regionId =
+        typeof (n.regionId ?? n.region) === 'string' ? String(n.regionId ?? n.region) : undefined;
       nodes.push({
         id: String(n.id || `node_${idx + 1}`),
         title: String(n.title || n.label || `Вузол ${idx + 1}`),
-        type: (n.type || 'quest_episode') as any,
+        type: nodeType,
         x: typeof n.x === 'number' ? n.x : 160 + (idx % 3) * 260,
         y: typeof n.y === 'number' ? n.y : 105 + Math.floor(idx / 3) * 145,
-        questId: n.questId || n.quest,
-        regionId: n.regionId || n.region,
-        parentId: n.parentId || (idx > 0 ? String(doc.nodes[idx - 1]?.id || `node_${idx}`) : undefined),
-        lane: n.lane || 'spine',
+        questId,
+        regionId,
+        parentId:
+          typeof n.parentId === 'string'
+            ? n.parentId
+            : idx > 0
+            ? String(prevNode?.id || `node_${idx}`)
+            : undefined,
+        lane,
         isUnlocked: n.isUnlocked !== undefined ? Boolean(n.isUnlocked) : true,
         isCompleted: Boolean(n.isCompleted),
       });
@@ -122,8 +153,11 @@ export function normalizeWorldMapObject(doc: any, fallbackTitle: string): WorldM
 
   return {
     mapTitle,
-    grade: doc?.grade || doc?.gradeId,
-    subject: doc?.subject || doc?.subjectId,
+    grade:
+      typeof (doc?.grade ?? doc?.gradeId) === 'string' || typeof (doc?.grade ?? doc?.gradeId) === 'number'
+        ? (doc?.grade ?? doc?.gradeId) as string | number
+        : undefined,
+    subject: typeof (doc?.subject ?? doc?.subjectId) === 'string' ? String(doc?.subject ?? doc?.subjectId) : undefined,
     nodes,
   };
 }

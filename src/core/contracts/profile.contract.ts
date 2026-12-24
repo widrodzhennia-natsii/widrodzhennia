@@ -163,6 +163,13 @@ export interface SubjectChapterPointer {
   currentTaskIndex: number;
 }
 
+export interface QuestResumeRecord {
+  lastStepIndex: number;
+  completedBlockIds: string[];
+  deferredBlockIds: string[];
+  updatedAt: number;
+}
+
 export interface StudentProfile {
   id: string;
   profileSeed: string;
@@ -183,5 +190,6 @@ export interface StudentProfile {
   taskMasteryScores?: Record<string, number>;
   unlockedHintTaskIds: string[];
   chapterProgressBySubject: Record<string, SubjectChapterPointer>;
+  questProgressMap: Record<string, QuestResumeRecord>;
   journal: JournalEntry[];
 }

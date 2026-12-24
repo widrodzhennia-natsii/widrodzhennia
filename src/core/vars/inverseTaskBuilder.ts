@@ -49,8 +49,9 @@ export function buildInverseQuestion(
   vars: VarMap,
   variantNonce: number = 0
 ): BuiltInverseQuestion | null {
-  const variants = Array.isArray((task as any)?.inverseVariants)
-    ? ((task as any).inverseVariants as InverseVariantSpec[])
+  const taskMeta = task as { inverseVariants?: InverseVariantSpec[]; unit?: string };
+  const variants = Array.isArray(taskMeta?.inverseVariants)
+    ? taskMeta.inverseVariants
     : [];
   if (variants.length === 0) return null;
 
@@ -75,7 +76,7 @@ export function buildInverseQuestion(
     targetVar: picked.targetVar,
     inversePrompt: prompt,
     inverseAnswer: answerStr,
-    inverseUnit: picked.unit || (task as any).unit,
+    inverseUnit: picked.unit || taskMeta.unit,
     inverseHint: hint,
   };
 }

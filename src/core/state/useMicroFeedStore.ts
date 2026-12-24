@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { readRaw, writeJson } from '../storage/safeLocalStorage';
 import type { BlockRoleTag } from '../contracts/campaign.contract';
 import {
   CustomMicroSlide,
@@ -111,9 +112,8 @@ const DEFAULT_PREFS: MicroFeedPersistedPrefs = {
 };
 
 function loadPersistedPrefs(): MicroFeedPersistedPrefs {
-  if (typeof localStorage === 'undefined') return DEFAULT_PREFS;
   try {
-    const raw = localStorage.getItem(MICRO_FEED_PREFS_STORAGE_KEY);
+    const raw = readRaw(MICRO_FEED_PREFS_STORAGE_KEY);
     if (!raw) return DEFAULT_PREFS;
     const parsed = JSON.parse(raw);
     const rawCount = Number(parsed.cardsPerLaunchSession);
@@ -160,12 +160,7 @@ function loadPersistedPrefs(): MicroFeedPersistedPrefs {
 }
 
 function savePersistedPrefs(prefs: MicroFeedPersistedPrefs): void {
-  if (typeof localStorage === 'undefined') return;
-  try {
-    localStorage.setItem(MICRO_FEED_PREFS_STORAGE_KEY, JSON.stringify(prefs));
-  } catch {
-    // Ignore storage quota errors
-  }
+  writeJson(MICRO_FEED_PREFS_STORAGE_KEY, prefs);
 }
 
 function extractPrefs(state: MicroFeedState): MicroFeedPersistedPrefs {

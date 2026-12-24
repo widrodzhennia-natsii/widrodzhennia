@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "types": ["vite/client", "vite-plugin-pwa/client", "node"]
+  },
+  "include": [
+    "src/vite-env.d.ts",
+    "src/core/contracts/**/*.ts",
+    "src/core/curriculum/attribution/**/*.ts",
+    "src/core/math/equivalence/**/*.ts",
+    "src/core/storage/**/*.ts",
+    "src/engines/lite-sandbox/**/*.ts",
+    "src/services/yaml/**/*.ts",
+    "src/features/importer/**/*.ts",
+    "src/features/importer/**/*.tsx",
+    "src/utils/sanitizeExportHtml.ts"
+  ],
+  "exclude": ["node_modules", "dist", "app", "src-tauri", "neutralino-build"]
+}

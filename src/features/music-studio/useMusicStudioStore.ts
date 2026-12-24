@@ -3,8 +3,10 @@
 
 import { create } from 'zustand';
 import type { MusicStudioComposition } from './musicStudio.types';
+import { readRaw, writeJson } from '../../core/storage/safeLocalStorage';
+import { STORAGE_KEYS } from '../../core/storage/storageRegistry';
 
-const STORAGE_KEY = 'nush_music_studio_compositions_v1';
+const STORAGE_KEY = STORAGE_KEYS.MUSIC_COMPOSITIONS;
 
 const createStarterComposition = (): MusicStudioComposition => {
   const now = Date.now();
@@ -32,24 +34,17 @@ const createStarterComposition = (): MusicStudioComposition => {
 };
 
 const persistCompositions = (list: MusicStudioComposition[]) => {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-    }
-  } catch {
-    // Ignore storage errors
-  }
+  writeJson(STORAGE_KEY, list);
 };
 
 const loadInitialCompositions = (): MusicStudioComposition[] => {
-  if (typeof localStorage === 'undefined') return [createStarterComposition()];
+  const raw = readRaw(STORAGE_KEY);
+  if (!raw) {
+    const starter = [createStarterComposition()];
+    persistCompositions(starter);
+    return starter;
+  }
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const starter = [createStarterComposition()];
-      persistCompositions(starter);
-      return starter;
-    }
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 0) {
       return parsed;

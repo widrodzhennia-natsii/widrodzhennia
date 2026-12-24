@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { StoredStudyScheduleBlock } from '../../core/storage/db';
 import { useDiaryStore } from './useDiaryStore';
+import { readJson, removeStorageKey, writeJson } from '../../core/storage/safeLocalStorage';
+import { STORAGE_KEYS } from '../../core/storage/storageRegistry';
 
 export type GuidedPhase = 'idle' | 'warmup' | 'lesson' | 'break' | 'map_hop' | 'day_summary';
 export type GuidedBreakMode = 'auto' | 'somatic' | 'minigame' | 'none';
@@ -45,7 +47,7 @@ export interface GuidedScheduleSessionState {
   startedAtMs: number;
 }
 
-export const GUIDED_SESSION_STORAGE_KEY = 'nush_guided_schedule_session_v1';
+export const GUIDED_SESSION_STORAGE_KEY = STORAGE_KEYS.GUIDED_SCHEDULE_SESSION;
 
 export const DEFAULT_GUIDED_OPTIONS: GuidedSessionOptions = {
   enableWarmup: true,
@@ -155,39 +157,31 @@ const INITIAL_SESSION_STATE: GuidedScheduleSessionState = {
 };
 
 function loadPersistedGuidedSession(): GuidedScheduleSessionState {
-  if (typeof localStorage === 'undefined') return INITIAL_SESSION_STATE;
-  try {
-    const raw = localStorage.getItem(GUIDED_SESSION_STORAGE_KEY);
-    if (!raw) return INITIAL_SESSION_STATE;
-    const parsed = JSON.parse(raw) as Partial<GuidedScheduleSessionState>;
-    if (!parsed || parsed.phase === 'idle' || !Array.isArray(parsed.slots) || parsed.slots.length === 0) {
-      return INITIAL_SESSION_STATE;
-    }
-    return {
-      ...INITIAL_SESSION_STATE,
-      ...parsed,
-      options: {
-        ...DEFAULT_GUIDED_OPTIONS,
-        ...(parsed.options || {}),
-      },
-      // Always resume paused after a page reload so user stays in control
-      isPaused: parsed.phase === 'lesson' ? true : false,
-    };
-  } catch {
+  const parsed = readJson<Partial<GuidedScheduleSessionState> | null>(
+    GUIDED_SESSION_STORAGE_KEY,
+    null,
+    (v): v is Partial<GuidedScheduleSessionState> => Boolean(v && typeof v === 'object')
+  );
+  if (!parsed || parsed.phase === 'idle' || !Array.isArray(parsed.slots) || parsed.slots.length === 0) {
     return INITIAL_SESSION_STATE;
   }
+  return {
+    ...INITIAL_SESSION_STATE,
+    ...parsed,
+    options: {
+      ...DEFAULT_GUIDED_OPTIONS,
+      ...(parsed.options || {}),
+    },
+    // Always resume paused after a page reload so user stays in control
+    isPaused: parsed.phase === 'lesson' ? true : false,
+  };
 }
 
 function saveGuidedSession(state: GuidedScheduleSessionState): void {
-  if (typeof localStorage === 'undefined') return;
-  try {
-    if (state.phase === 'idle') {
-      localStorage.removeItem(GUIDED_SESSION_STORAGE_KEY);
-    } else {
-      localStorage.setItem(GUIDED_SESSION_STORAGE_KEY, JSON.stringify(state));
-    }
-  } catch {
-    // Ignore quota errors
+  if (state.phase === 'idle') {
+    removeStorageKey(GUIDED_SESSION_STORAGE_KEY);
+  } else {
+    writeJson(GUIDED_SESSION_STORAGE_KEY, state);
   }
 }
 

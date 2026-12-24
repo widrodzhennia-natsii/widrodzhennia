@@ -1,11 +1,12 @@
 import React, { useMemo } from 'react';
-import { StoryBlock } from '../../../core/contracts/campaign.contract';
 import { resolveBlockVariability } from '../../../core/vars/variabilityStrategy';
 import { Button } from '../../../components/ui/Button';
 import { RichBlockText } from '../../../components/ui/RichBlockText';
 import { TextMarkingBlock } from '../TextMarkingBlock';
 import { BookPageReaderToolsBar } from '../../notebook/BookPageReaderToolsBar';
 import { DualPurposeAnchorBanner } from '../components/DualPurposeAnchorBanner';
+import { StepDeferControl } from '../components/StepDeferControl';
+import { canDeferStep } from '../../../core/state/questResumeHelpers';
 import {
   extractFallbackBodyText,
   extractStepLabel,
@@ -42,6 +43,8 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
   nearestTheoryStepIndex,
   inputValue,
   isCompleted,
+  isDeferred = false,
+  attemptErrorsCount = 0,
   unlockedKeysRaw,
   verdictDraft,
   sandboxState = {},
@@ -49,6 +52,7 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
   profileSeed,
   variantNonce,
   recommendedTier = 'core',
+  depthMode = 'standard',
   needsFreshRetest = false,
   isFreshRetestActive = false,
   previewMode = false,
@@ -61,6 +65,8 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
   onTriggerFreshRetest,
   onFocusStep,
   onAdvance,
+  onDeferStep,
+  onSkipStep,
   onJumpToTheory,
   onOpenHint,
   onWrongAttempt,
@@ -123,6 +129,7 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
     hasBlockVars,
     variantNonce,
     recommendedTier: activeTier,
+    depthMode: (currentStep.depthMode && depthMode === 'standard' ? currentStep.depthMode : depthMode),
     syntheticScaffoldTip: variability.syntheticScaffoldTip,
     maxWrongOptions: variability.maxWrongOptions,
     maxBankDistractors: variability.maxBankDistractors,
@@ -270,6 +277,14 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
                   : 'Стандарт'}
               </span>
             )}
+            {isCompleted && (
+              <span className="text-[var(--ok-text)]">· ✓ Виконано</span>
+            )}
+            {!isCompleted && isDeferred && (
+              <span className="px-1.5 py-0.5 rounded-[var(--radius-sm)] border border-[var(--warn-border)] bg-[var(--warn-bg)] text-[var(--warn-text)]">
+                ⏳ Відкладено
+              </span>
+            )}
             {isFreshRetestActive && (
               <span className="text-[var(--ok-text)]">· Новий варіант</span>
             )}
@@ -302,23 +317,45 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
         <SomaticPauseStepBlock step={currentStep} ctx={ctx} />
       )}
 
-      {isInteractiveTaskBlockType(blockType) &&
-        (isTaskForBookSpoiler ? (
-          <details className="book-page-spoiler" open={isCurrent && !isCompleted}>
-            <summary className="book-page-spoiler-summary">
-              <span>
-                ✍️ Перевір себе: практичне завдання
-                {stepLabel ? ` · ${stepLabel}` : ''}
-              </span>
-              <span className="text-[11px] font-bold text-[var(--text-muted)]">
-                {isCompleted ? '✓ Виконано' : 'Розгорнути вправу'}
-              </span>
-            </summary>
-            <div className="pt-3">{interactiveTaskElement}</div>
-          </details>
-        ) : (
-          interactiveTaskElement
-        ))}
+      {isInteractiveTaskBlockType(blockType) && (
+        <>
+          {isTaskForBookSpoiler ? (
+            <details className="book-page-spoiler" open={isCurrent && !isCompleted}>
+              <summary className="book-page-spoiler-summary">
+                <span>
+                  ✍️ Перевір себе: практичне завдання
+                  {stepLabel ? ` · ${stepLabel}` : ''}
+                </span>
+                <span className="text-[11px] font-bold text-[var(--text-muted)]">
+                  {isCompleted ? '✓ Виконано' : isDeferred ? '⏳ Відкладено' : 'Розгорнути вправу'}
+                </span>
+              </summary>
+              <div className="pt-3">{interactiveTaskElement}</div>
+            </details>
+          ) : (
+            interactiveTaskElement
+          )}
+          {!previewMode &&
+            !isCompleted &&
+            (!isStacked || isCurrent) &&
+            onDeferStep &&
+            (isDeferred ||
+              canDeferStep({
+                blockType,
+                recommendedTier: activeTier,
+                isCompleted,
+                previewMode,
+                attemptErrorsCount,
+              })) && (
+              <StepDeferControl
+                isDeferred={isDeferred}
+                isLast={isLast}
+                onDefer={() => onDeferStep(stepIndex, blockId)}
+                onSkipNext={() => (onSkipStep ? onSkipStep(stepIndex) : onAdvance(stepIndex, blockId))}
+              />
+            )}
+        </>
+      )}
 
       {!isSupportedStepBlockType(blockType) && (
         <div className="p-5 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)] shadow-card space-y-3">

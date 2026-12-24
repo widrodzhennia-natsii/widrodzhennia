@@ -1,0 +1,12 @@
+# Генеральний чекліст (`architecture-quality-2026-12`)
+
+- [x] **Етап 1 (P0):** Стабільність, `ErrorBoundary`, `lazyWithRetry` та делікатна анімація очікування → [`01-stability-error-boundaries-and-loading-ux.md`](./01-stability-error-boundaries-and-loading-ux.md)
+- [x] **Етап 2 (P0):** Взаємозв’язки, навігація, історія «Назад» і прибирання застарілих аліасів → [`02-navigation-history-and-cross-links.md`](./02-navigation-history-and-cross-links.md)
+- [x] **Етап 3 (P1):** Поведінка модальних вікон і збереження активного стану взаємодії → [`03-modals-focus-and-active-state-persistence.md`](./03-modals-focus-and-active-state-persistence.md)
+- [x] **Етап 4 (P1):** Чітка модель імпорту JSON → YAML у інтерфейсі, підказках і промтах → [`04-json-to-yaml-pipeline-clarity.md`](./04-json-to-yaml-pipeline-clarity.md)
+- [x] **Етап 5 (P1):** Уніфікований UX переходів, мобільна шапка, каталог предметів і нейтральна мова → [`05-unified-ux-mobile-header-and-copy.md`](./05-unified-ux-mobile-header-and-copy.md)
+- [x] **Етап 6 (P2):** Оптимізація Zustand-сторів, перерендерів і лінивого підвантаження → [`06-zustand-selectors-and-render-performance.md`](./06-zustand-selectors-and-render-performance.md)
+- [x] **Етап 7 (P2):** Єдиний реєстр сховища (`localStorage` / IndexedDB), бекап і стани завантаження даних → [`07-unified-storage-registry-and-backup-parity.md`](./07-unified-storage-registry-and-backup-parity.md)
+- [x] **Етап 8 (P2):** Рефакторинг монолітних модулів експорту та візуального рендерингу → [`08-refactor-export-and-media-monoliths.md`](./08-refactor-export-and-media-monoliths.md)
+- [x] **Етап 9 (P2):** Рефакторинг великих сторінок, модалок, імпортера, контрактів і рушіїв → [`09-refactor-core-ui-and-engine-monoliths.md`](./09-refactor-core-ui-and-engine-monoliths.md)
+- [x] **Етап 10 (P3):** Гігієна залежностей, PWA-кешування, безпека та поступовий TypeScript `strict` → [`10-engineering-hygiene-security-and-strict-ts.md`](./10-engineering-hygiene-security-and-strict-ts.md)

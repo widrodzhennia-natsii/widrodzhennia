@@ -11,6 +11,7 @@ export interface FlashBufferPayload {
   stepIndex: number;
   inputDrafts?: Record<string, string | number>;
   completedBlockIds?: string[];
+  deferredBlockIds?: string[];
   sandboxState?: Record<string, any>;
   timestamp: number;
 }

@@ -1,10 +1,13 @@
 import { BlockHintItem, StoryBlock } from '../../core/contracts/campaign.contract';
+import { Blueprint } from '../../core/contracts/blueprint.schema';
 import { LessonDefaults } from './yamlTypes';
 import {
+  asRecord,
   extractTextField,
   firstNonEmptyText,
   normalizeEmote,
   normalizeSomaticActivity,
+  UnknownRecord,
 } from './yamlFieldExtractors';
 
 export interface BlockSharedMeta {
@@ -19,7 +22,7 @@ export interface BlockSharedMeta {
 
 export function mapNarrativeOrFallbackBlock(
   blockType: string,
-  raw: any,
+  raw: UnknownRecord,
   meta: BlockSharedMeta,
   defaults: LessonDefaults
 ): StoryBlock | null {
@@ -87,10 +90,14 @@ export function mapNarrativeOrFallbackBlock(
       (codeSnippet ? 'Розгляньте наведений приклад нижче:' : '') ||
       String(raw.headline || raw.title || 'Теоретичні та контекстні відомості');
 
+    const rawYear = raw.year ?? raw.epoch;
     return {
       type: 'block_anchor_fact',
       id: blockId,
-      year: raw.year ?? raw.epoch ?? undefined,
+      year:
+        typeof rawYear === 'string' || typeof rawYear === 'number'
+          ? rawYear
+          : undefined,
       headline: String(raw.headline || raw.title || raw.topic || 'Теоретичні та контекстні відомості'),
       contentSummary: safeSummary,
       locationLabel: String(
@@ -106,9 +113,12 @@ export function mapNarrativeOrFallbackBlock(
       stepByStepBreakdown: extractedSteps.length > 0 ? extractedSteps : undefined,
       codeSnippet,
       codeLanguage,
-      blueprintId: raw.blueprintId || raw.blueprintRef,
-      blueprint: raw.blueprint,
-      geometry: raw.geometry,
+      blueprintId:
+        typeof (raw.blueprintId ?? raw.blueprintRef) === 'string'
+          ? String(raw.blueprintId ?? raw.blueprintRef)
+          : undefined,
+      blueprint: (asRecord(raw.blueprint) ?? undefined) as Blueprint | undefined,
+      geometry: asRecord(raw.geometry) ?? undefined,
       hints,
       copilotAdvice,
     };
@@ -161,9 +171,12 @@ export function mapNarrativeOrFallbackBlock(
       codeSnippet,
       codeLanguage,
       stepByStepBreakdown: extractedSteps,
-      blueprintId: raw.blueprintId || raw.blueprintRef,
-      blueprint: raw.blueprint,
-      geometry: raw.geometry,
+      blueprintId:
+        typeof (raw.blueprintId ?? raw.blueprintRef) === 'string'
+          ? String(raw.blueprintId ?? raw.blueprintRef)
+          : undefined,
+      blueprint: (asRecord(raw.blueprint) ?? undefined) as Blueprint | undefined,
+      geometry: asRecord(raw.geometry) ?? undefined,
       hints,
       copilotAdvice,
     };
@@ -172,7 +185,7 @@ export function mapNarrativeOrFallbackBlock(
   if (blockType === 'block_somatic_pause') {
     const act = normalizeSomaticActivity(raw.activityId || raw.activity);
     const parsedCues = Array.isArray(raw.cues)
-      ? raw.cues.map((c: any) => String(c).trim()).filter(Boolean)
+      ? raw.cues.map((c: unknown) => String(c).trim()).filter(Boolean)
       : undefined;
     return {
       type: 'block_somatic_pause',

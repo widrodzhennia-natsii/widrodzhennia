@@ -8,12 +8,20 @@ import {
   computeNextMasteryScore,
 } from '../pedagogy/conceptMasteryEngine';
 import { canonicalizeSubjectRef } from '../pedagogy/subjectIdentity';
+import {
+  INITIAL_HYDRATION,
+  createHydrationError,
+  type HydrationStatus,
+} from '../storage/hydrationState';
 
 interface MasteryStoreState {
   conceptMastery: Record<string, StoredConceptMastery>;
   misconceptions: StoredMisconceptionRecord[];
   hydrated: boolean;
+  hydrationStatus: HydrationStatus;
+  hydrationError: string | null;
   hydrateMastery: () => Promise<void>;
+  retryHydration: () => Promise<void>;
   recordConceptAttempt: (params: {
     conceptId: string;
     conceptLabel: string;
@@ -48,9 +56,13 @@ export const useMasteryStore = create<MasteryStoreState>((set, get) => ({
   conceptMastery: {},
   misconceptions: [],
   hydrated: false,
+  hydrationStatus: INITIAL_HYDRATION.status,
+  hydrationError: INITIAL_HYDRATION.error,
 
   hydrateMastery: async () => {
-    if (get().hydrated) return;
+    const status = get().hydrationStatus;
+    if (status === 'ready' || status === 'loading') return;
+    set({ hydrationStatus: 'loading', hydrationError: null });
     try {
       const [masteryRows, miscRows] = await Promise.all([
         db.getAllConceptMastery(),
@@ -64,14 +76,28 @@ export const useMasteryStore = create<MasteryStoreState>((set, get) => ({
         conceptMastery: masteryMap,
         misconceptions: miscRows,
         hydrated: true,
+        hydrationStatus: 'ready',
+        hydrationError: null,
       });
-    } catch {
-      set({ hydrated: true });
+    } catch (err) {
+      set({
+        hydrated: false,
+        hydrationStatus: 'error',
+        hydrationError: createHydrationError(
+          err,
+          'Не вдалося завантажити дані прогресу з локального сховища.'
+        ),
+      });
     }
   },
 
+  retryHydration: async () => {
+    set({ hydrated: false, hydrationStatus: 'idle', hydrationError: null });
+    await get().hydrateMastery();
+  },
+
   recordConceptAttempt: async (params) => {
-    if (!get().hydrated) {
+    if (get().hydrationStatus === 'idle') {
       await get().hydrateMastery();
     }
     const prev = get().conceptMastery[params.conceptId];
@@ -123,7 +149,7 @@ export const useMasteryStore = create<MasteryStoreState>((set, get) => ({
   },
 
   seedDiagnosticMastery: async (entries) => {
-    if (!get().hydrated) {
+    if (get().hydrationStatus === 'idle') {
       await get().hydrateMastery();
     }
     const now = Date.now();
@@ -165,7 +191,7 @@ export const useMasteryStore = create<MasteryStoreState>((set, get) => ({
   },
 
   recordMisconceptionHit: async (params) => {
-    if (!get().hydrated) {
+    if (get().hydrationStatus === 'idle') {
       await get().hydrateMastery();
     }
     const ref = canonicalizeSubjectRef(params.subjectId, params.gradeId);

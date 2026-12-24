@@ -55,32 +55,35 @@ function hasUnresolvedTemplateTag(val: unknown): string | null {
   return null;
 }
 
+type UnknownRecord = Record<string, unknown>;
+
 function unwrapTierVars(
-  rawTierOverrides: Record<string, any> | undefined
+  rawTierOverrides: unknown
 ): Record<string, VarDefinition> {
   if (!rawTierOverrides || typeof rawTierOverrides !== 'object') return {};
+  const rec = rawTierOverrides as UnknownRecord;
   if (
-    rawTierOverrides.vars &&
-    typeof rawTierOverrides.vars === 'object' &&
-    !Array.isArray(rawTierOverrides.vars)
+    rec.vars &&
+    typeof rec.vars === 'object' &&
+    !Array.isArray(rec.vars)
   ) {
     return {
       ...Object.fromEntries(
-        Object.entries(rawTierOverrides).filter(([k]) => k !== 'vars')
+        Object.entries(rec).filter(([k]) => k !== 'vars')
       ),
-      ...rawTierOverrides.vars,
+      ...(rec.vars as Record<string, VarDefinition>),
     } as Record<string, VarDefinition>;
   }
-  return rawTierOverrides as Record<string, VarDefinition>;
+  return rec as Record<string, VarDefinition>;
 }
 
-function detectGenerativeBlock(blk: Record<string, any>): boolean {
+function detectGenerativeBlock(blk: UnknownRecord): boolean {
   if (blk.vars && typeof blk.vars === 'object' && Object.keys(blk.vars).length > 0) return true;
   if (blk.generatorSpecs && typeof blk.generatorSpecs === 'object') {
+    const gs = blk.generatorSpecs as UnknownRecord;
     if (
-      (blk.generatorSpecs.vars && Object.keys(blk.generatorSpecs.vars).length > 0) ||
-      (typeof blk.generatorSpecs.answerFormula === 'string' &&
-        blk.generatorSpecs.answerFormula.trim() !== '')
+      (gs.vars && typeof gs.vars === 'object' && Object.keys(gs.vars).length > 0) ||
+      (typeof gs.answerFormula === 'string' && gs.answerFormula.trim() !== '')
     ) {
       return true;
     }
@@ -101,7 +104,11 @@ function detectGenerativeBlock(blk: Record<string, any>): boolean {
   if (
     Array.isArray(blk.calculationSteps) &&
     blk.calculationSteps.some(
-      (cs: any) => typeof cs?.correctAnswer === 'string' && cs.correctAnswer.includes('{{')
+      (cs: unknown) =>
+        cs &&
+        typeof cs === 'object' &&
+        typeof (cs as UnknownRecord).correctAnswer === 'string' &&
+        ((cs as UnknownRecord).correctAnswer as string).includes('{{')
     )
   ) {
     return true;
@@ -109,7 +116,7 @@ function detectGenerativeBlock(blk: Record<string, any>): boolean {
   return false;
 }
 
-function extractRawAnswerLabel(blk: Record<string, any>): string | null {
+function extractRawAnswerLabel(blk: UnknownRecord): string | null {
   if (blk.correctAnswer !== undefined && String(blk.correctAnswer).trim() !== '') {
     return String(blk.correctAnswer);
   }
@@ -119,32 +126,36 @@ function extractRawAnswerLabel(blk: Record<string, any>): string | null {
   if (blk.expected !== undefined && String(blk.expected).trim() !== '') {
     return String(blk.expected);
   }
-  if (
-    typeof blk.generatorSpecs?.answerFormula === 'string' &&
-    blk.generatorSpecs.answerFormula.trim() !== ''
-  ) {
-    return `answerFormula:${blk.generatorSpecs.answerFormula.trim()}`;
+  const gs = blk.generatorSpecs && typeof blk.generatorSpecs === 'object'
+    ? (blk.generatorSpecs as UnknownRecord)
+    : null;
+  if (typeof gs?.answerFormula === 'string' && gs.answerFormula.trim() !== '') {
+    return `answerFormula:${gs.answerFormula.trim()}`;
   }
   return null;
 }
 
-function extractResolvedAnswer(step: Record<string, any>): string | number | undefined {
+function extractResolvedAnswer(step: UnknownRecord): string | number | undefined {
+  const asAnswer = (v: unknown): string | number | undefined =>
+    typeof v === 'string' || typeof v === 'number' ? v : undefined;
   if (step.correctAnswer !== undefined && String(step.correctAnswer).trim() !== '') {
-    return step.correctAnswer;
+    return asAnswer(step.correctAnswer);
   }
   if (step.expectedValue !== undefined && String(step.expectedValue).trim() !== '') {
-    return step.expectedValue;
+    return asAnswer(step.expectedValue);
   }
   if (step.expected !== undefined && String(step.expected).trim() !== '') {
-    return step.expected;
+    return asAnswer(step.expected);
   }
   if (step.followUpAnswer !== undefined && String(step.followUpAnswer).trim() !== '') {
-    return step.followUpAnswer;
+    return asAnswer(step.followUpAnswer);
   }
   if (step.type === 'block_recognition_quiz' && Array.isArray(step.options)) {
     const idx = typeof step.correctIndex === 'number' ? step.correctIndex : 0;
     const opt = step.options[idx];
-    return typeof opt === 'string' ? opt : opt?.text;
+    if (typeof opt === 'string') return opt;
+    if (opt && typeof opt === 'object') return asAnswer((opt as UnknownRecord).text);
+    return undefined;
   }
   return undefined;
 }
@@ -154,12 +165,13 @@ function extractResolvedAnswer(step: Record<string, any>): string | number | und
  * across deterministic sample nonces and difficulty tiers, producing readable mathematical traces.
  */
 export function verifyGenerativeBlock(
-  rawBlock: Record<string, any>,
+  rawBlockInput: UnknownRecord | StoryBlock,
   options: {
     blockPathPrefix?: string;
     sampleNonces?: number[];
   } = {}
 ): GenerativeVerificationResult {
+  const rawBlock = rawBlockInput as UnknownRecord;
   if (!rawBlock || typeof rawBlock !== 'object' || !detectGenerativeBlock(rawBlock)) {
     return {
       hasGenerativeSpec: false,
@@ -178,31 +190,36 @@ export function verifyGenerativeBlock(
       ? options.sampleNonces
       : [0, 1, 2];
 
+  const genSpecs =
+    rawBlock.generatorSpecs && typeof rawBlock.generatorSpecs === 'object'
+      ? (rawBlock.generatorSpecs as UnknownRecord)
+      : undefined;
   const baseVars: Record<string, VarDefinition> = {
-    ...(rawBlock.generatorSpecs?.vars || {}),
-    ...(rawBlock.vars || {}),
+    ...((genSpecs?.vars as Record<string, VarDefinition> | undefined) || {}),
+    ...((rawBlock.vars as Record<string, VarDefinition> | undefined) || {}),
   };
 
+  const profiles =
+    rawBlock.difficultyProfiles && typeof rawBlock.difficultyProfiles === 'object'
+      ? (rawBlock.difficultyProfiles as UnknownRecord)
+      : undefined;
+
   const hasExplicitProfileFor = (t: DifficultyTier) =>
-    Boolean(
-      rawBlock.difficultyProfiles &&
-        typeof rawBlock.difficultyProfiles === 'object' &&
-        rawBlock.difficultyProfiles[t] &&
-        typeof rawBlock.difficultyProfiles[t] === 'object'
-    );
+    Boolean(profiles && profiles[t] && typeof profiles[t] === 'object');
 
   const tiers: DifficultyTier[] = ['core'];
   const hasParametricVars = Object.values(baseVars).some((v) => {
     if (Array.isArray(v)) return true;
-    if (v && typeof v === 'object' && (Array.isArray((v as any).range) || Array.isArray((v as any).pick))) {
-      return true;
+    if (v && typeof v === 'object') {
+      const spec = v as { range?: unknown; pick?: unknown };
+      if (Array.isArray(spec.range) || Array.isArray(spec.pick)) return true;
     }
     return typeof v === 'string' && /randInt|rand\(|pick\(/i.test(v);
   });
   (['scaffold', 'extension'] as DifficultyTier[]).forEach((t) => {
     if (
       hasExplicitProfileFor(t) ||
-      (hasParametricVars && rawBlock.generatorSpecs?.autoScale !== false)
+      (hasParametricVars && genSpecs?.autoScale !== false)
     ) {
       tiers.push(t);
     }
@@ -232,8 +249,8 @@ export function verifyGenerativeBlock(
   const bType = String(rawBlock.type || 'unknown');
   const rawAnswerLabel = extractRawAnswerLabel(rawBlock);
   const answerFormula =
-    typeof rawBlock.generatorSpecs?.answerFormula === 'string'
-      ? rawBlock.generatorSpecs.answerFormula.trim()
+    typeof genSpecs?.answerFormula === 'string'
+      ? genSpecs.answerFormula.trim()
       : '';
   const hasCalcSteps = Array.isArray(rawBlock.calculationSteps) && rawBlock.calculationSteps.length > 0;
   const hasEngine = Boolean(typeof rawBlock.engineId === 'string' && rawBlock.engineId.trim());
@@ -272,10 +289,12 @@ export function verifyGenerativeBlock(
 
   for (const tier of tiers) {
     const hasExplicitTier = hasExplicitProfileFor(tier);
-    const tierOverrides = unwrapTierVars(rawBlock.difficultyProfiles?.[tier]);
+    const tierOverrides = unwrapTierVars(profiles?.[tier]);
     const effectiveBase =
       !hasExplicitTier && tier !== 'core'
-        ? scaleVarsSpecForTier(baseVars, tier, { autoScale: rawBlock.generatorSpecs?.autoScale })
+        ? scaleVarsSpecForTier(baseVars, tier, {
+            autoScale: typeof genSpecs?.autoScale === 'boolean' ? genSpecs.autoScale : undefined,
+          })
         : baseVars;
     const mergedSpec: Record<string, VarDefinition> = {
       ...effectiveBase,
@@ -289,11 +308,15 @@ export function verifyGenerativeBlock(
         lessonId: String(rawBlock.id || 'verify_block'),
         chapterId: 'verify_quest',
         variantNonce: nonce,
-        where: rawBlock.generatorSpecs?.where,
-        invariants: rawBlock.generatorSpecs?.invariants,
+        where: Array.isArray(genSpecs?.where)
+          ? (genSpecs.where as string[]).join(' && ')
+          : typeof genSpecs?.where === 'string'
+          ? genSpecs.where
+          : undefined,
+        invariants: Array.isArray(genSpecs?.invariants) ? (genSpecs.invariants as string[]) : undefined,
       });
 
-      const resolved = resolveBlockVariability(rawBlock as StoryBlock, {
+      const resolved = resolveBlockVariability(rawBlock as unknown as StoryBlock, {
         recommendedTier: tier,
         profileSeed: 'verify',
         blockId: String(rawBlock.id || 'verify_block'),
@@ -302,7 +325,7 @@ export function verifyGenerativeBlock(
         allowInverseOnExtension: false,
       });
 
-      const resolvedStep = resolved.step as Record<string, any>;
+      const resolvedStep = resolved.step as unknown as UnknownRecord;
       const resolvedAnswer = extractResolvedAnswer(resolvedStep);
 
       if (!traceReport.constraintSatisfied && traceReport.failedConstraints.length > 0) {
@@ -367,10 +390,11 @@ export function verifyGenerativeBlock(
         { name: 'followUpAnswer', value: resolvedStep.followUpAnswer },
       ];
       if (Array.isArray(resolvedStep.calculationSteps)) {
-        resolvedStep.calculationSteps.forEach((cs: any, cIdx: number) => {
+        resolvedStep.calculationSteps.forEach((cs: unknown, cIdx: number) => {
+          const csRec = cs && typeof cs === 'object' ? (cs as UnknownRecord) : null;
           fieldsToCheck.push({
             name: `calculationSteps[${cIdx}].correctAnswer`,
-            value: cs?.correctAnswer,
+            value: csRec?.correctAnswer,
           });
         });
       }

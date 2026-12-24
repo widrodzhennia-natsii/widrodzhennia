@@ -33,7 +33,7 @@ export function buildDualPurposeTopicNodes(
       }
       if (stepIndex === null && anchor.targetConceptId) {
         const foundByConcept = steps.findIndex(
-          (s) => (s as any).conceptId === anchor.targetConceptId
+          (s) => s.conceptId === anchor.targetConceptId
         );
         if (foundByConcept >= 0) stepIndex = foundByConcept;
       }
@@ -53,9 +53,8 @@ export function buildDualPurposeTopicNodes(
 
   steps.forEach((step, idx) => {
     if (coveredStepIndices.has(idx)) return;
-    const s = step as any;
-    const hook = typeof s.associativeHook === 'string' ? s.associativeHook.trim() : '';
-    const summary = typeof s.microSummary === 'string' ? s.microSummary.trim() : '';
+    const hook = typeof step.associativeHook === 'string' ? step.associativeHook.trim() : '';
+    const summary = typeof step.microSummary === 'string' ? step.microSummary.trim() : '';
     if (!hook && !summary) return;
 
     const label = extractStepLabel(step).trim();
@@ -64,7 +63,7 @@ export function buildDualPurposeTopicNodes(
       title: label || `Крок ${idx + 1}`,
       hookText: hook || summary,
       stepIndex: idx,
-      conceptId: s.conceptId,
+      conceptId: step.conceptId,
       origin: 'step',
     });
   });
@@ -82,6 +81,8 @@ interface DualPurposeTopicMapBarProps {
   steps: StoryBlock[];
   microAnchors?: MicroAnchorSpec[];
   safeIndex: number;
+  completedBlockIds?: string[];
+  deferredBlockIds?: string[];
   defaultCollapsed?: boolean;
   variant?: 'bar' | 'chip';
   onJumpToStep: (idx: number) => void;
@@ -97,6 +98,8 @@ export const DualPurposeTopicMapBar: React.FC<DualPurposeTopicMapBarProps> = ({
   steps,
   microAnchors,
   safeIndex,
+  completedBlockIds = [],
+  deferredBlockIds = [],
   defaultCollapsed = false,
   variant = 'bar',
   onJumpToStep,
@@ -131,7 +134,7 @@ export const DualPurposeTopicMapBar: React.FC<DualPurposeTopicMapBarProps> = ({
         microAnchors,
         lesson: {
           storyText: questStoryText || '',
-        } as any,
+        },
       },
       pipeline: steps,
       gradeId,
@@ -190,6 +193,14 @@ export const DualPurposeTopicMapBar: React.FC<DualPurposeTopicMapBarProps> = ({
               {nodes.map((node, idx) => {
                 const isCurrent = node.stepIndex !== null && node.stepIndex === safeIndex;
                 const isJumpable = node.stepIndex !== null;
+                const nodeBlockId =
+                  node.stepIndex !== null
+                    ? steps[node.stepIndex]?.id || `step_${node.stepIndex}`
+                    : null;
+                const isNodeDone = Boolean(nodeBlockId && completedBlockIds.includes(nodeBlockId));
+                const isNodeDeferred = Boolean(
+                  nodeBlockId && !isNodeDone && deferredBlockIds.includes(nodeBlockId)
+                );
                 const cleanHook = stripInlineMarkup(node.hookText || '');
                 return (
                   <button
@@ -205,18 +216,25 @@ export const DualPurposeTopicMapBar: React.FC<DualPurposeTopicMapBarProps> = ({
                     className={`w-full text-left px-2.5 py-2 rounded-[var(--radius-sm)] border text-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                       isCurrent
                         ? 'bg-[var(--hl-bg)] border-[var(--hl-border)] text-[var(--hl-text)] font-extrabold'
+                        : isNodeDeferred
+                        ? 'bg-[var(--warn-bg)] border-[var(--warn-border)] text-[var(--warn-text)] font-semibold'
+                        : isNodeDone
+                        ? 'bg-[var(--ok-bg)] border-[var(--ok-border)] text-[var(--ok-text)] font-semibold'
                         : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)] font-semibold'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate font-bold">
+                        {isNodeDone ? '✓ ' : isNodeDeferred ? '⏳ ' : ''}
                         {idx + 1}. {node.title}
                       </span>
-                      {node.stepIndex !== null && (
-                        <span className="text-[10px] font-mono text-[var(--text-muted)] shrink-0">
-                          кр. {node.stepIndex + 1}
-                        </span>
-                      )}
+                      <span className="text-[10px] font-mono shrink-0">
+                        {isNodeDeferred
+                          ? 'відкладено'
+                          : node.stepIndex !== null
+                          ? `кр. ${node.stepIndex + 1}`
+                          : ''}
+                      </span>
                     </div>
                     {cleanHook && (
                       <p className="text-[11px] font-normal text-[var(--text-muted)] line-clamp-2 mt-0.5 leading-snug">
@@ -269,6 +287,14 @@ export const DualPurposeTopicMapBar: React.FC<DualPurposeTopicMapBarProps> = ({
           {nodes.map((node, idx) => {
             const isCurrent = node.stepIndex !== null && node.stepIndex === safeIndex;
             const isJumpable = node.stepIndex !== null;
+            const nodeBlockId =
+              node.stepIndex !== null
+                ? steps[node.stepIndex]?.id || `step_${node.stepIndex}`
+                : null;
+            const isNodeDone = Boolean(nodeBlockId && completedBlockIds.includes(nodeBlockId));
+            const isNodeDeferred = Boolean(
+              nodeBlockId && !isNodeDone && deferredBlockIds.includes(nodeBlockId)
+            );
             return (
               <Button
                 key={node.id}
@@ -285,6 +311,7 @@ export const DualPurposeTopicMapBar: React.FC<DualPurposeTopicMapBarProps> = ({
                 className="text-left min-w-0 max-w-full"
               >
                 <span className="truncate max-w-[240px] sm:max-w-[300px]">
+                  {isNodeDone ? '✓ ' : isNodeDeferred ? '⏳ ' : ''}
                   {idx + 1}. {node.title}
                   {node.stepIndex !== null ? ` · кр. ${node.stepIndex + 1}` : ''}
                 </span>

@@ -4,6 +4,8 @@ import { BlockAttemptStats } from '../../hooks/useAttemptTracker';
 import { deriveConceptId, normalizeSubjectKey } from './conceptMasteryEngine';
 import { limitToRichThesisBudget } from './microFeedRichText';
 import { blockSupportsSyntheticVariability } from '../vars/variabilityStrategy';
+import type { DepthMode } from '../state/comfort/comfortTypes';
+import { resolveDepthBehavior } from './depthModeHelper';
 
 export interface ZpdFastTrackOffer {
   targetIndex: number;
@@ -39,6 +41,7 @@ export function evaluateZpdState(params: {
   completedBlockIds: string[];
   nearestTheoryIndex: number | null;
   cleanFirstTryStreakInLesson: number;
+  depthMode?: DepthMode;
 }): ZpdEvaluation {
   const {
     steps,
@@ -50,7 +53,10 @@ export function evaluateZpdState(params: {
     completedBlockIds,
     nearestTheoryIndex,
     cleanFirstTryStreakInLesson,
+    depthMode = 'standard',
   } = params;
+  const depthBehavior = resolveDepthBehavior(depthMode);
+  const scaffoldThreshold = depthBehavior.scaffoldErrorThreshold;
 
   const currentStep = steps[safeIndex];
   const blockId = currentStep?.id || `step_${safeIndex}`;
@@ -69,29 +75,34 @@ export function evaluateZpdState(params: {
   const effectiveMastery = directConcept ? directConcept.masteryScore : subjectAvg;
   const stats = byBlock[blockId];
 
-  // 1. Scaffolding check: trigger on >= 2 consecutive errors on active block
+  // 1. Scaffolding check: trigger on >= scaffoldThreshold consecutive errors on active block
   let scaffoldSupport: ZpdScaffoldSupport | null = null;
-  if (currentStep && stats && stats.consecutiveErrors >= 2) {
-    const s = currentStep as any;
+  if (currentStep && stats && stats.consecutiveErrors >= scaffoldThreshold) {
+    const s = currentStep as unknown as Record<string, unknown>;
     const derivedSteps: string[] = [];
 
     if (Array.isArray(s.calculationSteps) && s.calculationSteps.length > 0) {
-      s.calculationSteps.forEach((cs: any, idx: number) => {
-        if (cs?.label) derivedSteps.push(`Крок ${idx + 1}: ${cs.label}${cs.hint ? ` — ${cs.hint}` : ''}`);
+      s.calculationSteps.forEach((cs: unknown, idx: number) => {
+        const csRec = cs && typeof cs === 'object' ? (cs as Record<string, unknown>) : null;
+        if (csRec?.label) {
+          derivedSteps.push(
+            `Крок ${idx + 1}: ${String(csRec.label)}${csRec.hint ? ` — ${String(csRec.hint)}` : ''}`
+          );
+        }
       });
     } else if (Array.isArray(s.stepByStepBreakdown) && s.stepByStepBreakdown.length > 0) {
-      s.stepByStepBreakdown.slice(0, 3).forEach((line: string) => derivedSteps.push(line));
+      (s.stepByStepBreakdown as unknown[]).slice(0, 3).forEach((line) => derivedSteps.push(String(line)));
     }
 
-    if (s.scaffoldTemplate) {
+    if (typeof s.scaffoldTemplate === 'string' && s.scaffoldTemplate) {
       derivedSteps.push(`Шаблон запису: ${s.scaffoldTemplate}`);
     }
 
     if (nearestTheoryIndex !== null && steps[nearestTheoryIndex]) {
-      const theory = steps[nearestTheoryIndex] as any;
-      if (theory.formulaText) {
+      const theory = steps[nearestTheoryIndex] as unknown as Record<string, unknown>;
+      if (typeof theory.formulaText === 'string' && theory.formulaText) {
         derivedSteps.push(`Опорна формула: ${theory.formulaText}`);
-      } else if (theory.ruleSummary) {
+      } else if (typeof theory.ruleSummary === 'string' && theory.ruleSummary) {
         derivedSteps.push(`Головне правило: ${limitToRichThesisBudget(theory.ruleSummary, 140, 2)}`);
       }
     }
@@ -105,9 +116,10 @@ export function evaluateZpdState(params: {
       }
     }
 
+    const hintsArr = Array.isArray(s.hints) ? (s.hints as Array<{ explanation?: unknown }>) : undefined;
     const simplifiedTip =
       s.hint ||
-      s.hints?.[0]?.explanation ||
+      hintsArr?.[0]?.explanation ||
       s.copilotAdvice ||
       'Розбий завдання на менші кроки: спершу випиши відомі величини у чернетку, потім застосуй одне правило за раз.';
 
@@ -148,7 +160,7 @@ export function evaluateZpdState(params: {
     }
 
     if (targetIdx !== -1) {
-      const targetStep = steps[targetIdx] as any;
+      const targetStep = steps[targetIdx] as unknown as Record<string, unknown>;
       const pct = Math.round(
         Math.max(85, (effectiveMastery ?? 0.88) * 100)
       );
@@ -169,12 +181,18 @@ export function evaluateZpdState(params: {
     (() => {
       const prevStep = steps[safeIndex - 1];
       const prevId = prevStep?.id || `step_${safeIndex - 1}`;
-      return (byBlock[prevId]?.consecutiveErrors ?? 0) >= 2;
+      return (byBlock[prevId]?.consecutiveErrors ?? 0) >= scaffoldThreshold;
     })();
 
   const recommendedDifficultyTier: 'scaffold' | 'core' | 'extension' =
-    (stats && stats.consecutiveErrors >= 2) || hasPrevBlockErrors
+    (stats && stats.consecutiveErrors >= scaffoldThreshold) || hasPrevBlockErrors
       ? 'scaffold'
+      : depthMode === 'support'
+      ? cleanFirstTryStreakInLesson >= 3
+        ? 'core'
+        : 'scaffold'
+      : depthMode === 'challenge'
+      ? 'extension'
       : (directConcept && directConcept.masteryScore >= 0.85) || cleanFirstTryStreakInLesson >= 2
       ? 'extension'
       : 'core';

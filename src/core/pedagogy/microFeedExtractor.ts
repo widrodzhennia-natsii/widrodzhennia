@@ -6,7 +6,7 @@ import {
   MicroTouchTokenItem,
 } from '../contracts/microFeed.contract';
 import { Chapter } from '../../curriculum/types';
-import { generateVarScope, interpolateVarTemplate } from '../vars/var-engine';
+import { generateVarScope, interpolateVarTemplate, VarDefinition } from '../vars/var-engine';
 import { resolveBlockVariability } from '../vars/variabilityStrategy';
 import { buildQuizOptionsWithAntiGuessing, seededShuffle } from '../vars/distractorGenerator';
 import {
@@ -35,8 +35,20 @@ const BRACKET_MARKER_RE =
  * Checks whether an untagged theory/anchor block exceeds the clean auto-micro density budget
  * (max 1 focused thought: <= 250 chars raw, <= 1 visual widget, <= 2 breakdown steps with formula, <= 3 sentences).
  */
+interface MicroBlockOverloadShape {
+  type?: unknown;
+  microEligible?: unknown;
+  microSummary?: unknown;
+  ruleSummary?: unknown;
+  contentSummary?: unknown;
+  factText?: unknown;
+  anchorVisualHint?: unknown;
+  stepByStepBreakdown?: unknown;
+  formulaText?: unknown;
+}
+
 export function isBlockOverloadedForAutoMicro(
-  block: Record<string, any> | null | undefined
+  block: MicroBlockOverloadShape | null | undefined
 ): boolean {
   if (!block || typeof block !== 'object') return false;
   if (block.type !== 'block_theory_rule' && block.type !== 'block_anchor_fact') return false;
@@ -61,7 +73,9 @@ export function isBlockOverloadedForAutoMicro(
 }
 
 export interface ChapterExtractInput {
-  chapter: Chapter;
+  chapter: Pick<Chapter, 'id' | 'title' | 'description' | 'microAnchors'> & {
+    lesson?: { storyText?: string };
+  };
   pipeline: StoryBlock[];
   gradeId: string;
   gradeLabel: string;
@@ -139,7 +153,7 @@ function fromManualAnchor(
 
   if (spec.miniCheck) {
     const vars = spec.miniCheck.vars
-      ? generateVarScope(spec.miniCheck.vars as any, {
+      ? generateVarScope(spec.miniCheck.vars as Record<string, VarDefinition>, {
           seedContext: { lessonId: input.chapter.id, variantNonce: input.variantNonce || 0 },
         })
       : {};
@@ -234,7 +248,48 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
       variantNonce: nonce,
       allowInverseOnExtension: false,
     });
-    const block = variability.step as any;
+    interface MicroBlockView {
+      id?: string;
+      type: string;
+      title?: string;
+      headline?: string;
+      speaker?: string;
+      text?: string;
+      ruleSummary?: string;
+      contentSummary?: string;
+      factText?: string;
+      microSummary?: string;
+      microEligible?: boolean;
+      associativeHook?: string;
+      anchorVisualHint?: string;
+      locationLabel?: string;
+      formulaText?: string;
+      stepByStepBreakdown?: string[];
+      question?: string;
+      prompt?: string;
+      options?: Array<string | { text: string; isCorrect?: boolean }>;
+      correctIndex?: number;
+      correctIndices?: number[];
+      multiSelect?: boolean;
+      distractorSpecs?: StoryBlock['distractorSpecs'];
+      theoryRefId?: string;
+      explanation?: string;
+      feedbackSuccess?: string;
+      diagnosticTraps?: StoryBlock['diagnosticTraps'];
+      vars?: Record<string, VarDefinition>;
+      templateText?: string;
+      wordBank?: string[];
+      distractors?: string[];
+      engineId?: string;
+      instruction?: string;
+      config?: Record<string, unknown>;
+      engineConfig?: Record<string, unknown>;
+      sandboxPalette?: 'combine_theme' | 'game_native';
+      sentence?: string;
+      availableTools?: string[];
+      targetTokens?: Array<{ index: number; word: string; role: string }>;
+    }
+    const block = variability.step as unknown as MicroBlockView;
     const vars = variability.resolvedVars;
     const frameKey = `${input.chapter.id}::step_${stepIdx}::${rawBlock.type}`;
     const baseMeta = {
@@ -341,7 +396,7 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
         Boolean(block.microSummary && String(block.microSummary).trim()) ||
         (block.microEligible === true && Boolean(block.associativeHook));
       const overloaded = isBlockOverloadedForAutoMicro(block);
-      const rawRule = interpolateVarTemplate(block.microSummary || block.ruleSummary, vars);
+      const rawRule = interpolateVarTemplate(block.microSummary || block.ruleSummary || '', vars);
       const fullRuleSource = interpolateVarTemplate(
         block.ruleSummary || block.microSummary || '',
         vars
@@ -395,7 +450,7 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
         ...baseMeta,
         kind: 'express_concept',
         estimatedSec: 20,
-        headline: cleanPlainTextForHeadline(interpolateVarTemplate(block.title, vars), 76),
+        headline: cleanPlainTextForHeadline(interpolateVarTemplate(block.title || '', vars), 76),
         associativeHook: truncateRichTextSafely(block.associativeHook || summary, 150),
         bodyText: summary,
         fullBodyText: rawFullRule && rawFullRule !== summary ? rawFullRule : undefined,
@@ -426,7 +481,7 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
       );
       const body = block.microSummary
         ? truncateRichTextSafely(interpolateVarTemplate(block.microSummary, vars), 145)
-        : limitToRichThesisBudget(interpolateVarTemplate(block.text, vars), 145, 2);
+        : limitToRichThesisBudget(interpolateVarTemplate(block.text || '', vars), 145, 2);
       const rawFullDialogue = preserveRichTextForCard(fullDialogueSource);
       const dialogueWidgets = extractAllVisualWidgets(block.anchorVisualHint, fullDialogueSource);
       if (!body || toVisiblePlainText(body).length < 20) return;
@@ -504,7 +559,7 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
             ),
             150
           ),
-          diagnosticTraps: block.diagnosticTraps?.map((t: any) => ({
+          diagnosticTraps: block.diagnosticTraps?.map((t) => ({
             optionIndex: t.optionIndex,
             matchAnswer: t.matchAnswer,
             misconceptionTag: t.misconceptionTag,

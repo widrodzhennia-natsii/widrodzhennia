@@ -300,8 +300,52 @@ const $ = id => document.getElementById(id);
 const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const W = 800, H = 500, GX = 170, GY = 430, CELL = 50, ARCHI = { x: 730, y: 88 };
 const gx = x => GX + x * CELL, gy = y => GY - y * CELL;
-const S = { screen: 'intro', paused: false, busy: false, sound: true, tasks: [], idx: 0, wrong: false, firstTry: 0, cursor: { x: 4, y: 4 }, found: false, particles: [], pid: null };
+const S = { screen: 'intro', paused: false, busy: false, awaitingNext: false, sound: true, tasks: [], idx: 0, wrong: false, firstTry: 0, cursor: { x: 4, y: 4 }, found: false, particles: [], pid: null, roundLogs: [], wrongList: [] };
 const task = () => S.tasks[S.idx];
+const totalCount = () => (S.tasks.length > 0 ? S.tasks.length : TASK_COUNT);
+const HOST_CFG = { storyContext: null, tasks: null, completionMode: 'freeze_confirm', autoTimer: 0 };
+function clearAutoAdvance(){
+  if (HOST_CFG.autoTimer) { clearTimeout(HOST_CFG.autoTimer); HOST_CFG.autoTimer = 0; }
+}
+function applyStoryContext(ctx){
+  HOST_CFG.storyContext = ctx && typeof ctx === 'object' ? ctx : null;
+  const introP = document.querySelector('#intro .panel p');
+  if (introP && HOST_CFG.storyContext) {
+    const loc = HOST_CFG.storyContext.location ? HOST_CFG.storyContext.location + '. ' : '';
+    const line = HOST_CFG.storyContext.introLine || '';
+    if (loc || line) introP.textContent = loc + line;
+  }
+}
+function normalizeHostTasks(rawList){
+  if (!Array.isArray(rawList) || rawList.length === 0) return null;
+  const out = [];
+  for (let i = 0; i < rawList.length; i++) {
+    const raw = rawList[i];
+    if (!raw || typeof raw !== 'object') continue;
+    const p = raw.params && typeof raw.params === 'object' ? raw.params : raw;
+    const px = Number(p.palmX ?? p.px ?? (p.p && p.p.x));
+    const py = Number(p.palmY ?? p.py ?? (p.p && p.p.y));
+    const dx = Number(p.dx);
+    const dy = Number(p.dy);
+    if (!Number.isFinite(px) || !Number.isFinite(py) || !Number.isFinite(dx) || !Number.isFinite(dy)) continue;
+    const clampCoord = (v) => Math.max(0, Math.min(8, Math.round(v)));
+    const sx = clampCoord(px), sy = clampCoord(py);
+    const tx = clampCoord(sx + dx), ty = clampCoord(sy + dy);
+    out.push({
+      id: raw.id || ('host_' + i),
+      p: { x: sx, y: sy },
+      t: { x: tx, y: ty },
+      dx: tx - sx,
+      dy: ty - sy,
+      key: tx + ',' + ty,
+      prompt: typeof raw.prompt === 'string' ? raw.prompt : null,
+      difficulty: raw.difficulty || 'core',
+      hint: typeof raw.hint === 'string' ? raw.hint : null,
+      sampleHint: typeof raw.sampleHint === 'string' ? raw.sampleHint : null,
+    });
+  }
+  return out.length > 0 ? out : null;
+}
 
 /* Звук: один AudioContext, до 4 голосів, 5 пресетів, пік ≤ 0.2 */
 let ac = null, master = null, live = 0;
@@ -437,7 +481,7 @@ function animateDig(ok, done){
     if(ok){
       setArchi(ARCHI.x, ARCHI.y - Math.sin(p * Math.PI) * 15); draw();
       if(p < 1) requestAnimationFrame(step);
-      else { setArchi(ARCHI.x, ARCHI.y); burst(gx(t.t.x), gy(t.t.y), '#ffd77a'); draw(); setTimeout(done, 380); }
+      else { setArchi(ARCHI.x, ARCHI.y); burst(gx(t.t.x), gy(t.t.y), '#ffd77a'); draw(); done(); }
     } else {
       setArchi(ARCHI.x + Math.sin(p * Math.PI * 4) * (1 - p) * 6, ARCHI.y); draw();
       if(p < 1) requestAnimationFrame(step);
@@ -468,67 +512,116 @@ function toggleSound(){
   say(S.sound ? 'Звук увімкнено.' : 'Звук вимкнено.');
 }
 function moveCursor(x, y, announce = true){
-  if(S.screen !== 'play' || S.busy || S.paused) return;
+  if(S.screen !== 'play' || S.busy || S.paused || S.awaitingNext) return;
   const nx = Math.max(0, Math.min(8, x)), ny = Math.max(0, Math.min(8, y));
   S.cursor = { x: nx, y: ny }; draw();
   if(announce) say(`Курсор у точці (${nx}, ${ny}).`);
   blurFocus();
 }
+function advanceFromFreeze(){
+  if (!S.awaitingNext || S.paused) return;
+  clearAutoAdvance();
+  S.awaitingNext = false;
+  S.busy = false;
+  S.idx++;
+  if (S.idx >= totalCount()) finish(); else showTask();
+}
 function showTask(){
   const t = task();
-  S.busy = false; S.paused = false; S.wrong = false; S.found = false; S.cursor = { x: 4, y: 4 };
-  $('progress').textContent = `Карта ${S.idx + 1} із ${TASK_COUNT}`;
-  $('score').textContent = `З першої спроби: ${S.firstTry} із ${TASK_COUNT}`;
-  $('clue').textContent = clue(t); $('ask').hidden = false; $('bubble').hidden = false;
+  const total = totalCount();
+  clearAutoAdvance();
+  S.busy = false; S.paused = false; S.awaitingNext = false; S.wrong = false; S.wrongList = []; S.found = false; S.cursor = { x: 4, y: 4 };
+  $('progress').textContent = `Карта ${S.idx + 1} із ${total}`;
+  $('score').textContent = `З першої спроби: ${S.firstTry} із ${total}`;
+  const clueTxt = t.prompt || clue(t);
+  const locPrefix = HOST_CFG.storyContext && HOST_CFG.storyContext.location ? HOST_CFG.storyContext.location + ' · ' : '';
+  const sampleNote = t.difficulty === 'scaffold' && t.sampleHint ? ' (' + t.sampleHint + ')' : '';
+  $('clue').textContent = locPrefix + clueTxt + sampleNote;
+  $('ask').hidden = false; $('bubble').hidden = false;
+  $('goBtn').innerHTML = 'Копати! <kbd>⏎</kbd>';
+  $('goBtn').setAttribute('aria-label', 'Копати в обраній точці');
   for(const id of ['goBtn', 'hintBtn', 'pauseBtn']) $(id).disabled = false;
   setBubble('taya', 'Клікай клітинку або рухай курсор стрілками ← ↑ ↓ →.');
   setArchi(ARCHI.x, ARCHI.y); draw(); blurFocus();
-  say(`${clue(t)} Курсор у точці (4, 4).`);
+  say(`${clueTxt} Курсор у точці (4, 4).`);
 }
 function startSession(){
   if(praf){ cancelAnimationFrame(praf); praf = 0; plast = 0; }
-  S.screen = 'play'; S.idx = 0; S.firstTry = 0; S.wrong = false; S.found = false; S.pid = null;
-  S.paused = false; S.busy = false; S.particles = []; S.tasks = generateSession();
+  clearAutoAdvance();
+  S.screen = 'play'; S.idx = 0; S.firstTry = 0; S.wrong = false; S.found = false; S.pid = null; S.awaitingNext = false;
+  S.roundLogs = []; S.wrongList = [];
+  S.paused = false; S.busy = false; S.particles = [];
+  S.tasks = HOST_CFG.tasks ? HOST_CFG.tasks.map((t) => ({ ...t, p: { ...t.p }, t: { ...t.t } })) : generateSession();
   $('intro').hidden = true; $('pause').hidden = true; $('result').hidden = true;
   sfx('go'); showTask();
 }
 function showHint(){
-  if(S.screen !== 'play' || S.paused || S.busy) return;
-  const text = getHint(task(), S.wrong ? S.cursor : null);
+  if(S.screen !== 'play' || S.paused || S.busy || S.awaitingNext) return;
+  const t = task();
+  const text = (!S.wrong && t.hint) ? t.hint : getHint(t, S.wrong ? S.cursor : null);
   setBubble('taya', text, S.wrong ? 'bad' : '');
   say(text); sfx('tap'); blurFocus();
 }
 function handleDone(ok){
   const t = task();
+  const total = totalCount();
   if(ok){
-    const clean = !S.wrong;
+    clearAutoAdvance();
+    const clean = !S.wrong && S.wrongList.length === 0;
     if(clean) S.firstTry++;
-    $('score').textContent = `З першої спроби: ${S.firstTry} із ${TASK_COUNT}`;
+    S.roundLogs.push({
+      roundIndex: S.idx,
+      promptText: t.prompt || clue(t),
+      userAnswer: `(${S.cursor.x}, ${S.cursor.y})`,
+      expectedAnswer: `(${t.t.x}, ${t.t.y})`,
+      wrongAttempts: S.wrongList.slice(),
+      attempts: S.wrongList.length + 1,
+      firstTry: clean,
+      practicalOutcome: `Знайдено скарб у точці (${t.t.x}, ${t.t.y})`,
+    });
+    $('score').textContent = `З першої спроби: ${S.firstTry} із ${total}`;
     const msg = `${clean ? 'Так!' : 'Тепер точно!'} Скарб у точці (${t.t.x}, ${t.t.y}).`;
-    setBubble('archi', msg, 'good'); say('Правильно! ' + msg); sfx('good');
-    setTimeout(() => {
-      if(S.screen !== 'play') return;
-      S.idx++;
-      if(S.idx >= TASK_COUNT) finish(); else showTask();
-    }, REDUCED ? 120 : 650);
+    setBubble('archi', msg, 'good'); say('Правильно! ' + msg + ' Натисни «Далі».'); sfx('good');
+    S.busy = false;
+    S.awaitingNext = true;
+    $('pauseBtn').disabled = false;
+    $('hintBtn').disabled = true;
+    $('goBtn').innerHTML = 'Далі → <kbd>⏎</kbd>';
+    $('goBtn').setAttribute('aria-label', 'Наступна карта');
+    $('goBtn').disabled = false;
+    $('goBtn').focus({ preventScroll: true });
+    if (HOST_CFG.completionMode === 'auto_advance') {
+      HOST_CFG.autoTimer = setTimeout(() => advanceFromFreeze(), REDUCED ? 700 : 2000);
+    }
   } else {
     S.wrong = true; S.busy = false;
+    S.wrongList.push(`(${S.cursor.x}, ${S.cursor.y})`);
     const hint = getHint(t, S.cursor);
     setBubble('taya', hint, 'bad'); say(hint);
     for(const id of ['goBtn', 'hintBtn', 'pauseBtn']) $(id).disabled = false;
     blurFocus();
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({
+        type: 'GAME_WRONG',
+        signature: 'coordinate-treasure:attempt_wrong',
+        misconceptionHint: hint
+      }, '*');
+    }
   }
 }
 function confirmDig(){
   if(S.screen !== 'play' || S.busy || S.paused) return;
+  if(S.awaitingNext){ advanceFromFreeze(); return; }
   const ok = checkAnswer(task(), S.cursor);
   S.busy = true; if(ok) S.found = true;
   for(const id of ['goBtn', 'hintBtn', 'pauseBtn']) $(id).disabled = true;
   sfx(ok ? 'go' : 'oops'); animateDig(ok, () => handleDone(ok));
 }
 function finish(){
-  S.screen = 'result'; S.busy = false; S.paused = false;
-  const stars = starsFor(S.firstTry, TASK_COUNT);
+  clearAutoAdvance();
+  S.screen = 'result'; S.busy = false; S.paused = false; S.awaitingNext = false;
+  const total = totalCount();
+  const stars = starsFor(S.firstTry, total);
   const titles = { 3: 'Скарб знайдено!', 2: 'Майже скарб!', 1: 'Карта пройдена!' };
   const texts = {
     3: 'Усі скарби знайдені! Координатна площина тобі підкоряється.',
@@ -539,14 +632,29 @@ function finish(){
   $('stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
   $('stars').setAttribute('aria-label', `Оцінка: ${stars} із 3 зірок`);
   $('resultText').textContent = texts[stars];
-  $('resultStat').textContent = `З першої спроби: ${S.firstTry} із ${TASK_COUNT}`;
+  $('resultStat').textContent = `З першої спроби: ${S.firstTry} із ${total}`;
+  $('goBtn').innerHTML = 'Копати! <kbd>⏎</kbd>';
   for(const id of ['goBtn', 'hintBtn', 'pauseBtn']) $(id).disabled = true;
   $('ask').hidden = true; $('bubble').hidden = true; $('result').hidden = false;
-  sfx('win'); say(`Гра завершена. ${texts[stars]} З першої спроби: ${S.firstTry} із ${TASK_COUNT}.`);
+  sfx('win'); say(`Гра завершена. ${texts[stars]} З першої спроби: ${S.firstTry} із ${total}.`);
   $('againBtn').focus({ preventScroll: true });
+  if (window.parent && window.parent !== window) {
+    const pct = Math.round(((S.firstTry || 0) / Math.max(1, total)) * 100);
+    window.parent.postMessage({
+      type: 'GAME_SUBMIT',
+      completed: true,
+      score: pct,
+      roundsLog: S.roundLogs.slice(),
+      practicalTotals: {
+        'Знайдено скарбів': `${S.roundLogs.length}/${total}`,
+        'З першої спроби': `${S.firstTry}/${total}`,
+      },
+    }, '*');
+  }
 }
 function pauseGame(){
   if(S.screen !== 'play' || S.busy || S.paused) return;
+  clearAutoAdvance();
   S.paused = true; S.pid = null;
   for(const id of ['goBtn', 'hintBtn', 'pauseBtn']) $(id).disabled = true;
   $('pause').hidden = false; say('Пауза. Натисни «Продовжити», щоб грати далі.');
@@ -555,7 +663,13 @@ function pauseGame(){
 function resumeGame(){
   if(!S.paused) return;
   S.paused = false; $('pause').hidden = true;
-  for(const id of ['goBtn', 'hintBtn', 'pauseBtn']) $(id).disabled = false;
+  $('pauseBtn').disabled = false;
+  if (S.awaitingNext) {
+    $('goBtn').disabled = false;
+  } else {
+    $('goBtn').disabled = false;
+    $('hintBtn').disabled = false;
+  }
   blurFocus(); say('Продовжуємо.');
 }
 function onKey(e){
@@ -581,6 +695,10 @@ function onKey(e){
     if(confirm){ e.preventDefault(); resumeGame(); }
     return;
   }
+  if(S.awaitingNext){
+    if(confirm){ e.preventDefault(); advanceFromFreeze(); }
+    return;
+  }
   if(k === 'ArrowLeft'){ e.preventDefault(); moveCursor(S.cursor.x - 1, S.cursor.y); }
   else if(k === 'ArrowRight'){ e.preventDefault(); moveCursor(S.cursor.x + 1, S.cursor.y); }
   else if(k === 'ArrowUp'){ e.preventDefault(); moveCursor(S.cursor.x, S.cursor.y + 1); }
@@ -591,7 +709,7 @@ function onKey(e){
 /* Вибір клітинки кліком або тапом */
 const stageEl = $('stage');
 stageEl.addEventListener('pointerdown', e => {
-  if(S.screen !== 'play' || S.busy || S.paused) return;
+  if(S.screen !== 'play' || S.busy || S.paused || S.awaitingNext) return;
   if(e.target && e.target.closest && e.target.closest('.overlay')) return;
   const r = stageEl.getBoundingClientRect();
   const lx = (e.clientX - r.left) / r.width * W, ly = (e.clientY - r.top) / r.height * H;
@@ -617,6 +735,22 @@ $('soundBtn').addEventListener('click', toggleSound);
 $('pauseBtn').addEventListener('click', pauseGame);
 $('hintBtn').addEventListener('click', showHint);
 $('goBtn').addEventListener('click', confirmDig);
+window.addEventListener('message', (e) => {
+  const d = e.data;
+  if (!d || typeof d !== 'object') return;
+  if (d.type === 'COMBINE_INIT' || d.type === 'COMBINE_RESET') {
+    const cfg = d.config && typeof d.config === 'object' ? d.config : {};
+    if (cfg.completionMode === 'auto_advance' || cfg.completionMode === 'freeze_confirm') {
+      HOST_CFG.completionMode = cfg.completionMode;
+    }
+    if (cfg.storyContext) applyStoryContext(cfg.storyContext);
+    const parsedTasks = normalizeHostTasks(cfg.tasks);
+    if (parsedTasks) HOST_CFG.tasks = parsedTasks;
+    if (d.type === 'COMBINE_RESET' || (d.type === 'COMBINE_INIT' && (cfg.compact || d.compact) && S.screen === 'intro')) {
+      startSession();
+    }
+  }
+});
 window.addEventListener('keydown', onKey);
 window.addEventListener('resize', fit);
 

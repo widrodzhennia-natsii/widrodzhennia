@@ -21,7 +21,7 @@ export function getSpreadsheetRows(): readonly number[] {
 }
 
 function colToIndex(col: string): number {
-  return COLS.indexOf(col.toUpperCase() as any);
+  return (COLS as readonly string[]).indexOf(col.toUpperCase());
 }
 
 function expandRange(startRef: string, endRef: string): string[] {
@@ -219,20 +219,28 @@ export function evaluateCell(
 
     const parseAddSub = (): CellValue => {
       let left = parseMulDiv();
-      while (peek()?.kind === 'op' && ((peek() as any).op === '+' || (peek() as any).op === '-')) {
-        const op = (consume() as any).op;
+      for (;;) {
+        const nextTok = peek();
+        if (!nextTok || nextTok.kind !== 'op' || (nextTok.op !== '+' && nextTok.op !== '-')) {
+          break;
+        }
+        consume();
         const right = parseMulDiv();
-        left = op === '+' ? toNumber(left) + toNumber(right) : toNumber(left) - toNumber(right);
+        left = nextTok.op === '+' ? toNumber(left) + toNumber(right) : toNumber(left) - toNumber(right);
       }
       return left;
     };
 
     const parseMulDiv = (): CellValue => {
       let left = parsePow();
-      while (peek()?.kind === 'op' && ((peek() as any).op === '*' || (peek() as any).op === '/')) {
-        const op = (consume() as any).op;
+      for (;;) {
+        const nextTok = peek();
+        if (!nextTok || nextTok.kind !== 'op' || (nextTok.op !== '*' && nextTok.op !== '/')) {
+          break;
+        }
+        consume();
         const right = parsePow();
-        if (op === '*') {
+        if (nextTok.op === '*') {
           left = toNumber(left) * toNumber(right);
         } else {
           const denom = toNumber(right);
@@ -245,7 +253,8 @@ export function evaluateCell(
 
     const parsePow = (): CellValue => {
       const base = parseUnary();
-      if (peek()?.kind === 'op' && (peek() as any).op === '^') {
+      const nextTok = peek();
+      if (nextTok?.kind === 'op' && nextTok.op === '^') {
         consume();
         const exp = parseUnary();
         return Math.pow(toNumber(base), toNumber(exp));
@@ -254,10 +263,11 @@ export function evaluateCell(
     };
 
     const parseUnary = (): CellValue => {
-      if (peek()?.kind === 'op' && ((peek() as any).op === '-' || (peek() as any).op === '+')) {
-        const op = (consume() as any).op;
+      const nextTok = peek();
+      if (nextTok?.kind === 'op' && (nextTok.op === '-' || nextTok.op === '+')) {
+        consume();
         const val = parseUnary();
-        return op === '-' ? -toNumber(val) : toNumber(val);
+        return nextTok.op === '-' ? -toNumber(val) : toNumber(val);
       }
       return parsePrimary();
     };
@@ -369,11 +379,12 @@ export function evaluateAllCells(
           display = val;
         }
         result[coord] = { display, rawValue: val };
-      } catch (err: any) {
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : undefined;
         result[coord] = {
-          display: err?.message?.startsWith('#') ? err.message : '#ERROR',
+          display: msg && msg.startsWith('#') ? msg : '#ERROR',
           rawValue: null,
-          error: err?.message || 'Помилка формули',
+          error: msg || 'Помилка формули',
         };
       }
     }

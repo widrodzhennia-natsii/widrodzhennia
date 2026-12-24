@@ -10,6 +10,10 @@ import {
 } from './lessonBookExporter';
 import { escapeHtml } from './exportRichTextUnroller';
 import { buildExportDocumentCss } from './exportThemeStyles';
+import {
+  type SolutionNotebookExportInput,
+  buildSolutionNotebookChapterFragments,
+} from './solutionNotebookExporter';
 
 interface ExtractedEpubImage {
   id: string;
@@ -387,6 +391,50 @@ export async function downloadBookEpubFile(
   filename: string
 ): Promise<Uint8Array> {
   const bytes = buildBookEpubBytes(book, options);
+  const finalName = filename.endsWith('.epub') ? filename : `${filename}.epub`;
+  await saveExportFileAcrossRuntimes(finalName, bytes, 'application/epub+zip');
+  return bytes;
+}
+
+export function buildSolutionNotebookEpubBytes(
+  input: SolutionNotebookExportInput,
+  options: LessonBookExportOptions
+): Uint8Array {
+  const palette = resolvePaletteFromExportOptions(options);
+  const css = buildExportDocumentCss(palette, true);
+  const { docTitle, description, coverHeaderHtml, chapters } =
+    buildSolutionNotebookChapterFragments(input, options);
+
+  const images: ExtractedEpubImage[] = [];
+  const imgCounter = { count: 0 };
+  const epubChapters: EpubChapterDoc[] = chapters.map((ch, idx) => {
+    const raw = idx === 0 ? `${coverHeaderHtml}\n${ch.bodyHtml}` : ch.bodyHtml;
+    const xhtmlBody = sanitizeFragmentForXhtml(raw, images, imgCounter);
+    return {
+      id: ch.id,
+      href: `chapters/${ch.id}.xhtml`,
+      title: ch.title,
+      xhtml: wrapChapterXhtml(ch.title, xhtmlBody),
+    };
+  });
+
+  return packEpubArchive({
+    uid: `urn:study-space:solution-notebook:${input.style}:${Date.now()}`,
+    title: docTitle,
+    author: 'Навчальний простір · Мій зошит розв’язків',
+    description,
+    css,
+    chapters: epubChapters,
+    images,
+  });
+}
+
+export async function downloadSolutionNotebookEpubFile(
+  input: SolutionNotebookExportInput,
+  options: LessonBookExportOptions,
+  filename: string
+): Promise<Uint8Array> {
+  const bytes = buildSolutionNotebookEpubBytes(input, options);
   const finalName = filename.endsWith('.epub') ? filename : `${filename}.epub`;
   await saveExportFileAcrossRuntimes(finalName, bytes, 'application/epub+zip');
   return bytes;

@@ -179,7 +179,9 @@ describe('PromptTagRegistry & Author Catalog Parity (Stage 6)', () => {
     for (const preset of PROMPT_PRESETS) {
       const composed = composeTieredPrompt(preset.apply(baseOptions));
       expect(composed.estimatedTokens).toBeGreaterThan(150);
-      expect(composed.estimatedTokens).toBeLessThanOrEqual(1600);
+      expect(composed.estimatedTokens).toBeLessThanOrEqual(
+        preset.id === 'full_book_stream' ? 6000 : 1600
+      );
       expect(composed.lineCount).toBeGreaterThan(15);
     }
   });
@@ -604,7 +606,7 @@ chapters:
     expect(extractJsonString(noisyAiReply)).toContain('"Дроби, [тест], ]"');
     const jsonRes = safeLoadJson(noisyAiReply);
     expect(jsonRes.error).toBeUndefined();
-    expect(jsonRes.data.title).toBe('Дроби, [тест], ]');
+    expect((jsonRes.data as { title?: string }).title).toBe('Дроби, [тест], ]');
 
     // Shorthand must NOT be misclassified as JSON
     const shorthandSample = '[Рушій: ballistic-trajectory | targetDistanceMeters: 450]';

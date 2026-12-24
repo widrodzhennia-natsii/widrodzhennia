@@ -19,7 +19,10 @@ import { SmartPromptBuilderModal } from './components/SmartPromptBuilderModal';
 import { BlockPropertyEditorSwitch } from './editors/BlockPropertyEditorSwitch';
 import { useAuthorStudioState } from './hooks/useAuthorStudioState';
 
-const QuestGraphLazy = React.lazy(() => import('./QuestGraphLazy'));
+import { LazyModalErrorBoundary, lazyWithRetry } from '../../components/ui/LazyBoundary';
+import { CalmLoader } from '../../components/ui/CalmLoader';
+
+const QuestGraphLazy = lazyWithRetry(() => import('./QuestGraphLazy'));
 
 interface AuthorStudioProps {
   initialGradeId?: string;
@@ -87,6 +90,7 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
       {st.showGateSettings && (
         <AuthorGateDrawer
           gateMode={st.gateMode}
+          sessionTtlHours={st.sessionTtlHours}
           draftPin={st.draftPin}
           onDraftPinChange={st.setDraftPin}
           onSetGateConfig={st.setGateConfig}
@@ -193,11 +197,13 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
                   lessonEstimatedMinutes={st.lessonEstimatedMinutes}
                   lessonTeacherHook={st.lessonTeacherHook}
                   lessonFamilyMission={st.lessonFamilyMission}
+                  lessonAttribution={st.lessonAttribution}
                   onChangeTitle={st.setLessonTitle}
                   onChangeDesc={st.setLessonDesc}
                   onChangeEstimatedMinutes={st.setLessonEstimatedMinutes}
                   onChangeTeacherHook={st.setLessonTeacherHook}
                   onChangeFamilyMission={st.setLessonFamilyMission}
+                  onChangeAttribution={st.setLessonAttribution}
                 />
 
                 <TagPalettePanel
@@ -227,6 +233,8 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
                         teacherHook: st.lessonTeacherHook,
                         familyMission: st.lessonFamilyMission,
                         microAnchors: st.lessonMicroAnchors.length > 0 ? st.lessonMicroAnchors : undefined,
+                        authorLabel: st.lessonAttribution?.authorLabel,
+                        attribution: st.lessonAttribution,
                         blocks: st.draftBlocks,
                       });
                       st.notify('YAML перевірено й експортовано!', 'success');
@@ -241,14 +249,16 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
                     }}
                   />
                 ) : st.editorMode === 'graph' ? (
-                  <Suspense fallback={<div className="p-6 text-center text-xs font-bold text-[var(--text-muted)]">Завантаження...</div>}>
-                    <QuestGraphLazy
-                      blocks={st.draftBlocks}
-                      selectedIndex={st.selectedBlockIdx}
-                      onSelectBlock={(idx) => { st.setSelectedBlockIdx(idx); st.setPreviewStepIdx(idx); }}
-                      onUpdateBlocks={st.setDraftBlocks}
-                    />
-                  </Suspense>
+                  <LazyModalErrorBoundary mode="inline" fallbackTitle="Не вдалося відкрити схему переходів">
+                    <Suspense fallback={<CalmLoader mode="card" label="Відкриваємо схему переходів…" />}>
+                      <QuestGraphLazy
+                        blocks={st.draftBlocks}
+                        selectedIndex={st.selectedBlockIdx}
+                        onSelectBlock={(idx) => { st.setSelectedBlockIdx(idx); st.setPreviewStepIdx(idx); }}
+                        onUpdateBlocks={st.setDraftBlocks}
+                      />
+                    </Suspense>
+                  </LazyModalErrorBoundary>
                 ) : (
                   <div id="author-block-editor" className="space-y-3">
                     <AuthorBlockPipelineBar

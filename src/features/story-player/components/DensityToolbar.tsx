@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { DensityPreference, ResolvedDensityMode } from '../../../core/state/useLayoutPrefsStore';
+import type { DepthMode } from '../../../core/state/comfort/comfortTypes';
+import { DEPTH_MODE_OPTIONS } from '../../../core/pedagogy/depthModeHelper';
 import { TextLensSwitch, TextLensMode } from '../TextLensSwitch';
 import { StoryBlock } from '../../../core/contracts/campaign.contract';
 
@@ -21,10 +23,13 @@ interface DensityToolbarProps {
   lessonScopeChanged: boolean;
   resetLessonScope: () => void;
   activeStepType?: StoryBlock['type'];
+  depthMode?: DepthMode;
+  onChangeDepthMode?: (mode: DepthMode) => void;
   onBackToSubject?: () => void;
   breadcrumbPath?: string;
   topicMapSlot?: React.ReactNode;
   onOpenNotebook?: () => void;
+  onOpenSolutionLog?: () => void;
   onOpenAudiobook?: () => void;
   onOpenExport?: () => void;
 }
@@ -53,17 +58,20 @@ export const DensityToolbar: React.FC<DensityToolbarProps> = ({
   setActiveTextLens,
   lessonScopeChanged,
   resetLessonScope,
+  depthMode = 'standard',
+  onChangeDepthMode,
   onBackToSubject,
   breadcrumbPath,
   topicMapSlot,
   onOpenNotebook,
+  onOpenSolutionLog,
   onOpenAudiobook,
   onOpenExport,
 }) => {
   const [toolsOpen, setToolsOpen] = useState(false);
 
   const hasActiveSecondaryTool =
-    activeTextLens !== 'all' || bookPageMode || isDocumentExpanded;
+    activeTextLens !== 'all' || bookPageMode || isDocumentExpanded || depthMode !== 'standard';
 
   return (
     <>
@@ -141,7 +149,29 @@ export const DensityToolbar: React.FC<DensityToolbarProps> = ({
 
         {toolsOpen && (
           <div className="w-full pt-1.5 mt-1 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 min-w-0 max-w-full">
-            <TextLensSwitch activeLens={activeTextLens} onChangeLens={setActiveTextLens} />
+            <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+              <TextLensSwitch activeLens={activeTextLens} onChangeLens={setActiveTextLens} />
+              {onChangeDepthMode && (
+                <div
+                  className="density-seg-group"
+                  role="group"
+                  aria-label="Темп і глибина завдань"
+                >
+                  {DEPTH_MODE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.mode}
+                      type="button"
+                      onClick={() => onChangeDepthMode(opt.mode)}
+                      className={`density-seg-btn ${depthMode === opt.mode ? 'density-seg-btn--active' : ''}`}
+                      aria-pressed={depthMode === opt.mode}
+                      title={`${opt.label}: ${opt.description}`}
+                    >
+                      <span aria-hidden="true">{opt.icon}</span> {opt.shortLabel}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
               <button
                 type="button"
@@ -187,6 +217,16 @@ export const DensityToolbar: React.FC<DensityToolbarProps> = ({
                   title="Відкрити записничок учня для думок та усної практики"
                 >
                   📓 Записник
+                </button>
+              )}
+              {onOpenSolutionLog && (
+                <button
+                  type="button"
+                  onClick={onOpenSolutionLog}
+                  className="density-seg-btn"
+                  title="Відкрити журнал вправ, спроб і міні-ігор теми"
+                >
+                  📜 Журнал вправ
                 </button>
               )}
               {onOpenAudiobook && (

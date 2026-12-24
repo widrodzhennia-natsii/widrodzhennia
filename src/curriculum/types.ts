@@ -1,5 +1,7 @@
 import { Blueprint } from '../core/contracts/blueprint.schema';
 import { BlockHintItem } from '../core/contracts/campaign.contract';
+import { ContentAttribution } from '../core/contracts/attribution.contract';
+import { KeepsakeDefinition } from '../core/contracts/keepsake.contract';
 import { MicroAnchorSpec } from '../core/contracts/microFeed.contract';
 import type { EducationDomainId } from '../core/curriculum/educationSubjectCatalog';
 
@@ -83,6 +85,9 @@ export interface Chapter {
   gradeId?: string;
   mapTopology?: WorldMapSchema;
   microAnchors?: MicroAnchorSpec[];
+  keepsakes?: KeepsakeDefinition[];
+  authorLabel?: string;
+  attribution?: ContentAttribution;
   lesson: ChapterLesson;
 }
 
@@ -94,9 +99,11 @@ export interface SubjectConfig {
   isAvailable: boolean;
   chapters: Chapter[];
   blueprints?: Record<string, Blueprint>;
+  keepsakes?: KeepsakeDefinition[];
   subjectCategory?: string;
   subjectDomain?: EducationDomainId;
   authorLabel?: string;
+  attribution?: ContentAttribution;
   isCustom?: boolean;
   gradeId?: string;
   plannedChapterCount?: number;

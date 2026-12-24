@@ -3,6 +3,7 @@ import { Button } from '../../../components/ui/Button';
 import { ExtractedLessonItem } from '../../../core/ingestion/archive-extractor';
 import { TextShorthandParser } from '../../../core/ingestion/text-shorthand-parser';
 import { ImportQueuePanel } from '../ImportQueuePanel';
+import { IMPORT_PIPELINE_COPY } from '../importPipelineCopy';
 
 interface ImportFileUploadAreaProps {
   currentGradeName: string;
@@ -79,8 +80,8 @@ export const ImportFileUploadArea: React.FC<ImportFileUploadAreaProps> = ({
           <h3 className="font-extrabold text-xs text-[var(--color-text)]">
             Перетягніть архів (.zip/.edupack) або кілька файлів (.json, .yaml, .txt, блупрінти, медіа)
           </h3>
-          <p className="text-[11px] text-[var(--color-muted)] max-w-sm mx-auto leading-relaxed">
-            Усі файли (включно з кількома JSON — з автоконвертацією у YAML) додаються до спільної черги для «{currentGradeName}».
+          <p className="text-[11px] text-[var(--color-muted)] max-w-md mx-auto leading-relaxed">
+            {IMPORT_PIPELINE_COPY.uploadHint(currentGradeName)}
           </p>
           <Button
             variant="outline"

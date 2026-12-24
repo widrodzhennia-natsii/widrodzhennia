@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { ContentLoaderService } from '../../services/contentLoaderService';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { WorldMapNode } from '../../curriculum/types';
 import { ChapterMasteryRecommendation } from '../../core/pedagogy/chapterMasterySummary';
+import { resolveChapterVerificationMarker } from '../../core/curriculum/attributionHelper';
 
 interface WorldMapViewProps {
   selectedGradeId?: string;
@@ -109,7 +111,13 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   onSelectChapter,
   onOpenYamlImporter,
 }) => {
-  const { selectedSubjectId: storeSubjectId, isMapExpanded, setMapExpanded } = useSessionStore();
+  const { selectedSubjectId: storeSubjectId, isMapExpanded, setMapExpanded } = useSessionStore(
+    useShallow((s) => ({
+      selectedSubjectId: s.selectedSubjectId,
+      isMapExpanded: s.isMapExpanded,
+      setMapExpanded: s.setMapExpanded,
+    }))
+  );
   const activeSubjectId = selectedSubjectId || storeSubjectId;
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -340,6 +348,10 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               const node = item.raw;
               const resolvedIdx = resolveChapterIdx(node, idx);
               const chapterId = chapters[resolvedIdx]?.id || node.questId || node.id;
+              const resolvedChapter = chapters[resolvedIdx];
+              const chVerif = resolvedChapter
+                ? resolveChapterVerificationMarker(resolvedChapter, subject)
+                : undefined;
               const isCompleted =
                 completedQuestIds.includes(chapterId) ||
                 Boolean(node.isCompleted && completedQuestIds.length > 0);
@@ -461,6 +473,19 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                         }}
                       >
                         ⚡ Прискорити
+                      </span>
+                    )}
+
+                    {chVerif && (chVerif.isExplicit || chVerif.meta.isWarning) && (
+                      <span
+                        className="mt-0.5 text-[10px] font-bold leading-tight"
+                        style={{
+                          color: chVerif.meta.isWarning
+                            ? 'var(--color-warning-text)'
+                            : 'var(--color-success-text)',
+                        }}
+                      >
+                        {chVerif.meta.icon} {chVerif.meta.shortLabel}
                       </span>
                     )}
                   </div>

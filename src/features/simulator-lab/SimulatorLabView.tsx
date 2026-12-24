@@ -12,27 +12,15 @@ import {
   LabSubjectId,
   SimulatorCatalogItem,
 } from './simulatorPresetsCatalog';
+import { loadUnlockedLabPresets, saveUnlockedLabPresets } from './labUnlockedPresets';
 
 interface SimulatorLabViewProps {
   onBack: () => void;
 }
 
-const UNLOCKED_LAB_PRESETS_KEY = 'nush_unlocked_lab_presets_v1';
-
-function loadUnlockedPresets(): string[] {
-  if (typeof localStorage === 'undefined') return [];
-  try {
-    const raw = localStorage.getItem(UNLOCKED_LAB_PRESETS_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
 export const SimulatorLabView: React.FC<SimulatorLabViewProps> = ({ onBack }) => {
   const catalog = useMemo(() => getSimulatorCatalog(), []);
-  const { addResources } = useProfileStore();
+  const addResources = useProfileStore((s) => s.addResources);
   const { accounts, depositEarnings, spendInvestmentForUnlock } = useEconomyAccountsStore();
   const { notify } = useFeedbackStore();
 
@@ -42,7 +30,7 @@ export const SimulatorLabView: React.FC<SimulatorLabViewProps> = ({ onBack }) =>
   const [selectedEngineId, setSelectedEngineId] = useState<string | null>(null);
   const [selectedPresetIdx, setSelectedPresetIdx] = useState(0);
   const [labNonce, setLabNonce] = useState(1);
-  const [unlockedKeys, setUnlockedKeys] = useState<string[]>(loadUnlockedPresets);
+  const [unlockedKeys, setUnlockedKeys] = useState<string[]>(loadUnlockedLabPresets);
 
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -98,11 +86,7 @@ export const SimulatorLabView: React.FC<SimulatorLabViewProps> = ({ onBack }) =>
     }
     const next = [...unlockedKeys, activeUnlockKey];
     setUnlockedKeys(next);
-    try {
-      localStorage.setItem(UNLOCKED_LAB_PRESETS_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage errors
-    }
+    saveUnlockedLabPresets(next);
     notify(`Дослідницький режим «${activePreset.label}» відкрито!`, 'success');
   };
 

@@ -1,5 +1,15 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { db } from '../core/storage/db';
+import {
+  listStorageKeys,
+  readRaw,
+  removeStorageKey,
+  writeRaw,
+} from '../core/storage/safeLocalStorage';
+import {
+  STORAGE_KEYS,
+  isBackupEligibleKey,
+} from '../core/storage/storageRegistry';
 import { CURRENT_APP_VERSION } from '../resources/versionInfo';
 
 export interface BackupManifest {
@@ -28,20 +38,15 @@ export interface BackupInspectResult {
   rawFiles: Record<string, Uint8Array>;
 }
 
-const BACKUP_LS_PREFIXES = ['nush_', 'edu_'];
 const PBKDF2_ITERATIONS = 100_000;
 
 function collectLocalStorageSnapshot(): Record<string, string> {
   const result: Record<string, string> = {};
-  if (typeof localStorage === 'undefined') return result;
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (!key) continue;
-    if (BACKUP_LS_PREFIXES.some((prefix) => key.startsWith(prefix))) {
-      const val = localStorage.getItem(key);
-      if (val !== null) {
-        result[key] = val;
-      }
+  for (const key of listStorageKeys()) {
+    if (!isBackupEligibleKey(key)) continue;
+    const val = readRaw(key);
+    if (val !== null) {
+      result[key] = val;
     }
   }
   return result;
@@ -158,7 +163,10 @@ export async function exportFullBackupArchive(password?: string): Promise<{
   let studentName = 'Учень';
   let questsCount = 0;
   try {
-    const rawProfile = lsSnapshot['nush_profile_storage_v1'] || lsSnapshot['nush_profile_v1'];
+    const rawProfile =
+      lsSnapshot[STORAGE_KEYS.PROFILE] ||
+      lsSnapshot['nush_profile_storage_v1'] ||
+      lsSnapshot['nush_profile_v1'];
     if (rawProfile) {
       const parsedProf = JSON.parse(rawProfile);
       const prof = parsedProf?.state?.profile || parsedProf?.profile || parsedProf;
@@ -171,7 +179,7 @@ export async function exportFullBackupArchive(password?: string): Promise<{
 
   let pblProjectsCount = 0;
   try {
-    const rawPbl = lsSnapshot['nush_pbl_projects_v1'];
+    const rawPbl = lsSnapshot[STORAGE_KEYS.PBL_PROJECTS];
     if (rawPbl) {
       const parsedPbl = JSON.parse(rawPbl);
       const arr = parsedPbl?.state?.projects || parsedPbl?.projects;
@@ -292,44 +300,97 @@ export async function restoreFullBackupArchive(
     payloadBytes = plain;
   }
 
-  const payload = JSON.parse(strFromU8(payloadBytes));
-  const lsData = payload?.localStorage && typeof payload.localStorage === 'object' ? payload.localStorage : {};
-  const dexieData = payload?.dexie && typeof payload.dexie === 'object' ? payload.dexie : {};
+  let parsedPayload: unknown;
+  try {
+    parsedPayload = JSON.parse(strFromU8(payloadBytes));
+  } catch {
+    throw new Error('Пошкоджений payload.json у резервній копії.');
+  }
+  if (!parsedPayload || typeof parsedPayload !== 'object' || Array.isArray(parsedPayload)) {
+    throw new Error('Некоректна структура даних у резервній копії.');
+  }
+  const payload = parsedPayload as Record<string, unknown>;
+  const lsData =
+    payload.localStorage && typeof payload.localStorage === 'object' && !Array.isArray(payload.localStorage)
+      ? (payload.localStorage as Record<string, unknown>)
+      : {};
+  const dexieData =
+    payload.dexie && typeof payload.dexie === 'object' && !Array.isArray(payload.dexie)
+      ? (payload.dexie as Record<string, unknown>)
+      : {};
 
-  if (options.mode === 'overwrite' && typeof localStorage !== 'undefined') {
-    const keysToRemove: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && BACKUP_LS_PREFIXES.some((p) => k.startsWith(p))) {
-        keysToRemove.push(k);
-      }
+  // Snapshot current eligible localStorage entries so any write failure rolls back cleanly
+  const rollbackSnapshot = new Map<string, string>();
+  const existingEligibleKeys = listStorageKeys().filter((k) => isBackupEligibleKey(k));
+  for (const k of existingEligibleKeys) {
+    const prevVal = readRaw(k);
+    if (prevVal !== null) {
+      rollbackSnapshot.set(k, prevVal);
     }
-    keysToRemove.forEach((k) => localStorage.removeItem(k));
   }
 
-  if (typeof localStorage !== 'undefined') {
-    for (const [k, v] of Object.entries(lsData)) {
-      if (BACKUP_LS_PREFIXES.some((p) => k.startsWith(p)) && typeof v === 'string') {
-        if (options.mode === 'merge' && localStorage.getItem(k) !== null) {
-          // In merge mode preserve newer profile/pbl if both exist unless missing
-          if (k === 'nush_pbl_projects_v1') {
-            try {
-              const cur = JSON.parse(localStorage.getItem(k) || '{}');
-              const inc = JSON.parse(v);
-              const curArr = cur?.state?.projects || [];
-              const incArr = inc?.state?.projects || [];
-              const seen = new Set(curArr.map((p: any) => p.id));
-              const merged = [...curArr, ...incArr.filter((p: any) => !seen.has(p.id))];
-              localStorage.setItem(k, JSON.stringify({ ...cur, state: { ...(cur.state || {}), projects: merged } }));
-              continue;
-            } catch {
-              // Fallback overwrite this key
-            }
-          }
-        }
-        localStorage.setItem(k, v);
+  const restoreLocalStorageRollback = () => {
+    const afterKeys = listStorageKeys().filter((k) => isBackupEligibleKey(k));
+    for (const k of afterKeys) {
+      if (!rollbackSnapshot.has(k)) {
+        removeStorageKey(k);
       }
     }
+    rollbackSnapshot.forEach((prevVal, k) => {
+      writeRaw(k, prevVal);
+    });
+  };
+
+  try {
+    if (options.mode === 'overwrite') {
+      for (const k of existingEligibleKeys) {
+        const res = removeStorageKey(k);
+        if (!res.ok) {
+          throw new Error('Не вдалося очистити сховище перед відновленням.');
+        }
+      }
+    }
+
+    for (const [k, v] of Object.entries(lsData)) {
+      if (!isBackupEligibleKey(k) || typeof v !== 'string') continue;
+
+      let valueToWrite = v;
+      if (options.mode === 'merge') {
+        const currentRaw = readRaw(k);
+        if (currentRaw !== null && k === STORAGE_KEYS.PBL_PROJECTS) {
+          try {
+            const cur = JSON.parse(currentRaw || '{}');
+            const inc = JSON.parse(v);
+            const curArr = Array.isArray(cur?.state?.projects)
+              ? (cur.state.projects as Array<{ id?: unknown }>)
+              : [];
+            const incArr = Array.isArray(inc?.state?.projects)
+              ? (inc.state.projects as Array<{ id?: unknown }>)
+              : [];
+            const seen = new Set(curArr.map((p) => p.id));
+            const merged = [...curArr, ...incArr.filter((p) => !seen.has(p.id))];
+            valueToWrite = JSON.stringify({
+              ...cur,
+              state: { ...(cur.state || {}), projects: merged },
+            });
+          } catch {
+            // Fallback to incoming value
+          }
+        }
+      }
+
+      const writeRes = writeRaw(k, valueToWrite);
+      if (!writeRes.ok) {
+        throw new Error(
+          writeRes.reason === 'quota'
+            ? 'Недостатньо місця у браузері для відновлення резервної копії. Попередні дані збережено.'
+            : 'Сховище браузера недоступне. Попередні дані збережено.'
+        );
+      }
+    }
+  } catch (err) {
+    restoreLocalStorageRollback();
+    throw err;
   }
 
   await db.transaction(

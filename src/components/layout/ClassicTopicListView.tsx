@@ -1,16 +1,21 @@
 import React from 'react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
-import { Chapter } from '../../curriculum/types';
+import { Chapter, SubjectConfig } from '../../curriculum/types';
 import { stripInlineMarkup } from '../../core/utils/stripInlineMarkup';
 import { ChapterMasteryRecommendation } from '../../core/pedagogy/chapterMasterySummary';
+import type { QuestResumeRecord } from '../../core/contracts/profile.contract';
+import { resolveChapterVerificationMarker } from '../../core/curriculum/attributionHelper';
+import { useScrollPositionMemory } from '../../core/storage/viewDraftPersistence';
 
 interface ClassicTopicListViewProps {
   subjectName?: string;
+  subject?: SubjectConfig;
   chapters: Chapter[];
   currentChapterIndex: number;
   startedQuestIds: string[];
   completedQuestIds: string[];
+  questProgressMap?: Record<string, QuestResumeRecord>;
   chapterRecommendations?: Record<string, ChapterMasteryRecommendation>;
   onSelectChapter: (index: number) => void;
   onSelectChapterPractice?: (index: number) => void;
@@ -18,14 +23,19 @@ interface ClassicTopicListViewProps {
 
 export const ClassicTopicListView: React.FC<ClassicTopicListViewProps> = ({
   subjectName,
+  subject,
   chapters,
   currentChapterIndex,
   startedQuestIds,
   completedQuestIds,
+  questProgressMap,
   chapterRecommendations,
   onSelectChapter,
   onSelectChapterPractice,
 }) => {
+  const scrollKey = `nush_topic_list_scroll_v1_${subject?.id || subjectName || 'default'}`;
+  useScrollPositionMemory(scrollKey);
+
   return (
     <Card title={`📋 Список Тем: ${subjectName || 'Навчальний предмет'}`}>
       <p className="text-xs text-[var(--color-muted)] mb-3 leading-relaxed">
@@ -45,6 +55,9 @@ export const ClassicTopicListView: React.FC<ClassicTopicListViewProps> = ({
             const isCompleted = completedQuestIds.includes(chapter.id);
             const isStarted = startedQuestIds.includes(chapter.id);
             const isCurrent = idx === currentChapterIndex && isStarted && !isCompleted;
+            const resumeRec = questProgressMap?.[chapter.id];
+            const resumeStepNum = resumeRec ? resumeRec.lastStepIndex + 1 : 0;
+            const deferredCount = resumeRec?.deferredBlockIds?.length || 0;
 
             return (
               <div
@@ -86,7 +99,7 @@ export const ClassicTopicListView: React.FC<ClassicTopicListViewProps> = ({
                           borderColor: 'var(--color-warning-border)',
                         }}
                       >
-                        ▶ Розпочато
+                        {resumeStepNum > 1 ? `▶ Крок ${resumeStepNum}` : '▶ Розпочато'}
                       </span>
                     ) : (
                       <span
@@ -98,6 +111,19 @@ export const ClassicTopicListView: React.FC<ClassicTopicListViewProps> = ({
                         }}
                       >
                         Доступно
+                      </span>
+                    )}
+
+                    {deferredCount > 0 && (
+                      <span
+                        className="text-[11px] font-bold px-2 py-0.5 rounded-[var(--radius-sm)] border"
+                        style={{
+                          color: 'var(--warn-text)',
+                          backgroundColor: 'var(--warn-bg)',
+                          borderColor: 'var(--warn-border)',
+                        }}
+                      >
+                        ⏳ Відкладено: {deferredCount}
                       </span>
                     )}
 
@@ -149,6 +175,43 @@ export const ClassicTopicListView: React.FC<ClassicTopicListViewProps> = ({
                     {stripInlineMarkup(chapter.description || '') ||
                       'Навчальний епізод із теоретичним матеріалом та інтерактивними вправами.'}
                   </p>
+
+                  {(() => {
+                    const chVerif = resolveChapterVerificationMarker(chapter, subject);
+                    const chAuthor = chapter.attribution?.authorLabel || chapter.authorLabel;
+                    const chAiPct = chapter.attribution?.aiSharePercent;
+                    return (
+                      <div
+                        className="text-[11px] flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-snug"
+                        title={chVerif.meta.summary}
+                      >
+                        <span
+                          className="font-bold"
+                          style={{
+                            color: chVerif.meta.isWarning
+                              ? 'var(--color-warning-text)'
+                              : 'var(--color-success-text)',
+                          }}
+                        >
+                          {chVerif.meta.icon} {chVerif.meta.shortLabel}
+                          {chVerif.meta.isWarning ? ' · можливі неточності' : ''}
+                        </span>
+                        {chVerif.reviewedBy && (
+                          <span className="text-[var(--text-muted)]">
+                            · перевірено: {chVerif.reviewedBy}
+                          </span>
+                        )}
+                        {chAuthor && (
+                          <span className="text-[var(--text-muted)]">· автор теми: {chAuthor}</span>
+                        )}
+                        {chAiPct !== undefined && (
+                          <span className="text-[var(--text-muted)] tabular-nums">
+                            · ШІ {chAiPct}% / Людина {100 - chAiPct}%
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="w-full sm:w-auto flex flex-wrap flex-col sm:flex-row gap-2 min-w-0 max-w-full">
@@ -158,7 +221,9 @@ export const ClassicTopicListView: React.FC<ClassicTopicListViewProps> = ({
                     onClick={() => onSelectChapter(idx)}
                     className="w-full sm:w-auto text-xs font-bold px-3 py-2"
                   >
-                    📖 Відкрити урок
+                    {!isCompleted && isStarted && resumeStepNum > 1
+                      ? `▶ Продовжити (крок ${resumeStepNum})`
+                      : '📖 Відкрити урок'}
                   </Button>
                   <Button
                     variant="outline"

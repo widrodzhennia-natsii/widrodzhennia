@@ -69,7 +69,7 @@ export const PersonalityRadarChart: React.FC<PersonalityRadarProps> = ({
   return (
     <div className="p-4 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-md)] space-y-3 shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[var(--primary-dark)]">
-        <span>📊 Сильні сторони дослідника ({STRENGTH_REGISTRY.length} компетенцій)</span>
+        <span>📊 Сильні сторони ({STRENGTH_REGISTRY.length} компетенцій)</span>
         <span className="text-[11px] text-[var(--text-muted)] font-mono tabular-nums">
           {gradeNumber ? `${gradeNumber} клас` : 'Профіль'}
           {profileSeed ? ` · ${profileSeed}` : ''}

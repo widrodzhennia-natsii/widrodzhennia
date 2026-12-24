@@ -258,7 +258,7 @@ function formatJsonParseError(candidate: string, err: unknown): string {
   return `Помилка синтаксису JSON: ${msg}`;
 }
 
-export function safeLoadAllJson(rawText: string): { items: any[]; error?: string } {
+export function safeLoadAllJson(rawText: string): { items: unknown[]; error?: string } {
   const chunks = extractAllJsonChunks(rawText);
   if (chunks.length === 0) {
     const fallback = extractJsonString(rawText);
@@ -266,17 +266,17 @@ export function safeLoadAllJson(rawText: string): { items: any[]; error?: string
       return { items: [], error: 'Порожній JSON-рядок.' };
     }
     try {
-      return { items: [JSON.parse(fallback)] };
+      return { items: [JSON.parse(fallback) as unknown] };
     } catch (err) {
       return { items: [], error: formatJsonParseError(fallback, err) };
     }
   }
 
-  const items: any[] = [];
+  const items: unknown[] = [];
   for (let idx = 0; idx < chunks.length; idx++) {
     const chunk = chunks[idx];
     try {
-      items.push(JSON.parse(chunk));
+      items.push(JSON.parse(chunk) as unknown);
     } catch (err) {
       const prefix = chunks.length > 1 ? `JSON-блок #${idx + 1}: ` : '';
       return { items: [], error: `${prefix}${formatJsonParseError(chunk, err)}` };
@@ -285,7 +285,7 @@ export function safeLoadAllJson(rawText: string): { items: any[]; error?: string
   return { items };
 }
 
-export function safeLoadJson(rawText: string): { data: any; error?: string } {
+export function safeLoadJson(rawText: string): { data: unknown; error?: string } {
   const res = safeLoadAllJson(rawText);
   if (res.error) {
     return { data: null, error: res.error };
@@ -299,23 +299,24 @@ export function safeLoadJson(rawText: string): { data: any; error?: string } {
   return { data: res.items };
 }
 
-function isLikelyLessonRecord(value: any): boolean {
+function isLikelyLessonRecord(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const rec = value as Record<string, unknown>;
   if (
-    Array.isArray(value.blocks) ||
-    Array.isArray(value.pipeline) ||
-    Array.isArray(value.steps) ||
-    Array.isArray(value.stages) ||
-    Array.isArray(value.scenes) ||
-    Array.isArray(value.chapters) ||
-    Array.isArray(value.lessons)
+    Array.isArray(rec.blocks) ||
+    Array.isArray(rec.pipeline) ||
+    Array.isArray(rec.steps) ||
+    Array.isArray(rec.stages) ||
+    Array.isArray(rec.scenes) ||
+    Array.isArray(rec.chapters) ||
+    Array.isArray(rec.lessons)
   ) {
     return true;
   }
-  return Boolean((value.title || value.name) && !value.type && !value.blockType && !value.kind);
+  return Boolean((rec.title || rec.name) && !rec.type && !rec.blockType && !rec.kind);
 }
 
-export function convertJsonToYaml(rawText: string): { yaml?: string; data?: any; error?: string } {
+export function convertJsonToYaml(rawText: string): { yaml?: string; data?: unknown; error?: string } {
   const parsed = safeLoadAllJson(rawText);
   if (parsed.error || parsed.items.length === 0) {
     return { error: parsed.error || 'Не вдалося розібрати JSON для конвертації в YAML.' };
@@ -331,8 +332,9 @@ export function convertJsonToYaml(rawText: string): { yaml?: string; data?: any;
     }
     const flattenedLessons = parsed.items.flatMap((entry) => {
       if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
-        if (Array.isArray(entry.chapters)) return entry.chapters;
-        if (Array.isArray(entry.lessons)) return entry.lessons;
+        const rec = entry as Record<string, unknown>;
+        if (Array.isArray(rec.chapters)) return rec.chapters;
+        if (Array.isArray(rec.lessons)) return rec.lessons;
       }
       if (Array.isArray(entry) && entry.length > 0 && entry.every(isLikelyLessonRecord)) {
         return entry;
@@ -367,7 +369,7 @@ export function convertJsonToYaml(rawText: string): { yaml?: string; data?: any;
   }
 }
 
-export function dumpObjectToYaml(data: any): string {
+export function dumpObjectToYaml(data: unknown): string {
   return yaml
     .dump(data, {
       indent: 2,
@@ -526,8 +528,8 @@ export function escapeBadDoubleQuoteBackslashes(text: string): string {
   });
 }
 
-function parseYamlDocuments(text: string): any {
-  const docs: any[] = [];
+function parseYamlDocuments(text: string): unknown {
+  const docs: unknown[] = [];
   yaml.loadAll(
     text,
     (doc) => {
@@ -538,12 +540,12 @@ function parseYamlDocuments(text: string): any {
   if (docs.length === 0) return null;
   if (docs.length === 1) return docs[0];
   if (docs.every((d) => d && typeof d === 'object' && !Array.isArray(d))) {
-    return Object.assign({}, ...docs);
+    return Object.assign({}, ...docs) as Record<string, unknown>;
   }
   return docs.find((d) => d && typeof d === 'object') || docs[0];
 }
 
-export function safeLoadYaml(rawText: string): any {
+export function safeLoadYaml(rawText: string): unknown {
   if (!rawText) return null;
   if (looksLikeJson(rawText)) {
     const jsonResult = safeLoadJson(rawText);

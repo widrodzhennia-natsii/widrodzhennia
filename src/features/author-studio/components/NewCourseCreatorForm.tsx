@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Button } from '../../../components/ui/Button';
+import type { ContentAttribution } from '../../../core/contracts/attribution.contract';
+import { AttributionFieldsEditor } from '../../curriculum/AttributionFieldsEditor';
 import {
   AUTHOR_PUBLISHER_PRESETS,
   EDUCATION_DOMAINS,
@@ -16,6 +18,7 @@ export interface NewCourseDraft {
   subjectDomain: EducationDomainId;
   bookTitle: string;
   authorLabel: string;
+  attribution?: ContentAttribution;
   description: string;
   iconName: string;
 }
@@ -215,6 +218,12 @@ export const NewCourseCreatorForm: React.FC<NewCourseCreatorFormProps> = ({
           ✅ Створити курс
         </Button>
       </div>
+
+      <AttributionFieldsEditor
+        scope="course"
+        value={draft.attribution}
+        onChange={(nextAttr) => onChangeDraft({ ...draft, attribution: nextAttr })}
+      />
     </form>
   );
 };

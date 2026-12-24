@@ -7,6 +7,7 @@ import {
   buildTaskIllustrationSvgString,
   resolveIllustrationParams,
 } from '../diagrams/taskIllustrationSvg';
+import { sanitizeSvgMarkup } from '../../../utils/sanitizeExportHtml';
 
 interface TaskIllustrationCardProps {
   illustration?: TaskIllustrationSpec;
@@ -189,12 +190,14 @@ export const TaskIllustrationCard: React.FC<TaskIllustrationCardProps> = ({
     if (illustration.kind === 'image') return '';
     if (illustration.kind === 'canvas_static' && !illustration.preset) return '';
     const preset = illustration.preset || 'fraction_circle';
-    return buildTaskIllustrationSvgString(
-      preset,
-      resolvedParams,
-      illustration.alt || illustration.caption || 'Ілюстрація до завдання',
-      undefined,
-      isHighlighted
+    return sanitizeSvgMarkup(
+      buildTaskIllustrationSvgString(
+        preset,
+        resolvedParams,
+        illustration.alt || illustration.caption || 'Ілюстрація до завдання',
+        undefined,
+        isHighlighted
+      )
     );
   }, [illustration, resolvedParams, isHighlighted]);
 

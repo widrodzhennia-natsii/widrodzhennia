@@ -1,5 +1,6 @@
 import React, { Suspense, useMemo, useState } from 'react';
 import { StoryBlock } from '../../../core/contracts/campaign.contract';
+import type { ReflectionSummarySpec } from '../../../core/contracts/canvasGame.contract';
 import {
   EnginePaletteMode,
   EngineRole,
@@ -7,6 +8,7 @@ import {
   EngineWrongAttemptDetails,
 } from '../../../core/contracts/engine.contract';
 import { canonicalizeSubjectKey } from '../../../core/pedagogy/subjectIdentity';
+import { resolveDepthBehavior } from '../../../core/pedagogy/depthModeHelper';
 import { resolveTypedVarsValue } from '../../../core/vars/var-engine';
 import { EngineRegistry } from '../../../engines/registry';
 import { Button } from '../../../components/ui/Button';
@@ -14,6 +16,7 @@ import { RichBlockText } from '../../../components/ui/RichBlockText';
 import { ReadAloudBar } from '../../../components/comfort/ReadAloudBar';
 import { resolveBlockRoleTag } from './blockCapabilities';
 import { ResolvedBlockContext } from './blockProps';
+import { PracticalReflectionCard } from '../components/PracticalReflectionCard';
 import { ExternalCanvasGameHost } from '../../../engines/external-canvas/ExternalCanvasGameHost';
 import { useResolvedCanvasGame } from '../../../engines/external-canvas/useResolvedCanvasGame';
 import { resolveEffectivePaletteMode } from '../../../engines/external-canvas/themeBridge';
@@ -51,9 +54,19 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
     (engineRole === 'sandbox_game' || Boolean(externalGame)) &&
     effectiveThemePolicy === 'user_toggle';
 
+  const depthBehavior = resolveDepthBehavior(ctx.depthMode);
   const rawMergedConfig = {
     ...(s.engineConfig || {}),
     ...(s.config || {}),
+    ...(s.storyContext ? { storyContext: s.storyContext } : {}),
+    ...(Array.isArray(s.tasks) ? { tasks: s.tasks } : {}),
+    depthMode: ctx.depthMode,
+    completionMode:
+      s.completionMode ||
+      s.config?.completionMode ||
+      s.engineConfig?.completionMode ||
+      depthBehavior.sandboxCompletionMode,
+    ...(ctx.gradeId ? { gradeBand: ctx.gradeId } : {}),
     ...(s.reactionZones ? { reactionZones: s.reactionZones } : {}),
   };
   const mergedConfig = resolveTypedVarsValue(rawMergedConfig, ctx.resolvedVars);
@@ -84,6 +97,14 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
   };
 
   const isSandboxGame = engineRole === 'sandbox_game';
+  const storedReflection = ctx.sandboxState?.[`reflection_${ctx.blockId}`] as
+    | ReflectionSummarySpec
+    | undefined;
+  const [submittedReflection, setSubmittedReflection] = useState<ReflectionSummarySpec | null>(
+    null
+  );
+  const activeReflection: ReflectionSummarySpec | undefined =
+    submittedReflection || storedReflection || (s.reflectionSummary as ReflectionSummarySpec | undefined);
 
   const paletteToggleButton = canTogglePalette ? (
     <button
@@ -156,8 +177,14 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
           headerActions={paletteToggleButton}
           onHintRequest={() => ctx.onStepHint()}
           onWrongAttempt={handleEngineWrongAttempt}
-          onSubmitAnswer={() => {
+          onSubmitAnswer={(res) => {
             if (ctx.previewMode) return;
+            const resolvedReflection =
+              res?.reflectionSummary || (s.reflectionSummary as ReflectionSummarySpec | undefined);
+            if (res?.reflectionSummary) {
+              setSubmittedReflection(res.reflectionSummary);
+              ctx.onUpdateSandboxState(`reflection_${ctx.blockId}`, res.reflectionSummary);
+            }
             ctx.onPlaySuccess();
             ctx.onCorrectAttempt(ctx.blockId);
             ctx.onAddResilienceXp(15);
@@ -167,9 +194,21 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
               ctx.blockId,
               { wood: 10, stone: 5, energy: 10 },
               s.instruction,
-              { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
+              { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars },
+              {
+                sourceKind: 'mini_game_round',
+                promptText: s.instruction || s.title,
+                score: res?.score,
+                missedItems: res?.missedItems,
+                roundsLog: res?.roundsLog,
+                practicalTotals: res?.practicalTotals,
+                reflectionSummary: resolvedReflection,
+                storyContext: mergedConfig.storyContext,
+              }
             );
-            ctx.onStepAdvance();
+            if (!resolvedReflection) {
+              ctx.onStepAdvance();
+            }
           }}
         />
       ) : !EngineComp ? (
@@ -192,8 +231,9 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
             topicPayload={topicPayload}
             onHintRequest={() => ctx.onStepHint()}
             onWrongAttempt={handleEngineWrongAttempt}
-            onSubmitAnswer={() => {
+            onSubmitAnswer={(res) => {
               if (ctx.previewMode) return;
+              const resolvedReflection = s.reflectionSummary as ReflectionSummarySpec | undefined;
               ctx.onPlaySuccess();
               ctx.onCorrectAttempt(ctx.blockId);
               ctx.onAddResilienceXp(15);
@@ -203,12 +243,34 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
                 ctx.blockId,
                 { wood: 10, stone: 5, energy: 10 },
                 s.instruction,
-                { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
+                { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars },
+                {
+                  sourceKind: 'mini_game_round',
+                  promptText: s.instruction || s.title,
+                  score: res?.score,
+                  missedItems: res?.missedItems,
+                  reflectionSummary: resolvedReflection,
+                  storyContext: mergedConfig.storyContext,
+                }
               );
-              ctx.onStepAdvance();
+              if (!resolvedReflection) {
+                ctx.onStepAdvance();
+              }
             }}
           />
         </Suspense>
+      )}
+
+      {activeReflection && (ctx.isCompleted || submittedReflection || s.reflectionSummary) && (
+        <PracticalReflectionCard
+          reflection={activeReflection}
+          questId={ctx.questId}
+          questTitle={ctx.questTitle}
+          subjectId={ctx.subjectId}
+          gradeId={ctx.gradeId}
+          stepIndex={ctx.stepIndex}
+          isReadOnly={ctx.previewMode}
+        />
       )}
 
       {!ctx.previewMode &&

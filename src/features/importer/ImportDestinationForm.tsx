@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { Chapter, GradeConfig, SubjectConfig } from '../../curriculum/types';
+import type { ContentAttribution } from '../../core/contracts/attribution.contract';
+import { AttributionFieldsEditor } from '../curriculum/AttributionFieldsEditor';
 import {
   AUTHOR_PUBLISHER_PRESETS,
+  EDUCATION_SUBJECT_CATALOG,
   EducationDomainId,
 } from '../../core/curriculum/educationSubjectCatalog';
 import { SubjectCategoryPicker } from './components/SubjectCategoryPicker';
@@ -15,6 +18,7 @@ interface ImportDestinationFormProps {
   subjectDomain?: EducationDomainId;
   bookTitle: string;
   authorLabel: string;
+  attribution?: ContentAttribution;
   importMode: 'create_new_book' | 'append' | 'extend_lesson';
   targetSubjectId: string;
   targetChapterId: string;
@@ -23,10 +27,15 @@ interface ImportDestinationFormProps {
   onChangeSubjectDomain: (domain: EducationDomainId) => void;
   onChangeBookTitle: (title: string) => void;
   onChangeAuthorLabel: (label: string) => void;
+  onChangeAttribution: (attr: ContentAttribution | undefined) => void;
   onChangeImportMode: (mode: 'create_new_book' | 'append' | 'extend_lesson') => void;
   onChangeTargetSubjectId: (subjectId: string, firstChapterId: string) => void;
   onChangeTargetChapterId: (chapterId: string) => void;
 }
+
+const CATALOG_DEFAULT_TITLES = new Set(
+  EDUCATION_SUBJECT_CATALOG.map((s) => s.defaultBookTitle.trim()).filter(Boolean)
+);
 
 export const ImportDestinationForm: React.FC<ImportDestinationFormProps> = ({
   availableGrades,
@@ -37,6 +46,7 @@ export const ImportDestinationForm: React.FC<ImportDestinationFormProps> = ({
   subjectDomain,
   bookTitle,
   authorLabel,
+  attribution,
   importMode,
   targetSubjectId,
   targetChapterId,
@@ -45,6 +55,7 @@ export const ImportDestinationForm: React.FC<ImportDestinationFormProps> = ({
   onChangeSubjectDomain,
   onChangeBookTitle,
   onChangeAuthorLabel,
+  onChangeAttribution,
   onChangeImportMode,
   onChangeTargetSubjectId,
   onChangeTargetChapterId,
@@ -91,8 +102,10 @@ export const ImportDestinationForm: React.FC<ImportDestinationFormProps> = ({
               const isGenericOrStale =
                 !trimmed ||
                 trimmed === 'Авторський навчальний курс' ||
+                CATALOG_DEFAULT_TITLES.has(trimmed) ||
                 !titleManuallyEdited;
               if (isGenericOrStale) {
+                setTitleManuallyEdited(false);
                 onChangeBookTitle(defaultBookTitle);
               }
             }
@@ -111,7 +124,10 @@ export const ImportDestinationForm: React.FC<ImportDestinationFormProps> = ({
             value={bookTitle}
             onChange={(e) => {
               const val = e.target.value;
-              setTitleManuallyEdited(val.trim().length > 0);
+              const trimmed = val.trim();
+              setTitleManuallyEdited(
+                trimmed.length > 0 && !CATALOG_DEFAULT_TITLES.has(trimmed)
+              );
               onChangeBookTitle(val);
             }}
             placeholder={
@@ -237,6 +253,12 @@ export const ImportDestinationForm: React.FC<ImportDestinationFormProps> = ({
           </div>
         )}
       </div>
+
+      <AttributionFieldsEditor
+        scope={importMode === 'append' || importMode === 'extend_lesson' ? 'chapter' : 'course'}
+        value={attribution}
+        onChange={onChangeAttribution}
+      />
     </div>
   );
 };

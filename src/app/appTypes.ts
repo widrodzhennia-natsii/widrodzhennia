@@ -1,7 +1,6 @@
 export type ActiveView =
   | 'doors'
   | 'bookshelf'
-  | 'chapter_map'
   | 'subject_hub'
   | 'game'
   | 'author_studio'

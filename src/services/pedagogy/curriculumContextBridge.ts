@@ -47,14 +47,16 @@ export function extractBracketOrthoVariants(rawInner: string): {
   };
 }
 
-function getAllBlocksForChapter(questId?: string, subjectId?: string): any[] {
+type BlockRecord = Record<string, unknown>;
+
+function getAllBlocksForChapter(questId?: string, subjectId?: string): BlockRecord[] {
   if (!questId) return [];
   const direct = ContentLoaderService.getPipelineForChapter(questId, subjectId);
-  if (direct && direct.length > 0) return direct;
+  if (direct && direct.length > 0) return direct as unknown as BlockRecord[];
   return [];
 }
 
-function collectTextCandidatesFromBlock(blk: any): string[] {
+function collectTextCandidatesFromBlock(blk: BlockRecord): string[] {
   const fields = [
     blk?.text,
     blk?.ruleSummary,
@@ -106,9 +108,10 @@ export class CurriculumContextBridge {
       const t = String(blk?.type || '');
 
       if (t === 'block_matching_pairs' && Array.isArray(blk.pairs)) {
-        blk.pairs.forEach((p: any, pIdx: number) => {
-          const left = stripInlineMarkup(String(p?.left || '')).slice(0, 60);
-          const right = stripInlineMarkup(String(p?.right || '')).slice(0, 80);
+        blk.pairs.forEach((p: unknown, pIdx: number) => {
+          const pRec = p && typeof p === 'object' ? (p as BlockRecord) : null;
+          const left = stripInlineMarkup(String(pRec?.left || '')).slice(0, 60);
+          const right = stripInlineMarkup(String(pRec?.right || '')).slice(0, 80);
           if (left && right) {
             pushPair({
               id: `${bId}_mp_${pIdx}`,
@@ -228,21 +231,24 @@ export class CurriculumContextBridge {
       const t = String(blk?.type || '');
       const traps = Array.isArray(blk.diagnosticTraps)
         ? blk.diagnosticTraps
-            .map((tr: any) => ({
-              tag: String(tr?.misconceptionTag || 'misconception'),
-              feedback: String(tr?.diagnosticFeedback || ''),
-            }))
+            .map((tr: unknown) => {
+              const tRec = tr && typeof tr === 'object' ? (tr as BlockRecord) : null;
+              return {
+                tag: String(tRec?.misconceptionTag || 'misconception'),
+                feedback: String(tRec?.diagnosticFeedback || ''),
+              };
+            })
             .filter((tr: { feedback: string }) => Boolean(tr.feedback))
         : [];
 
       const distractors: string[] = [];
       if (Array.isArray(blk.options)) {
-        blk.options.forEach((opt: any, oIdx: number) => {
-          const text = typeof opt === 'string' ? opt : opt?.text;
-          const isCorr =
-            typeof opt === 'object' && opt !== null
-              ? opt.isCorrect === true || blk.correctIndex === oIdx
-              : blk.correctIndex === oIdx;
+        blk.options.forEach((opt: unknown, oIdx: number) => {
+          const optRec = opt && typeof opt === 'object' ? (opt as BlockRecord) : null;
+          const text = typeof opt === 'string' ? opt : optRec?.text;
+          const isCorr = optRec
+            ? optRec.isCorrect === true || blk.correctIndex === oIdx
+            : blk.correctIndex === oIdx;
           if (!isCorr && text) {
             distractors.push(stripInlineMarkup(String(text)).slice(0, 85));
           }

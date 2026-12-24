@@ -1,6 +1,9 @@
 import { StoryBlock } from '../../core/contracts/campaign.contract';
+import { ContentAttribution } from '../../core/contracts/attribution.contract';
+import { KeepsakeDefinition } from '../../core/contracts/keepsake.contract';
 import { MicroAnchorSpec } from '../../core/contracts/microFeed.contract';
 import { Blueprint } from '../../core/contracts/blueprint.schema';
+import { VarDefinition } from '../../core/vars/var-engine';
 import { WorldMapSchema } from '../../curriculum/types';
 
 export interface ParsedYamlQuest {
@@ -20,8 +23,11 @@ export interface ParsedYamlQuest {
   lifeDomainHint?: 'law' | 'valeology' | 'ecology' | 'diction' | 'resilience';
   mapTopology?: WorldMapSchema;
   copilotAdvice?: string;
-  vars?: Record<string, any>;
+  vars?: Record<string, VarDefinition>;
   microAnchors?: MicroAnchorSpec[];
+  keepsakes?: KeepsakeDefinition[];
+  authorLabel?: string;
+  attribution?: ContentAttribution;
   pipeline: StoryBlock[];
 }
 
@@ -43,5 +49,5 @@ export interface LessonDefaults {
   speaker?: string;
   speakerAvatar?: string;
   islandStageName?: string;
-  vars?: Record<string, any>;
+  vars?: Record<string, VarDefinition>;
 }

@@ -1,11 +1,16 @@
 import React from 'react';
 import { Button } from '../../../components/ui/Button';
+import {
+  AUTHOR_SESSION_TTL_OPTIONS,
+  DEFAULT_AUTHOR_SESSION_TTL_HOURS,
+} from '../../../core/state/authorSessionPersistence';
 
 interface AuthorGateDrawerProps {
   gateMode: 'math' | 'pin';
+  sessionTtlHours?: number;
   draftPin: string;
   onDraftPinChange: (val: string) => void;
-  onSetGateConfig: (mode: 'math' | 'pin', pin: string) => void;
+  onSetGateConfig: (mode: 'math' | 'pin', pin?: string, sessionTtlHours?: number) => void;
   onResetStudentProgress: () => void;
   onClose: () => void;
   onNotify: (msg: string, level: 'info' | 'success' | 'warning' | 'error') => void;
@@ -13,6 +18,7 @@ interface AuthorGateDrawerProps {
 
 export const AuthorGateDrawer: React.FC<AuthorGateDrawerProps> = ({
   gateMode,
+  sessionTtlHours = DEFAULT_AUTHOR_SESSION_TTL_HOURS,
   draftPin,
   onDraftPinChange,
   onSetGateConfig,
@@ -85,6 +91,27 @@ export const AuthorGateDrawer: React.FC<AuthorGateDrawerProps> = ({
             >
               Зберегти PIN
             </Button>
+          </div>
+          <div className="pt-2 border-t border-[var(--border)] space-y-1.5">
+            <span className="font-semibold block">
+              Не питати капчу після оновлення сторінки протягом:
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {AUTHOR_SESSION_TTL_OPTIONS.map((hours) => (
+                <Button
+                  key={hours}
+                  type="button"
+                  variant={sessionTtlHours === hours ? 'primary' : 'outline'}
+                  size="sm"
+                  onClick={() => {
+                    onSetGateConfig(gateMode, draftPin, hours);
+                    onNotify(`Сесію Майстерні подовжено на ${hours} год.`, 'success');
+                  }}
+                >
+                  {hours} год
+                </Button>
+              ))}
+            </div>
           </div>
         </div>
 

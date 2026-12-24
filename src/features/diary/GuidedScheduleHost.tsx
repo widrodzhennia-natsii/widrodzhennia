@@ -7,6 +7,7 @@ import { DevelopmentalContentService } from '../../services/developmentalContent
 import { OfflineGlossaryService } from '../../services/offlineGlossaryService';
 import { extractMicroFramesFromChapter } from '../../core/pedagogy/microFeedExtractor';
 import { matchesSubjectAndGradeFilter } from '../../core/pedagogy/subjectIdentity';
+import { useShallow } from 'zustand/react/shallow';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { useProfileStore } from '../../core/state/useProfileStore';
 import { useFeedbackStore } from '../../core/state/useFeedbackStore';
@@ -174,8 +175,21 @@ export const GuidedScheduleHost: React.FC = () => {
   } = useGuidedScheduleStore();
 
   const { setSelectedGradeId, setSelectedSubjectId, setActiveView, setPracticeModeOnly } =
-    useSessionStore();
-  const { setSubjectChapterIndex, setSelectedSubject, markQuestStarted } = useProfileStore();
+    useSessionStore(
+      useShallow((s) => ({
+        setSelectedGradeId: s.setSelectedGradeId,
+        setSelectedSubjectId: s.setSelectedSubjectId,
+        setActiveView: s.setActiveView,
+        setPracticeModeOnly: s.setPracticeModeOnly,
+      }))
+    );
+  const { setSubjectChapterIndex, setSelectedSubject, markQuestStarted } = useProfileStore(
+    useShallow((s) => ({
+      setSubjectChapterIndex: s.setSubjectChapterIndex,
+      setSelectedSubject: s.setSelectedSubject,
+      markQuestStarted: s.markQuestStarted,
+    }))
+  );
   const { addManualDiaryNote } = useDiaryStore();
   const { notify } = useFeedbackStore();
 

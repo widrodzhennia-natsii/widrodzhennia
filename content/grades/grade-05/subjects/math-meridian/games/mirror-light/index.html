@@ -261,7 +261,7 @@ function starsFor(clean, total = TASK_COUNT){
   if(clean >= total - 1) return 2;
   return 1;
 }
-globalThis.MirrorModel = Object.freeze({ TASK_COUNT, SOURCE, MIRROR, RAY_LEN, BASE_ANGLE, normAngle, reflectDir, targetPoint, signedAngleAt, rayAngleAt, typeOf, generateSession, checkAnswer, getHint, starsFor });
+globalThis.MirrorModel = Object.freeze({ TASK_COUNT, SOURCE, MIRROR, RAY_LEN, BASE_ANGLE, normAngle, reflectDir, targetPoint, signedAngleAt, rayAngleAt, typeOf, makeTask, generateSession, checkAnswer, getHint, starsFor });
 
   /* --- Combine Host Bridge --- */
   (function initCombineBridge(){
@@ -338,13 +338,46 @@ globalThis.MirrorModel = Object.freeze({ TASK_COUNT, SOURCE, MIRROR, RAY_LEN, BA
 <script>
 (function(){
 'use strict';
-const { TASK_COUNT, SOURCE, MIRROR, BASE_ANGLE, normAngle, targetPoint, signedAngleAt, rayAngleAt, typeOf, generateSession, checkAnswer, getHint, starsFor } = MirrorModel;
+const { TASK_COUNT, SOURCE, MIRROR, BASE_ANGLE, normAngle, targetPoint, signedAngleAt, rayAngleAt, typeOf, makeTask, generateSession, checkAnswer, getHint, starsFor } = MirrorModel;
 const $ = id => document.getElementById(id);
 const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const W = 800, H = 500, HALF = 62, ARCHI = { x: 664, y: 94 }, R = 98;
-const S = { screen: 'intro', paused: false, busy: false, sound: true, tasks: [], idx: 0, wrong: false, firstTry: 0, mirror: 60, particles: [], drag: null };
+const S = { screen: 'intro', paused: false, busy: false, awaitingNext: false, sound: true, tasks: [], idx: 0, wrong: false, firstTry: 0, mirror: 60, particles: [], drag: null, roundLogs: [], wrongList: [] };
 const task = () => S.tasks[S.idx];
+const totalCount = () => (S.tasks.length > 0 ? S.tasks.length : TASK_COUNT);
 const BASE_RAD = BASE_ANGLE * Math.PI / 180;
+const HOST_CFG = { storyContext: null, tasks: null, completionMode: 'freeze_confirm', autoTimer: 0 };
+function clearAutoAdvance(){
+  if (HOST_CFG.autoTimer) { clearTimeout(HOST_CFG.autoTimer); HOST_CFG.autoTimer = 0; }
+}
+function applyStoryContext(ctx){
+  HOST_CFG.storyContext = ctx && typeof ctx === 'object' ? ctx : null;
+  const introP = document.querySelector('#intro .panel p');
+  if (introP && HOST_CFG.storyContext) {
+    const loc = HOST_CFG.storyContext.location ? HOST_CFG.storyContext.location + '. ' : '';
+    const line = HOST_CFG.storyContext.introLine || '';
+    if (loc || line) introP.textContent = loc + line;
+  }
+}
+function normalizeHostTasks(rawList){
+  if (!Array.isArray(rawList) || rawList.length === 0) return null;
+  const out = [];
+  for (let i = 0; i < rawList.length; i++) {
+    const raw = rawList[i];
+    if (!raw || typeof raw !== 'object') continue;
+    const p = raw.params && typeof raw.params === 'object' ? raw.params : raw;
+    const angleNum = Number(p.angle !== undefined ? p.angle : raw.expected);
+    if (!Number.isFinite(angleNum)) continue;
+    const t = makeTask(Math.max(0, Math.min(180, Math.round(angleNum / 15) * 15)));
+    if (typeof p.start === 'number' && Number.isFinite(p.start)) t.start = normAngle(p.start);
+    t.prompt = typeof raw.prompt === 'string' ? raw.prompt : null;
+    t.difficulty = raw.difficulty || 'core';
+    t.hint = typeof raw.hint === 'string' ? raw.hint : null;
+    t.sampleHint = typeof raw.sampleHint === 'string' ? raw.sampleHint : null;
+    out.push(t);
+  }
+  return out.length > 0 ? out : null;
+}
 
 /* Звук: один AudioContext, до 4 голосів, 5 пресетів, пік ≤ 0.2 */
 let ac = null, master = null, live = 0;
@@ -532,7 +565,7 @@ function setMirror(angle){
   draw();
 }
 function rotateBy(delta){
-  if(S.screen !== 'play' || S.busy || S.paused) return;
+  if(S.screen !== 'play' || S.busy || S.paused || S.awaitingNext) return;
   const next = normAngle(S.mirror + delta);
   if(next !== S.mirror){
     setMirror(next);
@@ -548,7 +581,7 @@ function animateShot(ok, done){
     done();
     return;
   }
-  const t0 = performance.now(), dur = ok ? 480 : 320;
+  const t0 = performance.now(), dur = ok ? 420 : 300;
   function step(now){
     const p = clamp01((now - t0) / dur);
     if(ok){
@@ -557,9 +590,9 @@ function animateShot(ok, done){
       if(p < 1) requestAnimationFrame(step);
       else {
         setArchi(ARCHI.x, ARCHI.y);
-        const p = targetPoint(S.mirror);
-        burst(p.x, p.y, '#ffd77a'); draw();
-        setTimeout(done, 360);
+        const pt = targetPoint(S.mirror);
+        burst(pt.x, pt.y, '#ffd77a'); draw();
+        done();
       }
     } else {
       setArchi(ARCHI.x + Math.sin(p * Math.PI * 4) * (1 - p) * 6, ARCHI.y);
@@ -601,58 +634,101 @@ function toggleSound(){
 }
 function showTask(){
   const t = task();
-  S.busy = false; S.paused = false; S.wrong = false; S.drag = null;
+  const total = totalCount();
+  clearAutoAdvance();
+  S.busy = false; S.paused = false; S.awaitingNext = false; S.wrong = false; S.wrongList = []; S.drag = null;
   S.mirror = normAngle(t.start);
-  $('progress').textContent = `Етап ${S.idx + 1} із ${TASK_COUNT}`;
-  $('score').textContent = `З першої спроби: ${S.firstTry} із ${TASK_COUNT}`;
+  $('progress').textContent = `Етап ${S.idx + 1} із ${total}`;
+  $('score').textContent = `З першої спроби: ${S.firstTry} із ${total}`;
   $('targetAngle').textContent = t.angle + '°'; $('targetType').textContent = t.type;
   $('ask').hidden = false; $('bubble').hidden = false;
+  $('goBtn').innerHTML = 'Пуск! <kbd>⏎</kbd>';
+  $('goBtn').setAttribute('aria-label', 'Запустити промінь');
   for(const id of ['leftBtn', 'rightBtn', 'goBtn', 'hintBtn', 'pauseBtn']) $(id).disabled = false;
-  setBubble('taya', 'Повертай дзеркало: кут між променями має дорівнювати цілі, а промінь — влучити в кристал.');
+  const basePrompt = t.prompt || 'Повертай дзеркало: кут між променями має дорівнювати цілі, а промінь — влучити в кристал.';
+  const locPrefix = HOST_CFG.storyContext && HOST_CFG.storyContext.location ? HOST_CFG.storyContext.location + ' · ' : '';
+  const sampleNote = t.difficulty === 'scaffold' && t.sampleHint ? ' (' + t.sampleHint + ')' : '';
+  setBubble('taya', locPrefix + basePrompt + sampleNote);
   setArchi(ARCHI.x, ARCHI.y);
   updateMirrorUI(); draw();
   blurFocus();
   const cur = rayAngleAt(S.mirror);
-  say(`Етап ${S.idx + 1} із ${TASK_COUNT}. Цільовий кут між променями — ${t.angle} градусів, ${t.type}. Поверни дзеркало, щоб промінь влучив у кристал. Зараз кут ${cur} градусів, ${typeOf(cur)}.`);
+  say(`Етап ${S.idx + 1} із ${total}. Цільовий кут між променями — ${t.angle} градусів, ${t.type}. Поверни дзеркало, щоб промінь влучив у кристал. Зараз кут ${cur} градусів, ${typeOf(cur)}.`);
 }
 function startSession(){
   if(praf){ cancelAnimationFrame(praf); praf = 0; plast = 0; }
-  S.screen = 'play'; S.idx = 0; S.firstTry = 0; S.wrong = false; S.drag = null;
-  S.paused = false; S.busy = false; S.particles = []; S.tasks = generateSession();
+  clearAutoAdvance();
+  S.screen = 'play'; S.idx = 0; S.firstTry = 0; S.wrong = false; S.drag = null; S.awaitingNext = false;
+  S.roundLogs = []; S.wrongList = [];
+  S.paused = false; S.busy = false; S.particles = [];
+  S.tasks = HOST_CFG.tasks ? HOST_CFG.tasks.map((t) => ({ ...t })) : generateSession();
   $('intro').hidden = true; $('pause').hidden = true; $('result').hidden = true;
   sfx('go');
   showTask();
 }
 function showHint(){
-  if(S.screen !== 'play' || S.paused || S.busy) return;
-  const text = getHint(task(), S.wrong ? S.mirror : null);
+  if(S.screen !== 'play' || S.paused || S.busy || S.awaitingNext) return;
+  const t = task();
+  const text = (t.hint && !S.wrong) ? t.hint : getHint(t, S.wrong ? S.mirror : null);
   setBubble('taya', text, S.wrong ? 'bad' : '');
   say(text); sfx('tap'); blurFocus();
 }
+function advanceFromFreeze(){
+  if (!S.awaitingNext || S.paused) return;
+  clearAutoAdvance();
+  S.awaitingNext = false;
+  S.busy = false;
+  S.idx++;
+  if (S.idx >= totalCount()) finish();
+  else showTask();
+}
 function handleDone(ok){
   if(ok){
-    const clean = !S.wrong;
+    const clean = !S.wrong && S.wrongList.length === 0;
     if(clean) S.firstTry++;
-    $('score').textContent = `З першої спроби: ${S.firstTry} із ${TASK_COUNT}`;
-    const msg = `${clean ? 'Так!' : 'Тепер точно!'} Кут ${task().angle}° — промінь у кристалі.`;
+    const t = task();
+    const curAngle = rayAngleAt(S.mirror);
+    S.roundLogs.push({
+      roundIndex: S.idx,
+      promptText: t.prompt || `Налаштувати кут відбиття ${t.angle}° (${t.type})`,
+      userAnswer: `${curAngle}° (${typeOf(curAngle)})`,
+      expectedAnswer: `${t.angle}° (${t.type})`,
+      wrongAttempts: S.wrongList.slice(),
+      attempts: S.wrongList.length + 1,
+      firstTry: clean,
+      practicalOutcome: `Промінь у кристалі під кутом ${t.angle}°`,
+    });
+    const total = totalCount();
+    $('score').textContent = `З першої спроби: ${S.firstTry} із ${total}`;
+    const msg = `${clean ? 'Точно!' : 'Готово!'} Кут ${t.angle}° (${t.type}) — промінь у кристалі.`;
     setBubble('archi', msg, 'good');
-    say('Правильно! ' + msg);
+    say('Правильно! ' + msg + ' Натисни «Далі».');
     sfx('good');
-    setTimeout(() => {
-      if(S.screen !== 'play') return;
-      S.idx++;
-      if(S.idx >= TASK_COUNT) finish();
-      else showTask();
-    }, REDUCED ? 120 : 650);
+    S.busy = false;
+    S.awaitingNext = true;
+    $('pauseBtn').disabled = false;
+    $('goBtn').innerHTML = 'Далі → <kbd>⏎</kbd>';
+    $('goBtn').setAttribute('aria-label', 'Перейти далі');
+    $('goBtn').disabled = false;
+    $('goBtn').focus({ preventScroll: true });
+    if (HOST_CFG.completionMode === 'auto_advance') {
+      HOST_CFG.autoTimer = setTimeout(() => advanceFromFreeze(), REDUCED ? 700 : 2000);
+    }
   } else {
     S.wrong = true; S.busy = false;
+    const wrongAngle = rayAngleAt(S.mirror);
+    S.wrongList.push(`${wrongAngle}° (${typeOf(wrongAngle)})`);
     const hint = getHint(task(), S.mirror);
     setBubble('taya', hint, 'bad'); say(hint);
     for(const id of ['leftBtn', 'rightBtn', 'goBtn', 'hintBtn', 'pauseBtn']) $(id).disabled = false;
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'GAME_WRONG', signature: 'mirror-light:wrong_angle', misconceptionHint: hint }, '*');
+    }
     blurFocus();
   }
 }
 function confirmShot(){
+  if (S.awaitingNext) { advanceFromFreeze(); return; }
   if(S.screen !== 'play' || S.busy || S.paused) return;
   const ok = checkAnswer(task(), S.mirror);
   S.busy = true;
@@ -661,8 +737,10 @@ function confirmShot(){
   animateShot(ok, () => handleDone(ok));
 }
 function finish(){
-  S.screen = 'result'; S.busy = false; S.paused = false;
-  const stars = starsFor(S.firstTry, TASK_COUNT);
+  clearAutoAdvance();
+  S.screen = 'result'; S.busy = false; S.paused = false; S.awaitingNext = false;
+  const total = totalCount();
+  const stars = starsFor(S.firstTry, total);
   const titles = { 3: 'Промінь у цілі!', 2: 'Майже влучно!', 1: 'Кристали знайдено!' };
   const texts = {
     3: 'Усі кристали сяють! Кути й дзеркала тобі підкоряються.',
@@ -673,16 +751,30 @@ function finish(){
   $('stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
   $('stars').setAttribute('aria-label', `Оцінка: ${stars} із 3 зірок`);
   $('resultText').textContent = texts[stars];
-  $('resultStat').textContent = `З першої спроби: ${S.firstTry} із ${TASK_COUNT}`;
+  $('resultStat').textContent = `З першої спроби: ${S.firstTry} із ${total}`;
   for(const id of ['leftBtn', 'rightBtn', 'goBtn', 'hintBtn', 'pauseBtn']) $(id).disabled = true;
   $('ask').hidden = true; $('bubble').hidden = true;
   $('result').hidden = false;
   sfx('win');
-  say(`Гра завершена. ${texts[stars]} З першої спроби: ${S.firstTry} із ${TASK_COUNT}.`);
+  say(`Гра завершена. ${texts[stars]} З першої спроби: ${S.firstTry} із ${total}.`);
   $('againBtn').focus({ preventScroll: true });
+  if (window.parent && window.parent !== window) {
+    const pct = Math.round(((S.firstTry || 0) / Math.max(1, total)) * 100);
+    window.parent.postMessage({
+      type: 'GAME_SUBMIT',
+      completed: true,
+      score: pct,
+      roundsLog: S.roundLogs.slice(),
+      practicalTotals: {
+        'Запалених кристалів': `${S.roundLogs.length}/${total}`,
+        'З першої спроби': `${S.firstTry}/${total}`,
+      },
+    }, '*');
+  }
 }
 function pauseGame(){
   if(S.screen !== 'play' || S.busy || S.paused) return;
+  clearAutoAdvance();
   S.paused = true; S.drag = null;
   for(const id of ['leftBtn', 'rightBtn', 'goBtn', 'hintBtn', 'pauseBtn']) $(id).disabled = true;
   $('pause').hidden = false;
@@ -693,7 +785,12 @@ function resumeGame(){
   if(!S.paused) return;
   S.paused = false;
   $('pause').hidden = true;
-  for(const id of ['leftBtn', 'rightBtn', 'goBtn', 'hintBtn', 'pauseBtn']) $(id).disabled = false;
+  $('pauseBtn').disabled = false;
+  if (S.awaitingNext) {
+    $('goBtn').disabled = false;
+  } else {
+    for(const id of ['leftBtn', 'rightBtn', 'goBtn', 'hintBtn']) $(id).disabled = false;
+  }
   blurFocus();
   say('Продовжуємо.');
 }
@@ -732,7 +829,7 @@ function stageX(clientX){
   return (clientX - r.left) / r.width * W;
 }
 stageEl.addEventListener('pointerdown', e => {
-  if(S.screen !== 'play' || S.busy || S.paused) return;
+  if(S.screen !== 'play' || S.busy || S.paused || S.awaitingNext) return;
   if(e.target && e.target.closest && e.target.closest('.overlay')) return;
   S.drag = { id: e.pointerId, x: stageX(e.clientX), angle: S.mirror };
   stageEl.setPointerCapture(e.pointerId);
@@ -766,6 +863,22 @@ $('leftBtn').addEventListener('click', () => rotateBy(-15));
 $('rightBtn').addEventListener('click', () => rotateBy(15));
 $('hintBtn').addEventListener('click', showHint);
 $('goBtn').addEventListener('click', confirmShot);
+window.addEventListener('message', (e) => {
+  const d = e.data;
+  if (!d || typeof d !== 'object') return;
+  if (d.type === 'COMBINE_INIT' || d.type === 'COMBINE_RESET') {
+    const cfg = d.config && typeof d.config === 'object' ? d.config : {};
+    if (cfg.completionMode === 'auto_advance' || cfg.completionMode === 'freeze_confirm') {
+      HOST_CFG.completionMode = cfg.completionMode;
+    }
+    if (cfg.storyContext) applyStoryContext(cfg.storyContext);
+    const parsedTasks = normalizeHostTasks(cfg.tasks);
+    if (parsedTasks) HOST_CFG.tasks = parsedTasks;
+    if (d.type === 'COMBINE_RESET' || (d.type === 'COMBINE_INIT' && (cfg.compact || d.compact) && S.screen === 'intro')) {
+      startSession();
+    }
+  }
+});
 window.addEventListener('keydown', onKey);
 window.addEventListener('resize', fit);
 

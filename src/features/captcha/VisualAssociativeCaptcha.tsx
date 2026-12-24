@@ -258,10 +258,10 @@ const PuzzleSvgArt: React.FC<{ kind: VisualAssociativePuzzle['visualKind'] }> = 
       {kind === 'sentence_subject' && (
         <>
           <text x="120" y="34" textAnchor="middle" fontSize="15" fontWeight="700" fill={strokeMain}>
-            Дослідник будує модель
+            Команда будує модель
           </text>
-          <line x1="36" y1="45" x2="108" y2="45" stroke={accent} strokeWidth="3" />
-          <text x="72" y="64" textAnchor="middle" fontSize="11" fontWeight="700" fill={muted}>Хто?</text>
+          <line x1="42" y1="45" x2="108" y2="45" stroke={accent} strokeWidth="3" />
+          <text x="75" y="64" textAnchor="middle" fontSize="11" fontWeight="700" fill={muted}>Хто?</text>
         </>
       )}
 

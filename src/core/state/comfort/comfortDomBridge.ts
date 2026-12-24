@@ -3,6 +3,7 @@ import { speechAudio } from '../../audio/formant-synth';
 import { musicalSynth } from '../../audio/musical-synth';
 import type { ThemeMode } from '../useThemeStore';
 import type { ComfortPersistedState, CvdMode, DualCodingMode } from './comfortTypes';
+import { loadEasyReadingFont } from '../../../styles/loadEasyReadingFont';
 
 export const getSystemPrefersReducedMotion = (): boolean => {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
@@ -43,6 +44,12 @@ export const applyComfortToDom = (state: ComfortPersistedState): void => {
     document.body.setAttribute('data-reading-ruler', String(state.readingRuler));
     document.body.setAttribute('data-comfort-preset', String(state.comfortPresetActive));
     document.body.setAttribute('data-dual-coding', String(dualActive));
+  }
+
+  if (state.easyReadingFont) {
+    void loadEasyReadingFont().catch(() => {
+      // Safe fallback to Noto Sans if lazy font chunk fails temporarily.
+    });
   }
 };
 

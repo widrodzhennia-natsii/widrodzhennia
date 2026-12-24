@@ -88,7 +88,7 @@ export const WorkshopUnlockSection: React.FC<WorkshopUnlockSectionProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h4 className="font-extrabold text-[var(--primary-dark)]">
-            🧰 Майстерня «Інвестиції дослідника» ({unlockedCount}/{WORKSHOP_CATALOG.length})
+            🧰 Майстерня «Інвестиції у знання» ({unlockedCount}/{WORKSHOP_CATALOG.length})
           </h4>
           <p className="text-[11px] text-[var(--text-muted)]">
             Нетоксичні бонуси: відзнаки портфоліо та розширені інженерні шаблони (основна програма завжди 100% безкоштовна).

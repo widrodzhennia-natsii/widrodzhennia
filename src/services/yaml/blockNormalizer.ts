@@ -2,14 +2,19 @@ import { StoryBlock } from '../../core/contracts/campaign.contract';
 import { LessonDefaults } from './yamlTypes';
 import { COMPOSITE_KEY_TYPE_MAP, CONTAINER_TYPES, normalizeBlockType } from './blockTypeClassifier';
 import {
+  asRecord,
   extractCodeSnippet,
   extractRawBlocksArray,
   extractStepsArray,
   firstNonEmptyText,
   parseHintsArray,
+  UnknownRecord,
 } from './yamlFieldExtractors';
 import { BlockSharedMeta, mapNarrativeOrFallbackBlock } from './blockNarrativeMapper';
 import { mapTaskOrInteractiveBlock } from './blockTaskMapper';
+import { sanitizeReflectionSummary } from '../../core/pedagogy/reflectionSummarySanitizer';
+import { normalizeKeepsakeDefinition } from '../../core/keepsakes/keepsakeParser';
+import { VarDefinition } from '../../core/vars/var-engine';
 
 const TASK_BLOCK_TYPES = new Set([
   'block_interactive_sandbox',
@@ -27,25 +32,33 @@ const TASK_BLOCK_TYPES = new Set([
 
 let autoBlockSeq = 0;
 
+function asVarsMap(val: unknown): Record<string, VarDefinition> | undefined {
+  const rec = asRecord(val);
+  return rec ? (rec as Record<string, VarDefinition>) : undefined;
+}
+
 export function mapObjectBlock(
-  rawInput: any,
+  rawInput: unknown,
   index: number,
   defaults: LessonDefaults = {}
 ): StoryBlock | null {
-  if (!rawInput || typeof rawInput !== 'object') return null;
-  const raw =
-    rawInput.data && typeof rawInput.data === 'object' && !Array.isArray(rawInput.data)
-      ? { ...rawInput, ...rawInput.data }
-      : rawInput.payload && typeof rawInput.payload === 'object' && !Array.isArray(rawInput.payload)
-      ? { ...rawInput, ...rawInput.payload }
-      : rawInput;
+  const inputObj = asRecord(rawInput);
+  if (!inputObj) return null;
+  const dataObj = asRecord(inputObj.data);
+  const payloadObj = asRecord(inputObj.payload);
+  const raw: UnknownRecord = dataObj
+    ? { ...inputObj, ...dataObj }
+    : payloadObj
+    ? { ...inputObj, ...payloadObj }
+    : inputObj;
 
   const blockType = normalizeBlockType(raw);
   const { codeSnippet, codeLanguage } = extractCodeSnippet(raw);
+  const rawAdvice = raw.copilotAdvice ?? raw.copilotHint ?? raw.advice;
   const meta: BlockSharedMeta = {
     blockId: String(raw.id || `b_${index}_${++autoBlockSeq}`),
     hints: parseHintsArray(raw.hints),
-    copilotAdvice: raw.copilotAdvice || raw.copilotHint || raw.advice || undefined,
+    copilotAdvice: typeof rawAdvice === 'string' && rawAdvice.trim() ? rawAdvice : undefined,
     codeSnippet,
     codeLanguage,
     formulaText:
@@ -73,7 +86,10 @@ export function mapObjectBlock(
     mapped.sandboxPalette = rawPalette;
   }
   if (Array.isArray(raw.taskPool) && raw.taskPool.length > 0) {
-    mapped.taskPool = raw.taskPool.filter((item: any) => item && typeof item === 'object');
+    mapped.taskPool = raw.taskPool.filter(
+      (item: unknown): item is NonNullable<StoryBlock['taskPool']>[number] =>
+        asRecord(item) !== null
+    );
   }
 
   const rawTier = String(raw.difficultyTier || raw.tier || '').trim().toLowerCase();
@@ -88,49 +104,65 @@ export function mapObjectBlock(
   }
   if (Array.isArray(raw.diagnosticTraps) && raw.diagnosticTraps.length > 0) {
     const traps = raw.diagnosticTraps
-      .filter((t: any) => t && typeof t === 'object' && t.misconceptionTag && t.diagnosticFeedback)
-      .map((t: any) => ({
-        matchAnswer: t.matchAnswer !== undefined ? t.matchAnswer : undefined,
-        optionIndex: t.optionIndex !== undefined ? Number(t.optionIndex) : undefined,
-        misconceptionTag: String(t.misconceptionTag).trim(),
-        misconceptionTitle: t.misconceptionTitle ? String(t.misconceptionTitle).trim() : undefined,
-        diagnosticFeedback: String(t.diagnosticFeedback).trim(),
-      }));
+      .map((item: unknown) => {
+        const t = asRecord(item);
+        if (!t || !t.misconceptionTag || !t.diagnosticFeedback) return null;
+        return {
+          matchAnswer:
+            typeof t.matchAnswer === 'string' || typeof t.matchAnswer === 'number'
+              ? t.matchAnswer
+              : undefined,
+          optionIndex: t.optionIndex !== undefined ? Number(t.optionIndex) : undefined,
+          misconceptionTag: String(t.misconceptionTag).trim(),
+          misconceptionTitle: t.misconceptionTitle ? String(t.misconceptionTitle).trim() : undefined,
+          diagnosticFeedback: String(t.diagnosticFeedback).trim(),
+        };
+      })
+      .filter((t): t is NonNullable<typeof t> => t !== null);
     if (traps.length > 0) mapped.diagnosticTraps = traps;
   }
 
   if (typeof raw.nextBlockId === 'string' && raw.nextBlockId.trim()) {
     mapped.nextBlockId = raw.nextBlockId.trim();
   }
+  const graphPos = asRecord(raw.graphPosition);
   if (
-    raw.graphPosition &&
-    typeof raw.graphPosition === 'object' &&
-    typeof raw.graphPosition.x === 'number' &&
-    typeof raw.graphPosition.y === 'number' &&
-    Number.isFinite(raw.graphPosition.x) &&
-    Number.isFinite(raw.graphPosition.y)
+    graphPos &&
+    typeof graphPos.x === 'number' &&
+    typeof graphPos.y === 'number' &&
+    Number.isFinite(graphPos.x) &&
+    Number.isFinite(graphPos.y)
   ) {
-    mapped.graphPosition = { x: raw.graphPosition.x, y: raw.graphPosition.y };
+    mapped.graphPosition = { x: graphPos.x, y: graphPos.y };
   }
 
-  if (raw.difficultyProfiles && typeof raw.difficultyProfiles === 'object' && !Array.isArray(raw.difficultyProfiles)) {
-    mapped.difficultyProfiles = raw.difficultyProfiles;
+  const difficultyProfiles = asRecord(raw.difficultyProfiles);
+  if (difficultyProfiles) {
+    mapped.difficultyProfiles = difficultyProfiles as StoryBlock['difficultyProfiles'];
   }
-  if (raw.generatorSpecs && typeof raw.generatorSpecs === 'object' && !Array.isArray(raw.generatorSpecs)) {
-    mapped.generatorSpecs = raw.generatorSpecs;
+  const generatorSpecs = asRecord(raw.generatorSpecs);
+  if (generatorSpecs) {
+    mapped.generatorSpecs = generatorSpecs as StoryBlock['generatorSpecs'];
   }
   if (Array.isArray(raw.inverseVariants) && raw.inverseVariants.length > 0) {
     mapped.inverseVariants = raw.inverseVariants.filter(
-      (v: any) => v && typeof v === 'object' && v.targetVar && v.promptTemplate && v.answerFormula
+      (v: unknown): v is NonNullable<StoryBlock['inverseVariants']>[number] => {
+        const rec = asRecord(v);
+        return Boolean(rec && rec.targetVar && rec.promptTemplate && rec.answerFormula);
+      }
     );
   }
   if (Array.isArray(raw.distractorSpecs) && raw.distractorSpecs.length > 0) {
     mapped.distractorSpecs = raw.distractorSpecs.filter(
-      (d: any) => d && typeof d === 'object' && d.misconceptionTag && d.feedback
+      (d: unknown): d is NonNullable<StoryBlock['distractorSpecs']>[number] => {
+        const rec = asRecord(d);
+        return Boolean(rec && rec.misconceptionTag && rec.feedback);
+      }
     );
   }
-  if (raw.domainGenerator && typeof raw.domainGenerator === 'object' && raw.domainGenerator.kind) {
-    mapped.domainGenerator = raw.domainGenerator;
+  const domainGenerator = asRecord(raw.domainGenerator);
+  if (domainGenerator && typeof domainGenerator.kind === 'string') {
+    mapped.domainGenerator = domainGenerator as unknown as NonNullable<StoryBlock['domainGenerator']>;
   }
   if (typeof raw.theoryRefId === 'string' && raw.theoryRefId.trim()) {
     mapped.theoryRefId = raw.theoryRefId.trim();
@@ -150,47 +182,64 @@ export function mapObjectBlock(
   if (typeof raw.microSummary === 'string' && raw.microSummary.trim()) {
     mapped.microSummary = raw.microSummary.trim();
   }
-  const mergedVars = {
-    ...(defaults.vars && typeof defaults.vars === 'object' ? defaults.vars : {}),
-    ...(raw.vars && typeof raw.vars === 'object' && !Array.isArray(raw.vars) ? raw.vars : {}),
+  const reflectionSummary = sanitizeReflectionSummary(raw.reflectionSummary);
+  if (reflectionSummary) {
+    mapped.reflectionSummary = reflectionSummary;
+  }
+  const mergedVars: Record<string, VarDefinition> = {
+    ...(defaults.vars || {}),
+    ...(asVarsMap(raw.vars) || {}),
   };
   if (Object.keys(mergedVars).length > 0) {
     mapped.vars = mergedVars;
+  }
+  if (typeof raw.keepsakeId === 'string' && raw.keepsakeId.trim()) {
+    mapped.keepsakeId = raw.keepsakeId.trim();
+  }
+  const normalizedKeepsake = normalizeKeepsakeDefinition(raw.keepsake, {
+    fallbackId: mapped.id ? `${mapped.id}_relic` : undefined,
+  });
+  if (normalizedKeepsake) {
+    mapped.keepsake = normalizedKeepsake;
   }
 
   return mapped;
 }
 
 export function mapObjectBlocks(
-  rawInput: any,
+  rawInput: unknown,
   index: number,
   defaults: LessonDefaults = {}
 ): StoryBlock[] {
-  if (!rawInput || typeof rawInput !== 'object') return [];
+  const inputObj = asRecord(rawInput);
+  if (!inputObj) return [];
 
-  const childArray = extractRawBlocksArray(rawInput);
-  const rawTypeLower = String(rawInput.type || rawInput.blockType || rawInput.kind || '').trim().toLowerCase();
+  const childArray = extractRawBlocksArray(inputObj);
+  const rawTypeLower = String(inputObj.type || inputObj.blockType || inputObj.kind || '')
+    .trim()
+    .toLowerCase();
   const isContainerType = !rawTypeLower || CONTAINER_TYPES.has(rawTypeLower);
 
-  if (childArray.length > 0 && isContainerType && !Array.isArray(rawInput.options)) {
+  if (childArray.length > 0 && isContainerType && !Array.isArray(inputObj.options)) {
     const results: StoryBlock[] = [];
     const childDefaults: LessonDefaults = {
       ...defaults,
-      speaker: rawInput.speaker ? String(rawInput.speaker) : defaults.speaker,
-      speakerAvatar: rawInput.speakerAvatar ? String(rawInput.speakerAvatar) : defaults.speakerAvatar,
+      speaker: inputObj.speaker ? String(inputObj.speaker) : defaults.speaker,
+      speakerAvatar: inputObj.speakerAvatar ? String(inputObj.speakerAvatar) : defaults.speakerAvatar,
     };
-    childArray.forEach((child: any, cIdx: number) => {
+    childArray.forEach((child: unknown, cIdx: number) => {
       results.push(...mapObjectBlocks(child, index * 20 + cIdx, childDefaults));
     });
     if (results.length > 0) return results;
   }
 
   if (isContainerType) {
-    const compositeEntries: Array<{ key: string; forcedType: string; val: any }> = [];
+    const compositeEntries: Array<{ key: string; forcedType: string; val: UnknownRecord }> = [];
     for (const [k, forcedType] of COMPOSITE_KEY_TYPE_MAP) {
-      const sub = rawInput[k];
-      if (sub && typeof sub === 'object' && !Array.isArray(sub)) {
-        compositeEntries.push({ key: k, forcedType, val: sub });
+      const sub = inputObj[k];
+      const subObj = asRecord(sub);
+      if (subObj) {
+        compositeEntries.push({ key: k, forcedType, val: subObj });
       } else if (typeof sub === 'string' && sub.trim()) {
         compositeEntries.push({ key: k, forcedType, val: { text: sub.trim() } });
       }
@@ -199,21 +248,22 @@ export function mapObjectBlocks(
     if (compositeEntries.length > 0) {
       const results: StoryBlock[] = [];
       compositeEntries.forEach((entry, subIdx) => {
-        const mergedObj = {
-          id: rawInput.id ? `${rawInput.id}_${entry.key}` : undefined,
-          title: rawInput.title,
-          copilotAdvice: rawInput.copilotAdvice,
-          vars: {
-            ...(defaults.vars || {}),
-            ...(rawInput.vars && typeof rawInput.vars === 'object' ? rawInput.vars : {}),
-            ...(entry.val.vars && typeof entry.val.vars === 'object' ? entry.val.vars : {}),
-          },
+        const mergedVars: Record<string, VarDefinition> = {
+          ...(defaults.vars || {}),
+          ...(asVarsMap(inputObj.vars) || {}),
+          ...(asVarsMap(entry.val.vars) || {}),
+        };
+        const mergedObj: UnknownRecord = {
+          id: inputObj.id ? `${inputObj.id}_${entry.key}` : undefined,
+          title: inputObj.title,
+          copilotAdvice: inputObj.copilotAdvice,
           type: entry.val.type || entry.forcedType,
           ...entry.val,
+          vars: mergedVars,
         };
         const mapped = mapObjectBlock(mergedObj, index * 10 + subIdx, defaults);
         if (mapped) {
-          if (Object.keys(mergedObj.vars).length > 0) mapped.vars = mergedObj.vars;
+          if (Object.keys(mergedVars).length > 0) mapped.vars = mergedVars;
           results.push(mapped);
         }
       });
@@ -221,11 +271,11 @@ export function mapObjectBlocks(
     }
   }
 
-  const single = mapObjectBlock(rawInput, index, defaults);
+  const single = mapObjectBlock(inputObj, index, defaults);
   if (single) {
-    const mergedVars = {
+    const mergedVars: Record<string, VarDefinition> = {
       ...(defaults.vars || {}),
-      ...(rawInput.vars && typeof rawInput.vars === 'object' ? rawInput.vars : {}),
+      ...(asVarsMap(inputObj.vars) || {}),
     };
     if (Object.keys(mergedVars).length > 0) single.vars = mergedVars;
     return [single];

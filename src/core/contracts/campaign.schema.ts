@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { BlockSchema } from './blocks.schema';
 
 export const MicroAnchorMiniCheckSchema = z.object({
   question: z.string().min(1),
@@ -32,6 +31,10 @@ export const ChapterManifestSchema = z.object({
   teacherHook: z.string().optional(),
   familyMission: z.string().optional(),
   lifeDomainHint: z.enum(['law', 'valeology', 'ecology', 'diction', 'resilience']).optional(),
+  authorLabel: z.string().optional(),
+  author: z.string().optional(),
+  license: z.union([z.string(), z.record(z.string(), z.any())]).optional(),
+  attribution: z.record(z.string(), z.any()).optional(),
   microAnchors: z.array(MicroAnchorSpecSchema).optional(),
   pipeline: z.array(z.any()).min(1, 'Епізод має містити хоча б один блоковий крок'),
 });
@@ -44,6 +47,9 @@ export const CampaignManifestSchema = z.object({
   description: z.string().default('Інтерактивний навчальний курс.'),
   version: z.string().default('1.0.0'),
   author: z.string().default('Учитель/Волонтер'),
+  authorLabel: z.string().optional(),
+  license: z.union([z.string(), z.record(z.string(), z.any())]).optional(),
+  attribution: z.record(z.string(), z.any()).optional(),
   chapters: z.array(ChapterManifestSchema).default([]),
 });
 

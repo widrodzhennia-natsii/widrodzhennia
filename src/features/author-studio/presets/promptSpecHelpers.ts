@@ -118,6 +118,11 @@ export interface PromptComposeOptions {
   includeAssetManifest?: boolean;
   includePlannedWidgetsGuide?: boolean;
   includePipelineGuide?: boolean;
+  includeDetailedPsychology?: boolean;
+  includeVisualTaxonomyGuide?: boolean;
+  includeOutputSequenceGuide?: boolean;
+  includeCourseBlueprintSection?: boolean;
+  includeMinigameIntegrationSpec?: boolean;
   includeVarsAndProfiles: boolean;
   includeAntiGuessing: boolean;
   includePedagogicalBridge: boolean;
@@ -131,9 +136,16 @@ export interface PromptComposeOptions {
   lessonTitle?: string;
   pedagogicalFocus?: PedagogicalFocusId;
   narrativeMode?: PromptNarrativeMode;
+  includeStoryFrame?: boolean;
+  includeDialogueBlocks?: boolean;
+  includeCourseCanon?: boolean;
+  purePracticeNoStory?: boolean;
   externalGameTier?: ExternalGameTier;
   selectedBlockTypes?: string[];
+  selectedInlineTagIds?: string[];
   selectedWidgetIds?: string[];
+  showAllBaseInlinesAndWidgets?: boolean;
+  allowUnlimitedEngines?: boolean;
   selectedEngineParamKeys?: Record<string, string[]>;
 }
 
@@ -147,8 +159,11 @@ export interface ComposedPromptResult {
   includedEngineIds: string[];
 }
 
+export type PromptPresetGroup = 'import_json' | 'planning' | 'special_contour';
+
 export interface PromptPresetDefinition {
   id: string;
+  group: PromptPresetGroup;
   label: string;
   description: string;
   apply: (base: PromptComposeOptions) => PromptComposeOptions;
@@ -157,10 +172,13 @@ export interface PromptPresetDefinition {
 export const PROMPT_PRESETS: PromptPresetDefinition[] = [
   {
     id: 'basic_no_engines',
+    group: 'import_json',
     label: '📘 Базовий урок без рушіїв',
     description: 'Мінімум токенів: факт, теорія, тест, чернетка та пауза.',
     apply: (base) => ({
       ...base,
+      outputPipelineStage: 'standard',
+      outputFormat: 'json',
       selectedEngineIds: [],
       selectedBlockTypes: undefined,
       selectedWidgetIds: undefined,
@@ -174,10 +192,12 @@ export const PROMPT_PRESETS: PromptPresetDefinition[] = [
   },
   {
     id: 'stem_with_simulator',
+    group: 'import_json',
     label: '🧪 STEM-урок із 1 симулятором + змінні',
     description: 'Точна схема 1 рушія, варіативні числа та профілі складності.',
     apply: (base) => ({
       ...base,
+      outputPipelineStage: 'standard',
       subject: base.subject === 'all' ? 'math' : base.subject,
       outputFormat: 'json',
       selectedEngineIds:
@@ -198,10 +218,12 @@ export const PROMPT_PRESETS: PromptPresetDefinition[] = [
   },
   {
     id: 'language_ortho',
+    group: 'import_json',
     label: '📖 Мовний практикум з орфограмами',
     description: 'Українська мова / література: морфеми, орфограми, пропуски і розбір речень.',
     apply: (base) => ({
       ...base,
+      outputPipelineStage: 'standard',
       subject: 'ukrainian',
       outputFormat: 'json',
       selectedEngineIds: ['morpheme-syntax-builder'],
@@ -215,10 +237,12 @@ export const PROMPT_PRESETS: PromptPresetDefinition[] = [
   },
   {
     id: 'critical_branching',
+    group: 'import_json',
     label: '🔍 Критичне мислення та дилема',
     description: 'Детектор маніпуляцій, пошук помилок та розгалужене дерево рішень.',
     apply: (base) => ({
       ...base,
+      outputPipelineStage: 'standard',
       gradeBand: base.gradeBand === '1-4' ? '5-6' : base.gradeBand,
       subject: base.subject === 'all' ? 'cybersecurity' : base.subject,
       outputFormat: 'json',
@@ -233,10 +257,12 @@ export const PROMPT_PRESETS: PromptPresetDefinition[] = [
   },
   {
     id: 'developmental_pack',
+    group: 'special_contour',
     label: '🌿 Позапрограмний пакет (паузи / кейси)',
     description: 'Ізольований контур для /content/developmental/ або /content/life-cartridges/.',
     apply: (base) => ({
       ...base,
+      outputPipelineStage: 'standard',
       selectedEngineIds: [],
       includeVarsAndProfiles: false,
       includeAntiGuessing: false,
@@ -247,6 +273,7 @@ export const PROMPT_PRESETS: PromptPresetDefinition[] = [
   },
   {
     id: 'external_canvas_game',
+    group: 'special_contour',
     label: '🎮 Стороння гра (HTML5 / порт)',
     description: 'Автономна canvas-гра для браузера, яка одразу готова до тем і перенесення в проєкт.',
     apply: (base) => ({
@@ -262,14 +289,20 @@ export const PROMPT_PRESETS: PromptPresetDefinition[] = [
   },
   {
     id: 'new_subject_blueprint',
+    group: 'planning',
     label: '🗺️ Новий предмет: біблія + ігри + асети',
-    description: 'Фаза 1 без повного коду уроків: біблія курсу, masterKeys, персонажі, пам’ятки, біблія ігор і реєстр асетів.',
+    description: 'Фаза 1 (планувальний JSON, не урок): біблія курсу, masterKeys, персонажі, пам’ятки, ігри й реєстр асетів.',
     apply: (base) => ({
       ...base,
       promptScope: 'book',
       outputPipelineStage: 'course_blueprint',
+      outputFormat: 'json',
       developmentalMode: 'none',
       narrativeMode: 'story_bible',
+      includeStoryFrame: true,
+      includeDialogueBlocks: true,
+      includeCourseCanon: true,
+      purePracticeNoStory: false,
       selectedEngineIds: [],
       includePlatformConceptIntro: true,
       includeCastProfile: true,
@@ -283,14 +316,20 @@ export const PROMPT_PRESETS: PromptPresetDefinition[] = [
   },
   {
     id: 'story_lesson_4stage',
+    group: 'import_json',
     label: '✨ Сюжетний урок (4 кроки + анти-спойлер)',
     description: 'Урок із прихованою 4-стадійною подачею, правилом анти-спойлера та чіткими форматами відповідей.',
     apply: (base) => ({
       ...base,
       promptScope: 'lesson',
       outputPipelineStage: 'standard',
+      outputFormat: 'json',
       developmentalMode: 'none',
       narrativeMode: 'combined',
+      includeStoryFrame: true,
+      includeDialogueBlocks: true,
+      includeCourseCanon: false,
+      purePracticeNoStory: false,
       includeFourStageArc: true,
       includeAntiSpoilerRule: true,
       includeAnswerFormatRules: true,
@@ -302,15 +341,55 @@ export const PROMPT_PRESETS: PromptPresetDefinition[] = [
   },
   {
     id: 'cast_and_relics_pack',
+    group: 'planning',
     label: '🎭 Персонажі, пам’ятки й сітка 2×2',
-    description: 'Компактний пакет під subject.yaml (окремі ID, нейтральні штампики) і чеклист графіки.',
+    description: 'Компактний пакет characters[]/keepsakes[] і чеклист пакетної графіки 2×2.',
     apply: (base) => ({
       ...base,
       outputPipelineStage: 'cast_pack',
+      outputFormat: 'json',
       developmentalMode: 'none',
       selectedEngineIds: [],
       includeCastProfile: true,
       includeRelicsModule: true,
+      includeAssetManifest: true,
+      includeFewShot: false,
+    }),
+  },
+  {
+    id: 'full_book_stream',
+    group: 'import_json',
+    label: '📚 Повний потік книги (усе в 1 промт)',
+    description:
+      'Цілісний набірний промт: концепція, розгорнута психологія, послідовність видачі JSON, біблія, персонажі, ілюстрації/креслення, уроки, контракт міні-ігор і реєстр асетів.',
+    apply: (base) => ({
+      ...base,
+      promptScope: 'book',
+      outputPipelineStage: 'standard',
+      outputFormat: 'json',
+      developmentalMode: 'none',
+      includeStoryFrame: true,
+      includeDialogueBlocks: true,
+      includeCourseCanon: true,
+      purePracticeNoStory: false,
+      allowUnlimitedEngines: true,
+      includePlatformConceptIntro: true,
+      includeDetailedPsychology: true,
+      includeOutputSequenceGuide: true,
+      includeCourseBlueprintSection: true,
+      includeVisualTaxonomyGuide: true,
+      includeAntiSpoilerRule: true,
+      includeCastProfile: true,
+      includeRelicsModule: true,
+      includeAnswerFormatRules: true,
+      includeVarsAndProfiles: true,
+      includeAntiGuessing: true,
+      includePedagogicalBridge: true,
+      includeMicroAnchors: true,
+      includeComplexityVariation: true,
+      includeAllInlinesWithHints: true,
+      includeMinigameBible: true,
+      includeMinigameIntegrationSpec: true,
       includeAssetManifest: true,
       includeFewShot: false,
     }),

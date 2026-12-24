@@ -1,5 +1,7 @@
 import { Blueprint } from '../../core/contracts/blueprint.schema';
+import { ContentAttribution } from '../../core/contracts/attribution.contract';
 import { StoryBlock } from '../../core/contracts/campaign.contract';
+import { KeepsakeDefinition } from '../../core/contracts/keepsake.contract';
 import { EducationDomainId } from '../../core/curriculum/educationSubjectCatalog';
 import { Chapter, ExtensionMode, SubjectConfig, WorldMapSchema } from '../../curriculum/types';
 import { ParsedCharacterYaml, ParsedYamlQuest } from '../yamlCurriculumParser';
@@ -13,11 +15,13 @@ export interface StoredCustomVolume {
   description: string;
   iconName: string;
   authorLabel: string;
+  attribution?: ContentAttribution;
   isAvailable: boolean;
   isCustom: boolean;
   chapters: Chapter[];
   pipelines: Record<string, StoryBlock[]>;
   blueprints?: Record<string, Blueprint>;
+  keepsakes?: KeepsakeDefinition[];
   characters?: ParsedCharacterYaml[];
   mapSchema?: WorldMapSchema;
 }
@@ -28,10 +32,12 @@ export interface SubjectOverlay {
   name?: string;
   description?: string;
   iconName?: string;
+  attribution?: ContentAttribution;
   appendedChapters: Chapter[];
   pipelines: Record<string, StoryBlock[]>;
   extendedBlocksByChapter: Record<string, StoryBlock[]>;
   blueprints: Record<string, Blueprint>;
+  keepsakes?: KeepsakeDefinition[];
   characters: ParsedCharacterYaml[];
   mapSchema?: WorldMapSchema;
 }
@@ -42,6 +48,7 @@ export interface RegisterVolumeParams {
   subjectDomain?: EducationDomainId;
   bookTitle: string;
   authorLabel?: string;
+  attribution?: ContentAttribution;
   description?: string;
   iconName?: string;
   quest?: ParsedYamlQuest;

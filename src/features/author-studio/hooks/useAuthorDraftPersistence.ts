@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Chapter, GradeConfig, SubjectConfig } from '../../../curriculum/types';
+import type { ContentAttribution } from '../../../core/contracts/attribution.contract';
 import { MicroAnchorSpec } from '../../../core/contracts/microFeed.contract';
 import { ContentLoaderService } from '../../../services/contentLoaderService';
 import { YamlCurriculumParser } from '../../../services/yamlCurriculumParser';
@@ -52,6 +53,7 @@ export function useAuthorDraftPersistence({
   const [lessonTeacherHook, setLessonTeacherHookState] = useState('');
   const [lessonFamilyMission, setLessonFamilyMissionState] = useState('');
   const [lessonMicroAnchors, setLessonMicroAnchorsState] = useState<MicroAnchorSpec[]>([]);
+  const [lessonAttribution, setLessonAttributionState] = useState<ContentAttribution | undefined>(undefined);
   const [draftBlocks, setDraftBlocksState] = useState<any[]>([]);
   const [selectedBlockIdx, setSelectedBlockIdx] = useState(0);
   const [yamlCodeText, setYamlCodeText] = useState('');
@@ -79,6 +81,7 @@ export function useAuthorDraftPersistence({
       lessonTeacherHook,
       lessonFamilyMission,
       lessonMicroAnchors,
+      lessonAttribution,
       draftBlocks,
       selectedBlockIdx,
       editorMode,
@@ -98,6 +101,7 @@ export function useAuthorDraftPersistence({
       lessonTeacherHook,
       lessonFamilyMission,
       lessonMicroAnchors,
+      lessonAttribution,
       draftBlocks,
       selectedBlockIdx,
       editorMode,
@@ -138,6 +142,7 @@ export function useAuthorDraftPersistence({
       setLessonTeacherHookState('');
       setLessonFamilyMissionState('');
       setLessonMicroAnchorsState([]);
+      setLessonAttributionState(undefined);
       setDraftBlocksState(nextBlocks);
       setSelectedBlockIdx(0);
       onSyncPreviewStep(0);
@@ -161,6 +166,11 @@ export function useAuthorDraftPersistence({
     const clonedAnchors: MicroAnchorSpec[] = Array.isArray(activeChapter.microAnchors)
       ? JSON.parse(JSON.stringify(activeChapter.microAnchors))
       : [];
+    const clonedAttribution = activeChapter.attribution
+      ? JSON.parse(JSON.stringify(activeChapter.attribution))
+      : activeChapter.authorLabel
+      ? { authorLabel: activeChapter.authorLabel }
+      : undefined;
     setLessonId(activeChapter.id);
     setLessonTitleState(activeChapter.title);
     setLessonDescState(activeChapter.description || '');
@@ -169,6 +179,7 @@ export function useAuthorDraftPersistence({
     setLessonTeacherHookState(activeChapter.teacherHook || '');
     setLessonFamilyMissionState(activeChapter.familyMission || '');
     setLessonMicroAnchorsState(clonedAnchors);
+    setLessonAttributionState(clonedAttribution);
     setDraftBlocksState(cloned);
     setSelectedBlockIdx(0);
     onSyncPreviewStep(0);
@@ -185,6 +196,8 @@ export function useAuthorDraftPersistence({
         teacherHook: activeChapter.teacherHook,
         familyMission: activeChapter.familyMission,
         microAnchors: clonedAnchors,
+        authorLabel: clonedAttribution?.authorLabel,
+        attribution: clonedAttribution,
         blocks: cloned,
       })
     );
@@ -206,6 +219,7 @@ export function useAuthorDraftPersistence({
       setLessonTeacherHookState(draft.lessonTeacherHook);
       setLessonFamilyMissionState(draft.lessonFamilyMission);
       setLessonMicroAnchorsState(Array.isArray(draft.lessonMicroAnchors) ? draft.lessonMicroAnchors : []);
+      setLessonAttributionState(draft.lessonAttribution);
       setDraftBlocksState(safeBlocks);
       setSelectedBlockIdx(clampedIdx);
       onSyncPreviewStep(clampedIdx);
@@ -237,6 +251,8 @@ export function useAuthorDraftPersistence({
             teacherHook: draft.lessonTeacherHook,
             familyMission: draft.lessonFamilyMission,
             microAnchors: draft.lessonMicroAnchors,
+            authorLabel: draft.lessonAttribution?.authorLabel,
+            attribution: draft.lessonAttribution,
             blocks: safeBlocks,
           })
         );
@@ -353,6 +369,9 @@ export function useAuthorDraftPersistence({
     lessonMicroAnchors,
     setLessonMicroAnchors: (val: React.SetStateAction<MicroAnchorSpec[]>) => { markDirty(); setLessonMicroAnchorsState(val); },
     setLessonMicroAnchorsRaw: setLessonMicroAnchorsState,
+    lessonAttribution,
+    setLessonAttribution: (val: React.SetStateAction<ContentAttribution | undefined>) => { markDirty(); setLessonAttributionState(val); },
+    setLessonAttributionRaw: setLessonAttributionState,
     draftBlocks,
     setDraftBlocks: (val: React.SetStateAction<any[]>) => { markDirty(); setDraftBlocksState(val); },
     setDraftBlocksRaw: setDraftBlocksState,

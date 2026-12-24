@@ -4,7 +4,7 @@ import { ProgressBar } from './ProgressBar';
 import { ActiveView } from '../../app/appTypes';
 import { useActiveLessonSession } from '../../hooks/useActiveLessonSession';
 import { useLayoutPrefsStore } from '../../core/state/useLayoutPrefsStore';
-import { useSessionStore } from '../../core/state/useSessionStore';
+import { useSessionGlossaryTrigger } from '../../core/state/selectors/sessionSelectors';
 import { IrlenTintOverlay } from '../comfort/IrlenTintOverlay';
 import { TypingAudioBridge } from '../comfort/TypingAudioBridge';
 import { OfflineIndicator } from '../pwa/OfflineIndicator';
@@ -34,7 +34,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 }) => {
   const lesson = useActiveLessonSession();
   const isDocumentExpanded = useLayoutPrefsStore((s) => s.isDocumentExpanded);
-  const { openGlossary, selectedSubjectId } = useSessionStore();
+  const { openGlossary, selectedSubjectId } = useSessionGlossaryTrigger();
 
   return (
     <div className="app-shell">

@@ -11,6 +11,7 @@ import { TieredPromptBuilder } from './TieredPromptBuilder';
 import { TextShorthandParser } from '../../core/ingestion/text-shorthand-parser';
 import { useImporterState } from './useImporterState';
 import { downloadSubjectScaffoldZip } from './subjectScaffoldZip';
+import { IMPORT_PIPELINE_COPY } from './importPipelineCopy';
 
 interface DropZoneModalProps {
   isOpen: boolean;
@@ -33,7 +34,7 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({
       <Modal
         isOpen={isOpen}
         onClose={() => setIsPromptBuilderOpen(false)}
-        title="🤖 Конструктор промту для ШІ"
+        title={IMPORT_PIPELINE_COPY.promptBuilderModalTitle}
         maxWidthClass="max-w-4xl"
       >
         <div className="space-y-3 text-xs">
@@ -48,7 +49,7 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({
               ← Повернутися до імпорту
             </Button>
             <span className="text-[11px] text-[var(--color-muted)]">
-              Окреме вікно для складання промту. Контекст підтягнуто з меню імпорту.
+              {IMPORT_PIPELINE_COPY.promptBuilderReturnHint}
             </span>
           </div>
 
@@ -61,10 +62,10 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({
             initialOutputFormat="json"
             hideDestinationMetaFields={true}
             defaultExpanded={true}
-            compactHeaderTitle="🤖 Налаштування промту для ШІ (урок, серія тем або книга)"
+            compactHeaderTitle={IMPORT_PIPELINE_COPY.promptBuilderCompactTitle}
             onCopied={() =>
               imp.notify(
-                'Промт для ШІ скопійовано! Поверніться до імпорту та вставте відповідь у список.',
+                'Промт для ШІ скопійовано! Поверніться до імпорту та вставте JSON-відповідь у список.',
                 'success'
               )
             }
@@ -81,15 +82,21 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({
         imp.flushImporterDraftNow();
         onClose();
       }}
-      title="Імпорт навчальних матеріалів (JSON / YAML / ZIP / Текст)"
+      title={IMPORT_PIPELINE_COPY.modalTitle}
       maxWidthClass="max-w-3xl"
     >
       <div className="space-y-4 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
-          <span className="text-[11px] text-[var(--color-muted)]">
-            Завантажуйте кілька файлів або вставляйте теми по черзі — усе накопичується в одному списку нижче.
-          </span>
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1 min-w-0">
+          <div className="flex-prose-safe text-[11px] text-[var(--color-muted)] space-y-0.5">
+            <p className="font-semibold text-[var(--color-text)]">
+              {IMPORT_PIPELINE_COPY.pipelineFlowLine}
+            </p>
+            <p>
+              {IMPORT_PIPELINE_COPY.roles.howSystemStores}{' '}
+              Усе, що додаєте нижче, накопичується в одному списку перед імпортом.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
             <Button
               type="button"
               size="sm"
@@ -151,6 +158,7 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({
           subjectDomain={imp.subjectDomain}
           bookTitle={imp.bookTitle}
           authorLabel={imp.authorLabel}
+          attribution={imp.attribution}
           importMode={imp.importMode}
           targetSubjectId={imp.targetSubjectId}
           targetChapterId={imp.targetChapterId}
@@ -165,6 +173,7 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({
           onChangeSubjectDomain={imp.setSubjectDomain}
           onChangeBookTitle={imp.setBookTitle}
           onChangeAuthorLabel={imp.setAuthorLabel}
+          onChangeAttribution={imp.setAttribution}
           onChangeImportMode={imp.setImportMode}
           onChangeTargetSubjectId={(subjId, firstChId) => {
             imp.setTargetSubjectId(subjId);
@@ -221,11 +230,11 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({
             queuedCount={imp.fileQueue.length}
             onAddToQueue={imp.handleAppendToQueue}
             onOpenPromptBuilder={() => setIsPromptBuilderOpen(true)}
-            onSuccess={(blocks, title, desc, customQuestId) => {
-              imp.registerFromRawText(blocks, title, desc, customQuestId);
+            onSuccess={(blocks, title, desc, customQuestId, meta) => {
+              imp.registerFromRawText(blocks, title, desc, customQuestId, meta);
             }}
-            onSuccessBook={(lessons, courseTitle) => {
-              void imp.registerBookFromRawText(lessons, courseTitle);
+            onSuccessBook={(lessons, courseTitle, courseMeta) => {
+              void imp.registerBookFromRawText(lessons, courseTitle, courseMeta);
             }}
             onSuccessDevelopmental={imp.handleRegisterCustomDevPack}
           />

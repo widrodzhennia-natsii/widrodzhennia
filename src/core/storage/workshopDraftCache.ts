@@ -1,4 +1,5 @@
 import type { EducationDomainId } from '../curriculum/educationSubjectCatalog';
+import type { ContentAttribution } from '../contracts/attribution.contract';
 import type { MicroAnchorSpec } from '../contracts/microFeed.contract';
 import type { ExtractedLessonItem } from '../ingestion/archive-extractor';
 
@@ -23,6 +24,7 @@ export interface AuthorLessonDraft {
   lessonTeacherHook: string;
   lessonFamilyMission: string;
   lessonMicroAnchors: MicroAnchorSpec[];
+  lessonAttribution?: ContentAttribution;
   draftBlocks: any[];
   selectedBlockIdx: number;
   editorMode: AuthorEditorMode;
@@ -38,6 +40,7 @@ export interface ImporterDraft {
   subjectDomain?: EducationDomainId;
   bookTitle: string;
   authorLabel: string;
+  attribution?: ContentAttribution;
   importMode: ImporterMode;
   targetSubjectId: string;
   targetChapterId: string;

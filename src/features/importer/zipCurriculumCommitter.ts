@@ -5,6 +5,8 @@ import { DevelopmentalContentService } from '../../services/developmentalContent
 import { StoryBlockZod } from '../../core/contracts/blocks.schema';
 import type { EducationDomainId } from '../../core/curriculum/educationSubjectCatalog';
 import { db } from '../../core/storage/db';
+import type { ContentAttribution } from '../../core/contracts/attribution.contract';
+import { mergeContentAttributions } from '../../core/curriculum/attributionHelper';
 import { extractOrSynthesizeGamePassport } from '../../core/ingestion/canvasGamePassportParser';
 
 export async function commitImportedQueue(params: {
@@ -14,6 +16,7 @@ export async function commitImportedQueue(params: {
   subjectDomain?: EducationDomainId;
   bookTitle: string;
   authorLabel: string;
+  attribution?: ContentAttribution;
   importMode: 'create_new_book' | 'append' | 'extend_lesson';
   targetSubjectId: string;
   targetChapterId: string;
@@ -32,6 +35,7 @@ export async function commitImportedQueue(params: {
     subjectDomain,
     bookTitle,
     authorLabel,
+    attribution,
     importMode,
     targetSubjectId,
     targetChapterId,
@@ -96,6 +100,15 @@ export async function commitImportedQueue(params: {
     manifestItem?.manifestData?.name || bookTitle.trim() || lessonItems[0]?.title || 'Імпортований курс';
   const effectiveDesc = manifestItem?.manifestData?.description || undefined;
   const effectiveIcon = manifestItem?.manifestData?.iconName;
+  const manifestAttr: ContentAttribution | undefined =
+    manifestItem?.attribution || manifestItem?.manifestData?.attribution;
+  const effectiveSubjectAttr = mergeContentAttributions(manifestAttr, attribution);
+  const effectiveAuthorLabel =
+    authorLabel.trim() ||
+    manifestItem?.authorLabel ||
+    manifestItem?.manifestData?.authorLabel ||
+    effectiveSubjectAttr?.authorLabel ||
+    '';
 
   let currentVolumeId = importMode !== 'create_new_book' ? targetSubjectId : undefined;
   let firstQuestId = '';
@@ -181,7 +194,8 @@ export async function commitImportedQueue(params: {
       subjectCategory: selectedSubjectCategory,
       subjectDomain,
       bookTitle: effectiveTitle,
-      authorLabel,
+      authorLabel: effectiveAuthorLabel,
+      attribution: effectiveSubjectAttr,
       description: effectiveDesc,
       iconName: effectiveIcon,
       blueprint: firstBlueprint,
@@ -234,7 +248,8 @@ export async function commitImportedQueue(params: {
       subjectCategory: selectedSubjectCategory,
       subjectDomain,
       bookTitle: effectiveTitle,
-      authorLabel,
+      authorLabel: effectiveAuthorLabel,
+      attribution: isFirst ? effectiveSubjectAttr : undefined,
       description: effectiveDesc || item.description,
       iconName: effectiveIcon,
       quest: {
@@ -244,6 +259,8 @@ export async function commitImportedQueue(params: {
           item.description || effectiveDesc || `Навчальний епізод (${item.pipeline.length} блоків).`,
         islandStageName: item.islandStageName,
         mapTopology: item.mapData,
+        authorLabel: item.authorLabel,
+        attribution: item.attribution,
         pipeline: item.pipeline as any,
       },
       blueprint: isFirst ? blueprintItems[0]?.blueprintData : undefined,

@@ -56,8 +56,58 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,yaml,yml,json,ogg,mp3,wav,webp}'],
+          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+          globPatterns: [
+            '**/*.{js,css,html,woff2,svg}',
+            'apple-touch-icon.png',
+            'pwa-192x192.png',
+            'pwa-512x512.png',
+            'pwa-maskable-512x512.png',
+          ],
+          runtimeCaching: [
+            {
+              urlPattern: /\.(?:ogg|mp3|wav)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'nush-local-audio-cache',
+                expiration: {
+                  maxEntries: 120,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /\.(?:ya?ml|json)$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'nush-curriculum-packs-cache',
+                expiration: {
+                  maxEntries: 250,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /\.(?:webp|png|jpe?g)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'nush-media-images-cache',
+                expiration: {
+                  maxEntries: 150,
+                  maxAgeSeconds: 60 * 60 * 24 * 60,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+          ],
         },
         devOptions: {
           enabled: false,

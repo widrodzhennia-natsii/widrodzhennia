@@ -3,6 +3,7 @@ import { WorldMapSchema, GradeConfig, SubjectConfig, Chapter } from '../curricul
 import type { EducationDomainId } from '../core/curriculum/educationSubjectCatalog';
 import { StoryBlock } from '../core/contracts/campaign.contract';
 import { MicroAnchorSpec } from '../core/contracts/microFeed.contract';
+import type { ContentAttribution } from '../core/contracts/attribution.contract';
 import { Blueprint } from '../core/contracts/blueprint.schema';
 import { normalizeGradeId } from './content/contentPathRouter';
 import { getFallbackSubjectLabel, getSubjectCategoryName } from './content/subjectFallbackCatalog';
@@ -102,6 +103,16 @@ function buildCatalogSnapshot(): CatalogSnapshot {
       desc += ' (Додано креслення; очікуються уроки)';
     }
 
+    const mergedKeepsakes = [
+      ...(bucket.meta?.keepsakes || []),
+      ...(overlay?.keepsakes || []),
+    ];
+
+    const mergedAttribution =
+      bucket.meta?.attribution || overlay?.attribution
+        ? { ...(bucket.meta?.attribution || {}), ...(overlay?.attribution || {}) }
+        : undefined;
+
     const subjectConfig: SubjectConfig = {
       id: subjectUniqueId,
       subjectCategory: bucket.id,
@@ -109,12 +120,14 @@ function buildCatalogSnapshot(): CatalogSnapshot {
       name: overlay?.name || bucket.meta?.name || fallbackLabel.name,
       description: desc,
       iconName: overlay?.iconName || bucket.meta?.iconName || fallbackLabel.icon,
-      authorLabel: bucket.meta?.authorLabel || 'Програма курсу',
+      authorLabel: mergedAttribution?.authorLabel || bucket.meta?.authorLabel || 'Програма курсу',
+      attribution: mergedAttribution,
       isAvailable: bucket.meta?.isAvailable ?? true,
       isCustom: false,
       chapters: allChapters,
       plannedChapterCount,
       blueprints: mergedBlueprints,
+      keepsakes: mergedKeepsakes.length > 0 ? mergedKeepsakes : undefined,
     };
 
     const list = subjectsByGradeNum.get(gradeId);
@@ -142,11 +155,13 @@ function buildCatalogSnapshot(): CatalogSnapshot {
         description: vol.description,
         iconName: vol.iconName,
         authorLabel: vol.authorLabel,
+        attribution: vol.attribution,
         isAvailable: vol.isAvailable,
         isCustom: true,
         chapters: vol.chapters,
         plannedChapterCount: vol.chapters.length,
         blueprints: vol.blueprints || {},
+        keepsakes: vol.keepsakes,
       });
     }
 
@@ -302,6 +317,29 @@ export class ContentLoaderService {
     if (!subjectId) return [];
     const subject = this.getSubjectById(subjectId, gradeId);
     return subject?.chapters || [];
+  }
+
+  public static getKeepsakesForSubject(subjectId: string, gradeId?: string) {
+    if (!subjectId) return [];
+    const subject = this.getSubjectById(subjectId, gradeId);
+    if (!subject) return [];
+    const seen = new Set<string>();
+    const out = [];
+    for (const k of subject.keepsakes || []) {
+      if (!seen.has(k.id)) {
+        seen.add(k.id);
+        out.push(k);
+      }
+    }
+    for (const ch of subject.chapters || []) {
+      for (const k of ch.keepsakes || []) {
+        if (!seen.has(k.id)) {
+          seen.add(k.id);
+          out.push(k);
+        }
+      }
+    }
+    return out;
   }
 
   public static getPipelineForChapter(chapterId: string, subjectId?: string): StoryBlock[] | null {
@@ -460,6 +498,8 @@ export class ContentLoaderService {
       teacherHook?: string;
       familyMission?: string;
       microAnchors?: MicroAnchorSpec[];
+      authorLabel?: string;
+      attribution?: ContentAttribution;
     },
     pipeline: StoryBlock[]
   ): boolean {

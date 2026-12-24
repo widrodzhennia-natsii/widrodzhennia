@@ -1,4 +1,6 @@
 import React from 'react';
+import type { ContentAttribution } from '../../../core/contracts/attribution.contract';
+import { AttributionFieldsEditor } from '../../curriculum/AttributionFieldsEditor';
 
 interface AuthorLessonMetaCardProps {
   lessonTitle: string;
@@ -6,11 +8,13 @@ interface AuthorLessonMetaCardProps {
   lessonEstimatedMinutes?: number;
   lessonTeacherHook: string;
   lessonFamilyMission: string;
+  lessonAttribution?: ContentAttribution;
   onChangeTitle: (val: string) => void;
   onChangeDesc: (val: string) => void;
   onChangeEstimatedMinutes: (val: number | undefined) => void;
   onChangeTeacherHook: (val: string) => void;
   onChangeFamilyMission: (val: string) => void;
+  onChangeAttribution?: (val: ContentAttribution | undefined) => void;
 }
 
 export const AuthorLessonMetaCard: React.FC<AuthorLessonMetaCardProps> = ({
@@ -19,11 +23,13 @@ export const AuthorLessonMetaCard: React.FC<AuthorLessonMetaCardProps> = ({
   lessonEstimatedMinutes,
   lessonTeacherHook,
   lessonFamilyMission,
+  lessonAttribution,
   onChangeTitle,
   onChangeDesc,
   onChangeEstimatedMinutes,
   onChangeTeacherHook,
   onChangeFamilyMission,
+  onChangeAttribution,
 }) => (
   <div className="space-y-2.5">
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
@@ -96,5 +102,13 @@ export const AuthorLessonMetaCard: React.FC<AuthorLessonMetaCardProps> = ({
         </div>
       </div>
     </details>
+
+    {onChangeAttribution && (
+      <AttributionFieldsEditor
+        scope="chapter"
+        value={lessonAttribution}
+        onChange={onChangeAttribution}
+      />
+    )}
   </div>
 );

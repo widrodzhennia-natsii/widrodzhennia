@@ -13,11 +13,9 @@ import {
   PromptSubjectId,
 } from '../author-studio/presets/promptTagRegistry';
 import {
-  NARRATIVE_MODE_OPTIONS,
   PEDAGOGICAL_FOCUS_OPTIONS,
   PedagogicalFocusId,
   PromptComposeOptions,
-  PromptNarrativeMode,
   PromptScopeMode,
 } from '../author-studio/presets/promptSpecComposer';
 
@@ -154,26 +152,6 @@ export const PromptContextSelectors: React.FC<PromptContextSelectorsProps> = ({
             {PEDAGOGICAL_FOCUS_OPTIONS.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="space-y-1 font-bold min-w-0">
-          <span className="text-[var(--text-muted)] block">Сюжетна концепція:</span>
-          <select
-            value={options.narrativeMode || 'combined'}
-            onChange={(e) =>
-              onUpdateOptions((prev) => ({
-                ...prev,
-                narrativeMode: e.target.value as PromptNarrativeMode,
-              }))
-            }
-            className="input-field py-1 text-xs w-full"
-          >
-            {NARRATIVE_MODE_OPTIONS.map((n) => (
-              <option key={n.id} value={n.id}>
-                {n.label}
               </option>
             ))}
           </select>

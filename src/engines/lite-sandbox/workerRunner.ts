@@ -12,17 +12,38 @@ export interface CodeExecutionResult {
   durationMs: number;
 }
 
+export const BLOCKED_WORKER_GLOBALS = [
+  'fetch',
+  'XMLHttpRequest',
+  'WebSocket',
+  'importScripts',
+  'caches',
+  'indexedDB',
+  'EventSource',
+  'BroadcastChannel',
+] as const;
+
 const WORKER_BOOTSTRAP = `
 self.onmessage = function(ev) {
   var code = String(ev.data && ev.data.code || '');
   var logs = [];
   var snapshots = [];
 
-  // Disable network and external script primitives inside worker sandbox
-  try { self.fetch = undefined; } catch (e) {}
-  try { self.XMLHttpRequest = undefined; } catch (e) {}
-  try { self.WebSocket = undefined; } catch (e) {}
-  try { self.importScripts = undefined; } catch (e) {}
+  // Disable network, storage, and cross-context APIs on self and globalThis
+  var blocked = ['fetch', 'XMLHttpRequest', 'WebSocket', 'importScripts', 'caches', 'indexedDB', 'EventSource', 'BroadcastChannel'];
+  var scopes = [typeof self !== 'undefined' ? self : null, typeof globalThis !== 'undefined' ? globalThis : null];
+  for (var s = 0; s < scopes.length; s++) {
+    var scope = scopes[s];
+    if (!scope) continue;
+    for (var k = 0; k < blocked.length; k++) {
+      var key = blocked[k];
+      try {
+        Object.defineProperty(scope, key, { value: undefined, writable: false, configurable: false });
+      } catch (e1) {
+        try { scope[key] = undefined; } catch (e2) {}
+      }
+    }
+  }
 
   var sandboxConsole = {
     log: function() {
@@ -50,8 +71,20 @@ self.onmessage = function(ev) {
 
   var t0 = Date.now();
   try {
-    var fn = new Function('console', 'trace', '"use strict";\\n' + code);
-    fn(sandboxConsole, trace);
+    var fn = new Function(
+      'console',
+      'trace',
+      'fetch',
+      'XMLHttpRequest',
+      'WebSocket',
+      'importScripts',
+      'caches',
+      'indexedDB',
+      'EventSource',
+      'BroadcastChannel',
+      '"use strict";\\n' + code
+    );
+    fn(sandboxConsole, trace, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined);
     self.postMessage({
       ok: true,
       logs: logs,
@@ -96,7 +129,7 @@ export function runCodeInSafeWorker(
       URL.revokeObjectURL(url);
     };
 
-    const timer = window.setTimeout(() => {
+    const timer = globalThis.setTimeout(() => {
       if (settled) return;
       settled = true;
       worker.terminate();
@@ -114,7 +147,7 @@ export function runCodeInSafeWorker(
     worker.onmessage = (ev: MessageEvent) => {
       if (settled) return;
       settled = true;
-      window.clearTimeout(timer);
+      globalThis.clearTimeout(timer);
       worker.terminate();
       cleanup();
       const data = ev.data || {};
@@ -130,7 +163,7 @@ export function runCodeInSafeWorker(
     worker.onerror = (err) => {
       if (settled) return;
       settled = true;
-      window.clearTimeout(timer);
+      globalThis.clearTimeout(timer);
       worker.terminate();
       cleanup();
       resolve({

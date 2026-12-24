@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useAppNavigation } from './useAppNavigation';
 import { useSessionStore } from '../core/state/useSessionStore';
 import {
@@ -31,7 +32,17 @@ export function useActiveLessonSession() {
     showLeftPanel,
     setShowLeftPanel,
     goToStep,
-  } = useSessionStore();
+  } = useSessionStore(
+    useShallow((s) => ({
+      currentQuestId: s.currentQuestId,
+      activeSteps: s.activeSteps,
+      currentStepIndex: s.currentStepIndex,
+      completedBlockIds: s.completedBlockIds,
+      showLeftPanel: s.showLeftPanel,
+      setShowLeftPanel: s.setShowLeftPanel,
+      goToStep: s.goToStep,
+    }))
+  );
 
   const densityMode = useLayoutPrefsStore((s) => s.densityMode);
   const docScrollPercent = useLayoutPrefsStore((s) => s.docScrollPercent);

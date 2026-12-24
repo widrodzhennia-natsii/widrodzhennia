@@ -7,8 +7,7 @@ import { BlueprintDiagramCard } from '../BlueprintDiagramCard';
 import { TaskIllustrationCard } from '../components/TaskIllustrationCard';
 import { resolveBlueprintProgression } from '../blueprintProgression';
 import { ResolvedBlockContext } from './blockProps';
-import { MathExpressionInput } from '../../../components/learning/MathExpressionInput';
-import { areMathAnswersEquivalent } from '../../../core/math/mathEquivalence';
+import { StructuredAnswerInput } from '../components/StructuredAnswerInput';
 import { evaluateSafeExpressionWithTrace } from '../../../core/vars/var-engine';
 
 interface NotebookTaskBlockProps {
@@ -184,74 +183,81 @@ export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx 
         (bpState.calcSteps.length > 0 ? (
           bpState.activeCalcStep ? (
             (() => {
-              const submitCalcStep = () => {
-                const sub = bpState.activeCalcStep!;
-                if (
-                  areMathAnswersEquivalent(
-                    ctx.inputValue,
-                    sub.correctAnswer,
-                    sub.answerTolerance ?? s.answerTolerance,
-                    sub.unit || s.unit
-                  )
-                ) {
-                  const nextUnlocked = Array.from(new Set([...bpState.unlockedKeys, sub.fieldKey]));
-                  ctx.onPlaySuccess();
-                  ctx.onSetInputDraft(`${ctx.blockId}__unlocked`, nextUnlocked.join(','));
-                  ctx.onSetInputDraft(ctx.blockId, '');
-                  if (nextUnlocked.length < bpState.calcSteps.length) {
-                    ctx.onSetStepFeedback({
-                      stepIndex: ctx.stepIndex,
-                      isError: false,
-                      text: `✅ «${sub.label}» знайдено та відкрито на кресленні! Переходьте до наступного етапу.`,
-                    });
-                  } else {
-                    ctx.onCorrectAttempt(ctx.blockId);
-                    ctx.onAddResilienceXp(25);
-                    ctx.onAddTraitPoints('analytics', 18);
-                    ctx.onCompleteTask(
-                      ctx.blockId,
-                      s.reward || { wood: 25, stone: 10, energy: 15 },
-                      s.title,
-                      { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
-                    );
-                    ctx.onStepAdvance();
-                  }
-                } else {
-                  ctx.onPlayError();
-                  ctx.onSetStepFeedback({
-                    stepIndex: ctx.stepIndex,
-                    isError: true,
-                    text: 'Значення для цього компонента потребує уточнення. Перевірте розміри на кресленні або натисніть «💡 Підказка».',
-                  });
-                  ctx.onWrongAttempt(
-                    ctx.blockId,
-                    activeHintStep,
-                    ctx.nearestTheoryStepIndex,
-                    `${sub.fieldKey}:${ctx.inputValue}`
-                  );
-                }
-              };
+              const sub = bpState.activeCalcStep!;
               return (
-                <MathExpressionInput
+                <StructuredAnswerInput
                   value={ctx.inputValue}
                   onChange={(val) => {
                     ctx.onSetInputDraft(ctx.blockId, val);
                     ctx.onSetStepFeedback(null);
                   }}
-                  onEnter={submitCalcStep}
-                  unit={bpState.activeCalcStep.unit || s.unit}
-                  placeholder={`Введіть значення (${bpState.activeCalcStep.label})...`}
-                  submitSlot={
-                    <Button
-                      variant="primary"
-                      onClick={submitCalcStep}
-                      className="text-xs font-bold px-6 shrink-0 min-h-[44px]"
-                    >
-                      {bpState.activeCalcStepIndex < bpState.calcSteps.length - 1
-                        ? 'Відкрити на кресленні →'
-                        : 'Перевірити та завершити'}
-                    </Button>
+                  expected={sub.correctAnswer}
+                  unit={sub.unit || s.unit}
+                  unitPolicy={sub.unitPolicy ?? s.unitPolicy}
+                  answerMode={sub.answerMode}
+                  answerFormatHint={sub.answerFormatHint}
+                  inputPlaceholder={
+                    sub.inputPlaceholder || `Введіть значення (${sub.label})...`
                   }
+                  expressionCheck={sub.expressionCheck ?? s.expressionCheck}
+                  answerTolerance={sub.answerTolerance ?? s.answerTolerance}
+                  submitLabel={
+                    bpState.activeCalcStepIndex < bpState.calcSteps.length - 1
+                      ? 'Відкрити на кресленні →'
+                      : 'Перевірити та завершити'
+                  }
+                  onEvaluated={(res) => {
+                    if (res.isCorrect) {
+                      const nextUnlocked = Array.from(
+                        new Set([...bpState.unlockedKeys, sub.fieldKey])
+                      );
+                      ctx.onPlaySuccess();
+                      ctx.onSetInputDraft(`${ctx.blockId}__unlocked`, nextUnlocked.join(','));
+                      ctx.onSetInputDraft(ctx.blockId, '');
+                      if (nextUnlocked.length < bpState.calcSteps.length) {
+                        ctx.onSetStepFeedback({
+                          stepIndex: ctx.stepIndex,
+                          isError: false,
+                          text: `✅ «${sub.label}» знайдено та відкрито на кресленні! Переходьте до наступного етапу.`,
+                        });
+                      } else {
+                        ctx.onCorrectAttempt(ctx.blockId);
+                        ctx.onAddResilienceXp(25);
+                        ctx.onAddTraitPoints('analytics', 18);
+                        ctx.onCompleteTask(
+                          ctx.blockId,
+                          s.reward || { wood: 25, stone: 10, energy: 15 },
+                          s.title,
+                          { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars },
+                          {
+                            promptText,
+                            userAnswer: String(ctx.inputValue || sub.correctAnswer || ''),
+                            expectedAnswer: String(sub.correctAnswer ?? singleTargetAns ?? '—'),
+                            storyContext: {
+                              location: ctx.questTitle,
+                              illustration: s.illustration,
+                            },
+                          }
+                        );
+                        ctx.onStepAdvance();
+                      }
+                    } else {
+                      ctx.onPlayError();
+                      ctx.onSetStepFeedback({
+                        stepIndex: ctx.stepIndex,
+                        isError: true,
+                        text:
+                          res.feedback ||
+                          'Значення для цього компонента потребує уточнення. Перевірте розміри на кресленні або натисніть «💡 Підказка».',
+                      });
+                      ctx.onWrongAttempt(
+                        ctx.blockId,
+                        activeHintStep,
+                        ctx.nearestTheoryStepIndex,
+                        `${sub.fieldKey}:${ctx.inputValue}`
+                      );
+                    }
+                  }}
                 />
               );
             })()
@@ -271,12 +277,28 @@ export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx 
               )}
             </div>
           )
-        ) : singleTargetAns !== undefined && String(singleTargetAns).trim() !== '' ? (
-          (() => {
-            const submitSingleAns = () => {
-              if (
-                areMathAnswersEquivalent(ctx.inputValue, singleTargetAns, s.answerTolerance, s.unit)
-              ) {
+        ) : (Array.isArray(s.answerFields) && s.answerFields.length > 0) ||
+          (singleTargetAns !== undefined && String(singleTargetAns).trim() !== '') ? (
+          <StructuredAnswerInput
+            value={ctx.inputValue}
+            onChange={(val) => {
+              ctx.onSetInputDraft(ctx.blockId, val);
+              ctx.onSetStepFeedback(null);
+            }}
+            expected={singleTargetAns}
+            answerFields={s.answerFields}
+            answerMode={s.answerMode}
+            answerFormatHint={s.answerFormatHint}
+            inputPlaceholder={s.inputPlaceholder}
+            unit={s.unit}
+            answerUnit={s.answerUnit}
+            unitPolicy={s.unitPolicy}
+            answerOrder={s.answerOrder}
+            answerTolerance={s.answerTolerance}
+            expressionCheck={s.expressionCheck}
+            submitLabel="Перевірити"
+            onEvaluated={(res, rawSummary) => {
+              if (res.isCorrect) {
                 ctx.onPlaySuccess();
                 ctx.onCorrectAttempt(ctx.blockId);
                 ctx.onAddResilienceXp(20);
@@ -285,7 +307,20 @@ export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx 
                   ctx.blockId,
                   s.reward || { wood: 25, stone: 10, energy: 15 },
                   s.title,
-                  { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
+                  { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars },
+                  {
+                    promptText,
+                    userAnswer: String(rawSummary || ctx.inputValue || singleTargetAns || ''),
+                    expectedAnswer: String(
+                      Array.isArray(s.answerFields) && s.answerFields.length > 0
+                        ? s.answerFields.map((f: any) => `${f.label || f.id}: ${f.expected}`).join(', ')
+                        : singleTargetAns ?? '—'
+                    ),
+                    storyContext: {
+                      location: ctx.questTitle,
+                      illustration: s.illustration,
+                    },
+                  }
                 );
                 ctx.onStepAdvance();
               } else {
@@ -293,33 +328,14 @@ export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx 
                 ctx.onSetStepFeedback({
                   stepIndex: ctx.stepIndex,
                   isError: true,
-                  text: 'Результат потребує уточнення. Перегляньте правило теорії або натисніть «💡 Підказка».',
+                  text:
+                    res.feedback ||
+                    'Результат потребує уточнення. Перегляньте правило теорії або натисніть «💡 Підказка».',
                 });
-                ctx.onStepWrong(String(ctx.inputValue));
+                ctx.onStepWrong(rawSummary || String(ctx.inputValue));
               }
-            };
-            return (
-              <MathExpressionInput
-                value={ctx.inputValue}
-                onChange={(val) => {
-                  ctx.onSetInputDraft(ctx.blockId, val);
-                  ctx.onSetStepFeedback(null);
-                }}
-                onEnter={submitSingleAns}
-                unit={s.unit}
-                placeholder="Введіть відповідь або вираз (напр., 1/2, 2 3/4, 0.5)..."
-                submitSlot={
-                  <Button
-                    variant="primary"
-                    onClick={submitSingleAns}
-                    className="text-xs font-bold px-6 shrink-0 min-h-[44px]"
-                  >
-                    Перевірити
-                  </Button>
-                }
-              />
-            );
-          })()
+            }}
+          />
         ) : !ctx.hideInlineNextCta ? (
           <Button
             variant="primary"
@@ -331,7 +347,16 @@ export const NotebookTaskBlock: React.FC<NotebookTaskBlockProps> = ({ step, ctx 
                 ctx.blockId,
                 s.reward || { wood: 25, stone: 10, energy: 15 },
                 s.title,
-                { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
+                { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars },
+                {
+                  promptText,
+                  userAnswer: 'Виконано у чернетці',
+                  expectedAnswer: String(singleTargetAns ?? 'Виконано'),
+                  storyContext: {
+                    location: ctx.questTitle,
+                    illustration: s.illustration,
+                  },
+                }
               );
               ctx.onStepAdvance();
             }}

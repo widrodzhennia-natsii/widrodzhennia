@@ -4,8 +4,10 @@ import { Button } from '../../../components/ui/Button';
 import { RichBlockText } from '../../../components/ui/RichBlockText';
 import { ReadAloudBar } from '../../../components/comfort/ReadAloudBar';
 import { ResolvedBlockContext } from './blockProps';
+import { LazyModalErrorBoundary, lazyWithRetry } from '../../../components/ui/LazyBoundary';
+import { CalmLoader } from '../../../components/ui/CalmLoader';
 
-const DataManipulatorXrayEngine = React.lazy(() =>
+const DataManipulatorXrayEngine = lazyWithRetry(() =>
   import('../../../engines/critical-literacy/DataManipulatorXrayEngine').then((m) => ({
     default: m.DataManipulatorXrayEngine,
   }))
@@ -98,14 +100,12 @@ export const BiasDetectorBlock: React.FC<BiasDetectorBlockProps> = ({ step, ctx 
       </div>
 
       {hasChart ? (
-        <Suspense
-          fallback={
-            <div className="p-4 text-center text-xs font-bold text-[var(--text-muted)]">
-              Завантаження рентгена даних…
-            </div>
-          }
+        <LazyModalErrorBoundary
+          mode="inline"
+          fallbackTitle="Не вдалося показати рентген даних"
         >
-          <DataManipulatorXrayEngine
+          <Suspense fallback={<CalmLoader mode="card" label="Відкриваємо рентген даних…" />}>
+            <DataManipulatorXrayEngine
             config={{
               title: s.title,
               headline: s.headline,
@@ -123,8 +123,9 @@ export const BiasDetectorBlock: React.FC<BiasDetectorBlockProps> = ({ step, ctx 
             }}
             isReadOnly={ctx.previewMode}
             onSubmitAnswer={completeBlock}
-          />
-        </Suspense>
+            />
+          </Suspense>
+        </LazyModalErrorBoundary>
       ) : (
         <div className="space-y-3">
           {s.headline && (

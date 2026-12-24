@@ -13,32 +13,31 @@ import { findEducationSubject } from '../../../core/curriculum/educationSubjectC
 
 export const MASTER_KEYS_CONTRACT_BLOCK = [
   '=== MODULE: MASTER-KEYS ===',
-  'Паспорт `masterKeys` — наскрізний міст між біблією, уроками й іграми (1 або кілька ШІ):',
+  'Паспорт `masterKeys` (план для уроків/ігор, не авто-імпорт):',
   '- `subjectVector` (зв’язок із життям/PISA), `numericAndConceptBounds` (межі класу), `antiSpoilerRules`.',
   '- `toneAndInclusivity`: підтримка + гендерно-нейтральна мова (замість «дослідник/переможець/упорався» — «Дослідження», «Мої дослідження», «Точність», «Витримка», «Вдалося»).',
   '- `visualBudgetAndPalette`: `combine_theme` як база, спокійна `game_native` без неону.',
-  '- `castAndRelicIds`: унікальний `id` для кожного персонажа (`rumb`, `kiki-monkey` — окремі файли!); один виклик `COMBINE_INIT.characters[id]`, fallback — кружечок із літерою.',
+  '- `castAndRelicIds`: унікальні `id` (`rumb`, `kiki-monkey`); один виклик `COMBINE_INIT.characters[id]`, fallback — літера.',
+  '- `attribution`: `originKind`, `aiModel`, `aiSharePercent`/`humanSharePercent`, `humanRoles` ("authoring"|"editing"|"review"|"mentoring"|"normalization"), `modalityBreakdown:{text?:{originKind,aiSharePercent,humanSharePercent},minigames?,tasks?,media?,audio?}`, `reviewStatus:"unverified"`, `licenseId?` (опц.).',
 ].join('\n');
 
 export const FOUR_STAGE_LEARNING_ARC_BLOCK = [
   '=== MODULE: 4-STAGE-ARC ===',
   'Прихована 4-стадійна спіраль (ЗАБОРОНЕНО називати ці методичні/психологічні стадії учню!):',
-  '1) Знайомство: жива ситуація й наочність без сухого терміна наперед; чітке перше запитання.',
-  '2) Перша проба: проста дія з опорою, підказкою формату й м’яким розбором типової помилки.',
-  '3) Закріплення: 2–3 різнорівневі задачі (`vars`/міні-гра), підказки, пауза фіксації результату.',
-  '4) Застосування: сюжетний виклик без прямих підказок (точний ввід, пошук помилки, «на подумати»).',
+  '1) Знайомство: ситуація й наочність без сухого терміна наперед; чітке перше питання.',
+  '2) Перша проба: проста дія з опорою, підказкою формату й розбором типової помилки.',
+  '3) Закріплення: 2–3 різнорівневі задачі (`vars`/міні-гра), підказки, пауза фіксації.',
+  '4) Застосування: сюжетний виклик (точний ввід, пошук помилки, «на подумати»).',
 ].join('\n');
 
 export const ANTI_SPOILER_RULE_BLOCK = [
   '=== MODULE: ANTI-SPOILER ===',
-  '- Схеми й креслення показують ЛИШЕ відоме з умови (без шуканих розмірів, кутів, відповідей).',
-  '- Невідоме відкривається лише після обчислення; крок N не розкриває відповідь/формулу кроку N+1.',
-  '- Розібраний приклад у теорії має ІНШІ числа, ніж перевірочні задачі.',
+  '- Схеми показують ЛИШЕ відоме (без шуканих величин і відповідей); невідоме відкривається після розв’язку; приклад у теорії має ІНШІ числа.',
 ].join('\n');
 
 export const CAST_PROFILE_MODULE_BLOCK = [
   '=== MODULE: CAST ===',
-  'Сформуй `subject.yaml -> cast[]`. Кожен персонаж має унікальний `id` і власні файли (людина ≠ тварина ≠ прилад):',
+  'Сформуй `characters[]` (імпортер читає `characters`/`avatars`, не `cast[]`). Унікальний `id` + власні файли:',
   '- `tier`: `main` (на весь предмет), `situational` (локація/практика), `episodic` (1 урок/задача).',
   '- Тон підтримки: наставник пояснює точніше, ровесник — простіше або просить переказати власними словами.',
   '- Поля: `id`, `name`, `tier`, `role`, `voiceStyle`, `visualBrief`, `moods:{idle,happy,think,warn}`.',
@@ -47,16 +46,16 @@ export const CAST_PROFILE_MODULE_BLOCK = [
 
 export const RELICS_MODULE_BLOCK = [
   '=== MODULE: RELICS ===',
-  'Опціональні пам’ятки `keepsakes[]` (не лише кубки/грамоти!): дощечка (історія), аркуш поезії/цитати (література), лінза/креслення (STEM).',
-  '- Поля: `id`, `title`, `isKeyHallRelic` (`true` → Зала пам’яток), `visualPreset` (`tablet`|`scroll`|`poetry_sheet`|`medallion`|`compass`|`lens`|`leaf`|`blueprint`), `storyCaption`, `memoryRuleLine`, `excerptText?`.',
-  '- Базовий артефакт + накладні гендерно-нейтральні штампики: *«Точність»*, *«Витримка»*, *«Дослідження»*, *«Власна думка»*, *«Повторення»* + гравіювання (дата/факт/коментар).',
+  'Опціональні пам’ятки `keepsakes[]` (не лише грамоти; без файлу працює автономний процедурний SVG):',
+  '- Поля: `id`, `title`, `isKeyHallRelic` (`true` → Зала пам’яток), `visualPreset` (`tablet`|`scroll`|`poetry_sheet`|`medallion`|`compass`|`lens`|`leaf`|`blueprint`|`seal_stamp`|`archive_card`|`key_token`|`certificate`), `storyCaption`, `memoryRuleLine`, `excerptText?`.',
+  '- Основа (процедурна/авторська) + накладні гендерно-нейтральні штампики: *«Точність»*, *«Витримка»*, *«Дослідження»*, *«Власна думка»*, *«Повторення»* + гравіювання.',
 ].join('\n');
 
 export const ANSWER_FORMAT_RULES_BLOCK = [
   '=== MODULE: ANSWER-FORMATS ===',
-  '- Сумісність: лишай валідний `expectedAnswer` + опціональні `answerFormatHint`, `inputPlaceholder` (підпис усередині поля, зникає при вводі), `answerUnit` (`°`, `см`, `грн`, `%`).',
-  '- Кілька значень: `answerFields[]` + `answerOrder: "unordered" | "ordered"`.',
-  '- Рівні глибини: `depthMode` (`support` / `standard` / `challenge`); без оцінки — опц. `thinkPrompt` (думка в нотатки).',
+  '- Задачі (`block_notebook_task`/`block_boss_challenge`): `correctAnswer` (`expectedAnswer` — лише для `microAnchors[].miniCheck` та `reflectionSummary.bonusQuestion`) + опц. `answerFormatHint`, `inputPlaceholder`, `answerUnit` (`°`,`см`,`грн`,`%`), `unitPolicy` (`template_outside`|`optional_strip`|`required_inline`).',
+  '- `answerMode`: `value`|`multi_field` (`answerFields[]`, `answerOrder`: `"unordered"|"ordered"`)|`expression`|`equation` (`expressionCheck`).',
+  '- `depthMode` (`support`|`standard`|`challenge`); не-оцінюваний `reflectionSummary.thinkPrompt: { question }` (думка в нотатки).',
 ].join('\n');
 
 export const PLANNED_LIGHT_WIDGETS_BLOCK = [
@@ -66,32 +65,47 @@ export const PLANNED_LIGHT_WIDGETS_BLOCK = [
 
 export const ASSET_MANIFEST_MODULE_BLOCK = [
   '=== MODULE: ASSET-MANIFEST ===',
-  'Додай реєстр асетів і пріоритетний чеклист «Що підготувати далі»:',
-  '- Персонажі (`assets/characters/<char-id>-<mood>.svg`): окремо під `char-id`, пакетна сітка генерації **`2×2`** (tl=idle, tr=happy, bl=think, br=warn).',
-  '- Пам’ятки (`assets/relics/<relic-id>.svg`): SVG або сітка **`2×2`** (індекси `1..4`).',
-  '- Креслення (`assets/diagrams/<id>.svg`): лише якщо мало текстового віджета (з «Анти-спойлер»).',
-  '- Історичні фото/мапи (`assets/media/<id>.webp`): помічай *«відкриті/вільні джерела або стилізована генерація»* + джерело.',
-  '- Аудіо (`assets/audio/<id>.ogg`, опц.): спершу базові звуки/TTS.',
-  '- Розрізняй сітку генерації (`2×2`) та адаптивний UI-грід: `1` в ряд (смартфон), `2×2` (планшет), `4` в ряд (ПК). Вкажи обов’язковість і fallback.',
+  'Реєстр асетів і чеклист «Що підготувати далі»:',
+  '- Персонажі (`assets/characters/<char-id>-<mood>.svg`): окремо під `char-id`, сітка **`2×2`** (tl=idle, tr=happy, bl=think, br=warn).',
+  '- Пам’ятки (`assets/relics/<relic-id>.svg`): SVG або сітка **`2×2`** (`1..4`).',
+  '- Креслення (`assets/diagrams/<id>.svg`): якщо мало віджета (з «Анти-спойлер»).',
+  '- Фото/мапи (`assets/media/<id>.webp`): *«відкриті/вільні джерела або стилізована генерація»* + джерело.',
+  '- Аудіо (`assets/audio/<id>.ogg`, опц.): базові звуки/TTS.',
+  '- UI-грід (окремо від `2×2`): `1` в ряд (смартфон), `2×2` (планшет), `4` в ряд (ПК) + обов’язковість і fallback.',
 ].join('\n');
 
 export const PIPELINE_SEQUENCE_GUIDE_BLOCK = [
   '=== MODULE: PIPELINE-GUIDE ===',
   '1) Курс: `[BIBLE]`+`[MASTER-KEYS]`+`[CAST]`+`[RELICS]`+`[MINIGAME-BIBLE]`+`[ASSET-MANIFEST]`.',
-  '2) Урок: тема з біблії+`[4-STAGE-ARC]`+`[ANTI-SPOILER]`+`[INLINE-VISUALS]`+`[ANSWER-FORMATS]`.',
-  '3) Міні-гра (мало токенів): `[GAME-BUILD-SPEC]`+`masterKeys`+картка (`README.md`+`tasks[]`), БЕЗ усього уроку.',
-  '4) Графіка: позиції `2×2`, креслення й вільні джерела з `[ASSET-MANIFEST]`.',
+  '2) Урок: тема+`[4-STAGE-ARC]`+`[ANTI-SPOILER]`+`[INLINE-VISUALS]`+`[ANSWER-FORMATS]`.',
+  '3) Міні-гра: `[GAME-BUILD-SPEC]`+`masterKeys`+(`README.md`+`tasks[]`), без уроку.',
+  '4) Графіка: `2×2`, креслення й вільні джерела з `[ASSET-MANIFEST]`.',
 ].join('\n');
 
 export function buildMinigameBibleModule(options: PromptComposeOptions): string {
   const resolvedDomain =
     options.subjectDomain || findEducationSubject(options.subject)?.domain;
-  const recommended = getRecommendedEnginesForContext(
+  const contextEngines = getRecommendedEnginesForContext(
     options.gradeBand,
     options.subject,
     resolvedDomain,
     Boolean(options.includeLowerGradeEngines)
-  ).slice(0, 3);
+  );
+  const selectedIds = options.selectedEngineIds || [];
+  const chosenEngines =
+    options.engineSelectionMode === 'all_for_subject'
+      ? contextEngines
+      : selectedIds.length > 0
+      ? selectedIds
+          .map((id) => contextEngines.find((e) => e.engineId === id))
+          .filter((e): e is NonNullable<typeof e> => Boolean(e))
+      : contextEngines.slice(0, 3);
+  const fallbackIds =
+    options.engineSelectionMode !== 'all_for_subject' &&
+    selectedIds.length > 0 &&
+    chosenEngines.length < selectedIds.length
+      ? selectedIds.filter((id) => !chosenEngines.some((e) => e.engineId === id))
+      : [];
 
   const lines: string[] = [
     '=== MODULE: MINIGAME-BIBLE ===',
@@ -101,14 +115,25 @@ export function buildMinigameBibleModule(options: PromptComposeOptions): string 
     '- `tasks[]` (діапазони, дистрактори, підказки), `Freeze & Confirm`, сітка `1`/`2×2`/`4`, `Підтвердити`/`Підказка`.',
   ];
 
-  if (recommended.length > 0) {
-    lines.push('Вбудовані рушії предмета:');
-    for (const eng of recommended) {
+  if (chosenEngines.length > 0 || fallbackIds.length > 0) {
+    lines.push(
+      selectedIds.length > 0 && options.engineSelectionMode !== 'all_for_subject'
+        ? 'Обрані вбудовані рушії:'
+        : 'Вбудовані рушії предмета:'
+    );
+    for (const eng of chosenEngines) {
       const schema = getEngineParameterSchema(eng.engineId);
-      const paramKeys = schema?.params.slice(0, 2).map((p) => p.key) || [];
+      const userParamKeys = options.selectedEngineParamKeys?.[eng.engineId];
+      const paramKeys =
+        userParamKeys && userParamKeys.length > 0
+          ? userParamKeys
+          : schema?.params.slice(0, 2).map((p) => p.key) || [];
       const formatted =
-        paramKeys.length > 0 ? formatEngineParamsForPrompt(eng.engineId, paramKeys, 2) : '';
+        paramKeys.length > 0 ? formatEngineParamsForPrompt(eng.engineId, paramKeys, 4) : '';
       lines.push(`- "${eng.engineId}" (${eng.title})${formatted ? ` [${formatted}]` : ''}`);
+    }
+    for (const id of fallbackIds) {
+      lines.push(`- "${id}"`);
     }
   }
 
@@ -144,11 +169,16 @@ export function composeCourseBlueprintPrompt(
   options: PromptComposeOptions
 ): ComposedPromptResult {
   const { gradeLabel, subjectDisplay, metaParts } = getContextHeader(options);
+  const formatLine =
+    options.outputFormat === 'json'
+      ? 'Формат: ОДИН чистий валідний JSON (`{"courseCanon","masterKeys","characters","keepsakes","minigameBible","assetManifest"}`) — план для Фази 2 (не авто-імпорт уроку).'
+      : 'БЕЗ повного YAML уроків — план і реєстри для Фази 2 (не авто-імпорт).';
+
   const sections: string[] = [
     ...(options.includePlatformConceptIntro !== false ? [PLATFORM_CONCEPT_INTRO_BLOCK, ''] : []),
     `# ФАЗА 1: БІБЛІЯ КУРСУ, MASTER-KEYS І ПЛАН (${gradeLabel} · ${subjectDisplay})`,
     ...(metaParts.length > 0 ? [metaParts.join(' · ')] : []),
-    'БЕЗ повного YAML уроків — лише канон, ключі й реєстри для Фази 2.',
+    formatLine,
     '',
     '=== MODULE: BIBLE ===',
     '- Світ, арка, карта тем (навичка, життєвий місток, рушій/гра, 4 кроки без жаргону), межі чисел.',
@@ -174,6 +204,45 @@ export function composeCourseBlueprintPrompt(
   if (options.includePipelineGuide !== false) {
     sections.push('', PIPELINE_SEQUENCE_GUIDE_BLOCK);
   }
+  if (options.includeFourStageArc) {
+    sections.push('', FOUR_STAGE_LEARNING_ARC_BLOCK);
+  }
+  if (options.includeAnswerFormatRules) {
+    sections.push('', ANSWER_FORMAT_RULES_BLOCK);
+  }
+  if (options.includePlannedWidgetsGuide) {
+    sections.push('', PLANNED_LIGHT_WIDGETS_BLOCK);
+  }
+  if (options.includeVarsAndProfiles) {
+    sections.push(
+      '',
+      '- Врахуй для уроків Фази 2: DAG `vars` (`randInt`/`pick`, без `Math.floor`), `difficultyProfiles` та `invariants`.'
+    );
+  }
+  if (options.includeAntiGuessing) {
+    sections.push(
+      '',
+      '- Анти-вгадування для Фази 2: 3–4 опції або точне поле вводу, `conceptId`, `diagnosticTraps`, `distractorSpecs`.'
+    );
+  }
+  if (options.includeComplexityVariation) {
+    sections.push(
+      '',
+      '- Рівні складності: `scaffold` → `core` → `extension`, варіація чисел і контекстів.'
+    );
+  }
+  if (options.includeMicroAnchors) {
+    sections.push(
+      '',
+      '- Мікро-картки повторення: `microAnchors[]` (1 картка = 1–2 тези, `associativeHook`).'
+    );
+  }
+  if (options.includePedagogicalBridge === true) {
+    sections.push(
+      '',
+      '- Педагогічний місток: заклади у карті кожної теми `teacherHook` і `familyMission`.'
+    );
+  }
 
   const promptText = sections.join('\n');
   return {
@@ -183,22 +252,32 @@ export function composeCourseBlueprintPrompt(
     estimatedTokens: estimatePromptTokens(promptText),
     includedBlockTypes: [],
     includedWidgetIds: [],
-    includedEngineIds: [],
+    includedEngineIds:
+      options.engineSelectionMode === 'all_for_subject'
+        ? []
+        : (options.selectedEngineIds || []).slice(0, 3),
   };
 }
 
 /**
  * Ultra-compact asset-only prompt for generating character packs, keepsakes,
- * and categorized 2x2 asset manifests for `subject.yaml`.
+ * and categorized 2x2 asset manifests.
  */
 export function composeCastAndRelicsPrompt(
   options: PromptComposeOptions
 ): ComposedPromptResult {
   const { gradeLabel, subjectDisplay, metaParts } = getContextHeader(options);
+  const formatLine =
+    options.outputFormat === 'json'
+      ? 'Сформуй ОДИН чистий валідний JSON (`{"characters":[...],"keepsakes":[...],"assetManifest":[...]}` без прози, коментарів і хвостових ком) — довідка для наступного етапу (не авто-імпорт уроку) + чеклист генерації `2×2`.'
+      : options.outputFormat === 'yaml'
+      ? 'Сформуй компактний YAML (`characters:`, `keepsakes:`, `assetManifest:`) — план для наступного етапу (не авто-імпорт уроку) та чеклист генерації `2×2`.'
+      : 'Сформуй компактний JSON (`characters[]`, `keepsakes[]`, план — не авто-імпорт уроку) та список завдань для графіки `2×2`.';
+
   const sections: string[] = [
     `# ПАКЕТ ПЕРСОНАЖІВ, ПАМ’ЯТОК І РЕЄСТРУ АСЕТІВ (${gradeLabel} · ${subjectDisplay})`,
     ...(metaParts.length > 0 ? [metaParts.join(' · ')] : []),
-    'Сформуй компактний JSON/YAML під `subject.yaml` (`cast[]`, `keepsakes[]`) та готовий список завдань для пакетної генерації графіки `2×2`.',
+    formatLine,
     '',
     CAST_PROFILE_MODULE_BLOCK,
     '',

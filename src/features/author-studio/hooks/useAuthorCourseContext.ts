@@ -3,6 +3,10 @@ import { ContentLoaderService } from '../../../services/contentLoaderService';
 import { BLOCK_TYPE_TEMPLATES } from '../presets/blockTemplates';
 import { createInitialCourseDraft, NewCourseDraft } from '../components/NewCourseCreatorForm';
 import { createAuthorCourse } from './authorCourseActions';
+import {
+  loadPersistedAuthorSession,
+  patchPersistedAuthorSession,
+} from '../../../core/state/authorSessionPersistence';
 
 export function useAuthorCourseContext(
   initialGradeId: string | undefined,
@@ -14,14 +18,17 @@ export function useAuthorCourseContext(
   const bumpRefresh = useCallback(() => setRefreshTick((t) => t + 1), []);
 
   const grades = useMemo(() => ContentLoaderService.getGrades(), [refreshTick]);
-  const [selectedGradeId, setSelectedGradeIdState] = useState(initialGradeId || 'grade_5');
+  const [persistedSession] = useState(() => loadPersistedAuthorSession());
+  const [selectedGradeId, setSelectedGradeIdState] = useState(
+    initialGradeId || persistedSession?.gradeId || 'grade_5'
+  );
   const activeGrade = useMemo(
     () => grades.find((g) => g.id === selectedGradeId) || grades[4] || grades[0],
     [grades, selectedGradeId]
   );
 
   const [selectedSubjectId, setSelectedSubjectIdState] = useState(
-    () => initialSubjectId || activeGrade?.subjects[0]?.id || ''
+    () => initialSubjectId || persistedSession?.subjectId || activeGrade?.subjects[0]?.id || ''
   );
   const activeSubject = useMemo(
     () => activeGrade?.subjects.find((s) => s.id === selectedSubjectId) || activeGrade?.subjects[0],
@@ -36,7 +43,10 @@ export function useAuthorCourseContext(
     [activeSubject, activeGrade, refreshTick]
   );
   const [selectedChapterId, setSelectedChapterIdState] = useState<string>(
-    () => chapters[0]?.id || ''
+    () =>
+      (persistedSession?.chapterId && chapters.some((c) => c.id === persistedSession.chapterId)
+        ? persistedSession.chapterId
+        : chapters[0]?.id) || ''
   );
 
   useEffect(() => {
@@ -44,6 +54,15 @@ export function useAuthorCourseContext(
       setSelectedChapterIdState(chapters[0].id);
     }
   }, [chapters, selectedChapterId]);
+
+  useEffect(() => {
+    patchPersistedAuthorSession({
+      inStudio: true,
+      gradeId: selectedGradeId,
+      subjectId: activeSubject?.id || selectedSubjectId,
+      chapterId: selectedChapterId,
+    });
+  }, [selectedGradeId, activeSubject?.id, selectedSubjectId, selectedChapterId]);
 
   const activeChapter = useMemo(
     () => chapters.find((c) => c.id === selectedChapterId) || chapters[0],
@@ -84,6 +103,7 @@ export function useAuthorCourseContext(
       customSubjectName: newCourseDraft.customSubjectName,
       subjectDomain: newCourseDraft.subjectDomain,
       authorLabel: newCourseDraft.authorLabel,
+      attribution: newCourseDraft.attribution,
       description: newCourseDraft.description,
       iconName: newCourseDraft.iconName,
       onCreated: (vId, qId) => {

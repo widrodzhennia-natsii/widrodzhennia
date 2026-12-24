@@ -37,7 +37,8 @@ export function sanitizePipelineBlocks(
   let changed = false;
   const cleanedBlocks: StoryBlock[] = [];
 
-  const pushSanitizedBlock = (block: any, idx: number, wasMapped: boolean): boolean => {
+  const pushSanitizedBlock = (rawBlock: StoryBlock | Record<string, unknown>, idx: number, wasMapped: boolean): boolean => {
+    const block = rawBlock as Record<string, unknown>;
     let blockChanged = wasMapped;
 
     if ((block.type === 'block_dialogue' || block.type === 'dialogue') && typeof block.text === 'string') {
@@ -51,12 +52,12 @@ export function sanitizePipelineBlocks(
         return true;
       }
       if (unwrapped.field === 'formulatext' || unwrapped.field === 'formula') {
-        const prev: any = cleanedBlocks[cleanedBlocks.length - 1];
+        const prev = cleanedBlocks[cleanedBlocks.length - 1] as unknown as Record<string, unknown> | undefined;
         if (prev && (prev.type === 'block_theory_rule' || prev.type === 'block_anchor_fact')) {
           prev.formulaText = unwrapped.text;
         } else {
           cleanedBlocks.push({
-            id: block.id || `formula_${chapterId}_${idx}`,
+            id: typeof block.id === 'string' && block.id ? block.id : `formula_${chapterId}_${idx}`,
             type: 'block_theory_rule',
             title: 'Ключова формула',
             ruleSummary: `Формула: ${unwrapped.text}`,
@@ -75,7 +76,7 @@ export function sanitizePipelineBlocks(
         unwrapped.field === 'headline'
       ) {
         cleanedBlocks.push({
-          id: block.id || `fact_${chapterId}_${idx}`,
+          id: typeof block.id === 'string' && block.id ? block.id : `fact_${chapterId}_${idx}`,
           type: 'block_anchor_fact',
           headline: 'Контекст уроку',
           contentSummary: unwrapped.text,
@@ -100,7 +101,7 @@ export function sanitizePipelineBlocks(
         unwrapped.field === 'main'
       ) {
         cleanedBlocks.push({
-          id: block.id || `rule_${chapterId}_${idx}`,
+          id: typeof block.id === 'string' && block.id ? block.id : `rule_${chapterId}_${idx}`,
           type: 'block_theory_rule',
           title: 'Опорний конспект',
           ruleSummary: unwrapped.text,
@@ -110,7 +111,7 @@ export function sanitizePipelineBlocks(
       }
       if (unwrapped.field === 'notebookprompt' || unwrapped.field === 'prompt' || unwrapped.field === 'instruction') {
         cleanedBlocks.push({
-          id: block.id || `task_${chapterId}_${idx}`,
+          id: typeof block.id === 'string' && block.id ? block.id : `task_${chapterId}_${idx}`,
           type: 'block_notebook_task',
           title: 'Практичне завдання',
           notebookPrompt: unwrapped.text,
@@ -120,7 +121,7 @@ export function sanitizePipelineBlocks(
       }
       if (unwrapped.field === 'question') {
         cleanedBlocks.push({
-          id: block.id || `q_note_${chapterId}_${idx}`,
+          id: typeof block.id === 'string' && block.id ? block.id : `q_note_${chapterId}_${idx}`,
           type: 'block_anchor_fact',
           headline: 'Запитання для осмислення',
           contentSummary: unwrapped.text,
@@ -128,7 +129,7 @@ export function sanitizePipelineBlocks(
         });
         return true;
       }
-      cleanedBlocks.push({ ...block, type: 'block_dialogue', text: unwrapped.text });
+      cleanedBlocks.push({ ...(rawBlock as StoryBlock), type: 'block_dialogue', text: unwrapped.text } as StoryBlock);
       if (block.type !== 'block_dialogue') blockChanged = true;
       return blockChanged;
     }
@@ -157,18 +158,18 @@ export function sanitizePipelineBlocks(
       }
     }
 
-    cleanedBlocks.push(block);
+    cleanedBlocks.push(rawBlock as StoryBlock);
     return blockChanged;
   };
 
-  blocks.forEach((rawBlock: any, idx: number) => {
+  blocks.forEach((rawBlock: StoryBlock, idx: number) => {
     if (!rawBlock || typeof rawBlock !== 'object') {
       changed = true;
       return;
     }
 
     if (!CANONICAL_TYPES.has(String(rawBlock.type || ''))) {
-      const mappedList = YamlCurriculumParser.mapObjectBlocks(rawBlock, idx);
+      const mappedList = YamlCurriculumParser.mapObjectBlocks(rawBlock as unknown as Record<string, unknown>, idx);
       if (mappedList.length > 0) {
         changed = true;
         mappedList.forEach((mapped) => {
@@ -213,9 +214,9 @@ function repairChapterDescriptions(
       }
     }
     if (isGenericCount && chPipeline.length > 0) {
-      const infoBlock: any = chPipeline.find(
-        (b: any) => b.type === 'block_anchor_fact' || b.type === 'block_theory_rule'
-      );
+      const infoBlock = chPipeline.find(
+        (b) => b.type === 'block_anchor_fact' || b.type === 'block_theory_rule'
+      ) as Record<string, unknown> | undefined;
       const rawSummaryText = infoBlock?.contentSummary || infoBlock?.ruleSummary || infoBlock?.text || '';
       const summaryText = stripInlineMarkup(String(rawSummaryText));
       if (summaryText) {

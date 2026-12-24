@@ -42,10 +42,16 @@ function maskPotentialNumericSpoiler(sentence: string): string {
   return sentence.replace(/=\s*-?\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?/g, '= …');
 }
 
+type StepRecord = Record<string, unknown>;
+
+function asStepRecord(block?: StoryBlock): StepRecord | undefined {
+  return block as unknown as StepRecord | undefined;
+}
+
 function extractFirstStepHint(step?: StoryBlock, theoryStep?: StoryBlock): string {
-  const s = step as any;
+  const s = asStepRecord(step);
   if (Array.isArray(s?.calculationSteps) && s.calculationSteps.length > 0) {
-    const cs = s.calculationSteps[0];
+    const cs = s.calculationSteps[0] as StepRecord | undefined;
     const parts = [cs?.label, cs?.hint || cs?.prompt].filter(Boolean);
     if (parts.length > 0) return parts.join(': ');
   }
@@ -55,7 +61,7 @@ function extractFirstStepHint(step?: StoryBlock, theoryStep?: StoryBlock): strin
   if (typeof s?.scaffoldTemplate === 'string' && s.scaffoldTemplate.trim()) {
     return `Спробуй за шаблоном: ${s.scaffoldTemplate.trim()}`;
   }
-  const t = theoryStep as any;
+  const t = asStepRecord(theoryStep);
   if (typeof t?.formulaText === 'string' && t.formulaText.trim()) {
     return `Опорна формула: ${t.formulaText.trim()}`;
   }
@@ -81,7 +87,7 @@ function buildWorkedAnalogExample(params: BuildHintLadderParams): {
     variantNonce = 0,
   } = params;
 
-  const s = step as any;
+  const s = asStepRecord(step);
 
   // 1. If the block explicitly defines a worked example, prefer it
   if (typeof s?.example === 'string' && s.example.trim()) {
@@ -90,7 +96,7 @@ function buildWorkedAnalogExample(params: BuildHintLadderParams): {
   if (typeof s?.workedExample === 'string' && s.workedExample.trim()) {
     return { body: s.workedExample.trim(), vars };
   }
-  const t = theoryStep as any;
+  const t = asStepRecord(theoryStep);
   if (typeof t?.example === 'string' && t.example.trim()) {
     return { body: t.example.trim(), vars };
   }
@@ -109,8 +115,8 @@ function buildWorkedAnalogExample(params: BuildHintLadderParams): {
         const promptRaw = String(
           s.notebookPrompt || s.prompt || s.question || s.instruction || ''
         ).trim();
-        const ansRaw =
-          (analog.step as any)?.correctAnswer ?? (analog.step as any)?.expectedValue;
+        const analogRec = asStepRecord(analog.step);
+        const ansRaw = analogRec?.correctAnswer ?? analogRec?.expectedValue;
         const promptShown = promptRaw
           ? interpolateVarTemplate(promptRaw, analog.resolvedVars)
           : '';
@@ -209,8 +215,8 @@ export function buildAlternativePerspectiveText(params: {
   theoryStep?: StoryBlock;
   hintText: string;
 }): string {
-  const s = params.step as any;
-  const t = params.theoryStep as any;
+  const s = asStepRecord(params.step);
+  const t = asStepRecord(params.theoryStep);
   if (typeof s?.associativeHook === 'string' && s.associativeHook.trim()) {
     return s.associativeHook.trim();
   }

@@ -4,7 +4,10 @@ import {
   type CanvasGamePassport,
   type GameToHostMessage,
   type HostToGameMessage,
+  type ReflectionSummarySpec,
 } from '../../core/contracts/canvasGame.contract';
+import type { GameRoundLogItem } from '../../core/contracts/solutionLog.contract';
+import { sanitizeReflectionSummary } from '../../core/pedagogy/reflectionSummarySanitizer';
 import type {
   EnginePaletteMode,
   EngineTopicPayload,
@@ -16,6 +19,16 @@ import {
   resolveEffectivePaletteMode,
 } from './themeBridge';
 import { sanitizeOfflineHtmlGame } from '../../core/ingestion/canvasGameSanitizer';
+import { useComfortStore } from '../../core/state/useComfortStore';
+import {
+  clampMaxLength,
+  normalizeKeypadProfile,
+  sanitizeBridgeInputValue,
+} from '../../components/learning/keypadProfiles';
+import {
+  type ActiveBridgeInputRequest,
+  CompactBridgeKeypadDock,
+} from './CompactBridgeKeypadDock';
 
 interface ExternalCanvasGameHostProps {
   htmlContent: string;
@@ -34,6 +47,9 @@ interface ExternalCanvasGameHostProps {
     completed?: boolean;
     missedItems?: string[];
     answer?: unknown;
+    roundsLog?: GameRoundLogItem[];
+    practicalTotals?: Record<string, string | number>;
+    reflectionSummary?: ReflectionSummarySpec;
   }) => void;
   onHintRequest?: () => void;
   characters?: Record<string, { name: string; role?: string; moods: Record<string, string> }>;
@@ -100,11 +116,60 @@ body {
   max-height: 100%;
   overflow-y: auto;
 }
+@media (min-width: 640px) {
+  .controls:has(.opt:nth-of-type(4)),
+  .controls:has(.lane:nth-of-type(4)),
+  .controls[data-choice-count="4"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .controls:has(.opt:nth-of-type(4)) .hint,
+  .controls:has(.lane:nth-of-type(4)) .hint {
+    grid-column: 1 / span 2;
+  }
+  .controls:has(.opt:nth-of-type(4)) .go,
+  .controls:has(.lane:nth-of-type(4)) .go {
+    grid-column: 3 / span 2;
+  }
+}
+@media (max-width: 360px) {
+  .controls {
+    grid-template-columns: 1fr !important;
+  }
+  .controls .hint,
+  .controls .go,
+  .controls #clearBtn,
+  .controls #nextBtn {
+    grid-column: 1 !important;
+  }
+}
+.controls {
+  max-height: 38dvh;
+  overflow-y: auto;
+  align-content: start;
+}
+.controls .hint,
+.controls .go,
+.controls #clearBtn,
+.controls #nextBtn {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+}
+.story-context-chip {
+  width: 100%;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: clamp(.72rem, 1.8vw, .84rem);
+  font-weight: 700;
+}
 @media (max-height: 620px) {
   .hud .icon { min-width: 36px !important; min-height: 36px !important; font-size: 1rem !important; }
   .chip { min-height: 28px !important; padding: 3px 8px !important; }
   .ask { padding: 4px 10px !important; }
-  .controls { gap: 6px !important; }
+  .controls { gap: 6px !important; max-height: 40dvh !important; }
   .opt, .lane, .turn { min-height: 44px !important; padding: 5px 10px !important; }
   .go, .hint { min-height: 38px !important; }
 }
@@ -211,10 +276,17 @@ function clampString(value: unknown, maxLen: number): string | undefined {
   return trimmed ? trimmed.slice(0, maxLen) : undefined;
 }
 
+function detectTouchPointer(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(pointer: coarse)').matches;
+}
+
 /**
  * Runs imported or subject-colocated HTML5/Canvas games strictly inside
  * an opaque-origin `<iframe sandbox="allow-scripts">` (never `allow-same-origin`).
- * Synchronizes live theme tokens, fullscreen layout scaling, and completion events over validated postMessage.
+ * Synchronizes live theme tokens, fullscreen layout scaling, compact keypad bridge, and completion events over validated postMessage.
  */
 export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
   htmlContent,
@@ -233,10 +305,26 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
   characters,
   onSfxRequest,
 }) => {
+  const keypadMode = useComfortStore((s) => s.keypadMode);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const lastResetRef = useRef<number | string | undefined>(resetSignal);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isTouchDevice, setIsTouchDevice] = useState(detectTouchPointer);
+  const [activeInputRequest, setActiveInputRequest] = useState<ActiveBridgeInputRequest | null>(
+    null
+  );
+  const [isKeypadDockOpen, setIsKeypadDockOpen] = useState(false);
   const effectivePalette = resolveEffectivePaletteMode(passport.themePolicy, paletteMode);
+
+  useEffect(() => {
+    setIsTouchDevice(detectTouchPointer());
+  }, []);
+
+  useEffect(() => {
+    if (isReadOnly || keypadMode === 'system_only') {
+      setIsKeypadDockOpen(false);
+    }
+  }, [isReadOnly, keypadMode]);
 
   const enhancedHtmlContent = useMemo(
     () => enhanceCanvasGameHtmlForViewport(htmlContent),
@@ -265,6 +353,8 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
       themeTokens: readSystemThemeTokens(),
       compact: compact && !isExpanded,
       isReadOnly,
+      keypadMode,
+      isTouchDevice,
       ...(characters ? { characters } : {}),
     });
   }, [
@@ -275,6 +365,8 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
     compact,
     isExpanded,
     isReadOnly,
+    keypadMode,
+    isTouchDevice,
     characters,
     postToGame,
   ]);
@@ -322,12 +414,61 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
                 .map((x) => x.slice(0, 120))
                 .slice(0, 50)
             : undefined;
+          const roundsLog: GameRoundLogItem[] | undefined = Array.isArray(data.roundsLog)
+            ? data.roundsLog
+                .filter((r): r is GameRoundLogItem => Boolean(r && typeof r === 'object'))
+                .slice(0, 30)
+                .map((r, rIdx) => ({
+                  roundIndex:
+                    typeof r.roundIndex === 'number' && Number.isFinite(r.roundIndex)
+                      ? r.roundIndex
+                      : rIdx,
+                  promptText: clampString(r.promptText, 300) || `Раунд ${rIdx + 1}`,
+                  userAnswer: clampString(r.userAnswer, 120) || '—',
+                  expectedAnswer: clampString(r.expectedAnswer, 120) || '—',
+                  wrongAttempts: Array.isArray(r.wrongAttempts)
+                    ? r.wrongAttempts
+                        .filter((w): w is string => typeof w === 'string')
+                        .map((w) => w.slice(0, 80))
+                        .slice(0, 6)
+                    : [],
+                  attempts:
+                    typeof r.attempts === 'number' && Number.isFinite(r.attempts)
+                      ? Math.max(1, Math.round(r.attempts))
+                      : 1,
+                  firstTry: Boolean(r.firstTry),
+                  hintUsed: Boolean(r.hintUsed),
+                  practicalOutcome: clampString(r.practicalOutcome, 140),
+                  storyNote: clampString(r.storyNote, 180),
+                }))
+            : undefined;
+          const practicalTotals =
+            data.practicalTotals &&
+            typeof data.practicalTotals === 'object' &&
+            !Array.isArray(data.practicalTotals)
+              ? Object.fromEntries(
+                  Object.entries(data.practicalTotals)
+                    .slice(0, 10)
+                    .filter(
+                      ([k, v]) =>
+                        typeof k === 'string' &&
+                        (typeof v === 'string' || typeof v === 'number')
+                    )
+                    .map(([k, v]) => [k.slice(0, 60), typeof v === 'string' ? v.slice(0, 80) : v])
+                )
+              : undefined;
+          const reflectionSummary = sanitizeReflectionSummary(data.reflectionSummary);
           setIsExpanded(false);
+          setActiveInputRequest(null);
+          setIsKeypadDockOpen(false);
           onSubmitAnswer?.({
             score,
             completed: data.completed !== false,
             missedItems,
             answer: data.answer,
+            roundsLog,
+            practicalTotals,
+            reflectionSummary,
           });
           break;
         }
@@ -345,12 +486,73 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
           }
           break;
         }
+        case 'GAME_REQUEST_INPUT': {
+          if (isReadOnly) break;
+          const fieldId = clampString(data.fieldId, 64);
+          if (!fieldId) break;
+          const kind = normalizeKeypadProfile(data.kind);
+          const maxLength = clampMaxLength(data.maxLength, 32);
+          const rawVal = typeof data.value === 'string' ? data.value : '';
+          const value = sanitizeBridgeInputValue(rawVal, kind, maxLength);
+          const req: ActiveBridgeInputRequest = {
+            fieldId,
+            kind,
+            value,
+            label: clampString(data.label, 80),
+            placeholder: clampString(data.placeholder, 60),
+            unit: clampString(data.unit, 24),
+            maxLength,
+          };
+          setActiveInputRequest(req);
+          if (keypadMode === 'always_internal' || (keypadMode === 'auto' && isTouchDevice)) {
+            setIsKeypadDockOpen(true);
+          }
+          break;
+        }
+        case 'GAME_CLOSE_INPUT': {
+          const targetId = clampString(data.fieldId, 64);
+          setActiveInputRequest((prev) => {
+            if (!prev) return null;
+            if (!targetId || prev.fieldId === targetId) {
+              setIsKeypadDockOpen(false);
+              return null;
+            }
+            return prev;
+          });
+          break;
+        }
       }
     };
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [sendInit, onStateChange, onWrongAttempt, onSubmitAnswer, onHintRequest, onSfxRequest]);
+  }, [
+    sendInit,
+    onStateChange,
+    onWrongAttempt,
+    onSubmitAnswer,
+    onHintRequest,
+    onSfxRequest,
+    isReadOnly,
+    keypadMode,
+    isTouchDevice,
+  ]);
+
+  const handleDockValueChange = useCallback(
+    (fieldId: string, nextValue: string, submit?: boolean) => {
+      setActiveInputRequest((prev) => (prev && prev.fieldId === fieldId ? { ...prev, value: nextValue } : prev));
+      postToGame({
+        type: 'COMBINE_INPUT_VALUE',
+        fieldId,
+        value: nextValue,
+        ...(submit ? { submit: true } : {}),
+      });
+      if (submit) {
+        setIsKeypadDockOpen(false);
+      }
+    },
+    [postToGame]
+  );
 
   // Close fullscreen dialog on Escape key
   useEffect(() => {
@@ -369,6 +571,11 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
     sendTheme();
   }, [sendTheme]);
 
+  // Live init update when keypadMode or touch setting changes
+  useEffect(() => {
+    sendInit();
+  }, [sendInit]);
+
   // Live theme push when host theme attributes/classes change (e.g., color -> monochrome)
   useEffect(() => {
     if (typeof MutationObserver === 'undefined' || typeof document === 'undefined') return;
@@ -386,6 +593,8 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
   useEffect(() => {
     if (resetSignal === undefined || lastResetRef.current === resetSignal) return;
     lastResetRef.current = resetSignal;
+    setActiveInputRequest(null);
+    setIsKeypadDockOpen(false);
     postToGame({
       type: 'COMBINE_RESET',
       config: { ...(passport.defaultConfig || {}), ...(config || {}) },
@@ -405,6 +614,10 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
   const inlineHeightClass = compact
     ? 'h-[320px] sm:h-[360px]'
     : 'h-[min(74dvh,640px)] min-h-[430px] max-sm:h-[min(66dvh,480px)] max-sm:min-h-[360px]';
+
+  const canShowDockButton =
+    Boolean(activeInputRequest) && !isReadOnly && keypadMode !== 'system_only';
+  const showDockPanel = canShowDockButton && isKeypadDockOpen && activeInputRequest !== null;
 
   return (
     <div
@@ -429,10 +642,30 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
 
           <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
             {headerActions}
+            {canShowDockButton && (
+              <button
+                type="button"
+                onClick={() => setIsKeypadDockOpen((v) => !v)}
+                aria-expanded={isKeypadDockOpen}
+                aria-label={
+                  isKeypadDockOpen
+                    ? 'Сховати компактну клавіатуру гри'
+                    : 'Відкрити компактну клавіатуру для вводу мишкою'
+                }
+                title="Компактна клавіатура для числового вводу"
+                className={`px-2.5 py-1 min-h-[32px] rounded-[var(--radius-sm)] border text-[11px] font-extrabold cursor-pointer whitespace-nowrap touch-manipulation ${
+                  isKeypadDockOpen
+                    ? 'bg-[var(--accent)] text-[var(--accent-text)] border-[var(--accent)]'
+                    : 'bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:border-[var(--accent)]'
+                }`}
+              >
+                ⌨️ Клавіатура
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setIsExpanded((v) => !v)}
-              className="px-2.5 py-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] text-[11px] font-extrabold cursor-pointer whitespace-nowrap"
+              className="px-2.5 py-1 min-h-[32px] rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] text-[11px] font-extrabold cursor-pointer whitespace-nowrap"
               aria-label={isExpanded ? 'Вийти з повноекранного режиму' : 'Розгорнути гру на весь екран'}
               title={isExpanded ? 'Вийти з повноекранного режиму (Esc)' : 'Розгорнути гру на весь екран'}
             >
@@ -441,17 +674,33 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
           </div>
         </div>
 
-        <iframe
-          ref={iframeRef}
-          title={passport.title}
-          srcDoc={enhancedHtmlContent}
-          sandbox="allow-scripts"
-          referrerPolicy="no-referrer"
-          onLoad={sendInit}
-          className={`w-full border-0 block bg-[var(--surface)] ${
-            expandedClass(isExpanded, inlineHeightClass)
-          }`}
-        />
+        <div
+          className={
+            isExpanded
+              ? `flex-1 min-h-0 flex flex-col ${showDockPanel ? 'lg:flex-row' : ''}`
+              : 'w-full flex flex-col'
+          }
+        >
+          <iframe
+            ref={iframeRef}
+            title={passport.title}
+            srcDoc={enhancedHtmlContent}
+            sandbox="allow-scripts"
+            referrerPolicy="no-referrer"
+            onLoad={sendInit}
+            className={`w-full border-0 block bg-[var(--surface)] ${
+              expandedClass(isExpanded, inlineHeightClass)
+            }`}
+          />
+          {showDockPanel && activeInputRequest && (
+            <CompactBridgeKeypadDock
+              request={activeInputRequest}
+              isSideLayout={isExpanded}
+              onChangeValue={handleDockValueChange}
+              onClose={() => setIsKeypadDockOpen(false)}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import * as yaml from 'js-yaml';
 import { zipSync, strToU8 } from 'fflate';
 import { ContentLoaderService } from '../../services/contentLoaderService';
 import { MicroAnchorSpec } from '../contracts/microFeed.contract';
+import type { ContentAttribution } from '../contracts/attribution.contract';
 
 export interface LessonExportPayload {
   id: string;
@@ -14,6 +15,8 @@ export interface LessonExportPayload {
   teacherHook?: string;
   familyMission?: string;
   microAnchors?: MicroAnchorSpec[];
+  authorLabel?: string;
+  attribution?: ContentAttribution;
   blocks: any[];
 }
 
@@ -48,6 +51,12 @@ export const serializeLessonToYaml = (payload: LessonExportPayload): string => {
   }
   if (payload.microAnchors && payload.microAnchors.length > 0) {
     doc.microAnchors = payload.microAnchors;
+  }
+  if (payload.authorLabel?.trim()) {
+    doc.authorLabel = payload.authorLabel.trim();
+  }
+  if (payload.attribution && Object.keys(payload.attribution).length > 0) {
+    doc.attribution = payload.attribution;
   }
 
   doc.blocks = payload.blocks || [];
@@ -86,7 +95,7 @@ export const exportCourseToZipDownload = (subjectId: string, gradeId?: string): 
 
   const files: Record<string, Uint8Array> = {};
 
-  const subjectManifest = {
+  const subjectManifest: Record<string, any> = {
     id: subject.id,
     name: subject.name,
     subjectCategory: subject.subjectCategory || subject.id,
@@ -96,6 +105,9 @@ export const exportCourseToZipDownload = (subjectId: string, gradeId?: string): 
     authorLabel: subject.authorLabel || 'Авторський курс',
     isAvailable: true,
   };
+  if (subject.attribution && Object.keys(subject.attribution).length > 0) {
+    subjectManifest.attribution = subject.attribution;
+  }
   files['subject.yaml'] = strToU8(yaml.dump(subjectManifest, { indent: 2, noRefs: true }));
 
   if (mapSchema && mapSchema.nodes.length > 0) {
@@ -114,6 +126,8 @@ export const exportCourseToZipDownload = (subjectId: string, gradeId?: string): 
       estimatedMinutes: ch.estimatedMinutes,
       teacherHook: ch.teacherHook,
       familyMission: ch.familyMission,
+      authorLabel: ch.authorLabel,
+      attribution: ch.attribution,
       blocks,
     });
     const orderPrefix = String(idx + 1).padStart(2, '0');

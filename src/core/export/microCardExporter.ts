@@ -425,7 +425,7 @@ async function exportTimelineAsPngImage(
 }
 
 async function exportTimelineAsOfflineGif(
-  canvas: HTMLCanvasElement,
+  _canvas: HTMLCanvasElement,
   ctx: CanvasRenderingContext2D,
   totalDurationMs: number,
   drawAtMs: (tMs: number) => void,
@@ -488,7 +488,7 @@ async function exportTimelineAsOfflineGif(
 
 async function exportTimelineAsVideoWithAudio(
   canvas: HTMLCanvasElement,
-  ctx: CanvasRenderingContext2D,
+  _ctx: CanvasRenderingContext2D,
   totalDurationMs: number,
   drawAtMs: (tMs: number) => void,
   evalSpeechAtMs: (tMs: number) => {

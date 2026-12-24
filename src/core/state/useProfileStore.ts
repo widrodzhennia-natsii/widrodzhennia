@@ -2,15 +2,22 @@ import { create } from 'zustand';
 import {
   StudentProfile,
   JournalEntry,
+  QuestResumeRecord,
   createDefaultTraits,
   normalizeTraits,
   resolveTraitKey,
   generateProfileSeed,
 } from '../contracts/profile.contract';
+import {
+  normalizeQuestProgressMap,
+  normalizeStringIdArray,
+} from './questResumeHelpers';
 import { useEconomyAccountsStore } from '../../features/economy/useEconomyAccountsStore';
+import { readRaw, removeStorageKey, writeJson } from '../storage/safeLocalStorage';
+import { STORAGE_KEYS } from '../storage/storageRegistry';
 
-const PROFILE_STORAGE_KEY = 'edu_student_profile_v1';
-const LEGACY_PROGRESS_KEY = 'edu_game_progress_v1';
+const PROFILE_STORAGE_KEY = STORAGE_KEYS.PROFILE;
+const LEGACY_PROGRESS_KEY = STORAGE_KEYS.LEGACY_PROGRESS;
 
 interface ResourceCost {
   wood?: number;
@@ -43,6 +50,15 @@ interface ProfileState {
   ) => void;
   unlockHintForTask: (taskId: string) => void;
   setSubjectChapterIndex: (subjectId: string, chapterIndex: number, taskIndex?: number) => void;
+  upsertQuestProgress: (
+    questId: string,
+    progress: {
+      lastStepIndex: number;
+      completedBlockIds: string[];
+      deferredBlockIds: string[];
+    }
+  ) => void;
+  clearQuestProgress: (questId: string) => void;
   addJournalEntry: (entry: Omit<JournalEntry, 'id' | 'timestamp'>) => void;
   importProfile: (profile: Partial<StudentProfile>) => void;
   resetProfile: () => void;
@@ -68,24 +84,20 @@ const createDefaultProfile = (): StudentProfile => ({
   taskMasteryScores: {},
   unlockedHintTaskIds: [],
   chapterProgressBySubject: {},
+  questProgressMap: {},
   journal: [],
 });
 
 const persistProfileToLocalStorage = (profile: StudentProfile) => {
-  try {
-    localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
-  } catch {
-    // LocalStorage fallback
-  }
+  writeJson(PROFILE_STORAGE_KEY, profile);
 };
 
 const loadInitialProfile = (): StudentProfile => {
   const defaults = createDefaultProfile();
-  if (typeof localStorage === 'undefined') return defaults;
 
   try {
-    const savedRaw = localStorage.getItem(PROFILE_STORAGE_KEY);
-    const legacyRaw = localStorage.getItem(LEGACY_PROGRESS_KEY);
+    const savedRaw = readRaw(PROFILE_STORAGE_KEY);
+    const legacyRaw = readRaw(LEGACY_PROGRESS_KEY);
 
     const parsedSaved: Partial<StudentProfile> = savedRaw ? JSON.parse(savedRaw) : {};
     const parsedLegacy: any = legacyRaw ? JSON.parse(legacyRaw) : null;
@@ -136,12 +148,13 @@ const loadInitialProfile = (): StudentProfile => {
           : Object.fromEntries(mergedCompletedTasks.map((id) => [id, 0.85])),
       unlockedHintTaskIds: mergedUnlockedHints,
       chapterProgressBySubject: parsedSaved.chapterProgressBySubject || {},
+      questProgressMap: normalizeQuestProgressMap(parsedSaved.questProgressMap),
       journal: Array.isArray(parsedSaved.journal) ? parsedSaved.journal : [],
     };
 
     if (legacyRaw || !parsedSaved.profileSeed) {
       persistProfileToLocalStorage(merged);
-      if (legacyRaw) localStorage.removeItem(LEGACY_PROGRESS_KEY);
+      if (legacyRaw) removeStorageKey(LEGACY_PROGRESS_KEY);
     }
 
     return merged;
@@ -355,9 +368,9 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         xpDelta = 20;
         if (reward) {
           updatedResources = {
-            wood: state.profile.resources.wood + reward.wood,
-            stone: state.profile.resources.stone + reward.stone,
-            energy: state.profile.resources.energy + reward.energy,
+            wood: state.profile.resources.wood + (reward.wood || 0),
+            stone: state.profile.resources.stone + (reward.stone || 0),
+            energy: state.profile.resources.energy + (reward.energy || 0),
           };
         }
         economyStore.depositEarnings({
@@ -369,20 +382,31 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
           kind: 'task_earn',
         });
       } else if (canAwardFreshVariant) {
-        xpDelta = 8;
+        const freshWood = Math.max(4, reward?.wood ?? 12);
+        const freshStone = Math.max(2, reward?.stone ?? 6);
+        const freshEnergy = Math.max(4, reward?.energy ?? 10);
+        xpDelta = 12;
         updatedResources = {
-          wood: state.profile.resources.wood + 5,
-          stone: state.profile.resources.stone + 3,
-          energy: state.profile.resources.energy + 5,
+          wood: state.profile.resources.wood + freshWood,
+          stone: state.profile.resources.stone + freshStone,
+          energy: state.profile.resources.energy + freshEnergy,
         };
         economyStore.depositEarnings({
           signature: variantSignature,
-          baseAmount: 10,
+          baseAmount: Math.max(10, Math.round((freshEnergy + freshWood) / 2)),
           details: 1,
           tokens: 0,
           label: `${taskTitle || 'Вправа'} (варіант №${nonce + 1})`,
           kind: 'variant_earn',
         });
+      } else if (reward && ((reward.wood || 0) > 0 || (reward.stone || 0) > 0 || (reward.energy || 0) > 0)) {
+        // Throttled repeat or additional replay credit (already scaled by proportionalRewardCalculator)
+        xpDelta = 3;
+        updatedResources = {
+          wood: state.profile.resources.wood + (reward.wood || 0),
+          stone: state.profile.resources.stone + (reward.stone || 0),
+          energy: state.profile.resources.energy + (reward.energy || 0),
+        };
       }
 
       const journalEntry: JournalEntry | null =
@@ -437,6 +461,62 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
       return { profile: updatedProfile };
     }),
 
+  upsertQuestProgress: (questId, progress) =>
+    set((state) => {
+      if (!questId) return state;
+      const completedBlockIds = normalizeStringIdArray(progress.completedBlockIds);
+      const completedSet = new Set(completedBlockIds);
+      const deferredBlockIds = normalizeStringIdArray(progress.deferredBlockIds).filter(
+        (id) => !completedSet.has(id)
+      );
+      const lastStepIndex = Math.max(0, Math.floor(Number(progress.lastStepIndex) || 0));
+
+      const nextRecord: QuestResumeRecord = {
+        lastStepIndex,
+        completedBlockIds,
+        deferredBlockIds,
+        updatedAt: Date.now(),
+      };
+
+      const prev = state.profile.questProgressMap?.[questId];
+      const sameSteps = prev && prev.lastStepIndex === nextRecord.lastStepIndex;
+      const sameCompleted =
+        prev &&
+        prev.completedBlockIds.length === nextRecord.completedBlockIds.length &&
+        prev.completedBlockIds.every((id, i) => id === nextRecord.completedBlockIds[i]);
+      const sameDeferred =
+        prev &&
+        prev.deferredBlockIds.length === nextRecord.deferredBlockIds.length &&
+        prev.deferredBlockIds.every((id, i) => id === nextRecord.deferredBlockIds[i]);
+
+      if (sameSteps && sameCompleted && sameDeferred) {
+        return state;
+      }
+
+      const updatedProfile: StudentProfile = {
+        ...state.profile,
+        questProgressMap: {
+          ...(state.profile.questProgressMap || {}),
+          [questId]: nextRecord,
+        },
+      };
+      persistProfileToLocalStorage(updatedProfile);
+      return { profile: updatedProfile };
+    }),
+
+  clearQuestProgress: (questId) =>
+    set((state) => {
+      if (!questId || !state.profile.questProgressMap?.[questId]) return state;
+      const nextMap = { ...(state.profile.questProgressMap || {}) };
+      delete nextMap[questId];
+      const updatedProfile: StudentProfile = {
+        ...state.profile,
+        questProgressMap: nextMap,
+      };
+      persistProfileToLocalStorage(updatedProfile);
+      return { profile: updatedProfile };
+    }),
+
   addJournalEntry: (entry) =>
     set((state) => {
       const newEntry: JournalEntry = {
@@ -475,6 +555,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
           : {},
       unlockedHintTaskIds: Array.isArray(imported.unlockedHintTaskIds) ? imported.unlockedHintTaskIds : [],
       chapterProgressBySubject: imported.chapterProgressBySubject || {},
+      questProgressMap: normalizeQuestProgressMap(imported.questProgressMap),
       journal: Array.isArray(imported.journal) ? imported.journal : [],
     };
     persistProfileToLocalStorage(merged);

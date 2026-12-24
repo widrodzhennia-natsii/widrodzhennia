@@ -21,9 +21,11 @@ import {
 import type { CoopMission } from '../features/coop/coop.types';
 import { getBundledCache } from './content/bundledContentCache';
 import { YamlDevelopmentalParser } from './yaml/yamlDevelopmentalParser';
+import { readJson, readRaw, writeJson, writeRaw } from '../core/storage/safeLocalStorage';
+import { STORAGE_KEYS } from '../core/storage/storageRegistry';
 
-const CUSTOM_DEVELOPMENTAL_PACKS_KEY = 'nush_developmental_packs_v1';
-const RECENT_SCENARIO_IDS_KEY = 'nush_recent_dev_scenarios_v1';
+const CUSTOM_DEVELOPMENTAL_PACKS_KEY = STORAGE_KEYS.DEVELOPMENTAL_PACKS;
+const RECENT_SCENARIO_IDS_KEY = STORAGE_KEYS.RECENT_DEV_SCENARIOS;
 
 export interface StoredDevelopmentalPack {
   packId: string;
@@ -41,7 +43,7 @@ let cachedMergedPacksRef: StoredDevelopmentalPack[] | null = null;
 
 function readStoredPacks(): StoredDevelopmentalPack[] {
   try {
-    const raw = localStorage.getItem(CUSTOM_DEVELOPMENTAL_PACKS_KEY);
+    const raw = readRaw(CUSTOM_DEVELOPMENTAL_PACKS_KEY);
     if (cachedPacksRaw === raw) return cachedPacksList;
     cachedPacksRaw = raw;
     if (!raw) {
@@ -59,7 +61,11 @@ function readStoredPacks(): StoredDevelopmentalPack[] {
 function writeStoredPacks(packs: StoredDevelopmentalPack[]): void {
   try {
     const serialized = JSON.stringify(packs);
-    localStorage.setItem(CUSTOM_DEVELOPMENTAL_PACKS_KEY, serialized);
+    const res = writeRaw(CUSTOM_DEVELOPMENTAL_PACKS_KEY, serialized);
+    if (!res.ok) {
+      console.error('Failed to save developmental packs:', res.reason, res.error);
+      return;
+    }
     cachedPacksRaw = serialized;
     cachedPacksList = packs;
     cachedMergedBundle = null;
@@ -72,14 +78,12 @@ function writeStoredPacks(packs: StoredDevelopmentalPack[]): void {
 }
 
 function readRecentScenarioIds(): string[] {
-  try {
-    const raw = localStorage.getItem(RECENT_SCENARIO_IDS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.map(String) : [];
-  } catch {
-    return [];
-  }
+  const parsed = readJson<unknown[]>(
+    RECENT_SCENARIO_IDS_KEY,
+    [],
+    (v): v is unknown[] => Array.isArray(v)
+  );
+  return parsed.map(String);
 }
 
 function getMergedBundle(): DevelopmentalBundleData {
@@ -165,13 +169,9 @@ export class DevelopmentalContentService {
 
   public static recordRecentScenarioId(id: string): void {
     if (!id) return;
-    try {
-      const prev = readRecentScenarioIds().filter((x) => x !== id);
-      const next = [id, ...prev].slice(0, 8);
-      localStorage.setItem(RECENT_SCENARIO_IDS_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage errors
-    }
+    const prev = readRecentScenarioIds().filter((x) => x !== id);
+    const next = [id, ...prev].slice(0, 8);
+    writeJson(RECENT_SCENARIO_IDS_KEY, next);
   }
 
   /**
@@ -308,7 +308,7 @@ export class DevelopmentalContentService {
   }
 
   public static getCoopMissions(): CoopMission[] {
-    return getMergedBundle().coopMissions as CoopMission[];
+    return getMergedBundle().coopMissions as unknown as CoopMission[];
   }
 
   public static getGlossarySeeds(): DevelopmentalGlossarySeed[] {

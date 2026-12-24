@@ -4,6 +4,7 @@ import { Button } from '../ui/Button';
 import { PersonalityRadarChart } from '../profile/PersonalityRadarChart';
 import { ProfileBackupAndDataTab } from '../profile/ProfileBackupAndDataTab';
 import { StudentProfile } from '../../core/contracts/profile.contract';
+import { useShallow } from 'zustand/react/shallow';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { useFeedbackStore } from '../../core/state/useFeedbackStore';
 import { useAuthorGateStore } from '../../core/state/useAuthorGateStore';
@@ -39,8 +40,17 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [nameInput, setNameInput] = useState(profile.studentName);
   const [transferMsg, setTransferMsg] = useState<string | null>(null);
 
-  const { setActiveView, openRewardGame, openPortfolio, openDiary, openSimulatorLab } =
-    useSessionStore();
+  const { setActiveView, openRewardGame, openPortfolio, openDiary, openSimulatorLab, openKeepsakesHall } =
+    useSessionStore(
+      useShallow((s) => ({
+        setActiveView: s.setActiveView,
+        openRewardGame: s.openRewardGame,
+        openPortfolio: s.openPortfolio,
+        openDiary: s.openDiary,
+        openSimulatorLab: s.openSimulatorLab,
+        openKeepsakesHall: s.openKeepsakesHall,
+      }))
+    );
   const { requestAuthorAccess } = useAuthorGateStore();
   const { notify } = useFeedbackStore();
   const { accounts, practical, transactions, transferBetweenBuckets } = useEconomyAccountsStore();
@@ -92,7 +102,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     if (nameInput.trim()) {
       onUpdateName(nameInput.trim());
       setIsEditing(false);
-      notify('Ім’я дослідника оновлено.', 'success');
+      notify('Ім’я у профілі оновлено.', 'success');
     }
   };
 
@@ -132,13 +142,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Профіль Дослідника та Налаштування" maxWidthClass="max-w-xl">
+    <Modal isOpen={isOpen} onClose={onClose} title="Профіль учня та налаштування" maxWidthClass="max-w-xl">
       <div className="space-y-4 min-w-0 max-w-full">
         {/* Name Header */}
         <div className="p-4 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-[var(--radius-sm)] flex flex-wrap items-center justify-between gap-2 min-w-0">
           <div className="flex-prose-safe">
             <span className="text-xs font-bold text-[var(--color-muted)] uppercase tracking-wide">
-              Ім&apos;я дослідника:
+              Ім&apos;я у профілі:
             </span>
             {isEditing ? (
               <form onSubmit={handleSaveName} className="flex flex-wrap gap-2 mt-1 min-w-0">
@@ -299,6 +309,17 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     }}
                   >
                     📁 Проєкти та Портфоліо
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      onClose();
+                      openKeepsakesHall();
+                    }}
+                  >
+                    🏛️ Зала пам’яток
                   </Button>
                   <Button
                     type="button"

@@ -2,11 +2,10 @@ import React from 'react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { ContentLoaderService } from '../../services/contentLoaderService';
-import { useMusicStudioStore } from '../../features/music-studio/useMusicStudioStore';
-import { useSessionStore } from '../../core/state/useSessionStore';
 import { useThemeStore } from '../../core/state/useThemeStore';
 import { resolveEffectiveDualCoding, useComfortStore } from '../../core/state/useComfortStore';
 import { useRovingTabIndex } from '../../hooks/useRovingTabIndex';
+import { QuickToolsStrip } from './QuickToolsStrip';
 
 interface ClassDoorsHallProps {
   studentName: string;
@@ -20,8 +19,6 @@ export const ClassDoorsHall: React.FC<ClassDoorsHallProps> = ({
   onOpenProfile,
 }) => {
   const grades = ContentLoaderService.getGrades();
-  const { setStudioModalOpen } = useMusicStudioStore();
-  const { openCartridges, openCoop, openDiary, openAudiobook, openSimulatorLab } = useSessionStore();
   const themeMode = useThemeStore((s) => s.themeMode);
   const { cvdMode, highContrast, dualCodingMode } = useComfortStore();
   const isDualActive = resolveEffectiveDualCoding({
@@ -68,54 +65,11 @@ export const ClassDoorsHall: React.FC<ClassDoorsHallProps> = ({
           className="pt-2.5 border-t flex flex-wrap items-center justify-center sm:justify-start gap-2 min-w-0 max-w-full"
           style={{ borderTopColor: 'color-mix(in srgb, var(--accent-text) 20%, transparent)' }}
         >
-          <Button
-            variant="outline"
-            onClick={() => openSimulatorLab('doors')}
-            size="sm"
-            className="font-bold text-xs bg-[var(--surface)] text-[var(--text)] px-3 py-2"
-          >
-            🧪 Лабораторія симуляторів
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => openDiary('schedule')}
-            size="sm"
-            className="font-bold text-xs bg-[var(--surface)] text-[var(--text)] px-3 py-2"
-          >
-            📅 Розклад і Щоденник
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => openAudiobook()}
-            size="sm"
-            className="font-bold text-xs bg-[var(--surface)] text-[var(--text)] px-3 py-2"
-          >
-            🎧 Аудіохрестоматія
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => openCoop()}
-            size="sm"
-            className="font-bold text-xs bg-[var(--surface)] text-[var(--text)] px-3 py-2"
-          >
-            🤝 Сімейний Co-op
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => openCartridges('resilience')}
-            size="sm"
-            className="font-bold text-xs bg-[var(--surface)] text-[var(--text)] px-3 py-2"
-          >
-            🛡️ Життєві навички й Арена
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => setStudioModalOpen(true)}
-            size="sm"
-            className="font-bold text-xs bg-[var(--surface)] text-[var(--text)] px-3 py-2"
-          >
-            🎼 Музична майстерня
-          </Button>
+          <QuickToolsStrip
+            surface="doors"
+            useShortLabels
+            buttonClassName="font-bold text-xs bg-[var(--surface)] text-[var(--text)] px-3 py-2"
+          />
         </div>
       </div>
 

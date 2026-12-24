@@ -1,9 +1,11 @@
 import { create } from 'zustand';
+import { readJson, writeJson } from '../storage/safeLocalStorage';
+import { STORAGE_KEYS } from '../storage/storageRegistry';
 
 export type DensityPreference = 'auto' | 'slides' | 'cascade' | 'document';
 export type ResolvedDensityMode = 'slides' | 'cascade' | 'document';
 
-const LAYOUT_PREFS_STORAGE_KEY = 'nush_layout_prefs_v1';
+const LAYOUT_PREFS_STORAGE_KEY = STORAGE_KEYS.LAYOUT_PREFS;
 
 interface PersistedLayoutPrefs {
   densityMode: DensityPreference;
@@ -22,31 +24,21 @@ const DEFAULT_PREFS: PersistedLayoutPrefs = {
 };
 
 const loadLayoutPrefs = (): PersistedLayoutPrefs => {
-  if (typeof window === 'undefined') return DEFAULT_PREFS;
-  try {
-    const raw = window.localStorage.getItem(LAYOUT_PREFS_STORAGE_KEY);
-    if (!raw) return DEFAULT_PREFS;
-    const parsed = JSON.parse(raw);
-    const validModes: DensityPreference[] = ['auto', 'slides', 'cascade', 'document'];
-    return {
-      densityMode: validModes.includes(parsed.densityMode) ? parsed.densityMode : 'auto',
-      isDocumentExpanded: Boolean(parsed.isDocumentExpanded),
-      bookPageMode: Boolean(parsed.bookPageMode),
-      prolongedAnimations: Boolean(parsed.prolongedAnimations),
-      autoPlayDialoguesInDoc: Boolean(parsed.autoPlayDialoguesInDoc),
-    };
-  } catch {
-    return DEFAULT_PREFS;
-  }
+  const parsed = readJson<Partial<PersistedLayoutPrefs> | null>(LAYOUT_PREFS_STORAGE_KEY, null);
+  if (!parsed || typeof parsed !== 'object') return DEFAULT_PREFS;
+  const validModes: DensityPreference[] = ['auto', 'slides', 'cascade', 'document'];
+  return {
+    densityMode:
+      parsed.densityMode && validModes.includes(parsed.densityMode) ? parsed.densityMode : 'auto',
+    isDocumentExpanded: Boolean(parsed.isDocumentExpanded),
+    bookPageMode: Boolean(parsed.bookPageMode),
+    prolongedAnimations: Boolean(parsed.prolongedAnimations),
+    autoPlayDialoguesInDoc: Boolean(parsed.autoPlayDialoguesInDoc),
+  };
 };
 
 const saveLayoutPrefs = (prefs: PersistedLayoutPrefs) => {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(LAYOUT_PREFS_STORAGE_KEY, JSON.stringify(prefs));
-  } catch {
-    // ignore storage quota errors
-  }
+  writeJson(LAYOUT_PREFS_STORAGE_KEY, prefs);
 };
 
 export function resolveEffectiveDensity(

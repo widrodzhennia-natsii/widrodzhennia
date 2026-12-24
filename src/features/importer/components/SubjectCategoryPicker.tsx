@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   EDUCATION_DOMAINS,
   EDUCATION_DOMAIN_ORDER,
@@ -37,8 +37,20 @@ export const SubjectCategoryPicker: React.FC<SubjectCategoryPickerProps> = ({
     [selectedSubjectCategory]
   );
 
-  const isCustomMode = !matchedOfficial;
-  const selectValue = matchedOfficial ? matchedOfficial.id : 'custom';
+  const [explicitCustomMode, setExplicitCustomMode] = useState<boolean>(
+    () => !isOfficialSubjectId(selectedSubjectCategory)
+  );
+  const lastTypedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (lastTypedRef.current === selectedSubjectCategory) {
+      return;
+    }
+    setExplicitCustomMode(!isOfficialSubjectId(selectedSubjectCategory));
+  }, [selectedSubjectCategory]);
+
+  const isCustomMode = explicitCustomMode || !matchedOfficial;
+  const selectValue = isCustomMode ? 'custom' : matchedOfficial!.id;
   const effectiveDomain: EducationDomainId =
     subjectDomain || matchedOfficial?.domain || 'custom';
 
@@ -52,7 +64,9 @@ export const SubjectCategoryPicker: React.FC<SubjectCategoryPickerProps> = ({
           value={selectValue}
           onChange={(e) => {
             const val = e.target.value;
+            lastTypedRef.current = null;
             if (val === 'custom') {
+              setExplicitCustomMode(true);
               const fallbackCustom =
                 !isCustomMode ? '' : selectedSubjectCategory;
               onSelectCategory(
@@ -62,6 +76,7 @@ export const SubjectCategoryPicker: React.FC<SubjectCategoryPickerProps> = ({
               );
               return;
             }
+            setExplicitCustomMode(false);
             const info = getSubjectDisplayInfo(val);
             onSelectCategory(val, info.defaultBookTitle, info.domain);
           }}
@@ -93,7 +108,10 @@ export const SubjectCategoryPicker: React.FC<SubjectCategoryPickerProps> = ({
               value={selectedSubjectCategory === 'custom' ? '' : selectedSubjectCategory}
               onChange={(e) => {
                 const raw = e.target.value;
-                onSelectCategory(raw || 'custom', undefined, effectiveDomain);
+                const nextVal = raw || 'custom';
+                lastTypedRef.current = nextVal;
+                setExplicitCustomMode(true);
+                onSelectCategory(nextVal, undefined, effectiveDomain);
               }}
               placeholder="Напр.: Фінансова грамотність..."
               className="input-field text-xs py-1 w-full"

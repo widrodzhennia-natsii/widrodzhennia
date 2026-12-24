@@ -8,10 +8,14 @@ import { useComfortStore } from '../../core/state/useComfortStore';
 import { BaseFontScale, useSettingsStore } from '../../core/state/useSettingsStore';
 import { useLayoutPrefsStore } from '../../core/state/useLayoutPrefsStore';
 import { useAuthorGateStore } from '../../core/state/useAuthorGateStore';
+import { useShallow } from 'zustand/react/shallow';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { useMusicStudioStore } from '../../features/music-studio/useMusicStudioStore';
 import { useNotebookStore } from '../../features/notebook/useNotebookStore';
 import { useMicroFeedStore } from '../../core/state/useMicroFeedStore';
+import { PWAInstallButton } from '../pwa/PWAInstallButton';
+import { getQuickToolsForSurface } from './quickToolsRegistry';
+import { launchQuickTool } from './QuickToolsStrip';
 
 interface HeaderSettingsMenuProps {
   isOpen: boolean;
@@ -60,11 +64,47 @@ export const HeaderSettingsMenu: React.FC<HeaderSettingsMenuProps> = ({
   } = useSettingsStore();
   const { prolongedAnimations, toggleProlongedAnimations } = useLayoutPrefsStore();
   const { requestAuthorAccess } = useAuthorGateStore();
-  const { setActiveView, openDiary, openAudiobook } = useSessionStore();
+  const {
+    openAuthorStudio,
+    openDiary,
+    openAudiobook,
+    openSimulatorLab,
+    openCoop,
+    openCartridges,
+    openKeepsakesHall,
+  } = useSessionStore(
+    useShallow((s) => ({
+      openAuthorStudio: s.openAuthorStudio,
+      openDiary: s.openDiary,
+      openAudiobook: s.openAudiobook,
+      openSimulatorLab: s.openSimulatorLab,
+      openCoop: s.openCoop,
+      openCartridges: s.openCartridges,
+      openKeepsakesHall: s.openKeepsakesHall,
+    }))
+  );
   const { setStudioModalOpen } = useMusicStudioStore();
   const openNotebookTab = useNotebookStore((s) => s.openWithTab);
   const setMicroFeedSettingsOpen = useMicroFeedStore((s) => s.setSettingsOpen);
   const requestOpenMicroFeed = useMicroFeedStore((s) => s.requestOpenFeed);
+
+  const settingsQuickTools = getQuickToolsForSurface('settings').filter(
+    (t) => !t.requiresAuthorGate
+  );
+  const toolLaunchCtx = {
+    surface: 'settings' as const,
+    openSimulatorLab,
+    openDiary,
+    openAudiobook,
+    openCoop,
+    openCartridges,
+    openKeepsakesHall,
+    openMusicStudio: () => setStudioModalOpen(true),
+    openAuthorStudio: () =>
+      requestAuthorAccess(() => {
+        openAuthorStudio();
+      }),
+  };
 
   return (
     <ViewportPopover
@@ -90,6 +130,52 @@ export const HeaderSettingsMenu: React.FC<HeaderSettingsMenuProps> = ({
         >
           ✕
         </Button>
+      </div>
+
+      {/* 0. Mobile Quick Tools (mirrors desktop top bar actions moved off <640px header) */}
+      <div className="settings-section sm:hidden space-y-2">
+        <div className="settings-section-title">Швидкі інструменти</div>
+        <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            className="flex-1 min-h-[44px]"
+            onClick={() => {
+              onClose();
+              requestOpenMicroFeed();
+            }}
+          >
+            ⚡ Мікрострічка
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="flex-1 min-h-[44px]"
+            onClick={() => {
+              onClose();
+              openNotebookTab('current');
+            }}
+          >
+            📓 Записник
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-full min-h-[44px]"
+            onClick={() => {
+              onClose();
+              setStudioModalOpen(true);
+            }}
+          >
+            🎼 Музична майстерня
+          </Button>
+          <div className="w-full flex justify-center pt-0.5">
+            <PWAInstallButton />
+          </div>
+        </div>
       </div>
 
       {/* 1. Theme Palettes (12 global themes + Special Reading Comfort & Visual Accessibility) */}
@@ -401,45 +487,39 @@ export const HeaderSettingsMenu: React.FC<HeaderSettingsMenuProps> = ({
         </p>
       </div>
 
-      {/* 4.7 Quick Study Tools: Diary, Notebook, Audiobook */}
+      {/* 4.7 Unified Quick Study Tools from quickToolsRegistry */}
       <div className="settings-section space-y-2">
         <div className="settings-section-title">Навчальні інструменти учня</div>
-        <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-w-0 max-w-full">
+          {settingsQuickTools.map((tool) => (
+            <Button
+              key={tool.id}
+              type="button"
+              variant="outline"
+              size="sm"
+              title={tool.description}
+              className="justify-start min-h-[40px] sm:min-h-0"
+              onClick={() => {
+                onClose();
+                launchQuickTool(tool, toolLaunchCtx);
+              }}
+            >
+              <span aria-hidden="true">{tool.icon}</span>
+              <span className="truncate">{tool.shortLabel}</span>
+            </Button>
+          ))}
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="flex-1"
-            onClick={() => {
-              onClose();
-              openDiary('schedule');
-            }}
-          >
-            📅 Розклад і щоденник
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="flex-1"
+            className="justify-start min-h-[40px] sm:min-h-0"
             onClick={() => {
               onClose();
               openNotebookTab('current');
             }}
           >
-            📓 Записничок
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="w-full"
-            onClick={() => {
-              onClose();
-              openAudiobook();
-            }}
-          >
-            🎧 Офлайн-аудіохрестоматія
+            <span aria-hidden="true">📓</span>
+            <span className="truncate">Записничок</span>
           </Button>
         </div>
       </div>
@@ -497,7 +577,7 @@ export const HeaderSettingsMenu: React.FC<HeaderSettingsMenuProps> = ({
           onClick={() => {
             onClose();
             requestAuthorAccess(() => {
-              setActiveView('author_studio');
+              openAuthorStudio();
             });
           }}
         >

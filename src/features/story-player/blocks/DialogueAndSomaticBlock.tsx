@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { StoryBlock } from '../../../core/contracts/campaign.contract';
 import { Button } from '../../../components/ui/Button';
 import { DialogueCard } from '../DialogueCard';
-import { SomaticPauseModal } from '../SomaticPauseModal';
+import { SomaticPauseModal, type SomaticActivityId } from '../SomaticPauseModal';
 import { ResolvedBlockContext } from './blockProps';
 import { useProfileStore } from '../../../core/state/useProfileStore';
 import { extractGradeNumber } from '../../../services/content/contentPathRouter';
@@ -13,8 +13,32 @@ interface DialogueSomaticProps {
   ctx: ResolvedBlockContext;
 }
 
+interface DialogueStepView {
+  speaker?: string;
+  avatar?: string;
+  text?: string;
+  content?: string;
+  title?: string;
+  emote?: 'idea' | 'joy' | 'question' | 'sweat';
+}
+
+interface SomaticStepView {
+  scenarioId?: string;
+  scenarioCategory?: 'somatic_pause' | 'diction_sprint' | 'resilience_scenario';
+  activityId?: string;
+  activity?: string;
+  durationSec?: number;
+  duration?: number;
+  guideVoiceText?: string;
+  inhaleSec?: number;
+  holdSec?: number;
+  exhaleSec?: number;
+  restSec?: number;
+  cues?: string[];
+}
+
 export const DialogueStepBlock: React.FC<DialogueSomaticProps> = ({ step, ctx }) => {
-  const s = step as any;
+  const s = step as unknown as DialogueStepView;
   return (
     <DialogueCard
       sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
@@ -43,9 +67,9 @@ export const DialogueStepBlock: React.FC<DialogueSomaticProps> = ({ step, ctx })
 };
 
 export const SomaticPauseStepBlock: React.FC<DialogueSomaticProps> = ({ step, ctx }) => {
-  const s = step as any;
-  const { profile } = useProfileStore();
-  const gradeNum = extractGradeNumber(String(profile.currentGrade || 'grade_5'));
+  const s = step as unknown as SomaticStepView;
+  const currentGrade = useProfileStore((st) => st.profile.currentGrade);
+  const gradeNum = extractGradeNumber(String(currentGrade || 'grade_5'));
 
   const resolvedScenario = useMemo(
     () =>
@@ -65,7 +89,7 @@ export const SomaticPauseStepBlock: React.FC<DialogueSomaticProps> = ({ step, ct
       <SomaticPauseModal
         isOpen={true}
         scenario={resolvedScenario}
-        activityId={(s.activityId || s.activity || resolvedScenario?.activityId || 'double_sigh') as any}
+        activityId={(s.activityId || s.activity || resolvedScenario?.activityId || 'double_sigh') as SomaticActivityId}
         durationSec={durationSec}
         guideVoiceText={s.guideVoiceText}
         inhaleSec={s.inhaleSec}

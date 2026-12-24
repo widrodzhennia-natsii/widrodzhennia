@@ -6,6 +6,9 @@ import {
   isOfficialSubjectId,
 } from '../../core/curriculum/educationSubjectCatalog';
 import {
+  getAllowedInlineTagsForContext,
+  getAllowedWidgetsForContext,
+  getRecommendedEnginesForContext,
   gradeIdToBand,
   normalizePromptSubject,
 } from '../author-studio/presets/promptTagRegistry';
@@ -20,6 +23,8 @@ import {
 import { PromptCombinatorialPalette } from './PromptCombinatorialPalette';
 import { PromptContextSelectors } from './PromptContextSelectors';
 import { PromptEngineParamSelector } from './PromptEngineParamSelector';
+import { usePromptBuilderPersistence } from './usePromptBuilderPersistence';
+import { IMPORT_PIPELINE_COPY } from './importPipelineCopy';
 
 interface TieredPromptBuilderProps {
   initialGradeId?: string;
@@ -54,7 +59,7 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
   compactHeaderTitle = '🤖 Конструктор розумного промту для ШІ',
   onCopied,
 }) => {
-  const [options, setOptions] = useState<PromptComposeOptions>(() => {
+  const buildDefaultOptions = (): PromptComposeOptions => {
     const resolvedSubj = normalizePromptSubject(initialSubjectCategory);
     const hasCustomText = Boolean(
       initialCustomSubjectLabel?.trim() ||
@@ -76,7 +81,12 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
       authorLabel: initialAuthorLabel || '',
       lessonTitle: initialLessonTitle || '',
       pedagogicalFocus: 'balanced',
+      outputPipelineStage: 'standard',
       outputFormat: initialOutputFormat,
+      includeStoryFrame: true,
+      includeDialogueBlocks: false,
+      includeCourseCanon: false,
+      purePracticeNoStory: false,
       selectedEngineIds: (initialEngineIds || []).slice(0, 3),
       engineSelectionMode: 'manual',
       includeLowerGradeEngines: false,
@@ -90,12 +100,59 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
       includeFewShot: false,
       includeMicroAnchors: false,
     };
-  });
-  const [activePresetId, setActivePresetId] = useState<string>('custom');
-  const [isExpanded, setIsExpanded] = useState<boolean>(defaultExpanded);
-  const [showPreview, setShowPreview] = useState<boolean>(true);
-  const [editedPromptText, setEditedPromptText] = useState<string | null>(null);
+  };
+
+  const {
+    options,
+    setOptions,
+    activePresetId,
+    setActivePresetId,
+    isExpanded,
+    setIsExpanded,
+    showPreview,
+    setShowPreview,
+    editedPromptText,
+    setEditedPromptText,
+    restoredAt,
+    resetToDefaults,
+  } = usePromptBuilderPersistence(buildDefaultOptions(), defaultExpanded);
   const [copied, setCopied] = useState<boolean>(false);
+  const [overrideMetaInPrompt, setOverrideMetaInPrompt] = useState<boolean>(false);
+
+  const allowUnlimitedEngines =
+    options.promptScope === 'book' || Boolean(options.allowUnlimitedEngines);
+  const effectiveHideMeta = hideDestinationMetaFields && !overrideMetaInPrompt;
+
+  const autoMatchedCounts = useMemo(() => {
+    const engines = getRecommendedEnginesForContext(
+      options.gradeBand,
+      options.subject,
+      options.subjectDomain,
+      Boolean(options.includeLowerGradeEngines)
+    );
+    const inlines = getAllowedInlineTagsForContext(
+      options.gradeBand,
+      options.subject,
+      options.subjectDomain
+    );
+    const widgets = getAllowedWidgetsForContext(
+      options.gradeBand,
+      options.subject,
+      options.subjectDomain
+    );
+    return {
+      engines: engines.length,
+      inlines: inlines.length,
+      widgets: widgets.length,
+    };
+  }, [
+    options.gradeBand,
+    options.subject,
+    options.subjectDomain,
+    options.includeLowerGradeEngines,
+  ]);
+
+  const initialEngineIdsKey = (initialEngineIds || []).slice(0, 3).join(',');
 
   useEffect(() => {
     setOptions((prev) => {
@@ -132,8 +189,8 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
         lessonTitle: initialLessonTitle !== undefined ? initialLessonTitle : prev.lessonTitle,
         outputFormat: initialOutputFormat || prev.outputFormat,
         selectedEngineIds:
-          initialEngineIds && initialEngineIds.length > 0
-            ? initialEngineIds.slice(0, 3)
+          initialEngineIdsKey.length > 0
+            ? initialEngineIdsKey.split(',')
             : prev.selectedEngineIds,
       };
     });
@@ -146,7 +203,7 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
     initialAuthorLabel,
     initialLessonTitle,
     initialOutputFormat,
-    initialEngineIds,
+    initialEngineIdsKey,
   ]);
 
   const composed = useMemo(() => composeTieredPrompt(options), [options]);
@@ -192,18 +249,16 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
       if (exists) {
         return {
           ...prev,
-          outputPipelineStage: 'standard',
           developmentalMode: 'none',
           selectedEngineIds: prev.selectedEngineIds.filter((id) => id !== engineId),
         };
       }
       const nextIds =
-        prev.selectedEngineIds.length >= 3
+        !allowUnlimitedEngines && prev.selectedEngineIds.length >= 3
           ? [...prev.selectedEngineIds.slice(1), engineId]
           : [...prev.selectedEngineIds, engineId];
       return {
         ...prev,
-        outputPipelineStage: 'standard',
         developmentalMode: 'none',
         selectedEngineIds: nextIds,
       };
@@ -238,14 +293,45 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
               : options.developmentalMode !== 'none'
               ? 'позапрограмний контур'
               : options.outputPipelineStage === 'course_blueprint'
-              ? 'біблія курсу, masterKeys, ігри й реєстр асетів'
+              ? 'підготовчий план: біблія курсу, masterKeys, ігри й реєстр асетів'
               : options.outputPipelineStage === 'cast_pack'
-              ? 'пакет персонажів, пам’яток і сітка 2×2'
+              ? 'підготовчий пакет: characters[], пам’ятки і сітка 2×2'
               : `${composed.includedBlockTypes.length} типів блоків, ${composed.includedWidgetIds.length} схем, ${composed.includedEngineIds.length} тренажерів`}
+          </span>
+          <span
+            className={`inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-[var(--radius-sm)] border ${
+              options.developmentalMode === 'none' &&
+              (!options.outputPipelineStage || options.outputPipelineStage === 'standard') &&
+              options.outputFormat === 'json'
+                ? 'bg-[var(--surface)] border-[var(--primary)] text-[var(--primary-dark)]'
+                : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text-muted)]'
+            }`}
+          >
+            {options.developmentalMode === 'external_game'
+              ? 'Спецконтур: HTML5-гра (окремий файл)'
+              : options.developmentalMode !== 'none'
+              ? 'Спецконтур: позапрограмний пакет'
+              : options.outputPipelineStage === 'course_blueprint' ||
+                options.outputPipelineStage === 'cast_pack'
+              ? IMPORT_PIPELINE_COPY.planningPromptBadge
+              : options.outputFormat === 'json'
+              ? IMPORT_PIPELINE_COPY.promptFormatLabels.json
+              : `Формат ${options.outputFormat.toUpperCase()} для імпорту`}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+          {(restoredAt !== null || editedPromptText !== null) && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => resetToDefaults(buildDefaultOptions())}
+              title="Скинути збережені налаштування конструктора промтів до стандартних"
+            >
+              ↺ Скинути
+            </Button>
+          )}
           <Button type="button" variant="accent" size="sm" onClick={handleCopy}>
             {copied ? '✅ Скопійовано' : `📋 Копіювати (~${activeTokenCount} ток.)`}
           </Button>
@@ -269,48 +355,95 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
       </div>
 
       {hideDestinationMetaFields && (
-        <div className="text-[11px] px-2.5 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text-muted)] flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="font-bold text-[var(--text)]">Контекст з кроку 1:</span>
-          <span>Класи {options.gradeBand}</span>
-          <span>·</span>
-          <span>
-            {options.subject === 'custom'
-              ? options.customSubjectLabel?.trim() || 'Новий предмет'
-              : options.subject === 'all'
-              ? 'Усі предмети'
-              : findEducationSubject(options.subject)?.label || options.subject}
-          </span>
-          {options.bookTitle?.trim() && (
-            <>
-              <span>·</span>
-              <span>Книга: «{options.bookTitle.trim()}»</span>
-            </>
-          )}
+        <div className="text-[11px] px-2.5 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text-muted)] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-bold text-[var(--text)]">Контекст з кроку 1:</span>
+            <span>Класи {options.gradeBand}</span>
+            <span>·</span>
+            <span>
+              {options.subject === 'custom'
+                ? options.customSubjectLabel?.trim() || 'Новий предмет'
+                : options.subject === 'all'
+                ? 'Усі предмети'
+                : findEducationSubject(options.subject)?.label || options.subject}
+            </span>
+            {options.bookTitle?.trim() && (
+              <>
+                <span>·</span>
+                <span>Книга: «{options.bookTitle.trim()}»</span>
+              </>
+            )}
+            <span>·</span>
+            <span className="text-[var(--primary-dark)] font-semibold tabular-nums">
+              Підтягнуто: {autoMatchedCounts.engines} руш. · {autoMatchedCounts.inlines} інл. ·{' '}
+              {autoMatchedCounts.widgets} сх.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setOverrideMetaInPrompt((v) => !v)}
+            className="font-bold text-[var(--primary-dark)] hover:underline cursor-pointer shrink-0"
+          >
+            {overrideMetaInPrompt ? 'Сховати вибір предмета' : 'Змінити предмет у промті'}
+          </button>
         </div>
       )}
 
+      {(options.outputPipelineStage === 'course_blueprint' ||
+        options.outputPipelineStage === 'cast_pack') &&
+        options.developmentalMode === 'none' && (
+          <div className="status-panel status-panel--neutral text-[11px] font-semibold">
+            {IMPORT_PIPELINE_COPY.planningPromptNote}
+          </div>
+        )}
+
       <PromptContextSelectors
         options={options}
-        hideDestinationMetaFields={hideDestinationMetaFields}
+        hideDestinationMetaFields={effectiveHideMeta}
         onUpdateOptions={updateOptions}
       />
 
-      <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
-        {PROMPT_PRESETS.map((preset) => (
-          <button
-            key={preset.id}
-            type="button"
-            title={preset.description}
-            onClick={() => applyPreset(preset.id)}
-            className={`px-2 py-1 rounded-[var(--radius-sm)] border text-[11px] font-bold cursor-pointer transition-colors ${
-              activePresetId === preset.id
-                ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-text)]'
-                : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)]'
-            }`}
-          >
-            {preset.label}
-          </button>
-        ))}
+      <div className="space-y-1.5 min-w-0 max-w-full">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+          <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wide mr-1">
+            Для JSON-імпорту:
+          </span>
+          {PROMPT_PRESETS.filter((p) => p.group === 'import_json').map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              title={preset.description}
+              onClick={() => applyPreset(preset.id)}
+              className={`px-2 py-1 rounded-[var(--radius-sm)] border text-[11px] font-bold cursor-pointer transition-colors ${
+                activePresetId === preset.id
+                  ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-text)]'
+                  : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)]'
+              }`}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+          <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wide mr-1">
+            План / спецконтури:
+          </span>
+          {PROMPT_PRESETS.filter((p) => p.group !== 'import_json').map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              title={preset.description}
+              onClick={() => applyPreset(preset.id)}
+              className={`px-2 py-1 rounded-[var(--radius-sm)] border text-[11px] font-bold cursor-pointer transition-colors ${
+                activePresetId === preset.id
+                  ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-text)]'
+                  : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)]'
+              }`}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {isExpanded && (
@@ -353,6 +486,7 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
                 }))
               }
               onToggleParamKey={toggleParamKey}
+              allowUnlimited={allowUnlimitedEngines}
               onResetParamKeys={(engineId) =>
                 updateOptions((p) => {
                   const next = { ...(p.selectedEngineParamKeys || {}) };

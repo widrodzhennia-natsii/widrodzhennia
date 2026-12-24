@@ -1,6 +1,8 @@
 /**
  * Contract specification for Story Blocks, Hints, Blueprints, and Campaign Quest Flow
  */
+import type { ReflectionSummarySpec } from './canvasGame.contract';
+import type { KeepsakeDefinition } from './keepsake.contract';
 
 export interface BlockHintItem {
   id?: string;
@@ -93,6 +95,44 @@ export interface ReactionZone {
   text: string;
 }
 
+export type AnswerMode = 'value' | 'multi_field' | 'expression' | 'equation';
+export type UnitPolicy = 'template_outside' | 'optional_strip' | 'required_inline';
+export type AnswerOrderMode = 'ordered' | 'unordered';
+export type AnswerFieldKind =
+  | 'number'
+  | 'decimal'
+  | 'fraction'
+  | 'expression'
+  | 'equation'
+  | 'text';
+
+export interface AnswerFieldSpec {
+  id: string;
+  label?: string;
+  placeholder?: string;
+  unit?: string;
+  unitPolicy?: UnitPolicy;
+  expected: string | number;
+  kind?: AnswerFieldKind;
+}
+
+export interface ExpressionCheckSpec {
+  variables?: string[];
+  allowEquivalentForms?: boolean;
+  requireVariables?: boolean;
+}
+
+export interface AnswerFormatContractFields {
+  answerMode?: AnswerMode;
+  answerFormatHint?: string;
+  inputPlaceholder?: string;
+  answerUnit?: string | string[];
+  unitPolicy?: UnitPolicy;
+  answerFields?: AnswerFieldSpec[];
+  answerOrder?: AnswerOrderMode;
+  expressionCheck?: ExpressionCheckSpec;
+}
+
 export interface BlueprintCalculationStep {
   id?: string;
   fieldKey: string;
@@ -100,6 +140,11 @@ export interface BlueprintCalculationStep {
   prompt: string;
   correctAnswer: number | string;
   unit?: string;
+  unitPolicy?: UnitPolicy;
+  inputPlaceholder?: string;
+  answerMode?: AnswerMode;
+  answerFormatHint?: string;
+  expressionCheck?: ExpressionCheckSpec;
   answerTolerance?: number;
   hint?: string;
 }
@@ -165,6 +210,23 @@ export type StoryBlockRaw =
       engineId: string;
       config: Record<string, any>;
       engineConfig?: Record<string, any>;
+      storyContext?: {
+        location?: string;
+        characterId?: string;
+        characterName?: string;
+        introLine?: string;
+      };
+      tasks?: Array<{
+        id?: string;
+        prompt?: string;
+        difficulty?: 'scaffold' | 'core' | 'extension';
+        params?: Record<string, any>;
+        expected?: unknown;
+        hint?: string;
+        sampleHint?: string;
+        options?: Array<string | number>;
+      }>;
+      completionMode?: 'freeze_confirm' | 'auto_advance';
       instruction: string;
       hints?: BlockHintItem[];
       copilotAdvice?: string;
@@ -215,6 +277,14 @@ export type StoryBlockRaw =
       codeSnippet?: string;
       codeLanguage?: string;
       copilotAdvice?: string;
+      answerMode?: AnswerMode;
+      answerFormatHint?: string;
+      inputPlaceholder?: string;
+      answerUnit?: string | string[];
+      unitPolicy?: UnitPolicy;
+      answerFields?: AnswerFieldSpec[];
+      answerOrder?: AnswerOrderMode;
+      expressionCheck?: ExpressionCheckSpec;
       reward?: { wood: number; stone: number; energy: number };
     }
 
@@ -245,6 +315,14 @@ export type StoryBlockRaw =
       codeLanguage?: string;
       copilotAdvice?: string;
       reactionZones?: ReactionZone[];
+      answerMode?: AnswerMode;
+      answerFormatHint?: string;
+      inputPlaceholder?: string;
+      answerUnit?: string | string[];
+      unitPolicy?: UnitPolicy;
+      answerFields?: AnswerFieldSpec[];
+      answerOrder?: AnswerOrderMode;
+      expressionCheck?: ExpressionCheckSpec;
       reward?: { wood: number; stone: number; energy: number };
     }
 
@@ -304,6 +382,14 @@ export type StoryBlockRaw =
       hint?: string;
       hints?: BlockHintItem[];
       copilotAdvice?: string;
+      answerMode?: AnswerMode;
+      answerFormatHint?: string;
+      inputPlaceholder?: string;
+      answerUnit?: string | string[];
+      unitPolicy?: UnitPolicy;
+      answerFields?: AnswerFieldSpec[];
+      answerOrder?: AnswerOrderMode;
+      expressionCheck?: ExpressionCheckSpec;
       reward?: { wood: number; stone: number; energy: number };
     }
 
@@ -456,6 +542,10 @@ export interface StoryBlockMeta {
   associativeHook?: string;
   anchorVisualHint?: string;
   microSummary?: string;
+  reflectionSummary?: ReflectionSummarySpec;
+  depthMode?: 'support' | 'standard' | 'challenge';
+  keepsake?: KeepsakeDefinition;
+  keepsakeId?: string;
 }
 
 export type TaskIllustrationKind = 'svg_preset' | 'image' | 'canvas_static';

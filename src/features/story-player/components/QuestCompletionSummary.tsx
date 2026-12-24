@@ -1,8 +1,26 @@
-import React from 'react';
+import React, { Suspense, useState } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { RealWorldBridgeCard } from '../../bridges/RealWorldBridgeCard';
 import { BranchConsequenceMap, BranchHistoryEntry } from '../blocks/BranchConsequenceMap';
 import { CurriculumContextBridge } from '../../../services/pedagogy/curriculumContextBridge';
+import {
+  DeferredStepSummaryItem,
+  DeferredStepsSummaryCard,
+} from './DeferredStepsSummaryCard';
+import { LazyModalErrorBoundary, lazyWithRetry } from '../../../components/ui/LazyBoundary';
+import { CalmLoader } from '../../../components/ui/CalmLoader';
+
+const MultidimGrowthCard = lazyWithRetry(() =>
+  import('../../analytics/MultidimGrowthCard').then((m) => ({
+    default: m.MultidimGrowthCard,
+  }))
+);
+const KeepsakeAwardBanner = lazyWithRetry(() =>
+  import('../../keepsakes/KeepsakeAwardBanner').then((m) => ({
+    default: m.KeepsakeAwardBanner,
+  }))
+);
+import type { EarnedKeepsakeRecord } from '../../../core/contracts/keepsake.contract';
 
 interface QuestCompletionSummaryProps {
   questId: string;
@@ -16,9 +34,15 @@ interface QuestCompletionSummaryProps {
   onOpenPortfolio?: (tab?: 'pbl' | 'portfolio') => void;
   onOpenDiary?: () => void;
   onOpenNotebook?: () => void;
+  onOpenSolutionLog?: () => void;
   onReviewFromStart: () => void;
+  deferredItems?: DeferredStepSummaryItem[];
+  onJumpToDeferredStep?: (stepIndex: number) => void;
   branchHistory?: BranchHistoryEntry[];
   branchMetrics?: Record<string, number>;
+  earnedKeepsakes?: EarnedKeepsakeRecord[];
+  suggestedKeepsakeNotes?: string[];
+  onOpenKeepsakesHall?: () => void;
 }
 
 export const QuestCompletionSummary: React.FC<QuestCompletionSummaryProps> = ({
@@ -33,11 +57,18 @@ export const QuestCompletionSummary: React.FC<QuestCompletionSummaryProps> = ({
   onOpenPortfolio,
   onOpenDiary,
   onOpenNotebook,
+  onOpenSolutionLog,
   onReviewFromStart,
+  deferredItems = [],
+  onJumpToDeferredStep,
   branchHistory,
   branchMetrics,
+  earnedKeepsakes = [],
+  suggestedKeepsakeNotes,
+  onOpenKeepsakesHall,
 }) => {
   const chapterMeta = CurriculumContextBridge.getChapterMeta(questId, subjectId);
+  const [showGrowth, setShowGrowth] = useState(false);
 
   return (
     <div className="p-6 bg-[var(--color-surface)] border-2 border-[var(--color-success)] rounded-[var(--radius-md)] shadow-card space-y-4 text-center animate-fadeIn">
@@ -47,7 +78,7 @@ export const QuestCompletionSummary: React.FC<QuestCompletionSummaryProps> = ({
           Урок «{questTitle || 'Навчальна тема'}» успішно завершено!
         </h3>
         <p className="text-xs text-[var(--color-muted)] max-w-md mx-auto leading-relaxed">
-          Усі етапи цієї теми зафіксовано у вашому профілі та щоденнику дослідника.
+          Усі етапи цієї теми зафіксовано у вашому профілі та щоденнику спостережень.
         </p>
       </div>
 
@@ -95,6 +126,15 @@ export const QuestCompletionSummary: React.FC<QuestCompletionSummaryProps> = ({
             📓 Записничок
           </Button>
         )}
+        {onOpenSolutionLog && (
+          <Button
+            variant="outline"
+            onClick={onOpenSolutionLog}
+            className="text-xs font-bold py-2.5 px-4"
+          >
+            📜 Журнал вправ
+          </Button>
+        )}
         {onBackToSubject && (
           <Button
             variant="outline"
@@ -111,10 +151,53 @@ export const QuestCompletionSummary: React.FC<QuestCompletionSummaryProps> = ({
         >
           🔄 Переглянути спочатку
         </Button>
+        <Button
+          variant="outline"
+          onClick={() => setShowGrowth((v) => !v)}
+          aria-pressed={showGrowth}
+          className="text-xs font-bold py-2.5 px-4"
+        >
+          {showGrowth ? '🌱 Сховати зріз росту' : '🌱 Корисний залишок'}
+        </Button>
       </div>
+
+      {showGrowth && (
+        <div className="text-left">
+          <LazyModalErrorBoundary mode="inline" fallbackTitle="Не вдалося показати зріз росту">
+            <Suspense fallback={<CalmLoader mode="card" label="Підчитуємо зріз росту…" />}>
+              <MultidimGrowthCard
+                subjectId={subjectId}
+                questId={questId}
+                questTitle={questTitle}
+                defaultScope="byTopic"
+                compact
+              />
+            </Suspense>
+          </LazyModalErrorBoundary>
+        </div>
+      )}
+
+      {deferredItems.length > 0 && onJumpToDeferredStep && (
+        <DeferredStepsSummaryCard
+          deferredItems={deferredItems}
+          onJumpToStep={onJumpToDeferredStep}
+        />
+      )}
 
       {branchHistory && branchHistory.length > 0 && (
         <BranchConsequenceMap history={branchHistory} finalMetrics={branchMetrics} />
+      )}
+
+      {earnedKeepsakes.length > 0 && (
+        <LazyModalErrorBoundary mode="inline" fallbackTitle="Не вдалося показати пам’ятку">
+          <Suspense fallback={<CalmLoader mode="inline" label="Відкриваємо пам’ятку…" />}>
+            <KeepsakeAwardBanner
+              records={earnedKeepsakes}
+              autoNotes={suggestedKeepsakeNotes}
+              onOpenHall={onOpenKeepsakesHall}
+            />
+          </Suspense>
+        </LazyModalErrorBoundary>
       )}
 
       <RealWorldBridgeCard

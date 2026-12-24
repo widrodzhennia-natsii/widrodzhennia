@@ -6,9 +6,11 @@ import { DensityPreference, useLayoutPrefsStore } from '../../core/state/useLayo
 import { useSettingsStore } from '../../core/state/useSettingsStore';
 import {
   FontScale,
+  KeypadMode,
   applyGlobalAudioMute,
   useComfortStore,
 } from '../../core/state/useComfortStore';
+import { DEPTH_MODE_OPTIONS } from '../../core/pedagogy/depthModeHelper';
 import { soundEngine } from '../../services/soundEngineService';
 import { ComfortToggleControl } from './ComfortToggleControl';
 import { ComfortQuickPresetsBar } from './ComfortQuickPresetsBar';
@@ -27,6 +29,12 @@ const DENSITY_OPTIONS: Array<{ value: DensityPreference; label: string }> = [
   { value: 'slides', label: 'По кроках' },
   { value: 'cascade', label: 'Каскад' },
   { value: 'document', label: 'Документ' },
+];
+
+const KEYPAD_MODE_OPTIONS: Array<{ value: KeypadMode; label: string }> = [
+  { value: 'auto', label: 'Авто' },
+  { value: 'always_internal', label: 'Завжди вбудована' },
+  { value: 'system_only', label: 'Тільки системна' },
 ];
 
 export const ComfortSettingsPanel: React.FC = () => {
@@ -49,6 +57,10 @@ export const ComfortSettingsPanel: React.FC = () => {
     setFlowDensity,
     dialogueRevealWithSound,
     setDialogueRevealWithSound,
+    keypadMode,
+    setKeypadMode,
+    depthMode,
+    setDepthMode,
     playStaticAudioPreview,
     resetComfortDefaults,
   } = useComfortStore();
@@ -272,6 +284,46 @@ export const ComfortSettingsPanel: React.FC = () => {
                 ? '✓ Поступова поява діалогів зі звуком'
                 : '💬 Показувати репліки одразу'}
             </Button>
+          </div>
+          <div className="pt-2 border-t border-[var(--border)] space-y-1.5 min-w-0 max-w-full">
+            <div className="text-[11px] font-extrabold text-[var(--primary-dark)] uppercase tracking-wide">
+              ⌨️ Екранна клавіатура для чисел і міні-ігор
+            </div>
+            <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
+              {KEYPAD_MODE_OPTIONS.map((opt) => (
+                <Button
+                  key={opt.value}
+                  type="button"
+                  variant={keypadMode === opt.value ? 'accent' : 'outline'}
+                  size="sm"
+                  onClick={() => setKeypadMode(opt.value)}
+                >
+                  {opt.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+          <div className="pt-2 border-t border-[var(--border)] space-y-1.5 min-w-0 max-w-full">
+            <div className="text-[11px] font-extrabold text-[var(--primary-dark)] uppercase tracking-wide">
+              🎚️ Темп і глибина завдань (для будь-якого класу)
+            </div>
+            <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
+              {DEPTH_MODE_OPTIONS.map((opt) => (
+                <Button
+                  key={opt.mode}
+                  type="button"
+                  variant={depthMode === opt.mode ? 'accent' : 'outline'}
+                  size="sm"
+                  onClick={() => setDepthMode(opt.mode)}
+                  title={opt.description}
+                >
+                  {opt.icon} {opt.label}
+                </Button>
+              ))}
+            </div>
+            <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+              {DEPTH_MODE_OPTIONS.find((o) => o.mode === depthMode)?.description}
+            </p>
           </div>
         </div>
 

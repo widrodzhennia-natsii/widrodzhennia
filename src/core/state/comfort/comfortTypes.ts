@@ -27,6 +27,9 @@ export type {
   TintPreset,
 } from '../comfortPresets';
 
+export type KeypadMode = 'auto' | 'always_internal' | 'system_only';
+export type DepthMode = 'support' | 'standard' | 'challenge';
+
 export interface ComfortPersistedState {
   theme: ThemeMode;
   comfortPresetActive: boolean;
@@ -44,6 +47,8 @@ export interface ComfortPersistedState {
   readingRuler: boolean;
   flowDensity: DensityPreference;
   dialogueRevealWithSound: boolean;
+  keypadMode: KeypadMode;
+  depthMode: DepthMode;
   cvdMode: CvdMode;
   highContrast: boolean;
   followSystemContrast: boolean;
@@ -57,6 +62,8 @@ export interface ComfortPersistedState {
 
 export const COMFORT_STORAGE_KEY = 'nush_comfort_v1';
 export const ALLOWED_SCALES: FontScale[] = [1, 1.15, 1.3, 1.5];
+export const ALLOWED_KEYPAD_MODES: KeypadMode[] = ['auto', 'always_internal', 'system_only'];
+export const ALLOWED_DEPTH_MODES: DepthMode[] = ['support', 'standard', 'challenge'];
 export const ALLOWED_CVD_MODES: CvdMode[] = ['none', 'deuteranopia-protanopia', 'tritanopia'];
 export const ALLOWED_DUAL_MODES: DualCodingMode[] = ['auto', 'on', 'off'];
 export const ALLOWED_TINTS: TintPreset[] = [
@@ -89,6 +96,8 @@ export const buildDefaultComfortState = (opts: {
   readingRuler: false,
   flowDensity: opts.flowDensity,
   dialogueRevealWithSound: true,
+  keypadMode: 'auto',
+  depthMode: 'standard',
   cvdMode: 'none',
   highContrast: opts.highContrast,
   followSystemContrast: true,

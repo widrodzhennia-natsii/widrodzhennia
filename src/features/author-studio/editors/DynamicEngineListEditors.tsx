@@ -4,8 +4,8 @@ import { EngineParamSchema } from '../presets/engineParameterSchemas';
 
 interface ListEditorProps {
   param: EngineParamSchema;
-  value: any;
-  onChange: (nextVal: any) => void;
+  value: unknown;
+  onChange: (nextVal: unknown) => void;
 }
 
 export const DynamicEngineComplexField: React.FC<ListEditorProps> = ({
@@ -14,7 +14,10 @@ export const DynamicEngineComplexField: React.FC<ListEditorProps> = ({
   onChange,
 }) => {
   if (param.controlType === 'point') {
-    const pt = value && typeof value === 'object' ? value : param.defaultValue || { x: 0, y: 0 };
+    const pt =
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? (value as { x?: number; y?: number })
+        : ((param.defaultValue as { x?: number; y?: number } | undefined) || { x: 0, y: 0 });
     return (
       <div className="grid grid-cols-2 gap-2">
         <label className="block text-[11px] font-bold">
@@ -78,13 +81,15 @@ export const DynamicEngineComplexField: React.FC<ListEditorProps> = ({
   }
 
   if (param.controlType === 'pair_list') {
-    const rows: Array<Record<string, any>> = Array.isArray(value) ? value : [];
+    const rows: Array<Record<string, unknown>> = Array.isArray(value)
+      ? (value as Array<Record<string, unknown>>)
+      : [];
     const lKey = param.itemLeftKey || 'left';
     const rKey = param.itemRightKey || 'right';
     return (
       <div className="space-y-1.5">
         {rows.map((row, idx) => (
-          <div key={row.id || idx} className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_auto] gap-1.5 items-center">
+          <div key={String(row.id || idx)} className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_auto] gap-1.5 items-center">
             <input
               type="text"
               value={String(row[lKey] ?? '')}
@@ -145,7 +150,12 @@ export const DynamicEngineComplexField: React.FC<ListEditorProps> = ({
                 placeholder={`Крок ${idx + 1}`}
                 onChange={(e) => {
                   const next = steps.map((item, i) =>
-                    i === idx ? { id: (item as any)?.id || `st_${idx + 1}`, text: e.target.value } : item
+                    i === idx
+                      ? {
+                          id: (typeof item === 'object' && item !== null ? item.id : undefined) || `st_${idx + 1}`,
+                          text: e.target.value,
+                        }
+                      : item
                   );
                   onChange(next);
                 }}
@@ -180,8 +190,8 @@ export const DynamicEngineComplexField: React.FC<ListEditorProps> = ({
   if (param.controlType === 'grid_cells') {
     const cellMap: Record<string, string> =
       value && typeof value === 'object' && !Array.isArray(value)
-        ? value
-        : param.defaultValue || {};
+        ? (value as Record<string, string>)
+        : ((param.defaultValue as Record<string, string> | undefined) || {});
     const entries = Object.entries(cellMap);
     return (
       <div className="space-y-1.5">

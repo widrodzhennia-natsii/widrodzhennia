@@ -58,8 +58,8 @@ export const ProfileBackupAndDataTab: React.FC<ProfileBackupAndDataTabProps> = (
           : '📦 Повну резервну копію .edu-backup збережено на пристрій.',
         'success'
       );
-    } catch (err: any) {
-      notify(err?.message || 'Не вдалося сформувати резервну копію.', 'error');
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : 'Не вдалося сформувати резервну копію.', 'error');
     } finally {
       setIsBusy(false);
     }
@@ -72,8 +72,8 @@ export const ProfileBackupAndDataTab: React.FC<ProfileBackupAndDataTabProps> = (
       const res = await inspectBackupArchive(file);
       setPendingFile(file);
       setInspectedManifest(res.manifest);
-    } catch (err: any) {
-      notify(err?.message || 'Файл не відповідає формату .edu-backup.', 'error');
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : 'Файл не відповідає формату .edu-backup.', 'error');
       setPendingFile(null);
       setInspectedManifest(null);
     } finally {
@@ -97,8 +97,8 @@ export const ProfileBackupAndDataTab: React.FC<ProfileBackupAndDataTabProps> = (
       setInspectedManifest(null);
       setRestorePassword('');
       window.setTimeout(() => window.location.reload(), 700);
-    } catch (err: any) {
-      notify(err?.message || 'Помилка відновлення бекапу.', 'error');
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : 'Помилка відновлення бекапу.', 'error');
     } finally {
       setIsBusy(false);
     }

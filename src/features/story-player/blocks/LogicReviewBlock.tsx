@@ -5,8 +5,7 @@ import { RichBlockText } from '../../../components/ui/RichBlockText';
 import { ReadAloudBar } from '../../../components/comfort/ReadAloudBar';
 import { BlueprintDiagramCard } from '../BlueprintDiagramCard';
 import { ResolvedBlockContext } from './blockProps';
-import { MathExpressionInput } from '../../../components/learning/MathExpressionInput';
-import { areMathAnswersEquivalent } from '../../../core/math/mathEquivalence';
+import { StructuredAnswerInput } from '../components/StructuredAnswerInput';
 
 interface LogicReviewBlockProps {
   step: StoryBlock;
@@ -155,16 +154,26 @@ export const LogicReviewBlock: React.FC<LogicReviewBlockProps> = ({ step, ctx })
                   <RichBlockText text={s.followUpQuestion} vars={ctx.resolvedVars} />
                 </div>
               )}
-              {(() => {
-                const submitFollowUp = () => {
-                  if (
-                    areMathAnswersEquivalent(
-                      ctx.inputValue,
-                      s.followUpAnswer,
-                      s.answerTolerance,
-                      s.followUpUnit
-                    )
-                  ) {
+              <StructuredAnswerInput
+                value={ctx.inputValue}
+                onChange={(val) => {
+                  ctx.onSetInputDraft(ctx.blockId, val);
+                  ctx.onSetStepFeedback(null);
+                }}
+                expected={s.followUpAnswer}
+                answerFields={s.answerFields}
+                answerMode={s.answerMode}
+                answerFormatHint={s.answerFormatHint}
+                inputPlaceholder={s.inputPlaceholder || 'Введіть правильне значення...'}
+                unit={s.followUpUnit || s.unit}
+                answerUnit={s.answerUnit}
+                unitPolicy={s.unitPolicy}
+                answerOrder={s.answerOrder}
+                answerTolerance={s.answerTolerance}
+                expressionCheck={s.expressionCheck}
+                submitLabel={ctx.isLast ? 'Завершити перевірку 🎯' : 'Підтвердити висновок'}
+                onEvaluated={(res, rawSummary) => {
+                  if (res.isCorrect) {
                     ctx.onPlaySuccess();
                     ctx.onCorrectAttempt(ctx.blockId);
                     ctx.onAddResilienceXp(25);
@@ -173,7 +182,13 @@ export const LogicReviewBlock: React.FC<LogicReviewBlockProps> = ({ step, ctx })
                       ctx.blockId,
                       s.reward || { wood: 25, stone: 15, energy: 15 },
                       s.title,
-                      { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
+                      { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars },
+                      {
+                        promptText: s.scenarioPrompt,
+                        userAnswer: String(rawSummary || ctx.inputValue || s.followUpAnswer || ''),
+                        expectedAnswer: String(s.followUpAnswer ?? '—'),
+                        storyContext: { location: ctx.questTitle },
+                      }
                     );
                     ctx.onStepAdvance();
                   } else {
@@ -181,33 +196,14 @@ export const LogicReviewBlock: React.FC<LogicReviewBlockProps> = ({ step, ctx })
                     ctx.onSetStepFeedback({
                       stepIndex: ctx.stepIndex,
                       isError: true,
-                      text: 'Перевірте значення на кресленні ще раз або відкрийте «💡 Підказка».',
+                      text:
+                        res.feedback ||
+                        'Перевірте значення на кресленні ще раз або відкрийте «💡 Підказка».',
                     });
-                    ctx.onStepWrong(`followup:${ctx.inputValue}`);
+                    ctx.onStepWrong(`followup:${rawSummary || ctx.inputValue}`);
                   }
-                };
-                return (
-                  <div className="flex flex-col sm:flex-row sm:items-start gap-2">
-                    <MathExpressionInput
-                      value={ctx.inputValue}
-                      onChange={(val) => {
-                        ctx.onSetInputDraft(ctx.blockId, val);
-                        ctx.onSetStepFeedback(null);
-                      }}
-                      onEnter={submitFollowUp}
-                      unit={s.followUpUnit}
-                      placeholder="Введіть правильне значення..."
-                    />
-                    <Button
-                      variant="primary"
-                      onClick={submitFollowUp}
-                      className="text-xs font-bold px-6 shrink-0"
-                    >
-                      {ctx.isLast ? 'Завершити перевірку 🎯' : 'Підтвердити висновок'}
-                    </Button>
-                  </div>
-                );
-              })()}
+                }}
+              />
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -226,7 +222,17 @@ export const LogicReviewBlock: React.FC<LogicReviewBlockProps> = ({ step, ctx })
                     ctx.blockId,
                     s.reward || { wood: 25, stone: 15, energy: 15 },
                     s.title,
-                    { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
+                    { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars },
+                    {
+                      promptText: s.scenarioPrompt,
+                      userAnswer:
+                        verdictChoices.find((v) => v.id === ctx.verdictDraft)?.label ||
+                        ctx.verdictDraft,
+                      expectedAnswer:
+                        verdictChoices.find((v) => v.id === s.expectedVerdict)?.label ||
+                        s.expectedVerdict,
+                      storyContext: { location: ctx.questTitle },
+                    }
                   );
                   ctx.onStepAdvance();
                 }}

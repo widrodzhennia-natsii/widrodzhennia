@@ -20,6 +20,15 @@ import {
 import { captureLiveLessonSnapshots } from './exportSvgSnapshotters';
 import { exportHtmlToPdfDownload } from './exportPdfGenerator';
 import { ExportColorTheme, resolveExportThemePalette } from './exportThemeStyles';
+import { useSolutionLogStore } from '../../core/state/useSolutionLogStore';
+import { useNotebookStore } from '../notebook/useNotebookStore';
+import { useKeepsakeStore } from '../../core/state/useKeepsakeStore';
+import {
+  SOLUTION_NOTEBOOK_STYLE_META,
+  type SolutionNotebookStyle,
+  buildSolutionNotebookExportHtml,
+  buildSolutionNotebookExportMarkdown,
+} from './solutionNotebookExporter';
 
 const EXPORT_FONT_SCALES: Array<{ value: FontScale; label: string }> = [
   { value: 1, label: '100%' },
@@ -28,7 +37,7 @@ const EXPORT_FONT_SCALES: Array<{ value: FontScale; label: string }> = [
   { value: 1.5, label: '150%' },
 ];
 
-export type ExportScope = 'lesson' | 'book';
+export type ExportScope = 'lesson' | 'book' | 'solution_notebook';
 export type ExportFormat = 'pdf' | 'epub' | 'html' | 'markdown' | 'print';
 
 export interface CurrentLessonExportContext {
@@ -66,13 +75,17 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
   const canExportBook = Boolean(subjectId);
 
   const resolvedInitialScope: ExportScope =
-    defaultScope === 'book' && canExportBook
+    defaultScope === 'solution_notebook'
+      ? 'solution_notebook'
+      : defaultScope === 'book' && canExportBook
       ? 'book'
       : canExportLesson
       ? 'lesson'
       : 'book';
 
   const [scope, setScope] = useState<ExportScope>(resolvedInitialScope);
+  const [notebookStyle, setNotebookStyle] = useState<SolutionNotebookStyle>('illustrated');
+  const [notebookSubjectOnly, setNotebookSubjectOnly] = useState<boolean>(Boolean(subjectId));
   const [colorTheme, setColorTheme] = useState<ExportColorTheme>('active');
   const [preserveFontSettings, setPreserveFontSettings] = useState(true);
   const [exportFontScale, setExportFontScale] = useState<FontScale>(comfortFontScale);
@@ -230,6 +243,82 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
           notify(`🖨️ Відкрито друк книги (${bookInput.lessons.length} тем)`, 'info');
         }
         onClose();
+        return;
+      }
+
+      if (scope === 'solution_notebook') {
+        const nbState = useNotebookStore.getState();
+        if (!nbState.isLoaded) {
+          await nbState.loadNotes();
+        }
+        const allEntries = useSolutionLogStore.getState().entries;
+        const allNotes = useNotebookStore.getState().notes;
+        const filterBySubj = Boolean(notebookSubjectOnly && subjectId);
+        const filteredEntries = filterBySubj
+          ? allEntries.filter((e) => e.subjectId === subjectId)
+          : allEntries;
+        const filteredNotes = filterBySubj
+          ? allNotes.filter((n) => n.contextRef.subjectId === subjectId)
+          : allNotes;
+        const keepsakesList = filterBySubj
+          ? useKeepsakeStore.getState().getBySubject(subjectId)
+          : useKeepsakeStore.getState().records;
+
+        const nbInput = {
+          title:
+            filterBySubj && subjectTitle
+              ? `Мій зошит розв’язків — ${subjectTitle}`
+              : 'Мій зошит виконаних вправ',
+          subjectLabel: filterBySubj ? subjectTitle || subjectId : 'Усі предмети',
+          gradeLabel: gradeId,
+          style: notebookStyle,
+          entries: filteredEntries,
+          notes: filteredNotes,
+          keepsakes: keepsakesList,
+        };
+        const baseName = `zoshyt_${slugifyExportFilePart(
+          `${notebookStyle}_${nbInput.subjectLabel || 'all'}`
+        )}`;
+
+        if (format === 'markdown') {
+          const md = buildSolutionNotebookExportMarkdown(nbInput, includeStudentNotes);
+          await downloadTextFile(`${baseName}.md`, md, 'text/markdown;charset=utf-8');
+          notify('📝 Зошит розв’язків збережено у Markdown (.md)', 'success');
+          onClose();
+          return;
+        }
+
+        if (format === 'epub') {
+          const { downloadSolutionNotebookEpubFile } = await import('./exportEpubGenerator');
+          await downloadSolutionNotebookEpubFile(nbInput, options, `${baseName}.epub`);
+          notify('📱 Зошит розв’язків збережено у EPUB (.epub)', 'success');
+          onClose();
+          return;
+        }
+
+        const html = buildSolutionNotebookExportHtml(nbInput, options);
+        if (format === 'html') {
+          await downloadTextFile(`${baseName}.html`, html, 'text/html;charset=utf-8');
+          notify('🌐 Зошит розв’язків збережено у HTML (.html)', 'success');
+          onClose();
+          return;
+        }
+
+        if (format === 'pdf') {
+          await exportHtmlToPdfDownload(html, `${baseName}.pdf`);
+          notify('📥 PDF-зошит розв’язків успішно завантажено', 'success');
+          onClose();
+          return;
+        }
+
+        const printed = printHtmlDocument(html);
+        if (!printed) {
+          await downloadTextFile(`${baseName}.html`, html, 'text/html;charset=utf-8');
+          notify('📄 Системний друк заблоковано — збережено HTML-зошит', 'info');
+        } else {
+          notify('🖨️ Відкрито вікно друку зошита', 'info');
+        }
+        onClose();
       }
     } catch {
       notify('Не вдалося сформувати файл експорту. Спробуйте ще раз або оберіть EPUB / HTML.', 'error');
@@ -252,35 +341,93 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
           відповіді не підказуються біля запитань.
         </p>
 
-        {canExportLesson && canExportBook && (
-          <div className="space-y-1.5">
-            <div className="font-extrabold text-[var(--primary-dark)] uppercase tracking-wide text-[11px]">
-              Що експортувати
-            </div>
-            <div className="combined-block-grid">
+        <div className="space-y-1.5">
+          <div className="font-extrabold text-[var(--primary-dark)] uppercase tracking-wide text-[11px]">
+            Що експортувати
+          </div>
+          <div className="flex flex-wrap gap-1.5 min-w-0">
+            {canExportLesson && (
               <Button
                 type="button"
                 variant={scope === 'lesson' ? 'primary' : 'outline'}
                 size="sm"
                 onClick={() => setScope('lesson')}
-                className="w-full"
+                className="flex-1 min-w-[140px]"
               >
                 📖 Поточний урок
               </Button>
+            )}
+            {canExportBook && (
               <Button
                 type="button"
                 variant={scope === 'book' ? 'primary' : 'outline'}
                 size="sm"
                 onClick={() => setScope('book')}
-                className="w-full"
+                className="flex-1 min-w-[140px]"
               >
                 📚 Уся книга предмета
               </Button>
+            )}
+            <Button
+              type="button"
+              variant={scope === 'solution_notebook' ? 'primary' : 'outline'}
+              size="sm"
+              onClick={() => setScope('solution_notebook')}
+              className="flex-1 min-w-[160px]"
+            >
+              📓 Мій зошит виконаних вправ
+            </Button>
+          </div>
+        </div>
+
+        {scope === 'solution_notebook' && (
+          <div className="p-2.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] space-y-2">
+            <div className="font-extrabold text-[var(--primary-dark)] uppercase tracking-wide text-[11px]">
+              Стиль оформлення зошита
             </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+              {(Object.keys(SOLUTION_NOTEBOOK_STYLE_META) as SolutionNotebookStyle[]).map((stKey) => {
+                const meta = SOLUTION_NOTEBOOK_STYLE_META[stKey];
+                const active = notebookStyle === stKey;
+                return (
+                  <button
+                    key={stKey}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setNotebookStyle(stKey)}
+                    className={`p-2 rounded-[var(--radius-sm)] border text-left transition-colors cursor-pointer space-y-0.5 ${
+                      active
+                        ? 'bg-[var(--hl-bg)] border-[var(--hl-border)] text-[var(--hl-text)]'
+                        : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)]'
+                    }`}
+                  >
+                    <div className="font-extrabold text-[11px]">
+                      {meta.icon} {meta.title}
+                    </div>
+                    <div className="text-[10px] font-medium opacity-85 leading-snug">
+                      {meta.subtitle}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            {subjectId && (
+              <label className="flex items-start gap-2 pt-1 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={notebookSubjectOnly}
+                  onChange={(e) => setNotebookSubjectOnly(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span className="flex-prose-safe leading-snug font-semibold">
+                  Лише за предметом «{subjectTitle || subjectId}»
+                </span>
+              </label>
+            )}
           </div>
         )}
 
-        {!canExportLesson && subjectTitle && (
+        {scope !== 'solution_notebook' && !canExportLesson && subjectTitle && (
           <div className="p-2.5 rounded-[var(--radius-sm)] bg-[var(--hl-bg)] border border-[var(--hl-border)] text-[var(--hl-text)] font-bold">
             📚 Експорт книги: {subjectTitle}
           </div>

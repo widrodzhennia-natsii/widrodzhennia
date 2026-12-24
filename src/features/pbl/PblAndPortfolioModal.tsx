@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
+import { useShallow } from 'zustand/react/shallow';
 import { useProfileStore } from '../../core/state/useProfileStore';
 import { useFeedbackStore } from '../../core/state/useFeedbackStore';
 import { db, StoredSrsCard } from '../../core/storage/db';
+import { loadViewDraft, saveViewDraft } from '../../core/storage/viewDraftPersistence';
 import {
   PBL_STARTER_TEMPLATES,
   usePblPortfolioStore,
@@ -33,11 +35,20 @@ export const PblAndPortfolioModal: React.FC<PblAndPortfolioModalProps> = ({
   initialTab = 'pbl',
   onClose,
 }) => {
-  const [activeTab, setActiveTab] = useState<'pbl' | 'portfolio'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'pbl' | 'portfolio'>(() =>
+    loadViewDraft<'pbl' | 'portfolio'>('nush_pbl_modal_tab_v1', 1, initialTab).value
+  );
+  const prevInitialTabRef = useRef(initialTab);
   const [srsCards, setSrsCards] = useState<StoredSrsCard[]>([]);
   const [newProjectTitle, setNewProjectTitle] = useState('');
 
-  const { profile, addResilienceXp, addTraitPoints } = useProfileStore();
+  const { profile, addResilienceXp, addTraitPoints } = useProfileStore(
+    useShallow((s) => ({
+      profile: s.profile,
+      addResilienceXp: s.addResilienceXp,
+      addTraitPoints: s.addTraitPoints,
+    }))
+  );
   const { notify } = useFeedbackStore();
   const {
     projects,
@@ -55,8 +66,15 @@ export const PblAndPortfolioModal: React.FC<PblAndPortfolioModalProps> = ({
     useEconomyAccountsStore();
 
   useEffect(() => {
+    saveViewDraft('nush_pbl_modal_tab_v1', 1, activeTab);
+  }, [activeTab]);
+
+  useEffect(() => {
     if (isOpen) {
-      setActiveTab(initialTab);
+      if (initialTab && initialTab !== prevInitialTabRef.current) {
+        setActiveTab(initialTab);
+      }
+      prevInitialTabRef.current = initialTab;
       db.getAllSrsCards()
         .then((cards) => setSrsCards(cards))
         .catch(() => setSrsCards([]));

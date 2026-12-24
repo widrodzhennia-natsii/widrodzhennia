@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEndEvent } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
 import { YamlCurriculumParser } from '../../../services/yamlCurriculumParser';
@@ -6,6 +6,7 @@ import { ScenarioContractValidator } from '../../../core/ingestion/scenario-cont
 import { applyVarsToValue, resolveVarsSpec } from '../../../core/vars/var-engine';
 import { ThemeMode } from '../../../core/state/useThemeStore';
 import { useAuthorGateStore } from '../../../core/state/useAuthorGateStore';
+import { useShallow } from 'zustand/react/shallow';
 import { useProfileStore } from '../../../core/state/useProfileStore';
 import { useFeedbackStore } from '../../../core/state/useFeedbackStore';
 import { serializeLessonToYaml } from '../../../core/export/course-exporter';
@@ -22,13 +23,41 @@ import {
 } from './authorCourseActions';
 import { useAuthorCourseContext } from './useAuthorCourseContext';
 import { useAuthorDraftPersistence } from './useAuthorDraftPersistence';
+import { useViewDraftState } from '../../../core/storage/viewDraftPersistence';
 
 export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?: string) {
-  const { gateMode, pinCode, setGateConfig, lockAuthorSession } = useAuthorGateStore();
-  const { profile, resetProfile } = useProfileStore();
+  const { gateMode, pinCode, sessionTtlHours, setGateConfig, touchAuthorSession, lockAuthorSession } =
+    useAuthorGateStore();
+  const { profile, resetProfile } = useProfileStore(
+    useShallow((s) => ({
+      profile: s.profile,
+      resetProfile: s.resetProfile,
+    }))
+  );
   const { notify, confirm } = useFeedbackStore();
 
-  const [studioTab, setStudioTab] = useState<'editor' | 'guide' | 'micro_feed'>('editor');
+  useEffect(() => {
+    touchAuthorSession();
+    let lastTouch = Date.now();
+    const onActivity = () => {
+      const now = Date.now();
+      if (now - lastTouch < 60_000) return;
+      lastTouch = now;
+      touchAuthorSession();
+    };
+    window.addEventListener('pointerdown', onActivity, { passive: true });
+    window.addEventListener('keydown', onActivity, { passive: true });
+    document.addEventListener('visibilitychange', onActivity);
+    return () => {
+      window.removeEventListener('pointerdown', onActivity);
+      window.removeEventListener('keydown', onActivity);
+      document.removeEventListener('visibilitychange', onActivity);
+    };
+  }, [touchAuthorSession]);
+
+  const { value: studioTab, setValue: setStudioTab } = useViewDraftState<
+    'editor' | 'guide' | 'micro_feed'
+  >('nush_author_studio_tab_v1', 1, 'editor');
   const [showGateSettings, setShowGateSettings] = useState(false);
   const [draftPin, setDraftPin] = useState(pinCode);
 
@@ -173,6 +202,8 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
           teacherHook: draft.lessonTeacherHook,
           familyMission: draft.lessonFamilyMission,
           microAnchors: draft.lessonMicroAnchors.length > 0 ? draft.lessonMicroAnchors : undefined,
+          authorLabel: draft.lessonAttribution?.authorLabel,
+          attribution: draft.lessonAttribution,
           blocks: draft.draftBlocks,
         })
       );
@@ -192,6 +223,11 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
       if (parsed.teacherHook !== undefined) draft.setLessonTeacherHookRaw(parsed.teacherHook);
       if (parsed.familyMission !== undefined) draft.setLessonFamilyMissionRaw(parsed.familyMission);
       if (Array.isArray(parsed.microAnchors)) draft.setLessonMicroAnchorsRaw(parsed.microAnchors);
+      if (parsed.attribution !== undefined || parsed.authorLabel !== undefined) {
+        draft.setLessonAttributionRaw(
+          parsed.attribution || (parsed.authorLabel ? { authorLabel: parsed.authorLabel } : undefined)
+        );
+      }
       if (Array.isArray(parsed.pipeline) && parsed.pipeline.length > 0) {
         draft.setDraftBlocksRaw(parsed.pipeline);
       }
@@ -255,6 +291,7 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
       lessonTeacherHook: draft.lessonTeacherHook,
       lessonFamilyMission: draft.lessonFamilyMission,
       lessonMicroAnchors: draft.lessonMicroAnchors,
+      lessonAttribution: draft.lessonAttribution,
       draftBlocks: draft.draftBlocks,
       onRefresh: course.bumpRefresh,
       onSelectVolumeAndChapter: (vId, qId) => {
@@ -307,6 +344,7 @@ export function useAuthorStudioState(initialGradeId?: string, initialSubjectId?:
 
   return {
     gateMode,
+    sessionTtlHours,
     setGateConfig,
     lockAuthorSession,
     notify,

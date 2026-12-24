@@ -78,7 +78,7 @@ export function buildPortfolioMarkdown(data: CompetencyReportData): string {
   }
 
   if (profile.journal && profile.journal.length > 0) {
-    lines.push('## 6. Нотатки зі щоденника дослідника');
+    lines.push('## 6. Нотатки зі щоденника спостережень');
     profile.journal.slice(-15).reverse().forEach((entry) => {
       lines.push(
         `- **${new Date(entry.timestamp).toLocaleDateString('uk-UA')} · ${entry.taskTitle}**: ${entry.reflectionText}`
@@ -88,7 +88,7 @@ export function buildPortfolioMarkdown(data: CompetencyReportData): string {
   }
 
   if (data.unlockedBadges && data.unlockedBadges.length > 0) {
-    lines.push('## 7. Відзнаки та наліпки майстерні дослідника');
+    lines.push('## 7. Відзнаки та наліпки майстерні інструментів');
     data.unlockedBadges.forEach((badge) => {
       lines.push(
         `- ${badge.icon} **${badge.title}** — ${badge.certificateSubtitle || badge.description}`

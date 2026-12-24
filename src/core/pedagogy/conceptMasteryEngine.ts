@@ -24,34 +24,41 @@ export function normalizeSubjectKey(subjectId: string): string {
   return canonicalizeSubjectKey(subjectId);
 }
 
+type StepRecord = Record<string, unknown>;
+
+function asStepRecord(step: Partial<StoryBlock> | StepRecord | undefined): StepRecord {
+  return (step || {}) as StepRecord;
+}
+
 export function deriveConceptId(
-  step: Partial<StoryBlock> | Record<string, any>,
+  step: Partial<StoryBlock> | StepRecord,
   questId: string,
   subjectId: string
 ): string {
-  if (step && typeof (step as any).conceptId === 'string' && (step as any).conceptId.trim()) {
-    return (step as any).conceptId.trim();
+  const s = asStepRecord(step);
+  if (typeof s.conceptId === 'string' && s.conceptId.trim()) {
+    return s.conceptId.trim();
   }
   const subj = normalizeSubjectKey(subjectId);
   const cleanQuest = String(questId || 'lesson')
     .replace(/[^a-zA-Z0-9_.-]+/g, '_')
     .slice(0, 48);
-  const cleanStep = String((step as any)?.id || (step as any)?.type || 'step')
+  const cleanStep = String(s.id || s.type || 'step')
     .replace(/[^a-zA-Z0-9_.-]+/g, '_')
     .slice(0, 40);
   return `${subj}.${cleanQuest}.${cleanStep}`;
 }
 
 export function deriveConceptLabel(
-  step: Partial<StoryBlock> | Record<string, any>,
+  step: Partial<StoryBlock> | StepRecord,
   fallbackTitle?: string
 ): string {
-  const s = step as any;
+  const s = asStepRecord(step);
   const raw =
-    s?.conceptLabel ||
-    s?.title ||
-    s?.headline ||
-    s?.question ||
+    s.conceptLabel ||
+    s.title ||
+    s.headline ||
+    s.question ||
     fallbackTitle ||
     'Навчальна навичка';
   const clean = String(raw).replace(/\s+/g, ' ').trim();
@@ -114,13 +121,13 @@ function extractTwoDimensions(promptText: string, vars?: VarMap): [number, numbe
 }
 
 export function diagnoseTaskMisconception(params: {
-  step: Partial<StoryBlock> | Record<string, any>;
+  step: Partial<StoryBlock> | StepRecord;
   submittedRaw?: string | number;
   selectedOptionIndex?: number;
   expectedAnswer?: string | number;
   vars?: VarMap;
 }): DiagnosedMisconception | null {
-  const s = (params.step || {}) as any;
+  const s = asStepRecord(params.step);
   const submittedStr =
     params.submittedRaw !== undefined && params.submittedRaw !== null
       ? String(params.submittedRaw).trim()
@@ -133,11 +140,11 @@ export function diagnoseTaskMisconception(params: {
     s.options[params.selectedOptionIndex] &&
     typeof s.options[params.selectedOptionIndex] === 'object'
   ) {
-    const opt = s.options[params.selectedOptionIndex];
+    const opt = s.options[params.selectedOptionIndex] as Record<string, unknown>;
     if (opt.misconceptionTag || opt.diagnosticFeedback) {
       const optTitle =
-        opt.misconceptionTitle && !looksLikeTechnicalId(opt.misconceptionTitle)
-          ? String(opt.misconceptionTitle)
+        typeof opt.misconceptionTitle === 'string' && !looksLikeTechnicalId(opt.misconceptionTitle)
+          ? opt.misconceptionTitle
           : opt.misconceptionTag && !looksLikeTechnicalId(String(opt.misconceptionTag))
           ? String(opt.misconceptionTag)
           : 'Типова плутанина у виборі';
@@ -189,8 +196,9 @@ export function diagnoseTaskMisconception(params: {
 
   // 3. Heuristic numeric misconception detectors (offline, deterministic)
   const submittedNum = parseNum(submittedStr);
+  const rawExpected = params.expectedAnswer ?? s.correctAnswer ?? s.expectedValue ?? s.expected;
   const expectedNum = parseNum(
-    params.expectedAnswer ?? s.correctAnswer ?? s.expectedValue ?? s.expected
+    typeof rawExpected === 'string' || typeof rawExpected === 'number' ? rawExpected : undefined
   );
   if (submittedNum === null || expectedNum === null) {
     return null;

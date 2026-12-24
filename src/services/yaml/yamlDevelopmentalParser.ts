@@ -21,6 +21,7 @@ import {
   VisualCaptchaPuzzleSchema,
 } from '../../core/contracts/developmental.schema';
 import { looksLikeJson, safeLoadJson, safeLoadYaml } from './yamlSyntaxSanitizer';
+import { asRecord } from './yamlFieldExtractors';
 
 export function createEmptyDevelopmentalBundle(): DevelopmentalBundleData {
   return {
@@ -61,8 +62,13 @@ function inferDomainFromPath(categoryKey: string, docDomain?: string): LifeCaseD
   return 'law';
 }
 
-function normalizeScenarioCandidate(raw: any, fallbackCategory: DevelopmentalCategory, fallbackId: string): DevelopmentalScenario | null {
-  if (!raw || typeof raw !== 'object') return null;
+function normalizeScenarioCandidate(
+  rawInput: unknown,
+  fallbackCategory: DevelopmentalCategory,
+  fallbackId: string
+): DevelopmentalScenario | null {
+  const raw = asRecord(rawInput);
+  if (!raw) return null;
   if (!raw.title && !raw.breathPhases && !raw.speechPlay && !raw.guideVoiceText) return null;
 
   const candidate = {
@@ -89,20 +95,26 @@ export class YamlDevelopmentalParser {
   ): void {
     const fileName = filePath.split('/').pop() || 'item.yaml';
     const lowerName = fileName.toLowerCase();
-    const doc = safeLoadYaml(rawContent);
-    if (!doc || typeof doc !== 'object') return;
+    const doc = asRecord(safeLoadYaml(rawContent));
+    if (!doc) return;
 
     // Manifest metadata file in /content/developmental/manifest.yaml
     if (lowerName === 'manifest.yaml' || lowerName === 'manifest.yml') {
       return;
     }
 
-    const fallbackCategory = inferCategoryFromPath(categoryKey, doc.category);
-    const fallbackDomain = inferDomainFromPath(categoryKey, doc.domain);
+    const fallbackCategory = inferCategoryFromPath(
+      categoryKey,
+      typeof doc.category === 'string' ? doc.category : undefined
+    );
+    const fallbackDomain = inferDomainFromPath(
+      categoryKey,
+      typeof doc.domain === 'string' ? doc.domain : undefined
+    );
 
     // 1. Scenarios array or single DevelopmentalScenario
     if (Array.isArray(doc.scenarios)) {
-      doc.scenarios.forEach((item: any, idx: number) => {
+      doc.scenarios.forEach((item: unknown, idx: number) => {
         const sc = normalizeScenarioCandidate(item, fallbackCategory, `${fileName.replace(/\.ya?ml$/i, '')}_${idx + 1}`);
         if (sc) target.scenarios.push(sc);
       });
@@ -117,12 +129,13 @@ export class YamlDevelopmentalParser {
     }
 
     // 2. Life Cartridge Cases & Challenges
-    const caseCandidates = [
+    const caseCandidates: unknown[] = [
       ...(Array.isArray(doc.cases) ? doc.cases : []),
       ...(Array.isArray(doc.challenges) ? doc.challenges : []),
     ];
-    caseCandidates.forEach((rawCase: any, idx: number) => {
-      if (!rawCase || typeof rawCase !== 'object') return;
+    caseCandidates.forEach((rawCaseInput: unknown, idx: number) => {
+      const rawCase = asRecord(rawCaseInput);
+      if (!rawCase) return;
       const normalized = {
         ...rawCase,
         id: String(rawCase.id || `${fallbackDomain}_${idx + 1}`),
@@ -138,17 +151,19 @@ export class YamlDevelopmentalParser {
 
     // 3. Diction drills (tongueTwisters + speechPrompts)
     if (Array.isArray(doc.tongueTwisters)) {
-      doc.tongueTwisters.forEach((item: any, idx: number) => {
+      doc.tongueTwisters.forEach((item: unknown, idx: number) => {
         if (typeof item === 'string' && item.trim()) {
           const tw: DictionTwisterItem = {
             id: `tw_${fileName.replace(/\.ya?ml$/i, '')}_${idx + 1}`,
             text: item.trim(),
           };
           target.tongueTwisters.push(tw);
-        } else if (item && typeof item === 'object') {
+        } else {
+          const itemObj = asRecord(item);
+          if (!itemObj) return;
           const parsed = DictionTwisterItemSchema.safeParse({
-            ...item,
-            id: String(item.id || `tw_${idx + 1}`),
+            ...itemObj,
+            id: String(itemObj.id || `tw_${idx + 1}`),
           });
           if (parsed.success) target.tongueTwisters.push(parsed.data);
         }
@@ -156,61 +171,71 @@ export class YamlDevelopmentalParser {
     }
 
     if (Array.isArray(doc.speechPrompts)) {
-      doc.speechPrompts.forEach((item: any, idx: number) => {
+      doc.speechPrompts.forEach((item: unknown, idx: number) => {
+        const itemObj = asRecord(item);
+        if (!itemObj) return;
         const parsed = DictionSpeechPromptSchema.safeParse({
-          ...item,
-          id: String(item?.id || `speech_prompt_${idx + 1}`),
+          ...itemObj,
+          id: String(itemObj.id || `speech_prompt_${idx + 1}`),
         });
         if (parsed.success) target.speechPrompts.push(parsed.data);
       });
     }
 
     // 4. Ecology Simulator config
-    if (doc.simConfig && typeof doc.simConfig === 'object') {
+    if (asRecord(doc.simConfig)) {
       const parsed = EcologySimConfigSchema.safeParse(doc.simConfig);
       if (parsed.success) target.ecologyConfig = parsed.data;
-    } else if (doc.ecologyConfig && typeof doc.ecologyConfig === 'object') {
+    } else if (asRecord(doc.ecologyConfig)) {
       const parsed = EcologySimConfigSchema.safeParse(doc.ecologyConfig);
       if (parsed.success) target.ecologyConfig = parsed.data;
     }
 
     // 5. Visual Associative Captcha bank
-    const puzzleList = Array.isArray(doc.puzzles)
+    const puzzleList: unknown[] = Array.isArray(doc.puzzles)
       ? doc.puzzles
       : Array.isArray(doc.visualCaptchaPuzzles)
       ? doc.visualCaptchaPuzzles
       : [];
-    puzzleList.forEach((rawPuzzle: any) => {
+    puzzleList.forEach((rawPuzzle: unknown) => {
       const parsed = VisualCaptchaPuzzleSchema.safeParse(rawPuzzle);
       if (parsed.success) target.visualCaptchaPuzzles.push(parsed.data);
     });
 
     // 6. CalmMiniGames decks (matchDecks, patternTasks, sortDecks)
     if (Array.isArray(doc.matchDecks)) {
-      doc.matchDecks.forEach((deck: any, idx: number) => {
+      doc.matchDecks.forEach((deck: unknown, idx: number) => {
+        const deckObj = asRecord(deck);
         const candidate = Array.isArray(deck)
           ? { id: `match_deck_${idx + 1}`, pairs: deck }
-          : { ...deck, id: String(deck?.id || `match_deck_${idx + 1}`) };
+          : deckObj
+          ? { ...deckObj, id: String(deckObj.id || `match_deck_${idx + 1}`) }
+          : null;
+        if (!candidate) return;
         const parsed = CalmMatchDeckSchema.safeParse(candidate);
         if (parsed.success) target.matchDecks.push(parsed.data);
       });
     }
 
     if (Array.isArray(doc.patternTasks)) {
-      doc.patternTasks.forEach((task: any, idx: number) => {
+      doc.patternTasks.forEach((task: unknown, idx: number) => {
+        const taskObj = asRecord(task);
+        if (!taskObj) return;
         const parsed = CalmPatternTaskSchema.safeParse({
-          ...task,
-          id: String(task?.id || `pattern_${idx + 1}`),
+          ...taskObj,
+          id: String(taskObj.id || `pattern_${idx + 1}`),
         });
         if (parsed.success) target.patternTasks.push(parsed.data);
       });
     }
 
     if (Array.isArray(doc.sortDecks)) {
-      doc.sortDecks.forEach((deck: any, idx: number) => {
+      doc.sortDecks.forEach((deck: unknown, idx: number) => {
+        const deckObj = asRecord(deck);
+        if (!deckObj) return;
         const parsed = CalmSortDeckSchema.safeParse({
-          ...deck,
-          id: String(deck?.id || `sort_deck_${idx + 1}`),
+          ...deckObj,
+          id: String(deckObj.id || `sort_deck_${idx + 1}`),
         });
         if (parsed.success) target.sortDecks.push(parsed.data);
       });
@@ -218,25 +243,25 @@ export class YamlDevelopmentalParser {
 
     // 7. RewardMiniGameModal packs
     if (Array.isArray(doc.games)) {
-      doc.games.forEach((g: any) => {
+      doc.games.forEach((g: unknown) => {
         const parsed = RewardGameMetaSchema.safeParse(g);
         if (parsed.success) target.rewardGamesMeta.push(parsed.data);
       });
     }
     if (Array.isArray(doc.mosaicTargets)) {
-      doc.mosaicTargets.forEach((m: any) => {
+      doc.mosaicTargets.forEach((m: unknown) => {
         const parsed = RewardMosaicTargetSchema.safeParse(m);
         if (parsed.success) target.mosaicTargets.push(parsed.data);
       });
     }
     if (Array.isArray(doc.memorySymbols)) {
-      doc.memorySymbols.forEach((m: any) => {
+      doc.memorySymbols.forEach((m: unknown) => {
         const parsed = RewardMemorySymbolSchema.safeParse(m);
         if (parsed.success) target.memorySymbols.push(parsed.data);
       });
     }
     if (Array.isArray(doc.budgetRounds)) {
-      doc.budgetRounds.forEach((b: any) => {
+      doc.budgetRounds.forEach((b: unknown) => {
         const parsed = RewardBudgetRoundSchema.safeParse(b);
         if (parsed.success) target.budgetRounds.push(parsed.data);
       });
@@ -244,22 +269,23 @@ export class YamlDevelopmentalParser {
 
     // 8. Shared Coop Missions, Glossary Seeds, Contextual Bridges
     if (Array.isArray(doc.missions)) {
-      doc.missions.forEach((m: any) => {
-        if (m && typeof m === 'object' && m.id && m.title && Array.isArray(m.steps)) {
+      doc.missions.forEach((rawMission: unknown) => {
+        const m = asRecord(rawMission);
+        if (m && m.id && m.title && Array.isArray(m.steps)) {
           target.coopMissions.push(m);
         }
       });
     }
 
     if (Array.isArray(doc.terms)) {
-      doc.terms.forEach((t: any) => {
+      doc.terms.forEach((t: unknown) => {
         const parsed = DevelopmentalGlossarySeedSchema.safeParse(t);
         if (parsed.success) target.glossarySeeds.push(parsed.data);
       });
     }
 
     if (Array.isArray(doc.bridgePresets)) {
-      doc.bridgePresets.forEach((bp: any) => {
+      doc.bridgePresets.forEach((bp: unknown) => {
         const parsed = ContextualBridgePresetSchema.safeParse(bp);
         if (parsed.success) target.bridgePresets.push(parsed.data);
       });
@@ -272,10 +298,10 @@ export class YamlDevelopmentalParser {
 
     if (looksLikeJson(cleaned)) {
       const parsed = safeLoadJson(cleaned);
-      if (parsed.error || !parsed.data || typeof parsed.data !== 'object' || Array.isArray(parsed.data)) {
+      const d = asRecord(parsed.data);
+      if (parsed.error || !d) {
         return false;
       }
-      const d = parsed.data;
       const hasLessonKeys = Boolean(
         d.blocks || d.pipeline || d.steps || d.chapters || d.lessons || d.course
       );
@@ -339,8 +365,8 @@ export class YamlDevelopmentalParser {
         throw new Error(jsonCheck.error);
       }
     }
-    const doc = safeLoadYaml(rawText);
-    if (!doc || typeof doc !== 'object') {
+    const doc = asRecord(safeLoadYaml(rawText));
+    if (!doc) {
       throw new Error('Розвивальний пакет (JSON/YAML) не містить коректного об’єкта.');
     }
 

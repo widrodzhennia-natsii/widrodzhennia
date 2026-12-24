@@ -3,12 +3,21 @@ import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { ContentLoaderService } from '../../services/contentLoaderService';
 import { SubjectConfig } from '../../curriculum/types';
-import { useMusicStudioStore } from '../../features/music-studio/useMusicStudioStore';
-import { useSessionStore } from '../../core/state/useSessionStore';
+import { aggregateSubjectAttribution } from '../../core/curriculum/attributionHelper';
+import { QuickToolsStrip } from './QuickToolsStrip';
+import { resolveSubjectShelfIcon, resolveSubjectShelfStyle } from './subjectShelfStyle';
 
-const LessonBookExportModal = React.lazy(() =>
+import { LazyModalErrorBoundary, lazyWithRetry } from '../ui/LazyBoundary';
+import { CalmLoader } from '../ui/CalmLoader';
+
+const LessonBookExportModal = lazyWithRetry(() =>
   import('../../features/export/LessonBookExportModal').then((m) => ({
     default: m.LessonBookExportModal,
+  }))
+);
+const BookAttributionModal = lazyWithRetry(() =>
+  import('../../features/curriculum/BookAttributionModal').then((m) => ({
+    default: m.BookAttributionModal,
   }))
 );
 import { composeDescriptiveBookTitle } from '../../features/export/exportDataLoader';
@@ -28,8 +37,7 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
 }) => {
   const [refreshKey, setRefreshKey] = useState(0);
   const [exportSubjectTarget, setExportSubjectTarget] = useState<{ id: string; title: string } | null>(null);
-  const { setStudioModalOpen } = useMusicStudioStore();
-  const { openCartridges, openCoop, openSimulatorLab } = useSessionStore();
+  const [attributionTarget, setAttributionTarget] = useState<SubjectConfig | null>(null);
 
   useEffect(() => {
     const handleStorageChange = () => setRefreshKey((prev) => prev + 1);
@@ -40,96 +48,21 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
   const grades = ContentLoaderService.getGrades();
   const grade = grades.find((g) => g.id === selectedGradeId) || grades[4] || grades[0];
 
-  const getSubjectIcon = (subject: SubjectConfig) => {
-    if (subject.iconName) return subject.iconName;
-    const cat = (subject.subjectCategory || subject.id).toLowerCase();
-    if (cat.includes('math')) return '📐';
-    if (cat.includes('history')) return '📜';
-    if (cat.includes('science')) return '🌿';
-    if (cat.includes('physics')) return '⚛️';
-    if (cat.includes('ukrainian')) return '📖';
-    if (cat.includes('informatics') || cat.includes('cyber')) return cat.includes('cyber') ? '🛡️' : '💻';
-    if (cat.includes('music')) return '🎵';
-    if (cat.includes('art') || cat.includes('draw')) return '🎨';
-    return '📘';
-  };
-
-  const getSubjectStyle = (subject: SubjectConfig): React.CSSProperties => {
-    const cat = (subject.subjectCategory || subject.id).toLowerCase();
-    if (cat.includes('math')) {
-      return { backgroundColor: 'var(--color-math-bg)', borderColor: 'var(--color-math-border)' };
-    }
-    if (cat.includes('history')) {
-      return { backgroundColor: 'var(--color-history-bg)', borderColor: 'var(--color-history-border)' };
-    }
-    if (cat.includes('science')) {
-      return { backgroundColor: 'var(--color-science-bg)', borderColor: 'var(--color-science-border)' };
-    }
-    if (cat.includes('ukrainian')) {
-      return { backgroundColor: 'var(--color-ukrainian-bg)', borderColor: 'var(--color-ukrainian-border)' };
-    }
-    if (cat.includes('physics')) {
-      return { backgroundColor: 'var(--color-physics-bg)', borderColor: 'var(--color-physics-border)' };
-    }
-    if (cat.includes('informatics') || cat.includes('cyber')) {
-      return { backgroundColor: 'var(--color-informatics-bg)', borderColor: 'var(--color-informatics-border)' };
-    }
-    if (cat.includes('music')) {
-      return { backgroundColor: 'var(--color-history-bg)', borderColor: 'var(--color-history-border)' };
-    }
-    if (cat.includes('art') || cat.includes('draw')) {
-      return { backgroundColor: 'var(--color-ukrainian-bg)', borderColor: 'var(--color-ukrainian-border)' };
-    }
-    return { backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)' };
-  };
-
   return (
     <div key={refreshKey} className="space-y-4 max-w-[960px] w-full min-w-0 mx-auto py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant="outline" size="sm" onClick={onBackToDoors} className="text-xs font-bold">
+        <Button variant="outline" size="sm" onClick={onBackToDoors} className="text-xs font-bold min-h-[40px] sm:min-h-0">
           ← До вибору класу
         </Button>
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs font-extrabold text-[var(--color-primary-dark)]">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="text-xs font-extrabold text-[var(--color-primary-dark)] mr-1">
             🚪 {grade.name}
           </span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => openSimulatorLab('bookshelf')}
-            className="text-xs font-bold"
-          >
-            🧪 Лабораторія
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => openCoop()}
-            className="text-xs font-bold"
-          >
-            🤝 Co-op
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => openCartridges('law')}
-            className="text-xs font-bold"
-          >
-            🧭 Життєві навички
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setStudioModalOpen(true)}
-            className="text-xs font-bold"
-          >
-            🎼 Музична майстерня
-          </Button>
-          {onOpenYamlImporter && (
-            <Button variant="accent" size="sm" onClick={onOpenYamlImporter} className="text-xs font-bold">
-              🔐 Майстерня уроків та курси
-            </Button>
-          )}
+          <QuickToolsStrip
+            surface="bookshelf"
+            useShortLabels
+            onOpenAuthorStudio={onOpenYamlImporter}
+          />
         </div>
       </div>
 
@@ -141,7 +74,7 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
         {grade.subjects.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 mt-2">
             {grade.subjects.map((subject) => {
-              const icon = getSubjectIcon(subject);
+              const icon = resolveSubjectShelfIcon(subject);
               const chaptersCount = Math.max(
                 subject.chapters ? subject.chapters.length : 0,
                 subject.plannedChapterCount || 0
@@ -152,11 +85,12 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
               );
               const isSeparateCourseTitle =
                 subject.name.trim().toLowerCase() !== subjectCategoryTitle.trim().toLowerCase();
+              const attrInfo = aggregateSubjectAttribution(subject);
 
               return (
                 <div
                   key={subject.id}
-                  style={getSubjectStyle(subject)}
+                  style={resolveSubjectShelfStyle(subject)}
                   className="border-2 rounded-[var(--radius-md)] p-4 flex flex-col justify-between transition-all duration-150 hover:shadow-md"
                 >
                   <div className="space-y-3">
@@ -165,8 +99,23 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
                         {icon}
                       </div>
 
-                      <div className="text-right text-[11px] font-bold text-[var(--color-muted)] leading-snug">
-                        <span>{chaptersCount > 0 ? `${chaptersCount} тем(и)` : 'Матеріали неповні'}</span>
+                      <div className="flex items-center gap-1.5 text-right text-[11px] font-bold text-[var(--color-muted)] leading-snug">
+                        <span className="tabular-nums">
+                          {chaptersCount > 0 ? `${chaptersCount} тем(и)` : 'Матеріали неповні'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setAttributionTarget(subject);
+                          }}
+                          aria-label={`Інформація про авторів, ШІ та ліцензію книги «${subject.name}»`}
+                          title="Про книгу: автори, участь ШІ, ліцензія та співавторство"
+                          className="min-h-[34px] px-2.5 py-1 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--accent)] hover:bg-[var(--surface-hover)] text-[var(--color-primary-dark)] font-extrabold text-[11px] flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                        >
+                          <span aria-hidden="true">ℹ️</span>
+                          <span>Інфо</span>
+                        </button>
                       </div>
                     </div>
 
@@ -186,7 +135,24 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
                       )}
 
                       <div className="text-[11px] font-semibold text-[var(--color-muted)]">
-                        {subject.authorLabel || (subject.isCustom ? 'Авторський імпортований курс' : 'Базова програма курсу')}
+                        {attrInfo.courseAuthorDisplay}
+                        {attrInfo.compactBannerBadge ? ` · ${attrInfo.compactBannerBadge}` : ''}
+                      </div>
+
+                      <div
+                        className="text-[11px] font-bold flex items-center gap-1"
+                        style={{
+                          color: attrInfo.verification.meta.isWarning
+                            ? 'var(--color-warning-text)'
+                            : 'var(--color-success-text)',
+                        }}
+                        title={attrInfo.verification.meta.summary}
+                      >
+                        <span aria-hidden="true">{attrInfo.verification.meta.icon}</span>
+                        <span>{attrInfo.verification.meta.shortLabel}</span>
+                        {attrInfo.verification.meta.isWarning && (
+                          <span className="font-normal opacity-90">· можливі неточності</span>
+                        )}
                       </div>
 
                       <p className="text-xs text-[var(--color-muted)] line-clamp-2 pt-1 leading-relaxed">
@@ -249,16 +215,38 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
       </Card>
 
       {exportSubjectTarget && (
-        <Suspense fallback={null}>
-          <LessonBookExportModal
-            isOpen={true}
-            onClose={() => setExportSubjectTarget(null)}
-            defaultScope="book"
-            subjectId={exportSubjectTarget.id}
-            gradeId={selectedGradeId}
-            subjectTitle={exportSubjectTarget.title}
-          />
-        </Suspense>
+        <LazyModalErrorBoundary
+          mode="modal"
+          fallbackTitle="Не вдалося відкрити експорт книги"
+          onDismiss={() => setExportSubjectTarget(null)}
+        >
+          <Suspense fallback={<CalmLoader mode="overlay" label="Відкриваємо експорт книги…" />}>
+            <LessonBookExportModal
+              isOpen={true}
+              onClose={() => setExportSubjectTarget(null)}
+              defaultScope="book"
+              subjectId={exportSubjectTarget.id}
+              gradeId={selectedGradeId}
+              subjectTitle={exportSubjectTarget.title}
+            />
+          </Suspense>
+        </LazyModalErrorBoundary>
+      )}
+
+      {attributionTarget && (
+        <LazyModalErrorBoundary
+          mode="modal"
+          fallbackTitle="Не вдалося відкрити відомості про книгу"
+          onDismiss={() => setAttributionTarget(null)}
+        >
+          <Suspense fallback={<CalmLoader mode="overlay" label="Відкриваємо відомості про книгу…" />}>
+            <BookAttributionModal
+              subject={attributionTarget}
+              isOpen={true}
+              onClose={() => setAttributionTarget(null)}
+            />
+          </Suspense>
+        </LazyModalErrorBoundary>
       )}
     </div>
   );

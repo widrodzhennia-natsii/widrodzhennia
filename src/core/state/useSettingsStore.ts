@@ -2,8 +2,10 @@ import { create } from 'zustand';
 import { soundEngine } from '../../services/soundEngineService';
 import { speechAudio } from '../audio/formant-synth';
 import { musicalSynth } from '../audio/musical-synth';
+import { readJson, writeJson } from '../storage/safeLocalStorage';
+import { STORAGE_KEYS } from '../storage/storageRegistry';
 
-const SETTINGS_STORAGE_KEY = 'nush_ui_settings_v1';
+const SETTINGS_STORAGE_KEY = STORAGE_KEYS.UI_SETTINGS;
 
 export type BaseFontScale = 0.95 | 1 | 1.1 | 1.2;
 const ALLOWED_BASE_FONT_SCALES: BaseFontScale[] = [0.95, 1, 1.1, 1.2];
@@ -45,32 +47,21 @@ const applyBaseFontScaleToDom = (scale: BaseFontScale) => {
 };
 
 const loadSettings = (): UiSettingsData => {
-  if (typeof window === 'undefined') return DEFAULT_SETTINGS;
-  try {
-    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw);
-    return {
-      typingSpeedMs: clamp(parsed.typingSpeedMs, 20, 80, DEFAULT_SETTINGS.typingSpeedMs),
-      volume: clamp(parsed.volume, 0, 1, DEFAULT_SETTINGS.volume),
-      captchaDurationSec: clamp(parsed.captchaDurationSec, 5, 45, DEFAULT_SETTINGS.captchaDurationSec),
-      captchaErrorThreshold: clamp(parsed.captchaErrorThreshold, 1, 5, DEFAULT_SETTINGS.captchaErrorThreshold),
-      captchaMaxCycles: clamp(parsed.captchaMaxCycles, 1, 5, DEFAULT_SETTINGS.captchaMaxCycles),
-      baseFontScale: normalizeBaseFontScale(parsed.baseFontScale),
-      typingAudioEnabled: Boolean(parsed.typingAudioEnabled),
-    };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
+  const parsed = readJson<Partial<UiSettingsData> | null>(SETTINGS_STORAGE_KEY, null);
+  if (!parsed || typeof parsed !== 'object') return DEFAULT_SETTINGS;
+  return {
+    typingSpeedMs: clamp(parsed.typingSpeedMs ?? DEFAULT_SETTINGS.typingSpeedMs, 20, 80, DEFAULT_SETTINGS.typingSpeedMs),
+    volume: clamp(parsed.volume ?? DEFAULT_SETTINGS.volume, 0, 1, DEFAULT_SETTINGS.volume),
+    captchaDurationSec: clamp(parsed.captchaDurationSec ?? DEFAULT_SETTINGS.captchaDurationSec, 5, 45, DEFAULT_SETTINGS.captchaDurationSec),
+    captchaErrorThreshold: clamp(parsed.captchaErrorThreshold ?? DEFAULT_SETTINGS.captchaErrorThreshold, 1, 5, DEFAULT_SETTINGS.captchaErrorThreshold),
+    captchaMaxCycles: clamp(parsed.captchaMaxCycles ?? DEFAULT_SETTINGS.captchaMaxCycles, 1, 5, DEFAULT_SETTINGS.captchaMaxCycles),
+    baseFontScale: normalizeBaseFontScale(parsed.baseFontScale),
+    typingAudioEnabled: Boolean(parsed.typingAudioEnabled),
+  };
 };
 
 const persistSettings = (next: UiSettingsData) => {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // ignore storage errors
-  }
+  writeJson(SETTINGS_STORAGE_KEY, next);
 };
 
 const initial = loadSettings();

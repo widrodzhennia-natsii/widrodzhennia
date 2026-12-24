@@ -3,6 +3,7 @@ import { Modal } from '../../../components/ui/Modal';
 import { GradeConfig, SubjectConfig } from '../../../curriculum/types';
 import { isOfficialSubjectId } from '../../../core/curriculum/educationSubjectCatalog';
 import { TieredPromptBuilder } from '../../importer/TieredPromptBuilder';
+import { IMPORT_PIPELINE_COPY } from '../../importer/importPipelineCopy';
 
 interface SmartPromptBuilderModalProps {
   isOpen: boolean;
@@ -58,15 +59,17 @@ export const SmartPromptBuilderModal: React.FC<SmartPromptBuilderModalProps> = (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="🤖 Конструктор промту для ШІ (урок або ціла книга)"
+      title={IMPORT_PIPELINE_COPY.promptBuilderModalTitle}
       maxWidthClass="max-w-4xl"
     >
       <div className="space-y-3 text-xs">
-        <p className="text-[var(--text-muted)] leading-relaxed">
-          Налаштуйте промт під один урок або одразу під цілу книгу чи курс. Готову відповідь ШІ
-          вставте через <strong>«📥 Імпорт (.yaml / .zip)»</strong> або у вкладку{' '}
-          <strong>«📄 Код YAML»</strong>.
-        </p>
+        <div className="space-y-1 text-[var(--text-muted)] leading-relaxed">
+          <p>{IMPORT_PIPELINE_COPY.smartPromptIntroLead}</p>
+          <p className="text-[11px]">
+            <strong className="text-[var(--text)]">{IMPORT_PIPELINE_COPY.pipelineFlowLine}.</strong>{' '}
+            {IMPORT_PIPELINE_COPY.smartPromptIntroHint}
+          </p>
+        </div>
 
         <TieredPromptBuilder
           initialGradeId={activeGrade?.id}
@@ -77,10 +80,12 @@ export const SmartPromptBuilderModal: React.FC<SmartPromptBuilderModalProps> = (
           initialAuthorLabel={activeSubject?.authorLabel}
           initialLessonTitle={lessonTitle}
           initialEngineIds={initialEngineIds}
+          initialOutputFormat="json"
+          hideDestinationMetaFields={true}
           defaultExpanded={true}
-          compactHeaderTitle="🤖 Налаштування промту під урок або книгу"
+          compactHeaderTitle={IMPORT_PIPELINE_COPY.promptBuilderCompactTitle}
           onCopied={() =>
-            onNotify('Промт скопійовано! Передайте його ШІ, а результат імпортуйте в курс.', 'success')
+            onNotify('Промт скопійовано! Передайте його ШІ, а JSON-відповідь імпортуйте в курс.', 'success')
           }
         />
       </div>

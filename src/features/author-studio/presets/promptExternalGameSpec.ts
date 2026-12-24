@@ -24,9 +24,15 @@ export function composeExternalGamePrompt(
     isCustomSubject && customSubjectName ? `✨ ${customSubjectName}` : subjectMeta.label;
   const isBookScope = options.promptScope === 'book';
   const isFeatured = options.externalGameTier === 'featured_boss';
-  const narrativeMeta = options.narrativeMode
-    ? NARRATIVE_MODE_OPTIONS.find((n) => n.id === options.narrativeMode)
-    : undefined;
+  const hasExplicitNarrativeFlags =
+    options.includeStoryFrame !== undefined ||
+    options.includeDialogueBlocks !== undefined ||
+    options.includeCourseCanon !== undefined ||
+    options.purePracticeNoStory !== undefined;
+  const narrativeMeta =
+    !hasExplicitNarrativeFlags && options.narrativeMode
+      ? NARRATIVE_MODE_OPTIONS.find((n) => n.id === options.narrativeMode)
+      : undefined;
   const topicText =
     options.lessonTitle?.trim() ||
     (isBookScope ? 'Серія рівнів під розділи курсу' : 'Тема за обраним предметом');
@@ -37,6 +43,18 @@ export function composeExternalGamePrompt(
   const tierLine = isFeatured
     ? '- Масштаб «Вітринна / фінальна гра (featured)»: 1–2 ключові ігри на предмет, виразний арт, кілька хвиль/рівнів `levels[]` (або фінальний бос курсу).'
     : '- Масштаб «Мікро-аркада під слайд (simple)»: 1 самодостатній `index.html` (бюджет ≤650 рядків, 15–28 КБ), 1 ясна механіка, 3–5 швидких завдань для розширення й закріплення після слайда теорії.';
+
+  const composableStoryLine = (() => {
+    if (!hasExplicitNarrativeFlags) return '';
+    if (options.purePracticeNoStory) {
+      return '- Сюжет: чистий тренажер без персонажів і зайвої історії — максимум дії по темі.';
+    }
+    const parts: string[] = [];
+    if (options.includeStoryFrame) parts.push('легка обрамлювальна репліка на старті');
+    if (options.includeDialogueBlocks) parts.push('короткі 1-рядкові репліки персонажів');
+    if (options.includeCourseCanon) parts.push('узгодження з BIBLE/каноном курсу');
+    return parts.length > 0 ? `- Сюжет: ${parts.join(', ')}.` : '';
+  })();
 
   const lines: string[] = [
     ...(options.includePlatformConceptIntro ? [PLATFORM_CONCEPT_INTRO_BLOCK, ''] : []),
@@ -55,6 +73,8 @@ export function composeExternalGamePrompt(
               : 'легка обрамлювальна репліка на старті та фокус на дії.'
           }`,
         ]
+      : composableStoryLine
+      ? [composableStoryLine]
       : []),
     ...(isBookScope
       ? [
@@ -62,9 +82,10 @@ export function composeExternalGamePrompt(
         ]
       : []),
     '',
-    '## 1. Формат, вхідні дані і безпека (`<iframe sandbox="allow-scripts">`)',
+    '## 1. Формат, сценарій vs оболонка і безпека (`<iframe sandbox="allow-scripts">`)',
     '- ОДИН самодостатній `index.html` (`<canvas>` + компактний DOM HUD без CDN, шрифтів, мережі й `innerHTML` з текстом). БЕЗ `cookie`, `eval`, `new Function` і прямого `localStorage` (`try/catch` лише для рекордів `featured`).',
-    '- Чиста модель: `clampConfig(cfg)`, `generateSession()`, `stepState(dt)` (`dt = Math.min(0.05, rawDt)`), пауза на `visibilitychange`. У `COMBINE_INIT.config` підтримай `GAME_CONFIG.compact`, `isReadOnly`, `tasks[]` і `storyContext` (із запасним вбудованим генератором).',
+    '- Розділення **«Сценарій задач (`tasks[]`, `storyContext`)»** vs **«Оболонка гри»**: оболонка читає `GAME_CONFIG.compact`, `isReadOnly`, `depthMode`, `tasks[]` і `storyContext` з `COMBINE_INIT.config` (запасний генератор — лише fallback).',
+    '- Чиста модель: `clampConfig(cfg)`, `generateSession()`, `stepState(dt)` (`dt = Math.min(0.05, rawDt)`), пауза на `visibilitychange`.',
     '- Персонажі: якщо задано `characterId`, бери графіку з `COMBINE_INIT.characters[id]` (окремий ключ на кожного!), fallback — статичний кружечок із літерою.',
     '',
     '## 2. Теми, палітра та гендерна нейтральність',
@@ -72,12 +93,13 @@ export function composeExternalGamePrompt(
     '- Усі підписи/відзнаки — гендерно-нейтральні (без «дослідник/переможець/упорався»; вживай «Точність», «Витримка», «Вдалося»).',
     '',
     '## 3. Міст `postMessage` + паспорт',
-    '- У `<head>` `<script type="application/json" id="game-passport">`: `engineId`, `title`, `subject`, `gradeBands`, `engineRole: "sandbox_game"`, `sandboxPalette: "combine_theme" | "game_native"`, `themePolicy: "user_toggle"`, `supportsCompactCard`, `accessTier`, `unlockCostInvestment`, `defaultConfig`.',
-    '- Події: надсилає `GAME_READY`, `GAME_WRONG` (`{ signature, misconceptionHint }`), `GAME_REQUEST_INPUT` (компактний ввід комбайна: `int`|`decimal`|`signed`|`fraction`|`pair`) та `GAME_SUBMIT` (`{ completed, score, missedItems, roundsLog[], reflectionSummary? }`). Слухає `COMBINE_INIT`, `COMBINE_THEME`, `COMBINE_INPUT_VALUE`, `COMBINE_RESET`. Dev-бар (`window.parent === window`) для перемикання тем.',
+    '- У `<head>` `<script type="application/json" id="game-passport">`: `engineId`, `title`, `subject`, `gradeBands`, `engineRole: "sandbox_game"`, `sandboxPalette: "combine_theme" | "game_native"`, `themePolicy: "user_toggle"`, `supportsCompactCard`, `accessTier`, `unlockCostInvestment`, `defaultConfig`, `attribution:{originKind,aiModel,aiSharePercent,humanSharePercent,humanRoles,reviewStatus:"unverified",licenseId}`.',
+    '- Події: надсилає `GAME_READY`, `GAME_WRONG` (`{ signature, misconceptionHint }`), `GAME_REQUEST_INPUT` (компактна клавіатура: `int`|`decimal`|`signed`|`fraction`|`pair`) та `GAME_SUBMIT` (`{ completed, score, missedItems, roundsLog[], reflectionSummary? }`). `reflectionSummary`: практична таблиця + не-оцінюване `thinkPrompt` (у нотатки). Слухає `COMBINE_INIT`, `COMBINE_THEME`, `COMBINE_INPUT_VALUE`, `COMBINE_RESET`. Dev-бар (`window.parent === window`).',
     '',
-    '## 4. Анти-вгадування, `Freeze & Confirm` і ввід',
+    '## 4. Анти-вгадування, `Freeze & Confirm` і матриця кнопок',
     '- БЕЗ 2-кнопкового вгадування: 3–4 правдоподібні дистрактори або прямий ввід/перетягування/Canvas (приймай `.`, `,`, `б`/`ю` між цифрами).',
-    '- `Freeze & Confirm`: після відповіді ЗАМОРОЗЬ результат і пояснення на екрані до натискання `[Далі →]` (без миттєвого автоскидання!). Закріпи кнопки `Підтвердити` і `Скасувати / Підказка`.',
+    '- `Freeze & Confirm`: після відповіді ЗАМОРОЗЬ результат і пояснення до натискання `[Далі →]` — ЗАБОРОНЕНО миттєве автоскидання (напр. `setTimeout(..., 360)`!).',
+    '- Вікова × предметна матриця кнопок: інваріант — закріплені `Підтвердити` і `Скасувати / Підказка`; для 4–8 варіантів (мова, біологія, старші класи) — гнучка прокручувана сітка. Рівень `scaffold`: ясна опора, формат відповіді й чітке пояснення в `tasks[].hint`.',
     '',
     '## 5. Контракт адаптивного масштабування (без фіксованих розмірів)',
     '- ЗАБОРОНЕНО: `max-width: 880px`, `max-width: 1280px`, `min-height: 100dvh`, `calc(100dvh - 185px)`, `100vw` / `100vh`.',

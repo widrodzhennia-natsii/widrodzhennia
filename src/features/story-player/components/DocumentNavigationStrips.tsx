@@ -29,20 +29,22 @@ interface DocumentNavigationStripsProps {
   isPracticeModeOnly: boolean;
   onExitPracticeMode: () => void;
   onOpenExport?: () => void;
+  completedBlockIds?: string[];
+  deferredBlockIds?: string[];
 }
 
 export const DocumentNavigationStrips: React.FC<DocumentNavigationStripsProps> = ({
   questId,
   effectiveDensity,
   bookPageMode,
-  toggleBookPageMode,
+  toggleBookPageMode: _toggleBookPageMode,
   activePipelineSteps,
   totalSteps,
   safeIndex,
   docScrollPercent,
   docActiveStepIndex,
-  autoPlayDialoguesInDoc,
-  toggleAutoPlayDialoguesInDoc,
+  autoPlayDialoguesInDoc: _autoPlayDialoguesInDoc,
+  toggleAutoPlayDialoguesInDoc: _toggleAutoPlayDialoguesInDoc,
   goToStep,
   isInteractiveTaskStep,
   microAnchorLabel,
@@ -53,6 +55,8 @@ export const DocumentNavigationStrips: React.FC<DocumentNavigationStripsProps> =
   isPracticeModeOnly,
   onExitPracticeMode,
   onOpenExport,
+  completedBlockIds = [],
+  deferredBlockIds = [],
 }) => {
   const marksByLesson = useBookReaderStore((s) => s.marksByLesson);
   const lessonMarks = marksByLesson[questId] || [];
@@ -106,6 +110,9 @@ export const DocumentNavigationStrips: React.FC<DocumentNavigationStripsProps> =
               {activePipelineSteps.map((st, idx) => {
                 const isCurrentSection = idx === Math.min(docActiveStepIndex, totalSteps - 1);
                 const title = stripInlineMarkup(extractStepLabel(st)) || `Крок ${idx + 1}`;
+                const bId = st.id || `step_${idx}`;
+                const isDone = completedBlockIds.includes(bId);
+                const isDeferred = !isDone && deferredBlockIds.includes(bId);
                 return (
                   <button
                     key={st.id || idx}
@@ -118,11 +125,18 @@ export const DocumentNavigationStrips: React.FC<DocumentNavigationStripsProps> =
                     className={`text-left px-2 py-1 rounded-[var(--radius-sm)] border text-[11px] transition-all cursor-pointer max-w-[200px] truncate ${
                       isCurrentSection
                         ? 'bg-[var(--hl-bg)] border-[var(--hl-border)] text-[var(--hl-text)] font-extrabold'
+                        : isDeferred
+                        ? 'bg-[var(--warn-bg)] border-[var(--warn-border)] text-[var(--warn-text)] font-semibold'
+                        : isDone
+                        ? 'bg-[var(--ok-bg)] border-[var(--ok-border)] text-[var(--ok-text)] font-semibold'
                         : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)] font-semibold'
                     }`}
                     title={title}
                   >
-                    <span className="font-mono opacity-75 mr-1">{idx + 1}.</span>
+                    <span className="font-mono opacity-75 mr-1">
+                      {isDone ? '✓ ' : isDeferred ? '⏳ ' : ''}
+                      {idx + 1}.
+                    </span>
                     <span>{title}</span>
                   </button>
                 );

@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '../../components/ui/Button';
 import { StoredGlossaryTerm, StoredSrsCard, FsrsRating } from '../../core/storage/db';
+import { loadViewDraft, saveViewDraft } from '../../core/storage/viewDraftPersistence';
 import { GlossaryCategory, OfflineGlossaryService } from '../../services/offlineGlossaryService';
 import { ContentLoaderService } from '../../services/contentLoaderService';
 import { importOerCardsFromText } from './OerDeckImporter';
@@ -75,10 +76,26 @@ export const OfflineGlossaryModal: React.FC<OfflineGlossaryModalProps> = ({
   initialTab = 'dictionary',
   onClose,
 }) => {
-  const [activeTab, setActiveTab] = useState<'dictionary' | 'srs' | 'oer_import'>(initialTab);
+  const [savedPrefs] = useState(() =>
+    loadViewDraft<{
+      activeTab: 'dictionary' | 'srs' | 'oer_import';
+      subjectFilter: string;
+      categoryFilter: GlossaryCategory | 'all';
+    }>('nush_glossary_view_state_v1', 1, {
+      activeTab: initialTab,
+      subjectFilter: 'all',
+      categoryFilter: 'all',
+    }).value
+  );
+  const [activeTab, setActiveTab] = useState<'dictionary' | 'srs' | 'oer_import'>(
+    savedPrefs.activeTab || initialTab
+  );
+  const prevInitialTabRef = useRef(initialTab);
   const [query, setQuery] = useState(initialQuery);
-  const [subjectFilter, setSubjectFilter] = useState<string>('all');
-  const [categoryFilter, setCategoryFilter] = useState<GlossaryCategory | 'all'>('all');
+  const [subjectFilter, setSubjectFilter] = useState<string>(savedPrefs.subjectFilter || 'all');
+  const [categoryFilter, setCategoryFilter] = useState<GlossaryCategory | 'all'>(
+    savedPrefs.categoryFilter || 'all'
+  );
   const [terms, setTerms] = useState<StoredGlossaryTerm[]>([]);
   const [srsCards, setSrsCards] = useState<StoredSrsCard[]>([]);
   const [oerRawText, setOerRawText] = useState('');
@@ -96,11 +113,24 @@ export const OfflineGlossaryModal: React.FC<OfflineGlossaryModalProps> = ({
     extractGradeIdFromSubjectRef(initialSubjectId, selectedGradeId || 'grade_5') || 'grade_5';
 
   useEffect(() => {
+    saveViewDraft('nush_glossary_view_state_v1', 1, {
+      activeTab,
+      subjectFilter,
+      categoryFilter,
+    });
+  }, [activeTab, subjectFilter, categoryFilter]);
+
+  useEffect(() => {
     if (!isOpen) return;
-    setActiveTab(initialTab || 'dictionary');
-    setQuery(initialQuery || '');
-    const normalizedSubj = initialSubjectId ? canonicalizeSubjectKey(initialSubjectId) : 'all';
-    setSubjectFilter(normalizedSubj || 'all');
+    if (initialTab && initialTab !== prevInitialTabRef.current) {
+      setActiveTab(initialTab);
+    }
+    prevInitialTabRef.current = initialTab;
+    if (initialQuery) setQuery(initialQuery);
+    if (initialSubjectId) {
+      const normalizedSubj = canonicalizeSubjectKey(initialSubjectId);
+      setSubjectFilter(normalizedSubj || 'all');
+    }
     setStatusMsg(null);
   }, [isOpen, initialQuery, initialSubjectId, initialTab]);
 

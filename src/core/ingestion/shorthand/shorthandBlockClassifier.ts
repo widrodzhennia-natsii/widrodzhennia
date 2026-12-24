@@ -57,7 +57,7 @@ export function parseShorthandBodyLines(params: {
       lineIndex = endFenceIdx < lines.length ? endFenceIdx + 1 : endFenceIdx;
 
       if (codeContent) {
-        const prevBlock = blocks[blocks.length - 1] as any;
+        const prevBlock = blocks[blocks.length - 1] as unknown as Record<string, unknown> | undefined;
         if (
           prevBlock &&
           (prevBlock.type === 'block_theory_rule' ||
@@ -136,12 +136,13 @@ export function parseShorthandBodyLines(params: {
 
     const dialogueMatch = line.match(/^@([^\s\[:]+)(?:\s*\[(idea|sweat|question|joy)\])?:\s*(.+)$/i);
     if (dialogueMatch) {
+      type DialogueEmote = Extract<StoryBlockZod, { type: 'block_dialogue' }>['emote'];
       blocks.push({
         id: `dlg_${Date.now()}_${lineIndex}`,
         type: 'block_dialogue',
         speaker: dialogueMatch[1],
         avatar: '👤',
-        emote: (dialogueMatch[2] ? dialogueMatch[2].toLowerCase() : 'idea') as any,
+        emote: (dialogueMatch[2] ? dialogueMatch[2].toLowerCase() : 'idea') as DialogueEmote,
         text: dialogueMatch[3],
       });
       lineIndex++;
@@ -194,7 +195,7 @@ export function parseShorthandBodyLines(params: {
     const formulaLineMatch = line.match(/^(?:Формула|Formula)\s*:\s*(.+)$/i);
     if (formulaLineMatch) {
       const fText = formulaLineMatch[1].trim();
-      const prevBlock = blocks[blocks.length - 1] as any;
+      const prevBlock = blocks[blocks.length - 1] as unknown as Record<string, unknown> | undefined;
       if (prevBlock && (prevBlock.type === 'block_theory_rule' || prevBlock.type === 'block_anchor_fact')) {
         prevBlock.formulaText = fText;
       } else {

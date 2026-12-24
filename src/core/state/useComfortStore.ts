@@ -8,12 +8,16 @@ import {
   MAX_COMFORT_PRESETS,
 } from './comfortPresets';
 import {
+  ALLOWED_DEPTH_MODES,
+  ALLOWED_KEYPAD_MODES,
   ALLOWED_SCALES,
   ComfortPersistedState,
   ComfortToggleStyle,
   CvdMode,
+  DepthMode,
   DualCodingMode,
   FontScale,
+  KeypadMode,
   LinkedComfortTheme,
   LinkedContrastTheme,
   PresetDisplayMode,
@@ -26,7 +30,6 @@ import {
   applyGlobalAudioMute,
   getSystemPrefersMoreContrast,
   getSystemPrefersReducedMotion,
-  resolveEffectiveDualCoding,
 } from './comfort/comfortDomBridge';
 import {
   buildCustomComfortPreset,
@@ -49,7 +52,7 @@ export type {
   TextAiriness,
   TintPreset,
 } from './comfortPresets';
-export type { ComfortPersistedState } from './comfort/comfortTypes';
+export type { ComfortPersistedState, DepthMode, KeypadMode } from './comfort/comfortTypes';
 export {
   applyComfortToDom,
   applyGlobalAudioMute,
@@ -102,6 +105,8 @@ interface ComfortStoreState extends ComfortPersistedState {
   setReadingRuler: (enabled: boolean) => void;
   setFlowDensity: (density: DensityPreference) => void;
   setDialogueRevealWithSound: (enabled: boolean) => void;
+  setKeypadMode: (mode: KeypadMode) => void;
+  setDepthMode: (mode: DepthMode) => void;
   playStaticAudioPreview: () => void;
   resetComfortDefaults: () => void;
 }
@@ -316,6 +321,14 @@ export const useComfortStore = create<ComfortStoreState>((set, get) => ({
   },
   setDialogueRevealWithSound: (dialogueRevealWithSound) =>
     commitPatch(set, () => ({ dialogueRevealWithSound })),
+  setKeypadMode: (keypadMode) =>
+    commitPatch(set, () => ({
+      keypadMode: ALLOWED_KEYPAD_MODES.includes(keypadMode) ? keypadMode : 'auto',
+    })),
+  setDepthMode: (depthMode) =>
+    commitPatch(set, () => ({
+      depthMode: ALLOWED_DEPTH_MODES.includes(depthMode) ? depthMode : 'standard',
+    })),
 
   playStaticAudioPreview: () => {
     soundEngine.playQuietPreview();

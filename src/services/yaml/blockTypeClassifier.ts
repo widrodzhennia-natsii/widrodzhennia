@@ -42,8 +42,12 @@ export const COMPOSITE_KEY_TYPE_MAP: Array<[string, string]> = [
   ['branching', 'block_branching_decision'],
 ];
 
-export function normalizeBlockType(raw: any): string {
-  const rawType = String(raw?.type || raw?.blockType || raw?.kind || '').trim().toLowerCase();
+export function normalizeBlockType(rawInput: unknown): string {
+  const raw =
+    rawInput && typeof rawInput === 'object' && !Array.isArray(rawInput)
+      ? (rawInput as Record<string, unknown>)
+      : {};
+  const rawType = String(raw.type || raw.blockType || raw.kind || '').trim().toLowerCase();
   if (rawType) {
     if (
       rawType === 'block_dialogue' ||
@@ -268,7 +272,11 @@ export function normalizeBlockType(raw: any): string {
   }
   if (
     Array.isArray(raw.choices) &&
-    raw.choices.some((c: any) => c && typeof c === 'object' && (c.nextStepId || c.effects || c.outcomeText))
+    raw.choices.some((c: unknown) => {
+      if (!c || typeof c !== 'object' || Array.isArray(c)) return false;
+      const choice = c as Record<string, unknown>;
+      return Boolean(choice.nextStepId || choice.effects || choice.outcomeText);
+    })
   ) {
     return 'block_branching_decision';
   }

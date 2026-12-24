@@ -5,6 +5,7 @@ import {
   useNotebookStore,
 } from './useNotebookStore';
 import { StudentNoteType } from '../../core/storage/db';
+import { useShallow } from 'zustand/react/shallow';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { ContentLoaderService } from '../../services/contentLoaderService';
 import { useSettingsStore } from '../../core/state/useSettingsStore';
@@ -36,7 +37,15 @@ export const GlobalNotebookDrawer: React.FC = () => {
     selectedSubjectId,
     currentQuestId,
     currentStepIndex,
-  } = useSessionStore();
+  } = useSessionStore(
+    useShallow((s) => ({
+      activeView: s.activeView,
+      selectedGradeId: s.selectedGradeId,
+      selectedSubjectId: s.selectedSubjectId,
+      currentQuestId: s.currentQuestId,
+      currentStepIndex: s.currentStepIndex,
+    }))
+  );
 
   const { typingAudioEnabled, setTypingAudioEnabled } = useSettingsStore();
   const { notify } = useFeedbackStore();

@@ -10,15 +10,32 @@ import {
   MixedFractionStep,
 } from './mathKeypadLogic';
 
+import { type KeypadMode, useComfortStore } from '../../core/state/useComfortStore';
+import type { KeypadProfile } from './keypadProfiles';
+
+import type {
+  AnswerMode,
+  ExpressionCheckSpec,
+  UnitPolicy,
+} from '../../core/contracts/campaign.contract';
+
 interface MathExpressionInputProps {
   value: string;
   onChange: (next: string) => void;
   placeholder?: string;
   unit?: string;
+  answerUnit?: string | string[];
+  unitPolicy?: UnitPolicy;
+  answerMode?: AnswerMode;
+  answerFormatHint?: string;
+  expressionCheck?: ExpressionCheckSpec;
+  quickSymbols?: string[];
   disabled?: boolean;
   ariaLabel?: string;
   onEnter?: () => void;
   defaultKeypadTab?: KeypadTab;
+  keypadProfile?: KeypadProfile;
+  keypadMode?: KeypadMode;
   autoOpenOnTouchFocus?: boolean;
   submitSlot?: React.ReactNode;
 }
@@ -65,23 +82,76 @@ export const MathExpressionInput: React.FC<MathExpressionInputProps> = ({
   onChange,
   placeholder = 'Введіть відповідь або вираз (наприклад: 3/4, 2 3/4, 0.75)...',
   unit,
+  answerUnit,
+  unitPolicy,
+  answerMode,
+  answerFormatHint,
+  expressionCheck,
+  quickSymbols,
   disabled = false,
   ariaLabel = 'Математична або текстова відповідь',
   onEnter,
-  defaultKeypadTab = 'num',
+  defaultKeypadTab,
+  keypadProfile,
+  keypadMode: keypadModeProp,
   autoOpenOnTouchFocus = true,
   submitSlot,
 }) => {
+  const storeKeypadMode = useComfortStore((s) => s.keypadMode);
+  const keypadMode = keypadModeProp ?? storeKeypadMode;
   const inputRef = useRef<HTMLInputElement | null>(null);
   const cursorRef = useRef<{ start: number; end: number }>({
     start: value.length,
     end: value.length,
   });
+  const effectiveDefaultTab: KeypadTab =
+    defaultKeypadTab ??
+    (answerMode === 'expression' || answerMode === 'equation' ? 'vars' : 'num');
   const [keypadOpen, setKeypadOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<KeypadTab>(defaultKeypadTab);
+  const [activeTab, setActiveTab] = useState<KeypadTab>(effectiveDefaultTab);
   const [useSystemKeyboard, setUseSystemKeyboard] = useState(false);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [mixedStep, setMixedStep] = useState<MixedFractionStep | null>(null);
+
+  const primaryUnit = Array.isArray(answerUnit) ? answerUnit[0] : answerUnit ?? unit;
+  const showOutsideUnit = Boolean(primaryUnit) && unitPolicy !== 'required_inline';
+
+  const resolvedQuickSymbols = useMemo(() => {
+    if (Array.isArray(quickSymbols) && quickSymbols.length > 0) {
+      return quickSymbols;
+    }
+    const items = new Set<string>();
+    if (unitPolicy === 'required_inline') {
+      if (primaryUnit) items.add(primaryUnit);
+      ['°', '²', '%'].forEach((s) => {
+        if (primaryUnit && primaryUnit.includes(s)) items.add(s);
+      });
+      if (items.size === 0) items.add('°');
+    }
+    if (answerMode === 'expression' || answerMode === 'equation') {
+      const vars =
+        expressionCheck?.variables && expressionCheck.variables.length > 0
+          ? expressionCheck.variables
+          : ['x'];
+      vars.forEach((v) => items.add(v));
+      if (answerMode === 'equation') items.add('=');
+      items.add('·');
+      items.add('+');
+      items.add('−');
+    }
+    return Array.from(items).slice(0, 8);
+  }, [answerMode, expressionCheck?.variables, primaryUnit, quickSymbols, unitPolicy]);
+
+  const effectiveAriaLabel = useMemo(() => {
+    const parts = [ariaLabel];
+    if (answerFormatHint) parts.push(answerFormatHint);
+    if (unitPolicy === 'required_inline' && primaryUnit) {
+      parts.push(`Обов’язково вкажіть одиницю ${primaryUnit} у полі вводу`);
+    } else if (primaryUnit) {
+      parts.push(`Одиниця вимірювання: ${primaryUnit}`);
+    }
+    return parts.join('. ');
+  }, [ariaLabel, answerFormatHint, primaryUnit, unitPolicy]);
 
   useEffect(() => {
     setIsTouchDevice(detectTouchPointer());
@@ -209,14 +279,27 @@ export const MathExpressionInput: React.FC<MathExpressionInputProps> = ({
     }
   };
 
-  const inputModeValue = useSystemKeyboard
-    ? 'text'
-    : keypadOpen || (isTouchDevice && autoOpenOnTouchFocus)
-    ? 'none'
-    : 'text';
+  const effectiveAutoOpen =
+    keypadMode === 'always_internal' ||
+    (keypadMode === 'auto' && isTouchDevice && autoOpenOnTouchFocus);
+
+  const shouldSuppressNativeSoftKeyboard =
+    keypadMode !== 'system_only' &&
+    !useSystemKeyboard &&
+    (keypadOpen || effectiveAutoOpen);
+
+  const inputModeValue = shouldSuppressNativeSoftKeyboard ? 'none' : 'text';
+  const shouldLockTouchReadOnly =
+    isTouchDevice && shouldSuppressNativeSoftKeyboard;
 
   return (
     <div className="space-y-2 w-full min-w-0">
+      {answerFormatHint && (
+        <div className="text-xs font-semibold text-[var(--text-muted)] px-0.5">
+          {answerFormatHint}
+        </div>
+      )}
+
       {/* Row 1: [Input] [unit] [⌨ 123√] (+ optional [Перевірити] submit button) */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
         <div className="flex items-center gap-1.5 flex-1 min-w-0">
@@ -224,6 +307,7 @@ export const MathExpressionInput: React.FC<MathExpressionInputProps> = ({
             ref={inputRef}
             type="text"
             inputMode={inputModeValue}
+            readOnly={shouldLockTouchReadOnly}
             autoComplete="off"
             autoCapitalize="none"
             autoCorrect="off"
@@ -238,7 +322,7 @@ export const MathExpressionInput: React.FC<MathExpressionInputProps> = ({
             }}
             onFocus={() => {
               syncCursorFromInput();
-              if (isTouchDevice && autoOpenOnTouchFocus && !useSystemKeyboard && !disabled) {
+              if (effectiveAutoOpen && !useSystemKeyboard && !disabled) {
                 setKeypadOpen(true);
               }
             }}
@@ -261,12 +345,12 @@ export const MathExpressionInput: React.FC<MathExpressionInputProps> = ({
             }}
             placeholder={placeholder}
             disabled={disabled}
-            aria-label={ariaLabel}
+            aria-label={effectiveAriaLabel}
             className="input-field text-sm sm:text-base font-mono flex-1 min-w-0 min-h-[44px]"
           />
-          {unit && (
+          {showOutsideUnit && primaryUnit && (
             <span className="text-xs font-bold text-[var(--color-muted)] shrink-0">
-              {unit}
+              {primaryUnit}
             </span>
           )}
           <button
@@ -292,6 +376,35 @@ export const MathExpressionInput: React.FC<MathExpressionInputProps> = ({
         </div>
         {submitSlot}
       </div>
+
+      {/* Quick inline symbol / variable bar for required_inline units and expressions/equations */}
+      {!disabled && resolvedQuickSymbols.length > 0 && (
+        <div
+          className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full"
+          aria-label="Швидка вставка символів та змінних"
+        >
+          <span className="text-[11px] font-bold text-[var(--text-muted)]">
+            Швидкі символи:
+          </span>
+          {resolvedQuickSymbols.map((sym) => (
+            <button
+              key={sym}
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() =>
+                handleInsert({
+                  label: sym,
+                  insert: sym === '−' ? '-' : sym,
+                  title: `Вставити ${sym}`,
+                })
+              }
+              className="px-2.5 min-h-[40px] min-w-[40px] rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] text-xs sm:text-sm font-mono font-bold cursor-pointer touch-manipulation"
+            >
+              {sym}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Row 2: Always-reserved fixed-height formula preview slot (zero CLS for fractions/roots/powers) */}
       <div
@@ -348,6 +461,7 @@ export const MathExpressionInput: React.FC<MathExpressionInputProps> = ({
           onMixedFractionAction={handleMixedFractionAction}
           mixedStep={mixedStep}
           hasEnterAction={Boolean(onEnter)}
+          keypadProfile={keypadProfile}
         />
       )}
     </div>

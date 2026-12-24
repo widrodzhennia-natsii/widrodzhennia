@@ -4,7 +4,6 @@ import {
   GradeBandId,
   PromptSubjectId,
   getAllowedBlocksForContext,
-  getAllowedWidgetsForContext,
 } from '../author-studio/presets/promptTagRegistry';
 import {
   DevelopmentalPromptMode,
@@ -12,6 +11,8 @@ import {
   PromptComposeOptions,
   PromptOutputFormat,
 } from '../author-studio/presets/promptSpecComposer';
+import { IMPORT_PIPELINE_COPY } from './importPipelineCopy';
+import { PromptInlineAndWidgetPicker } from './PromptInlineAndWidgetPicker';
 
 interface PromptCombinatorialPaletteProps {
   options: PromptComposeOptions;
@@ -30,14 +31,7 @@ export const PromptCombinatorialPalette: React.FC<PromptCombinatorialPaletteProp
     subjectDomain
   ).filter((b) => b.type !== 'block_interactive_sandbox');
 
-  const allowedWidgets = getAllowedWidgetsForContext(
-    options.gradeBand as GradeBandId,
-    options.subject as PromptSubjectId,
-    subjectDomain
-  );
-
   const selectedBlocks = options.selectedBlockTypes || [];
-  const selectedWidgets = options.selectedWidgetIds || [];
 
   const toggleBlock = (type: string) => {
     onUpdateOptions((prev) => {
@@ -47,28 +41,87 @@ export const PromptCombinatorialPalette: React.FC<PromptCombinatorialPaletteProp
         : [...current, type];
       return {
         ...prev,
-        outputPipelineStage: 'standard',
         developmentalMode: 'none',
         selectedBlockTypes: next,
       };
     });
   };
 
-  const toggleWidget = (id: string) => {
-    onUpdateOptions((prev) => {
-      const current = prev.selectedWidgetIds || [];
-      const next = current.includes(id) ? current.filter((w) => w !== id) : [...current, id];
-      return {
-        ...prev,
-        outputPipelineStage: 'standard',
-        developmentalMode: 'none',
-        selectedWidgetIds: next,
-      };
-    });
+  const isPlanningStage =
+    options.developmentalMode === 'none' &&
+    (options.outputPipelineStage === 'course_blueprint' ||
+      options.outputPipelineStage === 'cast_pack');
+
+  const toggleStoryFlag = (
+    key: 'includeStoryFrame' | 'includeDialogueBlocks' | 'includeCourseCanon',
+    checked: boolean
+  ) => {
+    onUpdateOptions((p) => ({
+      ...p,
+      [key]: checked,
+      ...(checked ? { purePracticeNoStory: false } : {}),
+    }));
   };
 
   return (
     <div className="space-y-3">
+      {/* Composable story concept checkboxes */}
+      <div className="p-2 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] space-y-1.5">
+        <div className="font-bold text-[10px] text-[var(--text-muted)] uppercase tracking-wide">
+          Сюжетна концепція (можна комбінувати)
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1.5">
+          <label className="inline-flex items-start gap-1.5 cursor-pointer font-semibold leading-snug">
+            <input
+              type="checkbox"
+              className="mt-0.5 shrink-0"
+              checked={Boolean(options.includeStoryFrame)}
+              onChange={(e) => toggleStoryFlag('includeStoryFrame', e.target.checked)}
+            />
+            <span>Вступна ситуація / репліка і зв’язок із життям</span>
+          </label>
+          <label className="inline-flex items-start gap-1.5 cursor-pointer font-semibold leading-snug">
+            <input
+              type="checkbox"
+              className="mt-0.5 shrink-0"
+              checked={Boolean(options.includeDialogueBlocks)}
+              onChange={(e) => toggleStoryFlag('includeDialogueBlocks', e.target.checked)}
+            />
+            <span>Діалоги персонажів у сценарії</span>
+          </label>
+          <label className="inline-flex items-start gap-1.5 cursor-pointer font-semibold leading-snug">
+            <input
+              type="checkbox"
+              className="mt-0.5 shrink-0"
+              checked={Boolean(options.includeCourseCanon)}
+              onChange={(e) => toggleStoryFlag('includeCourseCanon', e.target.checked)}
+            />
+            <span>Канон курсу (світ, межі чисел, наскрізна арка)</span>
+          </label>
+          <label className="inline-flex items-start gap-1.5 cursor-pointer font-semibold leading-snug">
+            <input
+              type="checkbox"
+              className="mt-0.5 shrink-0"
+              checked={Boolean(options.purePracticeNoStory)}
+              onChange={(e) =>
+                onUpdateOptions((p) => ({
+                  ...p,
+                  purePracticeNoStory: e.target.checked,
+                  ...(e.target.checked
+                    ? {
+                        includeStoryFrame: false,
+                        includeDialogueBlocks: false,
+                        includeCourseCanon: false,
+                      }
+                    : {}),
+                }))
+              }
+            />
+            <span>Чистий практикум без персонажів і сюжету</span>
+          </label>
+        </div>
+      </div>
+
       {/* Pedagogical methodology checkboxes without jargon */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer">
@@ -215,8 +268,24 @@ export const PromptCombinatorialPalette: React.FC<PromptCombinatorialPaletteProp
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1.5">
                 {[
                   {
+                    key: 'includeDetailedPsychology' as const,
+                    label: '🧠 Розгорнутий психологічний підхід (спіраль, драбина підказок, ролі, підтримка при ступорі)',
+                  },
+                  {
+                    key: 'includeOutputSequenceGuide' as const,
+                    label: '🧭 Послідовність видачі результату (крок за кроком для цілої книги)',
+                  },
+                  {
+                    key: 'includeCourseBlueprintSection' as const,
+                    label: '🗺️ Біблія курсу, канон і masterKeys (у загальний потік)',
+                  },
+                  {
+                    key: 'includeVisualTaxonomyGuide' as const,
+                    label: '📐 Ілюстрації, інтерактивні інлайни (tangle/hotspot) і креслення blueprint',
+                  },
+                  {
                     key: 'includeFourStageArc' as const,
-                    label: '4-крокова подача (без методичного жаргону)',
+                    label: '4-крокова подача (компактний варіант без жаргону)',
                   },
                   {
                     key: 'includeAntiSpoilerRule' as const,
@@ -228,7 +297,7 @@ export const PromptCombinatorialPalette: React.FC<PromptCombinatorialPaletteProp
                   },
                   {
                     key: 'includeCastProfile' as const,
-                    label: 'Персонажі (cast[], унікальні ID, тон підтримки)',
+                    label: 'Персонажі (characters[], унікальні ID, тон підтримки)',
                   },
                   {
                     key: 'includeRelicsModule' as const,
@@ -240,7 +309,11 @@ export const PromptCombinatorialPalette: React.FC<PromptCombinatorialPaletteProp
                   },
                   {
                     key: 'includeMinigameBible' as const,
-                    label: 'Окрема біблія міні-ігор + masterKeys',
+                    label: 'Біблія міні-ігор + masterKeys',
+                  },
+                  {
+                    key: 'includeMinigameIntegrationSpec' as const,
+                    label: '🧩 Повний контракт інтеграції міні-ігор (паспорт, ключі, папки)',
                   },
                   {
                     key: 'includeAssetManifest' as const,
@@ -315,9 +388,9 @@ export const PromptCombinatorialPalette: React.FC<PromptCombinatorialPaletteProp
               }
               className="input-field py-0.5 text-[11px] w-auto"
             >
-              <option value="json">Чистий JSON (рекомендовано — автоконвертація в YAML)</option>
-              <option value="yaml">Готовий файл уроку (YAML)</option>
-              <option value="shorthand">Спрощений текст + JSON/YAML</option>
+              <option value="json">{IMPORT_PIPELINE_COPY.promptFormatLabels.json}</option>
+              <option value="yaml">{IMPORT_PIPELINE_COPY.promptFormatLabels.yaml}</option>
+              <option value="shorthand">{IMPORT_PIPELINE_COPY.promptFormatLabels.shorthand}</option>
             </select>
           </label>
         )}
@@ -352,7 +425,7 @@ export const PromptCombinatorialPalette: React.FC<PromptCombinatorialPaletteProp
       </div>
 
       {/* Block types combinatorial picker */}
-      {options.developmentalMode === 'none' && (
+      {options.developmentalMode === 'none' && !isPlanningStage && (
         <div className="space-y-1.5 pt-2 border-t border-[var(--border)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-bold text-[var(--text-muted)]">
@@ -391,44 +464,17 @@ export const PromptCombinatorialPalette: React.FC<PromptCombinatorialPaletteProp
         </div>
       )}
 
-      {/* Visual widgets combinatorial picker */}
-      {options.developmentalMode === 'none' && allowedWidgets.length > 0 && (
-        <div className="space-y-1.5 pt-2 border-t border-[var(--border)]">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-bold text-[var(--text-muted)]">
-              Наочні схеми та ілюстрації для ШІ (не обрано = автовибір найкращих):
-            </span>
-            {selectedWidgets.length > 0 && (
-              <button
-                type="button"
-                onClick={() => onUpdateOptions((p) => ({ ...p, selectedWidgetIds: undefined }))}
-                className="text-[11px] font-bold text-[var(--primary-dark)] hover:underline cursor-pointer"
-              >
-                Автовибір ({selectedWidgets.length})
-              </button>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto pr-1">
-            {allowedWidgets.map((w) => {
-              const active = selectedWidgets.includes(w.id);
-              return (
-                <button
-                  key={w.id}
-                  type="button"
-                  title={w.notes}
-                  onClick={() => toggleWidget(w.id)}
-                  className={`px-2 py-0.5 rounded-[var(--radius-sm)] border text-[10px] font-bold cursor-pointer transition-colors ${
-                    active
-                      ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-text)]'
-                      : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)]'
-                  }`}
-                >
-                  {active ? '✓ ' : '+ '}
-                  {w.label}
-                </button>
-              );
-            })}
-          </div>
+      {/* Inline markup tags [[...]] & Visual/interactive widgets {{...}} with full-base toggle */}
+      {options.developmentalMode === 'none' && !isPlanningStage && (
+        <PromptInlineAndWidgetPicker
+          options={options}
+          subjectDomain={subjectDomain}
+          onUpdateOptions={onUpdateOptions}
+        />
+      )}
+      {isPlanningStage && (
+        <div className="text-[10px] text-[var(--text-muted)] pt-2 border-t border-[var(--border)]">
+          У планувальному режимі набір блоків і SVG-схем уроку не додається — цей промт готує JSON-канон/довідку для наступного етапу.
         </div>
       )}
     </div>

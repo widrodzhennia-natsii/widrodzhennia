@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useSessionStore } from '../core/state/useSessionStore';
 import { useProfileStore } from '../core/state/useProfileStore';
 import { useAudioEngine } from './useAudioEngine';
@@ -6,6 +7,7 @@ import { ScenarioBuilderService } from '../services/scenarioBuilderService';
 import { ContentLoaderService } from '../services/contentLoaderService';
 import { useAuthorGateStore } from '../core/state/useAuthorGateStore';
 import { SubjectViewMode } from '../app/appTypes';
+import { resolveBackView } from '../app/navigationRoutes';
 
 export function useAppNavigation() {
   const audio = useAudioEngine();
@@ -13,6 +15,7 @@ export function useAppNavigation() {
   const {
     activeView,
     simulatorLabReturnView,
+    authorStudioReturnView,
     selectedGradeId,
     selectedSubjectId,
     subjectViewMode,
@@ -21,6 +24,7 @@ export function useAppNavigation() {
     isYamlImporterOpen,
     setActiveView,
     openSimulatorLab: openSimulatorLabAction,
+    openAuthorStudio: openAuthorStudioAction,
     setSelectedGradeId,
     setSelectedSubjectId,
     setSubjectViewMode,
@@ -28,7 +32,29 @@ export function useAppNavigation() {
     setProfileOpen,
     setYamlImporterOpen,
     setPracticeModeOnly,
-  } = useSessionStore();
+  } = useSessionStore(
+    useShallow((s) => ({
+      activeView: s.activeView,
+      simulatorLabReturnView: s.simulatorLabReturnView,
+      authorStudioReturnView: s.authorStudioReturnView,
+      selectedGradeId: s.selectedGradeId,
+      selectedSubjectId: s.selectedSubjectId,
+      subjectViewMode: s.subjectViewMode,
+      isMapExpanded: s.isMapExpanded,
+      isProfileOpen: s.isProfileOpen,
+      isYamlImporterOpen: s.isYamlImporterOpen,
+      setActiveView: s.setActiveView,
+      openSimulatorLab: s.openSimulatorLab,
+      openAuthorStudio: s.openAuthorStudio,
+      setSelectedGradeId: s.setSelectedGradeId,
+      setSelectedSubjectId: s.setSelectedSubjectId,
+      setSubjectViewMode: s.setSubjectViewMode,
+      setMapExpanded: s.setMapExpanded,
+      setProfileOpen: s.setProfileOpen,
+      setYamlImporterOpen: s.setYamlImporterOpen,
+      setPracticeModeOnly: s.setPracticeModeOnly,
+    }))
+  );
 
   const {
     profile,
@@ -36,7 +62,15 @@ export function useAppNavigation() {
     setSubjectChapterIndex,
     setSelectedSubject,
     setCurrentGrade,
-  } = useProfileStore();
+  } = useProfileStore(
+    useShallow((s) => ({
+      profile: s.profile,
+      markQuestStarted: s.markQuestStarted,
+      setSubjectChapterIndex: s.setSubjectChapterIndex,
+      setSelectedSubject: s.setSelectedSubject,
+      setCurrentGrade: s.setCurrentGrade,
+    }))
+  );
 
   const catalogVersion = useSyncExternalStore(
     ContentLoaderService.subscribeCatalogVersion,
@@ -60,7 +94,6 @@ export function useAppNavigation() {
 
   const openDoor = (gradeId: string) => {
     audio.playClick();
-    void ContentLoaderService.loadGradeContent(gradeId);
     const parsedNum = Number(gradeId.replace(/\D+/g, ''));
     if (Number.isFinite(parsedNum) && parsedNum >= 1 && parsedNum <= 12) {
       setCurrentGrade(parsedNum);
@@ -126,17 +159,12 @@ export function useAppNavigation() {
       return;
     }
 
-    if (activeView === 'simulator_lab') {
-      setActiveView(simulatorLabReturnView === 'bookshelf' ? 'bookshelf' : 'doors');
-    } else if (activeView === 'game' || activeView === 'question_bank') {
-      setActiveView('subject_hub');
-    } else if (activeView === 'subject_hub' || activeView === 'chapter_map' || activeView === 'author_studio') {
-      setActiveView('bookshelf');
-    } else if (activeView === 'bookshelf') {
-      setActiveView('doors');
-    } else {
-      setActiveView('doors');
-    }
+    const target = resolveBackView({
+      activeView,
+      simulatorLabReturnView,
+      authorStudioReturnView,
+    });
+    setActiveView(target);
   };
 
   const toggleProfile = (isOpen?: boolean) => {
@@ -151,8 +179,9 @@ export function useAppNavigation() {
 
   const openAuthorStudio = () => {
     audio.playClick();
+    const originView = activeView;
     useAuthorGateStore.getState().requestAuthorAccess(() => {
-      setActiveView('author_studio');
+      openAuthorStudioAction(originView);
     });
   };
 

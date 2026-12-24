@@ -1,11 +1,13 @@
-import React, { Suspense } from 'react';
+import React from 'react';
 import { Modal } from '../../components/ui/Modal';
 import { useMusicStudioStore } from '../music-studio/useMusicStudioStore';
 import { useAuthorGateStore } from '../../core/state/useAuthorGateStore';
 import { useComfortStore } from '../../core/state/useComfortStore';
 import { useNotebookStore } from '../notebook/useNotebookStore';
+import { useSolutionLogStore } from '../../core/state/useSolutionLogStore';
 
-import { LazyModalErrorBoundary, lazyWithRetry } from '../../components/ui/LazyBoundary';
+import { lazyWithRetry } from '../../components/ui/LazyBoundary';
+import { ModalErrorSlot } from './ModalErrorSlot';
 
 const HintGate = lazyWithRetry(() =>
   import('../../components/learning/HintGate').then((m) => ({ default: m.HintGate }))
@@ -23,6 +25,9 @@ const ComfortSettingsPanel = lazyWithRetry(() =>
 );
 const GlobalNotebookDrawer = lazyWithRetry(() =>
   import('../notebook/GlobalNotebookDrawer').then((m) => ({ default: m.GlobalNotebookDrawer }))
+);
+const SolutionLogModal = lazyWithRetry(() =>
+  import('../notebook/SolutionLogModal').then((m) => ({ default: m.SolutionLogModal }))
 );
 
 const DropZoneModal = lazyWithRetry(() =>
@@ -56,6 +61,11 @@ const AudiobookLibraryModal = lazyWithRetry(() =>
     default: m.AudiobookLibraryModal,
   }))
 );
+const KeepsakesHallModal = lazyWithRetry(() =>
+  import('../keepsakes/KeepsakesHallModal').then((m) => ({
+    default: m.KeepsakesHallModal,
+  }))
+);
 import { preloadMicroFeedChunk } from '../micro-feed/microFeedPreloader';
 
 const MicroFeedModal = lazyWithRetry(() => preloadMicroFeedChunk());
@@ -72,6 +82,7 @@ import { useHintGate, defaultNeutralHint } from '../../hooks/useHintGate';
 import { useProfileStore } from '../../core/state/useProfileStore';
 import { useSettingsStore } from '../../core/state/useSettingsStore';
 import { useAttemptTracker, shouldOfferRefreshEvent } from '../../hooks/useAttemptTracker';
+import { useShallow } from 'zustand/react/shallow';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { GuidedScheduleHost } from '../diary/GuidedScheduleHost';
 
@@ -88,8 +99,13 @@ export const ModalsContainer: React.FC = () => {
   } = useAttemptTracker();
   const { isStudioModalOpen, setStudioModalOpen } = useMusicStudioStore();
   const isAuthorGateOpen = useAuthorGateStore((s) => s.isGateModalOpen);
+  const closeAuthorGate = useAuthorGateStore((s) => s.closeGateModal);
   const isComfortPanelOpen = useComfortStore((s) => s.isPanelOpen);
+  const setComfortPanelOpen = useComfortStore((s) => s.setPanelOpen);
   const isNotebookOpen = useNotebookStore((s) => s.isOpen);
+  const setNotebookOpen = useNotebookStore((s) => s.setOpen);
+  const isSolutionLogOpen = useSolutionLogStore((s) => s.isOpen);
+  const closeSolutionLog = useSolutionLogStore((s) => s.closeSolutionLog);
   const isMicroFeedOpen = useMicroFeedStore((s) => s.isFeedOpen);
   const isMicroFeedSettingsOpen = useMicroFeedStore((s) => s.isSettingsOpen);
   const closeMicroFeed = useMicroFeedStore((s) => s.closeFeed);
@@ -121,7 +137,40 @@ export const ModalsContainer: React.FC = () => {
     closeDiary,
     isAudiobookOpen,
     closeAudiobook,
-  } = useSessionStore();
+    isKeepsakesHallOpen,
+    closeKeepsakesHall,
+  } = useSessionStore(
+    useShallow((s) => ({
+      currentStepIndex: s.currentStepIndex,
+      jumpToTheoryAndRemember: s.jumpToTheoryAndRemember,
+      isGlossaryOpen: s.isGlossaryOpen,
+      glossaryInitialQuery: s.glossaryInitialQuery,
+      glossarySubjectId: s.glossarySubjectId,
+      glossaryInitialTab: s.glossaryInitialTab,
+      closeGlossary: s.closeGlossary,
+      selectedGradeId: s.selectedGradeId,
+      selectedSubjectId: s.selectedSubjectId,
+      currentQuestId: s.currentQuestId,
+      isRewardGameOpen: s.isRewardGameOpen,
+      rewardGameSourceKey: s.rewardGameSourceKey,
+      closeRewardGame: s.closeRewardGame,
+      isCartridgesOpen: s.isCartridgesOpen,
+      cartridgesInitialTab: s.cartridgesInitialTab,
+      closeCartridges: s.closeCartridges,
+      isCoopOpen: s.isCoopOpen,
+      closeCoop: s.closeCoop,
+      isPortfolioOpen: s.isPortfolioOpen,
+      portfolioInitialTab: s.portfolioInitialTab,
+      closePortfolio: s.closePortfolio,
+      isDiaryOpen: s.isDiaryOpen,
+      diaryInitialTab: s.diaryInitialTab,
+      closeDiary: s.closeDiary,
+      isAudiobookOpen: s.isAudiobookOpen,
+      closeAudiobook: s.closeAudiobook,
+      isKeepsakesHallOpen: s.isKeepsakesHallOpen,
+      closeKeepsakesHall: s.closeKeepsakesHall,
+    }))
+  );
 
   const {
     profile,
@@ -131,7 +180,17 @@ export const ModalsContainer: React.FC = () => {
     addTraitPoints,
     importProfile,
     resetProfile,
-  } = useProfileStore();
+  } = useProfileStore(
+    useShallow((s) => ({
+      profile: s.profile,
+      setStudentName: s.setStudentName,
+      unlockHintForTask: s.unlockHintForTask,
+      spendResources: s.spendResources,
+      addTraitPoints: s.addTraitPoints,
+      importProfile: s.importProfile,
+      resetProfile: s.resetProfile,
+    }))
+  );
 
   const currentQuestion =
     hintGate.activeHints[hintGate.currentQuestionIndex] ||
@@ -145,9 +204,13 @@ export const ModalsContainer: React.FC = () => {
   const attemptStats = hintGate.activeBlockId ? byBlock[hintGate.activeBlockId] : undefined;
 
   return (
-    <LazyModalErrorBoundary fallbackTitle="Помилка відкриття вікна">
+    <>
       {hintGate.isOpen && (
-        <Suspense fallback={null}>
+        <ModalErrorSlot
+          title="Не вдалося відкрити підказку"
+          loadingLabel="Відкриваємо підказку…"
+          onDismiss={hintGate.closeGate}
+        >
           <HintGate
             isOpen={hintGate.isOpen}
             onClose={hintGate.closeGate}
@@ -203,11 +266,15 @@ export const ModalsContainer: React.FC = () => {
             resources={profile.resources}
             onSpendForHint={(cost) => spendResources(cost)}
           />
-        </Suspense>
+        </ModalErrorSlot>
       )}
 
       {nav.isProfileOpen && (
-        <Suspense fallback={null}>
+        <ModalErrorSlot
+          title="Не вдалося відкрити профіль"
+          loadingLabel="Відкриваємо профіль…"
+          onDismiss={() => nav.toggleProfile(false)}
+        >
           <ProfileModal
             isOpen={nav.isProfileOpen}
             onClose={() => nav.toggleProfile(false)}
@@ -216,22 +283,30 @@ export const ModalsContainer: React.FC = () => {
             onImportProfile={importProfile}
             onResetProgress={resetProfile}
           />
-        </Suspense>
+        </ModalErrorSlot>
       )}
 
       {nav.isYamlImporterOpen && (
-        <Suspense fallback={null}>
+        <ModalErrorSlot
+          title="Не вдалося відкрити імпортер уроків"
+          loadingLabel="Відкриваємо імпортер…"
+          onDismiss={() => nav.toggleYamlImporter(false)}
+        >
           <DropZoneModal
             isOpen={nav.isYamlImporterOpen}
             initialGradeId={selectedGradeId}
             initialSubjectId={selectedSubjectId}
             onClose={() => nav.toggleYamlImporter(false)}
           />
-        </Suspense>
+        </ModalErrorSlot>
       )}
 
       {isGlossaryOpen && (
-        <Suspense fallback={null}>
+        <ModalErrorSlot
+          title="Не вдалося відкрити довідник"
+          loadingLabel="Відкриваємо довідник…"
+          onDismiss={closeGlossary}
+        >
           <OfflineGlossaryModal
             isOpen={isGlossaryOpen}
             initialQuery={glossaryInitialQuery}
@@ -239,17 +314,21 @@ export const ModalsContainer: React.FC = () => {
             initialTab={glossaryInitialTab}
             onClose={closeGlossary}
           />
-        </Suspense>
+        </ModalErrorSlot>
       )}
 
       {isRewardGameOpen && (
-        <Suspense fallback={null}>
+        <ModalErrorSlot
+          title="Не вдалося відкрити гру-нагороду"
+          loadingLabel="Відкриваємо гру-нагороду…"
+          onDismiss={closeRewardGame}
+        >
           <RewardMiniGameModal
             isOpen={isRewardGameOpen}
             sourceKey={rewardGameSourceKey}
             onClose={closeRewardGame}
           />
-        </Suspense>
+        </ModalErrorSlot>
       )}
 
       {isStudioModalOpen && (
@@ -260,27 +339,30 @@ export const ModalsContainer: React.FC = () => {
           fullScreen={true}
         >
           <div className="max-w-[1440px] mx-auto w-full">
-            <Suspense
-              fallback={
-                <div className="p-6 text-center text-sm font-bold text-[var(--text-muted)]">
-                  Завантаження музичної майстерні…
-                </div>
-              }
+            <ModalErrorSlot
+              title="Не вдалося відкрити музичну майстерню"
+              loadingLabel="Відкриваємо музичну майстерню…"
+              loaderMode="page"
+              onDismiss={() => setStudioModalOpen(false)}
             >
               <MusicStudioWorkspace />
-            </Suspense>
+            </ModalErrorSlot>
           </div>
         </Modal>
       )}
 
       {isCartridgesOpen && (
-        <Suspense fallback={null}>
+        <ModalErrorSlot
+          title="Не вдалося відкрити життєві навички"
+          loadingLabel="Відкриваємо життєві навички…"
+          onDismiss={closeCartridges}
+        >
           <LifeCartridgesModal
             isOpen={isCartridgesOpen}
             initialTab={cartridgesInitialTab}
             onClose={closeCartridges}
           />
-        </Suspense>
+        </ModalErrorSlot>
       )}
 
       {isCoopOpen && (
@@ -291,92 +373,127 @@ export const ModalsContainer: React.FC = () => {
           fullScreen={true}
         >
           <div className="max-w-[1440px] mx-auto w-full">
-            <Suspense
-              fallback={
-                <div className="p-6 text-center text-sm font-bold text-[var(--text-muted)]">
-                  Завантаження командного столу…
-                </div>
-              }
+            <ModalErrorSlot
+              title="Не вдалося відкрити командний стіл"
+              loadingLabel="Відкриваємо командний стіл…"
+              loaderMode="page"
+              onDismiss={closeCoop}
             >
               <CoopTableView />
-            </Suspense>
+            </ModalErrorSlot>
           </div>
         </Modal>
       )}
 
       {isPortfolioOpen && (
-        <Suspense fallback={null}>
+        <ModalErrorSlot
+          title="Не вдалося відкрити портфоліо"
+          loadingLabel="Відкриваємо портфоліо…"
+          onDismiss={closePortfolio}
+        >
           <PblAndPortfolioModal
             isOpen={isPortfolioOpen}
             initialTab={portfolioInitialTab}
             onClose={closePortfolio}
           />
-        </Suspense>
+        </ModalErrorSlot>
       )}
 
       {isAuthorGateOpen && (
-        <Suspense fallback={null}>
+        <ModalErrorSlot
+          title="Не вдалося відкрити перевірку доступу"
+          loadingLabel="Відкриваємо вікно…"
+          onDismiss={closeAuthorGate}
+        >
           <AdultGateModal />
-        </Suspense>
+        </ModalErrorSlot>
       )}
       {isComfortPanelOpen && (
-        <Suspense fallback={null}>
+        <ModalErrorSlot
+          title="Не вдалося відкрити налаштування комфорту"
+          loadingLabel="Відкриваємо налаштування комфорту…"
+          onDismiss={() => setComfortPanelOpen(false)}
+        >
           <ComfortSettingsPanel />
-        </Suspense>
+        </ModalErrorSlot>
       )}
       {isNotebookOpen && (
-        <Suspense fallback={null}>
+        <ModalErrorSlot
+          title="Не вдалося відкрити записничок"
+          loadingLabel="Відкриваємо записничок…"
+          onDismiss={() => setNotebookOpen(false)}
+        >
           <GlobalNotebookDrawer />
-        </Suspense>
+        </ModalErrorSlot>
+      )}
+      {isSolutionLogOpen && (
+        <ModalErrorSlot
+          title="Не вдалося відкрити журнал вправ"
+          loadingLabel="Відкриваємо журнал вправ…"
+          onDismiss={closeSolutionLog}
+        >
+          <SolutionLogModal />
+        </ModalErrorSlot>
       )}
 
       {isDiaryOpen && (
-        <Suspense fallback={null}>
+        <ModalErrorSlot
+          title="Не вдалося відкрити щоденник і розклад"
+          loadingLabel="Відкриваємо щоденник…"
+          onDismiss={closeDiary}
+        >
           <DiaryAndScheduleModal
             isOpen={isDiaryOpen}
             initialTab={diaryInitialTab}
             onClose={closeDiary}
           />
-        </Suspense>
+        </ModalErrorSlot>
       )}
 
       {isAudiobookOpen && (
-        <Suspense fallback={null}>
+        <ModalErrorSlot
+          title="Не вдалося відкрити аудіохрестоматію"
+          loadingLabel="Відкриваємо аудіохрестоматію…"
+          onDismiss={closeAudiobook}
+        >
           <AudiobookLibraryModal isOpen={isAudiobookOpen} onClose={closeAudiobook} />
-        </Suspense>
+        </ModalErrorSlot>
+      )}
+
+      {isKeepsakesHallOpen && (
+        <ModalErrorSlot
+          title="Не вдалося відкрити залу пам’яток"
+          loadingLabel="Відкриваємо залу пам’яток…"
+          onDismiss={closeKeepsakesHall}
+        >
+          <KeepsakesHallModal isOpen={isKeepsakesHallOpen} onClose={closeKeepsakesHall} />
+        </ModalErrorSlot>
       )}
 
       <MicroFeedLaunchGate />
 
       {isMicroFeedOpen && (
-        <LazyModalErrorBoundary
-          fallbackTitle="Не вдалося завантажити мікрострічку"
+        <ModalErrorSlot
+          title="Не вдалося завантажити мікрострічку"
+          loadingLabel="Відкриваємо мікрострічку…"
+          loaderMode="overlay"
           onDismiss={closeMicroFeed}
         >
-          <Suspense
-            fallback={
-              <div className="modal-overlay modal-overlay--fullscreen flex items-center justify-center bg-[var(--bg)] text-[var(--text)] text-sm font-bold">
-                Завантаження мікрострічки…
-              </div>
-            }
-          >
-            <MicroFeedModal />
-          </Suspense>
-        </LazyModalErrorBoundary>
+          <MicroFeedModal />
+        </ModalErrorSlot>
       )}
 
       {isMicroFeedSettingsOpen && (
-        <LazyModalErrorBoundary
-          fallbackTitle="Не вдалося відкрити налаштування мікрострічки"
+        <ModalErrorSlot
+          title="Не вдалося відкрити налаштування мікрострічки"
+          loadingLabel="Відкриваємо налаштування мікрострічки…"
           onDismiss={() => setMicroFeedSettingsOpen(false)}
         >
-          <Suspense fallback={null}>
-            <MicroFeedSettingsModal />
-          </Suspense>
-        </LazyModalErrorBoundary>
+          <MicroFeedSettingsModal />
+        </ModalErrorSlot>
       )}
 
       <GuidedScheduleHost />
-    </LazyModalErrorBoundary>
+    </>
   );
 };

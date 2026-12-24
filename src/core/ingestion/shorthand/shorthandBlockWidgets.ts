@@ -79,7 +79,7 @@ export function tryParseBracketShorthandBlock(
     const content = line.replace(/^\[рушій:\s*/i, '').replace(/\]$/, '');
     const parts = content.split('|').map((p) => p.trim());
     const engineId = parts[0] || 'balance-physics';
-    const engineConfig: Record<string, any> = {};
+    const engineConfig: Record<string, unknown> = {};
 
     parts.slice(1).forEach((p) => {
       const colonIdx = p.indexOf(':');
@@ -112,12 +112,13 @@ export function tryParseBracketShorthandBlock(
     const parts = content.split('|').map((p) => p.trim());
     const act = parts[0] || 'double_sigh';
     const dur = Number(parts[1]) || 30;
+    type SomaticBlock = Extract<StoryBlockZod, { type: 'block_somatic_pause' }>;
 
     return {
       id: `pause_${Date.now()}_${lineIndex}`,
       type: 'block_somatic_pause',
-      activity: act as any,
-      activityId: act as any,
+      activity: act as SomaticBlock['activity'],
+      activityId: act as SomaticBlock['activityId'],
       durationSec: dur,
     };
   }
@@ -134,14 +135,18 @@ export function appendProseOrBulletLine(
   const bulletMatch = line.match(/^(?:[-*•]|\d+[.)])\s+(.+)$/);
   if (bulletMatch) {
     const bulletText = bulletMatch[1].trim().replace(/^["']|["']$/g, '');
-    const prevBlock = blocks[blocks.length - 1] as any;
+    const prevBlock = blocks[blocks.length - 1];
     if (
       bulletText &&
       !isTechnicalMetadataLine(bulletText) &&
       prevBlock &&
       (prevBlock.type === 'block_theory_rule' || prevBlock.type === 'block_anchor_fact')
     ) {
-      prevBlock.stepByStepBreakdown = [...(prevBlock.stepByStepBreakdown || []), bulletText];
+      const rec = prevBlock as unknown as Record<string, unknown>;
+      const existing = Array.isArray(rec.stepByStepBreakdown)
+        ? (rec.stepByStepBreakdown as string[])
+        : [];
+      rec.stepByStepBreakdown = [...existing, bulletText];
       return;
     }
   }
@@ -150,10 +155,11 @@ export function appendProseOrBulletLine(
   const unwrapped = unwrapYamlProseLine(line);
   if (!unwrapped.text || isTechnicalMetadataLine(unwrapped.text)) return;
 
-  const prevBlock = blocks[blocks.length - 1] as any;
+  const prevBlock = blocks[blocks.length - 1];
+  const prevRec = prevBlock as unknown as Record<string, unknown> | undefined;
   if (unwrapped.field === 'formulatext' || unwrapped.field === 'formula') {
-    if (prevBlock && (prevBlock.type === 'block_theory_rule' || prevBlock.type === 'block_anchor_fact')) {
-      prevBlock.formulaText = unwrapped.text;
+    if (prevRec && (prevRec.type === 'block_theory_rule' || prevRec.type === 'block_anchor_fact')) {
+      prevRec.formulaText = unwrapped.text;
     } else {
       blocks.push({
         id: `formula_${lineIndex}`,

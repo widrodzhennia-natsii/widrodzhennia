@@ -47,11 +47,27 @@ export const PRACTICE_TASK_BLOCK_TYPES = new Set<string>([
   'block_branching_decision',
 ]);
 
+type UnknownBlockRecord = Record<string, unknown>;
+
+function asBlockRecord(block: unknown): UnknownBlockRecord {
+  return block && typeof block === 'object' ? (block as UnknownBlockRecord) : {};
+}
+
+function firstStringField(record: UnknownBlockRecord, keys: string[], fallback = ''): string {
+  for (const key of keys) {
+    const val = record[key];
+    if (typeof val === 'string' && val.length > 0) return val;
+    if (typeof val === 'number' || typeof val === 'boolean') return String(val);
+  }
+  return fallback;
+}
+
 export function resolveBlockRoleTag(
-  block: Partial<StoryBlock> | Record<string, any> | null | undefined
+  block: Partial<StoryBlock> | UnknownBlockRecord | null | undefined
 ): BlockRoleTag {
   if (!block) return 'theory';
-  const explicit = (block as any).blockRoleTag;
+  const rec = asBlockRecord(block);
+  const explicit = rec.blockRoleTag;
   if (
     explicit === 'theory' ||
     explicit === 'practice_task' ||
@@ -61,7 +77,7 @@ export function resolveBlockRoleTag(
     return explicit;
   }
 
-  const bType = String((block as any).type || '');
+  const bType = String(rec.type || '');
   if (
     bType === 'block_theory_rule' ||
     bType === 'theory' ||
@@ -74,15 +90,15 @@ export function resolveBlockRoleTag(
     return 'theory';
   }
 
-  const engineId = String((block as any).engineId || '').toLowerCase();
-  const cfg = (block as any).config || (block as any).engineConfig || {};
+  const engineId = String(rec.engineId || '').toLowerCase();
+  const cfg = asBlockRecord(rec.config ?? rec.engineConfig);
   if (
     bType === 'block_interactive_sandbox' ||
     bType === 'sandbox' ||
     (bType === 'block_boss_challenge' && engineId)
   ) {
     const looksExternalGame =
-      Boolean(cfg?.isExternalGame || cfg?.externalGameUrl || (block as any).sandboxPalette) ||
+      Boolean(cfg.isExternalGame || cfg.externalGameUrl || rec.sandboxPalette) ||
       engineId.includes('game') ||
       engineId.includes('arcade');
     return looksExternalGame ? 'sandbox_game' : 'engine_module';
@@ -103,72 +119,67 @@ export function isSupportedStepBlockType(blockType?: string): boolean {
   return Boolean(blockType && SUPPORTED_STEP_BLOCK_TYPES.has(blockType));
 }
 
-export function extractStepLabel(step: StoryBlock | Record<string, any>): string {
-  return String(
-    (step as any).title ||
-      (step as any).headline ||
-      (step as any).question ||
-      (step as any).speaker ||
-      ''
-  );
+export function extractStepLabel(step: StoryBlock | UnknownBlockRecord): string {
+  return firstStringField(asBlockRecord(step), ['title', 'headline', 'question', 'speaker']);
 }
 
 export function resolveMicroAnchorLabel(
-  activeStep: StoryBlock | Record<string, any>,
-  nearestTheoryStep?: StoryBlock | Record<string, any> | null,
+  activeStep: StoryBlock | UnknownBlockRecord,
+  nearestTheoryStep?: StoryBlock | UnknownBlockRecord | null,
   questTitle?: string
 ): string {
-  return String(
-    (activeStep as any).formulaText ||
-      (nearestTheoryStep as any)?.formulaText ||
-      (activeStep as any).title ||
-      (activeStep as any).question ||
-      (activeStep as any).instruction ||
-      questTitle ||
-      'Поточне завдання'
+  const active = asBlockRecord(activeStep);
+  const theory = asBlockRecord(nearestTheoryStep);
+  return (
+    firstStringField(active, ['formulaText']) ||
+    firstStringField(theory, ['formulaText']) ||
+    firstStringField(active, ['title', 'question', 'instruction']) ||
+    questTitle ||
+    'Поточне завдання'
   );
 }
 
-export function extractAnchorFactSummary(step: any): string {
-  return (
-    step.contentSummary ||
-    step.factText ||
-    step.text ||
-    step.content ||
-    step.description ||
-    step.summary ||
-    step.ruleSummary ||
-    ''
-  );
+export function extractAnchorFactSummary(step: StoryBlock | UnknownBlockRecord | null | undefined): string {
+  return firstStringField(asBlockRecord(step), [
+    'contentSummary',
+    'factText',
+    'text',
+    'content',
+    'description',
+    'summary',
+    'ruleSummary',
+  ]);
 }
 
-export function extractTheoryRuleSummary(step: any): string {
-  return (
-    step.ruleSummary ||
-    step.summary ||
-    step.rule ||
-    step.theory ||
-    step.theoryText ||
-    step.explanation ||
-    step.definition ||
-    step.text ||
-    step.content ||
-    step.contentSummary ||
-    step.description ||
-    ''
-  );
+export function extractTheoryRuleSummary(step: StoryBlock | UnknownBlockRecord | null | undefined): string {
+  return firstStringField(asBlockRecord(step), [
+    'ruleSummary',
+    'summary',
+    'rule',
+    'theory',
+    'theoryText',
+    'explanation',
+    'definition',
+    'text',
+    'content',
+    'contentSummary',
+    'description',
+  ]);
 }
 
-export function extractFallbackBodyText(step: any): string {
-  return (
-    step.ruleSummary ||
-    step.contentSummary ||
-    step.text ||
-    step.content ||
-    step.description ||
-    step.instruction ||
-    step.notebookPrompt ||
-    step.title ||
+export function extractFallbackBodyText(step: StoryBlock | UnknownBlockRecord | null | undefined): string {
+  return firstStringField(
+    asBlockRecord(step),
+    [
+      'ruleSummary',
+      'contentSummary',
+      'text',
+      'content',
+      'description',
+      'instruction',
+      'notebookPrompt',
+      'title',
+    ],
     'Матеріал етапу'
   );
 }

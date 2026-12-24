@@ -1,4 +1,6 @@
 import { ExtractedLessonItem } from '../../core/ingestion/archive-extractor';
+import type { ContentAttribution } from '../../core/contracts/attribution.contract';
+import { mergeContentAttributions } from '../../core/curriculum/attributionHelper';
 import { ScenarioContractValidator } from '../../core/ingestion/scenario-contract-validator';
 import { StoryBlockZod } from '../../core/contracts/blocks.schema';
 import type { EducationDomainId } from '../../core/curriculum/educationSubjectCatalog';
@@ -18,6 +20,8 @@ export function serializeLessonItemToYaml(item: ExtractedLessonItem): string {
   };
   if (item.description) payload.description = item.description;
   if (item.islandStageName) payload.islandStageName = item.islandStageName;
+  if (item.authorLabel) payload.authorLabel = item.authorLabel;
+  if (item.attribution) payload.attribution = item.attribution;
   if (item.mapData) payload.mapTopology = item.mapData;
   payload.blocks = item.pipeline || [];
   return dumpObjectToYaml(payload);
@@ -37,6 +41,10 @@ export function serializeQueueLessonsToYaml(
     title: courseTitle?.trim() || manifestItem?.title || `Курс (${lessons.length} уроків)`,
   };
   if (manifestItem?.description) payload.description = manifestItem.description;
+  const courseAuthor = manifestItem?.authorLabel || manifestItem?.manifestData?.authorLabel;
+  const courseAttr = manifestItem?.attribution || manifestItem?.manifestData?.attribution;
+  if (courseAuthor) payload.authorLabel = courseAuthor;
+  if (courseAttr) payload.attribution = courseAttr;
   payload.chapters = lessons.map((lesson) => {
     const ch: Record<string, any> = {
       id: lesson.id,
@@ -44,6 +52,8 @@ export function serializeQueueLessonsToYaml(
     };
     if (lesson.description) ch.description = lesson.description;
     if (lesson.islandStageName) ch.islandStageName = lesson.islandStageName;
+    if (lesson.authorLabel) ch.authorLabel = lesson.authorLabel;
+    if (lesson.attribution) ch.attribution = lesson.attribution;
     if (lesson.mapData) ch.mapTopology = lesson.mapData;
     ch.blocks = lesson.pipeline || [];
     return ch;
@@ -154,6 +164,9 @@ export function persistRawTextLesson(params: {
   subjectDomain?: EducationDomainId;
   bookTitle: string;
   authorLabel: string;
+  attribution?: ContentAttribution;
+  parsedAuthorLabel?: string;
+  parsedAttribution?: ContentAttribution;
   importMode: 'create_new_book' | 'append' | 'extend_lesson';
   targetSubjectId: string;
   targetChapterId: string;
@@ -176,17 +189,37 @@ export function persistRawTextLesson(params: {
     };
   }
   const questId = params.customQuestId || `quest_${Date.now()}`;
+  const effectiveAttribution = mergeContentAttributions(
+    params.parsedAttribution,
+    params.attribution
+  );
+  const resolvedAuthorLabel =
+    params.authorLabel.trim() ||
+    params.parsedAuthorLabel?.trim() ||
+    effectiveAttribution?.authorLabel ||
+    '';
+  const chapterAttribution =
+    params.importMode !== 'create_new_book'
+      ? effectiveAttribution
+      : params.parsedAttribution;
+  const chapterAuthorLabel =
+    params.importMode !== 'create_new_book'
+      ? resolvedAuthorLabel || undefined
+      : params.parsedAuthorLabel?.trim() || undefined;
   const res = ContentLoaderService.registerCustomVolume({
     gradeId: params.selectedGrade,
     subjectCategory: params.selectedSubjectCategory,
     subjectDomain: params.subjectDomain,
     bookTitle: params.bookTitle.trim() || params.title,
-    authorLabel: params.authorLabel,
+    authorLabel: resolvedAuthorLabel,
+    attribution: effectiveAttribution,
     description: params.description,
     quest: {
       id: questId,
       title: params.title,
       description: params.description || 'Навчальний урок із практичними вправами.',
+      authorLabel: chapterAuthorLabel,
+      attribution: chapterAttribution,
       pipeline: params.blocks as any,
     },
     mode: params.importMode,

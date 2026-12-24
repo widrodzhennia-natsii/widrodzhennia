@@ -316,6 +316,37 @@ const W = 800, H = 500, START = { x: 88, y: 270 }, FINISH_X = 680;
 const LANE_Y = [188, 352], LANE_COLOR = ['#e8b85a', '#56e2d1'];
 const S = { screen: 'intro', paused: false, busy: false, sound: true, tasks: [], idx: 0, selected: null, wrongPick: null, firstTry: 0, rumb: { x: START.x, y: START.y }, particles: [] };
 const task = () => S.tasks[S.idx];
+const HOST_INPUT = { inHost: window.parent && window.parent !== window, keypadMode: 'auto', isTouch: false };
+function shouldLockNativeInput(){
+  return Boolean(HOST_INPUT.inHost && (HOST_INPUT.keypadMode === 'always_internal' || (HOST_INPUT.keypadMode === 'auto' && HOST_INPUT.isTouch)));
+}
+function syncExactInputNativePolicy(){
+  const inp = $('exactInput');
+  if (!inp) return;
+  const locked = shouldLockNativeInput();
+  inp.readOnly = locked;
+  inp.inputMode = locked ? 'none' : 'numeric';
+}
+function requestHostKeypad(){
+  if (!HOST_INPUT.inHost || HOST_INPUT.keypadMode === 'system_only') return;
+  if (S.screen !== 'play' || S.busy || S.paused || !isExactStage()) return;
+  const inp = $('exactInput');
+  if (!inp || inp.disabled) return;
+  window.parent.postMessage({
+    type: 'GAME_REQUEST_INPUT',
+    fieldId: 'exactInput',
+    kind: 'int',
+    value: inp.value || '',
+    label: ($('exactLabel') && $('exactLabel').textContent) || 'Найменша відстань',
+    unit: ($('exactUnit') && $('exactUnit').textContent) || 'кроків',
+    maxLength: 10
+  }, '*');
+}
+function closeHostKeypad(){
+  if (HOST_INPUT.inHost) {
+    window.parent.postMessage({ type: 'GAME_CLOSE_INPUT', fieldId: 'exactInput' }, '*');
+  }
+}
 
 /* Звук: один AudioContext, до 4 голосів, 5 пресетів, пік ≤ 0.2 */
 let ac = null, master = null, live = 0;
@@ -594,6 +625,7 @@ function showTask(){
     $('exactWrap').hidden = !exact;
     $('exactInput').value = '';
     $('exactInput').disabled = !exact;
+    syncExactInputNativePolicy();
     if (exact) {
       $('exactLabel').textContent = 'Мін. кроків до ' + t.target + ' (' + t.opts.join(', ') + '):';
     } else {
@@ -610,7 +642,11 @@ function showTask(){
   $('goBtn').disabled = true; $('hintBtn').disabled = false; $('pauseBtn').disabled = false;
   setBubble('taya', exact ? 'Знайди найменшу кількість кроків від запропонованих чисел до цілі.' : 'Обери число, ближче до цілі.');
   setRumb(START.x, START.y); draw();
-  if (exact && $('exactInput')) $('exactInput').focus(); else blurFocus(); say(`Завдання ${S.idx + 1} із ${TASK_COUNT}. Ціль — ${t.target}. Варіанти: ${t.opts.join(', ')}.`);
+  if (exact && $('exactInput')) {
+    if (shouldLockNativeInput()) { requestHostKeypad(); }
+    else { $('exactInput').focus(); requestHostKeypad(); }
+  } else { closeHostKeypad(); blurFocus(); }
+  say(`Завдання ${S.idx + 1} із ${TASK_COUNT}. Ціль — ${t.target}. Варіанти: ${t.opts.join(', ')}.`);
 }
 function startSession(){
   if(praf){ cancelAnimationFrame(praf); praf = 0; plast = 0; }
@@ -675,12 +711,14 @@ function confirmRun(){
   }
   S.busy = true;
   if(!ok) S.wrongPick = pick;
+  closeHostKeypad();
   for(const id of ALL_CTRL_IDS) $(id).disabled = true; if ($('exactInput')) $('exactInput').disabled = true;
   sfx(ok ? 'go' : 'oops');
   animateRun(pick, ok, () => handleDone(ok));
 }
 function finish(){
   S.screen = 'result'; S.busy = false; S.paused = false;
+  closeHostKeypad();
   const stars = starsFor(S.firstTry, TASK_COUNT);
   const texts = {
     3: 'Румб утік! Числа підкоряються тобі.',
@@ -701,6 +739,7 @@ function finish(){
 function pauseGame(){
   if(S.screen !== 'play' || S.busy || S.paused) return;
   S.paused = true;
+  closeHostKeypad();
   for(const id of ALL_CTRL_IDS) $(id).disabled = true; if ($('exactInput')) $('exactInput').disabled = true;
   $('pause').hidden = false;
   say('Пауза. Натисни «Продовжити», щоб грати далі.');
@@ -710,8 +749,8 @@ function resumeGame(){
   if(!S.paused) return;
   S.paused = false;
   $('pause').hidden = true;
-  if (!isExactStage()) { CHOICE_IDS.forEach(id => { $(id).disabled = false; }); } else if ($('exactInput')) { $('exactInput').disabled = false; } $('hintBtn').disabled = false;
-  $('goBtn').disabled = S.selected === null;
+  if (!isExactStage()) { CHOICE_IDS.forEach(id => { $(id).disabled = false; }); } else if ($('exactInput')) { $('exactInput').disabled = false; syncExactInputNativePolicy(); requestHostKeypad(); } $('hintBtn').disabled = false;
+  $('goBtn').disabled = isExactStage() ? ($('exactInput').value.trim().length === 0) : (S.selected === null);
   $('pauseBtn').disabled = false;
   blurFocus();
   say('Продовжуємо.');
@@ -756,6 +795,8 @@ $('pauseBtn').addEventListener('click', pauseGame);
 $('opt0').addEventListener('click', () => selectLane(0));
 CHOICE_IDS.forEach((id, idx) => $(id).addEventListener('click', () => selectLane(idx)));
 if ($('exactInput')) {
+  $('exactInput').addEventListener('focus', () => requestHostKeypad());
+  $('exactInput').addEventListener('click', () => requestHostKeypad());
   $('exactInput').addEventListener('input', () => {
     if (S.screen === 'play' && !S.busy && !S.paused && isExactStage()) {
       $('goBtn').disabled = $('exactInput').value.trim().length === 0;
@@ -765,6 +806,22 @@ if ($('exactInput')) {
     if (e.key === 'Enter') { e.preventDefault(); confirmRun(); }
   });
 }
+window.addEventListener('message', (e) => {
+  const d = e.data;
+  if (!d || typeof d !== 'object') return;
+  if (d.type === 'COMBINE_INIT') {
+    if (d.keypadMode) HOST_INPUT.keypadMode = d.keypadMode;
+    if (typeof d.isTouchDevice === 'boolean') HOST_INPUT.isTouch = d.isTouchDevice;
+    syncExactInputNativePolicy();
+    if (S.screen === 'play' && isExactStage() && !S.paused && !S.busy) requestHostKeypad();
+  } else if (d.type === 'COMBINE_INPUT_VALUE' && d.fieldId === 'exactInput' && $('exactInput')) {
+    $('exactInput').value = String(d.value ?? '');
+    if (S.screen === 'play' && !S.busy && !S.paused && isExactStage()) {
+      $('goBtn').disabled = $('exactInput').value.trim().length === 0;
+      if (d.submit === true && $('exactInput').value.trim().length > 0) confirmRun();
+    }
+  }
+});
 $('hintBtn').addEventListener('click', showHint);
 $('goBtn').addEventListener('click', confirmRun);
 window.addEventListener('keydown', onKey);

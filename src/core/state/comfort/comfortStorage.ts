@@ -4,7 +4,9 @@ import { useThemeStore } from '../useThemeStore';
 import { useLayoutPrefsStore } from '../useLayoutPrefsStore';
 import {
   ALLOWED_CVD_MODES,
+  ALLOWED_DEPTH_MODES,
   ALLOWED_DUAL_MODES,
+  ALLOWED_KEYPAD_MODES,
   ALLOWED_SCALES,
   ALLOWED_TINTS,
   COMFORT_STORAGE_KEY,
@@ -17,6 +19,7 @@ import {
   getSystemPrefersMoreContrast,
   getSystemPrefersReducedMotion,
 } from './comfortDomBridge';
+import { readRaw, writeJson } from '../../storage/safeLocalStorage';
 
 export const clampOpacity = (val: unknown): number => {
   const num = Number(val);
@@ -37,9 +40,8 @@ export const loadComfortState = (): ComfortPersistedState => {
     highContrast: sysContrast,
   });
 
-  if (typeof window === 'undefined') return defaults;
   try {
-    const raw = window.localStorage.getItem(COMFORT_STORAGE_KEY);
+    const raw = readRaw(COMFORT_STORAGE_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
     const scaleNum = Number(parsed.fontScale) as FontScale;
@@ -68,6 +70,8 @@ export const loadComfortState = (): ComfortPersistedState => {
       flowDensity: baseDensity,
       dialogueRevealWithSound:
         parsed.dialogueRevealWithSound !== undefined ? Boolean(parsed.dialogueRevealWithSound) : true,
+      keypadMode: ALLOWED_KEYPAD_MODES.includes(parsed.keypadMode) ? parsed.keypadMode : 'auto',
+      depthMode: ALLOWED_DEPTH_MODES.includes(parsed.depthMode) ? parsed.depthMode : 'standard',
       cvdMode: ALLOWED_CVD_MODES.includes(parsed.cvdMode) ? parsed.cvdMode : 'none',
       highContrast,
       followSystemContrast,
@@ -87,12 +91,7 @@ export const loadComfortState = (): ComfortPersistedState => {
 };
 
 export const persistComfortState = (state: ComfortPersistedState): void => {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(COMFORT_STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // ignore storage quota errors
-  }
+  writeJson(COMFORT_STORAGE_KEY, state);
 };
 
 export const pickComfortPersisted = (s: ComfortPersistedState): ComfortPersistedState => ({
@@ -112,6 +111,8 @@ export const pickComfortPersisted = (s: ComfortPersistedState): ComfortPersisted
   readingRuler: s.readingRuler,
   flowDensity: s.flowDensity,
   dialogueRevealWithSound: s.dialogueRevealWithSound,
+  keypadMode: s.keypadMode,
+  depthMode: s.depthMode,
   cvdMode: s.cvdMode,
   highContrast: s.highContrast,
   followSystemContrast: s.followSystemContrast,

@@ -1,14 +1,36 @@
 import { StoryBlock } from '../../../core/contracts/campaign.contract';
+import type { ReflectionSummarySpec } from '../../../core/contracts/canvasGame.contract';
 import { MicroAnchorSpec } from '../../../core/contracts/microFeed.contract';
+import type {
+  GameRoundLogItem,
+  SolutionLogSourceKind,
+  SolutionStoryContext,
+} from '../../../core/contracts/solutionLog.contract';
 import { VarMap } from '../../../core/vars/var-engine';
 import type { DomainGeneratedScope } from '../../../core/vars/domainGenerators';
 import { ResolvedDensityMode } from '../../../core/state/useLayoutPrefsStore';
+import type { DepthMode } from '../../../core/state/comfort/comfortTypes';
 import { TextLensMode } from '../TextLensSwitch';
 
 export interface StepFeedbackState {
   stepIndex: number;
   isError: boolean;
   text: string;
+}
+
+export interface TaskCompletionLogMeta {
+  sourceKind?: SolutionLogSourceKind;
+  promptText?: string;
+  userAnswer?: string;
+  expectedAnswer?: string;
+  wrongAttempts?: string[];
+  storyContext?: SolutionStoryContext;
+  practicalOutcome?: string;
+  practicalTotals?: Record<string, string | number>;
+  reflectionSummary?: ReflectionSummarySpec;
+  roundsLog?: GameRoundLogItem[];
+  score?: number;
+  missedItems?: string[];
 }
 
 export interface StepBlockCardProps {
@@ -27,25 +49,30 @@ export interface StepBlockCardProps {
   nearestTheoryStepIndex: number | null;
   inputValue: string;
   isCompleted: boolean;
+  isDeferred?: boolean;
+  attemptErrorsCount?: number;
   unlockedKeysRaw: string;
   verdictDraft: string;
-  sandboxState?: Record<string, any>;
+  sandboxState?: Record<string, unknown>;
   stepFeedback: StepFeedbackState | null;
   profileSeed: string;
   variantNonce: number;
   recommendedTier?: 'scaffold' | 'core' | 'extension';
+  depthMode?: DepthMode;
   needsFreshRetest?: boolean;
   isFreshRetestActive?: boolean;
   previewMode?: boolean;
   matchedMicroAnchor?: MicroAnchorSpec;
   suppressAnchorBanner?: boolean;
   onSetInputDraft: (blockId: string, val: string | number) => void;
-  onUpdateSandboxState?: (key: string, value: any) => void;
+  onUpdateSandboxState?: (key: string, value: unknown) => void;
   onSetStepFeedback: (fb: StepFeedbackState | null) => void;
   onBumpVariantNonce: () => void;
   onTriggerFreshRetest?: (blockId: string) => void;
   onFocusStep: (idx: number) => void;
   onAdvance: (stepIndex: number, blockId: string, targetStepId?: string) => void;
+  onDeferStep?: (stepIndex: number, blockId: string) => void;
+  onSkipStep?: (stepIndex: number) => void;
   onJumpToTheory: (fromIndex: number, theoryRefId?: string) => void;
   onOpenHint: (
     blockId: string,
@@ -63,12 +90,13 @@ export interface StepBlockCardProps {
   ) => void;
   onCorrectAttempt: (blockId: string) => void;
   onAddResilienceXp: (xp: number) => void;
-  onAddTraitPoints: (trait: any, pts: number) => void;
+  onAddTraitPoints: (trait: string, pts: number) => void;
   onCompleteTask: (
     blockId: string,
-    reward: any,
+    reward: Partial<{ wood: number; stone: number; energy: number }>,
     label?: string,
-    variantMeta?: { variantNonce?: number; hasVars?: boolean }
+    variantMeta?: { variantNonce?: number; hasVars?: boolean },
+    logMeta?: TaskCompletionLogMeta
   ) => void;
   onPlaySuccess: () => void;
   onPlayError: () => void;
@@ -94,13 +122,14 @@ export interface ResolvedBlockContext {
   isCompleted: boolean;
   unlockedKeysRaw: string;
   verdictDraft: string;
-  sandboxState: Record<string, any>;
+  sandboxState: Record<string, unknown>;
   localFeedback: StepFeedbackState | null;
   resolvedVars: VarMap;
   domainDistractors?: DomainGeneratedScope['generatedDistractors'];
   hasBlockVars: boolean;
   variantNonce: number;
   recommendedTier: 'scaffold' | 'core' | 'extension';
+  depthMode: DepthMode;
   syntheticScaffoldTip?: string;
   maxWrongOptions?: number;
   maxBankDistractors?: number;
@@ -110,7 +139,7 @@ export interface ResolvedBlockContext {
   resetSignal: string;
   previewMode: boolean;
   onSetInputDraft: (blockId: string, val: string | number) => void;
-  onUpdateSandboxState: (key: string, value: any) => void;
+  onUpdateSandboxState: (key: string, value: unknown) => void;
   onSetStepFeedback: (fb: StepFeedbackState | null) => void;
   onBumpVariantNonce: () => void;
   onTriggerFreshRetest: () => void;
@@ -125,7 +154,7 @@ export interface ResolvedBlockContext {
   onStepWrong: (sig: string) => void;
   onCorrectAttempt: (blockId: string) => void;
   onAddResilienceXp: (xp: number) => void;
-  onAddTraitPoints: (trait: any, pts: number) => void;
+  onAddTraitPoints: (trait: string, pts: number) => void;
   onCompleteTask: StepBlockCardProps['onCompleteTask'];
   onPlaySuccess: () => void;
   onPlayError: () => void;

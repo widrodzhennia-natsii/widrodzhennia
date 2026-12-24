@@ -26,6 +26,7 @@ interface PromptEngineParamSelectorProps {
   onClearEngines: () => void;
   onToggleParamKey: (engineId: string, paramKey: string) => void;
   onResetParamKeys: (engineId: string) => void;
+  allowUnlimited?: boolean;
 }
 
 export const PromptEngineParamSelector: React.FC<PromptEngineParamSelectorProps> = ({
@@ -42,6 +43,7 @@ export const PromptEngineParamSelector: React.FC<PromptEngineParamSelectorProps>
   onClearEngines,
   onToggleParamKey,
   onResetParamKeys,
+  allowUnlimited = false,
 }) => {
   const availableEngines: EnginePromptSpec[] = getRecommendedEnginesForContext(
     gradeBand,
@@ -69,7 +71,7 @@ export const PromptEngineParamSelector: React.FC<PromptEngineParamSelectorProps>
                 : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)] hover:border-[var(--primary)]'
             }`}
           >
-            🎯 Обрати вручну (до 3)
+            {allowUnlimited ? '🎯 Обрати вручну (без ліміту)' : '🎯 Обрати вручну (до 3)'}
           </button>
           <button
             type="button"

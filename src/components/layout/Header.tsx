@@ -3,11 +3,17 @@ import { Button } from '../ui/Button';
 import { RadialThemeMenu } from './RadialThemeMenu';
 import { HeaderSettingsMenu } from './HeaderSettingsMenu';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
-import { useSessionStore } from '../../core/state/useSessionStore';
+import { useSessionGlossaryTrigger } from '../../core/state/selectors/sessionSelectors';
 import { useMusicStudioStore } from '../../features/music-studio/useMusicStudioStore';
 import { useNotebookStore } from '../../features/notebook/useNotebookStore';
 import { useMicroFeedStore } from '../../core/state/useMicroFeedStore';
+import { prefetchChunkOnce } from '../../hooks/useIdlePrefetch';
 import { ActiveView } from '../../app/appTypes';
+
+const warmMicroFeed = () =>
+  prefetchChunkOnce('modal:micro_feed', () => import('../../features/micro-feed/MicroFeedModal'));
+const warmNotebook = () =>
+  prefetchChunkOnce('modal:notebook', () => import('../../features/notebook/GlobalNotebookDrawer'));
 
 interface HeaderProps {
   resources: { wood: number; stone: number; energy: number };
@@ -33,9 +39,10 @@ export const Header: React.FC<HeaderProps> = ({
   const isGameMode = activeView === 'game';
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const settingsBtnRef = useRef<HTMLButtonElement | null>(null);
-  const { openGlossary, selectedSubjectId } = useSessionStore();
-  const { setStudioModalOpen } = useMusicStudioStore();
-  const { isOpen: isNotebookOpen, toggleOpen: toggleNotebook } = useNotebookStore();
+  const { openGlossary, selectedSubjectId } = useSessionGlossaryTrigger();
+  const setStudioModalOpen = useMusicStudioStore((s) => s.setStudioModalOpen);
+  const isNotebookOpen = useNotebookStore((s) => s.isOpen);
+  const toggleNotebook = useNotebookStore((s) => s.toggleOpen);
   const isMicroFeedOpen = useMicroFeedStore((s) => s.isFeedOpen);
   const requestOpenMicroFeed = useMicroFeedStore((s) => s.requestOpenFeed);
 
@@ -44,7 +51,6 @@ export const Header: React.FC<HeaderProps> = ({
       case 'game':
         return 'Повернутися до тем предмета';
       case 'subject_hub':
-      case 'chapter_map':
         return 'Повернутися до предметів';
       case 'bookshelf':
         return 'Повернутися до класів';
@@ -88,20 +94,27 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         )}
 
-        {/* Symmetrical Right Controls: Radial Theme Picker + Glossary + Profile + Unified [⚙️] Settings */}
+        {/* Symmetrical Right Controls: streamlined on <640px (Back, Glossary, Profile, Menu/Settings); full quick bar on sm+ */}
         <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 min-w-0 max-w-full">
-          <PWAInstallButton />
-          <RadialThemeMenu />
+          <span className="hidden sm:inline-flex items-center">
+            <PWAInstallButton />
+          </span>
+          <span className="hidden sm:inline-flex items-center">
+            <RadialThemeMenu />
+          </span>
 
           <Button
             id="header_micro_feed_btn"
             type="button"
             variant={isMicroFeedOpen ? 'primary' : 'outline'}
             size="sm"
+            onMouseEnter={warmMicroFeed}
+            onFocus={warmMicroFeed}
             onClick={() => requestOpenMicroFeed()}
             aria-pressed={isMicroFeedOpen}
             aria-label="Мікрострічка (5–60 сек)"
             title="Запустити мікрострічку (5–60 сек)"
+            className="hidden sm:inline-flex"
           >
             <span>⚡</span>
             <span className="hidden xl:inline header-secondary-label">Мікрострічка</span>
@@ -123,10 +136,13 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             variant={isNotebookOpen ? 'primary' : 'outline'}
             size="sm"
+            onMouseEnter={warmNotebook}
+            onFocus={warmNotebook}
             onClick={toggleNotebook}
             aria-pressed={isNotebookOpen}
             aria-label="Глобальний записничок учня"
             title="Глобальний записничок учня"
+            className="hidden sm:inline-flex"
           >
             <span>📓</span>
             <span className="hidden lg:inline header-secondary-label">Записник</span>
@@ -139,6 +155,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => openGlossary('', selectedSubjectId)}
             aria-label="Офлайн-довідник орфограм, формул та Фейнман SRS"
             title="Офлайн-довідник і повторення"
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
           >
             <span>📚</span>
             <span className="hidden md:inline header-secondary-label">Довідник</span>
@@ -151,6 +168,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={onOpenProfile}
             aria-label="Відкрити профіль учня"
             title="Профіль учня"
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
           >
             <span>👤</span>
             <span className="hidden sm:inline header-secondary-label">Профіль</span>
@@ -161,9 +179,9 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={() => setIsSettingsOpen((prev) => !prev)}
             aria-expanded={isSettingsOpen}
-            aria-label="Налаштування інтерфейсу та звуку"
-            title="Налаштування"
-            className="btn btn-outline btn-sm"
+            aria-label="Меню інструментів і налаштування інтерфейсу та звуку"
+            title="Інструменти та налаштування"
+            className="btn btn-outline btn-sm min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
           >
             <span>⚙️</span>
             <span className="hidden md:inline header-secondary-label">Налаштування</span>

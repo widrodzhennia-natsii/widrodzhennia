@@ -295,7 +295,22 @@ export const RecognitionQuizBlock: React.FC<RecognitionQuizBlockProps> = ({ step
               ctx.blockId,
               { wood: 10, stone: 5, energy: 10 },
               s.question,
-              { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars }
+              { variantNonce: ctx.variantNonce, hasVars: ctx.hasBlockVars },
+              {
+                promptText: questionPrompt,
+                userAnswer: selectedIndices.map((i) => opts[i]?.text || '').filter(Boolean).join(', ') || '—',
+                expectedAnswer:
+                  builtQuiz.correctIndices
+                    .map((i: number) => opts[i]?.text || '')
+                    .filter(Boolean)
+                    .join(', ') ||
+                  opts.find((o) => o.isCorrect)?.text ||
+                  '—',
+                storyContext: {
+                  location: ctx.questTitle,
+                  illustration: s.illustration,
+                },
+              }
             );
             ctx.onStepAdvance();
           }}

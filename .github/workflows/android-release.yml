@@ -180,8 +180,8 @@ jobs:
         run: |
           MANIFEST_PATH="src-tauri/gen/android/app/src/main/AndroidManifest.xml"
           
-          # --- PERMISSION CHEAT SHEET (SAF-First & Least-Privilege Policy) ---
-          # INTERNET               -> Basic web/API access (Included by default)
+          # --- PERMISSION CHEAT SHEET (Offline-First & Least-Privilege Policy) ---
+          # Offline-first app for children: INTERNET is NOT included by default.
           # CAMERA                 -> Photos and QR scanning (Optional via metadata.json)
           # RECORD_AUDIO           -> Microphone access (Optional via metadata.json)
           # ACCESS_FINE_LOCATION   -> GPS high accuracy (Optional via metadata.json)
@@ -198,8 +198,8 @@ jobs:
             RAW_PERMS=$(cat metadata.json | tr -d '\n' | grep -oP '(?<="requestFramePermissions":\[).*?(?=\])' | tr -d '" ' | tr ',' ' ' || true)
           fi
           
-          # 2. Add strict defaults & exclude broad external storage permissions (SAF handles files)
-          PERMISSIONS="INTERNET"
+          # 2. Allow only explicit permissions & exclude broad external storage permissions (SAF handles files)
+          PERMISSIONS=""
           for P in $RAW_PERMS; do
             UPPER_P=$(echo "$P" | tr '[:lower:]' '[:upper:]')
             case "$UPPER_P" in
@@ -214,17 +214,23 @@ jobs:
           
           if [ -f "$MANIFEST_PATH" ]; then
             echo "Updating Android Manifest at $MANIFEST_PATH"
-            # Wipe existing permissions to avoid duplicates
+            # Wipe existing permissions (including Tauri's default INTERNET permission)
             sed -i '/android.permission./d' "$MANIFEST_PATH"
             
-            # 3. Inject unique sorted permissions before <application>
+            # 3. Inject unique sorted permissions before <application> only when explicitly requested
             INJECT=""
             for P in $(echo $PERMISSIONS | tr ' ' '\n' | sort -u); do
-              INJECT="${INJECT}    <uses-permission android:name=\"android.permission.${P}\" />\n"
+              if [ -n "$P" ]; then
+                INJECT="${INJECT}    <uses-permission android:name=\"android.permission.${P}\" />\n"
+              fi
             done
             
-            sed -i "/<application/i $INJECT" "$MANIFEST_PATH"
-            echo "Successfully updated manifest with: $PERMISSIONS"
+            if [ -n "$INJECT" ]; then
+              sed -i "/<application/i $INJECT" "$MANIFEST_PATH"
+              echo "Successfully updated manifest with: $PERMISSIONS"
+            else
+              echo "Offline mode: no Android uses-permission entries injected into manifest."
+            fi
           else
             echo "Skipping: Android manifest not found at $MANIFEST_PATH (Wait for Tauri to generate it)"
           fi

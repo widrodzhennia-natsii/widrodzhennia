@@ -6,6 +6,7 @@ import {
   groupPdfSlicesIntoRenderBatches,
   planSafePdfPageSlices,
 } from './pdfPaginationPlanner';
+import { sanitizeExportCss, sanitizeExportHtml } from '../../utils/sanitizeExportHtml';
 
 function extractStyleAndBodyFromHtml(html: string): {
   css: string;
@@ -136,11 +137,14 @@ export async function exportHtmlToPdfDownload(
   host.style.zIndex = '-1';
   host.style.pointerEvents = 'none';
 
-  const sanitizedCss = css
-    .replace(/:root\s*\{/g, '.pdf-export-root {')
-    .replace(/\bbody\s*\{/g, '.pdf-export-root {')
-    .replace(/@page\s*\{[\s\S]*?\}/g, '')
-    .replace(/@media print\s*\{[\s\S]*$/g, '');
+  const sanitizedCss = sanitizeExportCss(
+    css
+      .replace(/:root\s*\{/g, '.pdf-export-root {')
+      .replace(/\bbody\s*\{/g, '.pdf-export-root {')
+      .replace(/@page\s*\{[\s\S]*?\}/g, '')
+      .replace(/@media print\s*\{[\s\S]*$/g, '')
+  );
+  const safeBodyHtml = sanitizeExportHtml(bodyHtml);
 
   host.innerHTML = `<style>
     ${sanitizedCss}
@@ -157,7 +161,7 @@ export async function exportHtmlToPdfDownload(
       box-sizing: border-box !important;
     }
     .pdf-export-root img { max-width: 100%; height: auto; }
-  </style><div class="pdf-export-viewport"><div class="pdf-export-root">${bodyHtml}</div></div>`;
+  </style><div class="pdf-export-viewport"><div class="pdf-export-root">${safeBodyHtml}</div></div>`;
 
   document.body.appendChild(host);
 

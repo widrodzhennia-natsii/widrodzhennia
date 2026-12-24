@@ -182,7 +182,6 @@ class BufferedAmbientEngine {
   private ctx: AudioContext | null = null;
   private gainNode: GainNode | null = null;
   private sourceNode: AudioBufferSourceNode | null = null;
-  private activeBuffer: AudioBuffer | null = null;
   private activeId: string | null = null;
   private isPlaying = false;
   private isMuted = false;
@@ -240,7 +239,6 @@ class BufferedAmbientEngine {
       this.sourceNode = null;
     }
     if (releaseBuffer) {
-      this.activeBuffer = null;
       this.activeId = null;
     }
     this.isPlaying = false;
@@ -292,7 +290,6 @@ class BufferedAmbientEngine {
     node.connect(this.gainNode);
     node.start(0);
 
-    this.activeBuffer = buffer;
     this.sourceNode = node;
     this.activeId = presetId;
     this.isPlaying = true;
@@ -329,7 +326,6 @@ class BufferedAmbientEngine {
       node.connect(this.gainNode);
       node.start(0);
 
-      this.activeBuffer = decoded;
       this.sourceNode = node;
       this.activeId = trackId;
       this.isPlaying = true;

@@ -1,4 +1,5 @@
 import { ContentLoaderService } from '../../../services/contentLoaderService';
+import type { ContentAttribution } from '../../../core/contracts/attribution.contract';
 import { Chapter, GradeConfig, SubjectConfig } from '../../../curriculum/types';
 import { MicroAnchorSpec } from '../../../core/contracts/microFeed.contract';
 import { BLOCK_TYPE_TEMPLATES } from '../presets/blockTemplates';
@@ -26,6 +27,7 @@ export function saveLessonDraft(params: {
   lessonTeacherHook?: string;
   lessonFamilyMission?: string;
   lessonMicroAnchors?: MicroAnchorSpec[];
+  lessonAttribution?: ContentAttribution;
   draftBlocks: any[];
   onRefresh: () => void;
   onSelectVolumeAndChapter: (volumeId: string, questId: string) => void;
@@ -42,6 +44,7 @@ export function saveLessonDraft(params: {
     lessonTeacherHook,
     lessonFamilyMission,
     lessonMicroAnchors,
+    lessonAttribution,
     draftBlocks,
     onRefresh,
     onSelectVolumeAndChapter,
@@ -61,6 +64,8 @@ export function saveLessonDraft(params: {
         teacherHook: lessonTeacherHook?.trim() || undefined,
         familyMission: lessonFamilyMission?.trim() || undefined,
         microAnchors: lessonMicroAnchors?.length ? lessonMicroAnchors : undefined,
+        authorLabel: lessonAttribution?.authorLabel,
+        attribution: lessonAttribution,
       },
       draftBlocks
     );
@@ -93,6 +98,8 @@ export function saveLessonDraft(params: {
         teacherHook: lessonTeacherHook?.trim() || undefined,
         familyMission: lessonFamilyMission?.trim() || undefined,
         microAnchors: lessonMicroAnchors?.length ? lessonMicroAnchors : undefined,
+        authorLabel: lessonAttribution?.authorLabel,
+        attribution: lessonAttribution,
       },
       draftBlocks
     );
@@ -120,6 +127,8 @@ export function saveLessonDraft(params: {
       teacherHook: lessonTeacherHook?.trim() || undefined,
       familyMission: lessonFamilyMission?.trim() || undefined,
       microAnchors: lessonMicroAnchors?.length ? lessonMicroAnchors : undefined,
+      authorLabel: lessonAttribution?.authorLabel,
+      attribution: lessonAttribution,
       pipeline: draftBlocks,
     },
     mode: 'create_new_book',
@@ -137,6 +146,7 @@ export function createAuthorCourse(params: {
   customSubjectName?: string;
   subjectDomain?: import('../../../core/curriculum/educationSubjectCatalog').EducationDomainId;
   authorLabel?: string;
+  attribution?: ContentAttribution;
   description?: string;
   iconName?: string;
   onCreated: (volumeId: string, questId: string) => void;
@@ -149,6 +159,7 @@ export function createAuthorCourse(params: {
     customSubjectName,
     subjectDomain,
     authorLabel,
+    attribution,
     description,
     iconName,
     onCreated,
@@ -163,12 +174,14 @@ export function createAuthorCourse(params: {
     notify('Введіть назву власного предмета.', 'warning');
     return;
   }
+  const resolvedAuthorLabel = authorLabel?.trim() || attribution?.authorLabel || 'Авторський курс вчителя';
   const res = ContentLoaderService.registerCustomVolume({
     gradeId: activeGrade.id,
     subjectCategory: effectiveCategory,
     subjectDomain,
     bookTitle: newCourseName.trim(),
-    authorLabel: authorLabel?.trim() || 'Авторський курс вчителя',
+    authorLabel: resolvedAuthorLabel,
+    attribution: attribution ? { ...attribution, authorLabel: resolvedAuthorLabel } : undefined,
     description: description?.trim() || 'Власний курс, створений у Майстерні уроків.',
     iconName: iconName || undefined,
     quest: {

@@ -1,4 +1,5 @@
 import { Chapter, GradeConfig, SubjectConfig } from '../../../curriculum/types';
+import type { ContentAttribution } from '../../../core/contracts/attribution.contract';
 import { MicroAnchorSpec } from '../../../core/contracts/microFeed.contract';
 import { serializeLessonToYaml } from '../../../core/export/course-exporter';
 import { AuthorLessonDraft } from '../../../core/storage/workshopDraftCache';
@@ -30,6 +31,8 @@ export function serializeLessonSnapshotToYaml(params: {
   teacherHook?: string;
   familyMission?: string;
   microAnchors?: MicroAnchorSpec[];
+  authorLabel?: string;
+  attribution?: ContentAttribution;
   blocks: any[];
 }): string {
   return serializeLessonToYaml({
@@ -43,6 +46,8 @@ export function serializeLessonSnapshotToYaml(params: {
     teacherHook: params.teacherHook || undefined,
     familyMission: params.familyMission || undefined,
     microAnchors: params.microAnchors && params.microAnchors.length > 0 ? params.microAnchors : undefined,
+    authorLabel: params.authorLabel,
+    attribution: params.attribution,
     blocks: params.blocks,
   });
 }

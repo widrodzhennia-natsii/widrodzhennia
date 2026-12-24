@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self';" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self';" />
     <title>Навчальний Простір — Інтерактивна Освітня Платформа (1–12 класи)</title>
     <meta name="description" content="Модульна інтерактивна освітня платформа для 1–12 класів: підручники, сюжетні уроки, інтерактивні STEM-рушії та імпорт навчальних матеріалів." />
     <meta property="og:title" content="Навчальний Простір — Інтерактивна Освітня Платформа" />
@@ -19,45 +19,7 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   </head>
   <body class="theme-cream">
-    <script>
-      (function () {
-        try {
-          var saved = localStorage.getItem('nush_theme_v1') || 'cream';
-          if (saved === 'paper') saved = 'cream';
-          var allowed = [
-            'cream', 'sage', 'nordic', 'lavender',
-            'comfort-light', 'contrast-light',
-            'focus', 'cozy', 'comfort-dark', 'contrast-dark',
-            'mono-light', 'mono-dark'
-          ];
-          var mode = allowed.indexOf(saved) !== -1 ? saved : 'cream';
-          document.body.className = 'theme-' + mode;
-          document.documentElement.setAttribute('data-theme', mode);
-          if (
-            mode === 'focus' ||
-            mode === 'cozy' ||
-            mode === 'comfort-dark' ||
-            mode === 'contrast-dark' ||
-            mode === 'mono-dark'
-          ) {
-            document.documentElement.classList.add('dark');
-          }
-
-          var rawComfort = localStorage.getItem('nush_comfort_v1');
-          var comfort = rawComfort ? JSON.parse(rawComfort) : {};
-          var scale = [1, 1.15, 1.3, 1.5].indexOf(Number(comfort.fontScale)) !== -1 ? Number(comfort.fontScale) : 1;
-          var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          var calm = comfort.calmMode !== undefined ? Boolean(comfort.calmMode) : reduced;
-
-          document.documentElement.setAttribute('data-font-scale', String(scale));
-          document.body.setAttribute('data-easy-font', String(Boolean(comfort.easyReadingFont)));
-          document.body.setAttribute('data-airiness', comfort.textAiriness === 'relaxed' ? 'relaxed' : 'normal');
-          document.body.setAttribute('data-calm-mode', String(calm));
-          document.body.setAttribute('data-reading-ruler', String(Boolean(comfort.readingRuler)));
-          document.body.setAttribute('data-comfort-preset', String(Boolean(comfort.comfortPresetActive)));
-        } catch (e) {}
-      })();
-    </script>
+    <script src="./theme-bootstrap.js"></script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

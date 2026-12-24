@@ -1,4 +1,3 @@
-import React from 'react';
 import { IndentedDiagramSvg } from '../../core/diagrams/IndentedDiagramSvg';
 import { WidgetDefinition, strArg } from './widget.types';
 

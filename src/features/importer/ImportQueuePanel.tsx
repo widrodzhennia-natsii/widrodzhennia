@@ -243,13 +243,13 @@ export const ImportQueuePanel: React.FC<ImportQueuePanelProps> = ({
                 {item.fileType === 'lesson' && (() => {
                   const blocks = item.pipeline || [];
                   const dialogueCount = blocks.filter(
-                    (b: any) => b.type === 'block_dialogue' || b.type === 'dialogue'
+                    (b) => b.type === 'block_dialogue' || b.type === 'dialogue'
                   ).length;
                   const theoryCount = blocks.filter(
-                    (b: any) => b.type === 'block_theory_rule' || b.type === 'block_anchor_fact'
+                    (b) => b.type === 'block_theory_rule' || b.type === 'block_anchor_fact'
                   ).length;
                   const practiceCount = blocks.filter(
-                    (b: any) =>
+                    (b) =>
                       b.type === 'block_recognition_quiz' ||
                       b.type === 'block_notebook_task' ||
                       b.type === 'block_interactive_sandbox' ||

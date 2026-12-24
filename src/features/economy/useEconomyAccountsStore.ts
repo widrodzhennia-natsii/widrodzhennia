@@ -13,8 +13,10 @@ import type {
   SpendPracticalResult,
 } from './economy.types';
 import type { WorkshopCost } from './workshopCatalog';
+import { readRaw, writeJson } from '../../core/storage/safeLocalStorage';
+import { STORAGE_KEYS } from '../../core/storage/storageRegistry';
 
-const ECONOMY_STORAGE_KEY = 'edu_economy_accounts_v1';
+const ECONOMY_STORAGE_KEY = STORAGE_KEYS.ECONOMY_ACCOUNTS;
 const MAX_TRANSACTIONS = 24;
 const MAX_SIGNATURES = 600;
 
@@ -48,25 +50,18 @@ const createInitialSnapshot = (): EconomyAccountsStateSnapshot => ({
 });
 
 const persistSnapshot = (snap: EconomyAccountsStateSnapshot) => {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(ECONOMY_STORAGE_KEY, JSON.stringify(snap));
-    }
-  } catch {
-    // Ignore storage quota errors
-  }
+  writeJson(ECONOMY_STORAGE_KEY, snap);
 };
 
 const loadInitialSnapshot = (): EconomyAccountsStateSnapshot => {
   const defaults = createInitialSnapshot();
-  if (typeof localStorage === 'undefined') return defaults;
+  const raw = readRaw(ECONOMY_STORAGE_KEY);
+  if (!raw) {
+    persistSnapshot(defaults);
+    return defaults;
+  }
 
   try {
-    const raw = localStorage.getItem(ECONOMY_STORAGE_KEY);
-    if (!raw) {
-      persistSnapshot(defaults);
-      return defaults;
-    }
     const parsed = JSON.parse(raw) as Partial<EconomyAccountsStateSnapshot>;
     const snap: EconomyAccountsStateSnapshot = {
       accounts: {

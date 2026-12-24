@@ -1,5 +1,6 @@
 import { strToU8, zipSync } from 'fflate';
 import { TextShorthandParser } from '../../core/ingestion/text-shorthand-parser';
+import { IMPORT_PIPELINE_COPY } from './importPipelineCopy';
 
 export const STANDARD_SUBJECT_SUBDIRS = ['chapters', 'blueprints', 'assets', 'games'] as const;
 
@@ -43,10 +44,13 @@ export function buildSubjectScaffoldZipBytes(params: SubjectScaffoldParams): Uin
     `Структура предмета «${safeTitle}» (${safeGrade}/subjects/${safeSubject}/):`,
     '',
     '- subject.yaml   — паспорт предмета (назва, опис, автор)',
-    '- chapters/      — уроки та сценарії (.yaml або .json)',
+    '- chapters/      — уроки та сценарії (зберігаються у .yaml)',
     '- blueprints/    — креслення (.yaml)',
     '- assets/        — ілюстрації, карти, історичні джерела (.webp, .avif, .png, .svg)',
     '- games/         — автономні HTML5/Canvas-ігри (.html з game-passport або підпапка)',
+    '',
+    'Формат роботи з ШІ:',
+    ...IMPORT_PIPELINE_COPY.zipReadmeLines,
     '',
     'Архівуйте цю папку в .zip і перетягніть у вікно імпорту застосунку —',
     'усі уроки, медіа та ігри автоматично прив’яжуться до цього предмета.',

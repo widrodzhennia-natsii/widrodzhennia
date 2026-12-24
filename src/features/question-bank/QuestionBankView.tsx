@@ -1,5 +1,10 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/ui/Button';
+import {
+  loadViewDraft,
+  saveViewDraft,
+  useScrollPositionMemory,
+} from '../../core/storage/viewDraftPersistence';
 import { RichBlockText } from '../../components/ui/RichBlockText';
 import { MathExpressionInput } from '../../components/learning/MathExpressionInput';
 import { ContentLoaderService } from '../../services/contentLoaderService';
@@ -41,7 +46,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
   onSelectSubject,
   onJumpToChapter,
 }) => {
-  const { profile } = useProfileStore();
+  const profile = useProfileStore((s) => s.profile);
   const { misconceptions, hydrateMastery, recordConceptAttempt, recordMisconceptionHit } =
     useMasteryStore();
   const contentVersion = useSyncExternalStore(
@@ -60,10 +65,27 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
   const activeSubject =
     ContentLoaderService.getSubjectById(selectedSubjectId, selectedGradeId) || subjects[0];
 
-  const [bankMode, setBankMode] = useState<BankMode>('bank');
-  const [chapterFilter, setChapterFilter] = useState<string>('all');
-  const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('all');
-  const [roleFilter, setRoleFilter] = useState<'all' | BlockRoleTag>('all');
+  const qbankDraftKey = `nush_qbank_filters_v1_${selectedGradeId}_${activeSubject?.id || selectedSubjectId}`;
+  const [savedQbank] = useState(() =>
+    loadViewDraft<{
+      bankMode: BankMode;
+      chapterFilter: string;
+      difficultyFilter: DifficultyFilter;
+      roleFilter: 'all' | BlockRoleTag;
+    }>(qbankDraftKey, 1, {
+      bankMode: 'bank',
+      chapterFilter: 'all',
+      difficultyFilter: 'all',
+      roleFilter: 'all',
+    }).value
+  );
+
+  const [bankMode, setBankMode] = useState<BankMode>(savedQbank.bankMode);
+  const [chapterFilter, setChapterFilter] = useState<string>(savedQbank.chapterFilter);
+  const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>(
+    savedQbank.difficultyFilter
+  );
+  const [roleFilter, setRoleFilter] = useState<'all' | BlockRoleTag>(savedQbank.roleFilter);
   const [reverseMode, setReverseMode] = useState<boolean>(false);
   const [variantNonce, setVariantNonce] = useState<number>(0);
   const [showPrintSheet, setShowPrintSheet] = useState<boolean>(false);
@@ -74,6 +96,17 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
   const [wrongCounts, setWrongCounts] = useState<Record<string, number>>({});
   const [diagnosticNotes, setDiagnosticNotes] = useState<Record<string, string>>({});
   const [revealedHints, setRevealedHints] = useState<Record<string, boolean>>({});
+
+  useScrollPositionMemory(`nush_qbank_scroll_v1_${selectedGradeId}_${activeSubject?.id || selectedSubjectId}`);
+
+  useEffect(() => {
+    saveViewDraft(qbankDraftKey, 1, {
+      bankMode,
+      chapterFilter,
+      difficultyFilter,
+      roleFilter,
+    });
+  }, [qbankDraftKey, bankMode, chapterFilter, difficultyFilter, roleFilter]);
 
   useEffect(() => {
     void hydrateMastery();

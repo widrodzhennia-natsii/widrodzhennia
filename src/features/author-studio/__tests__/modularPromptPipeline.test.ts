@@ -130,4 +130,88 @@ describe('Modular Prompt Pipeline (learning-ux-2026-12 Stage 8)', () => {
     expect(res.promptText).not.toContain('=== MODULE: RELICS ===');
     expect(res.estimatedTokens).toBeLessThanOrEqual(1200);
   });
+
+  it('supports composable narrative checkboxes and prevents purePracticeNoStory vs quest contradiction', () => {
+    const combined = composeTieredPrompt({
+      ...BASE_OPTIONS,
+      promptScope: 'book',
+      includeStoryFrame: true,
+      includeDialogueBlocks: true,
+      includeCourseCanon: true,
+      purePracticeNoStory: false,
+    });
+    expect(combined.promptText).toContain('вступна ситуація/репліка');
+    expect(combined.promptText).toContain('діалоги персонажів (`block_dialogue`');
+    expect(combined.promptText).toContain('Канон BIBLE для курсу');
+    expect(combined.promptText).toContain('Скелет: {"course":');
+    expect(combined.promptText).toContain('licenseId?(опц.)');
+    expect(combined.promptText).toContain(
+      'modalityBreakdown:{text?:{originKind,aiSharePercent,humanSharePercent}'
+    );
+    expect(combined.promptText).toContain('`correctAnswer`');
+    expect(combined.promptText).toContain('`reflectionSummary.thinkPrompt`');
+
+    const pureQuest = composeTieredPrompt({
+      ...BASE_OPTIONS,
+      pedagogicalFocus: 'quest',
+      purePracticeNoStory: true,
+      includeStoryFrame: true,
+      includeDialogueBlocks: true,
+    });
+    expect(pureQuest.promptText).toContain('Без сюжету, персонажів і діалогів');
+    expect(pureQuest.promptText).toContain('без діалогів (увімкнено чистий практикум)');
+    expect(pureQuest.promptText).not.toContain('Пов’яжи кроки наскрізною історією через діалоги');
+  });
+
+  it('honors JSON format, selected engines, and optional modules in course_blueprint and cast_pack', () => {
+    const blueprint = composeTieredPrompt({
+      ...BASE_OPTIONS,
+      outputPipelineStage: 'course_blueprint',
+      outputFormat: 'json',
+      selectedEngineIds: ['coordinate-plane'],
+      includeFourStageArc: true,
+      includeAnswerFormatRules: true,
+      includePlannedWidgetsGuide: true,
+      includeVarsAndProfiles: true,
+      includeAntiGuessing: true,
+      includeComplexityVariation: true,
+      includeMicroAnchors: true,
+      includePedagogicalBridge: true,
+    });
+    expect(blueprint.promptText).toContain('ОДИН чистий валідний JSON');
+    expect(blueprint.promptText).toContain('coordinate-plane');
+    expect(blueprint.promptText).toContain('=== MODULE: 4-STAGE-ARC ===');
+    expect(blueprint.promptText).toContain('=== MODULE: ANSWER-FORMATS ===');
+    expect(blueprint.promptText).toContain('=== MODULE: LIGHT-TEXT-DIAGRAMS ===');
+    expect(blueprint.promptText).toContain('DAG `vars`');
+    expect(blueprint.promptText).toContain('Анти-вгадування');
+    expect(blueprint.promptText).toContain('Рівні складності');
+    expect(blueprint.promptText).toContain('microAnchors[]');
+    expect(blueprint.promptText).toContain('teacherHook');
+    expect(blueprint.promptText).toContain('characters[]');
+    expect(blueprint.promptText).toContain('`correctAnswer`');
+    expect(blueprint.promptText).toContain('reflectionSummary.thinkPrompt');
+    expect(blueprint.promptText).toContain('`licenseId?` (опц.)');
+
+    const castPackJson = composeTieredPrompt({
+      ...BASE_OPTIONS,
+      outputPipelineStage: 'cast_pack',
+      outputFormat: 'json',
+    });
+    expect(castPackJson.promptText).toContain('ОДИН чистий валідний JSON');
+    expect(castPackJson.promptText).toContain('"characters":[...]');
+    expect(castPackJson.promptText).not.toContain('JSON/YAML');
+    expect(castPackJson.promptText).toContain('characters[]');
+    expect(castPackJson.estimatedTokens).toBeLessThanOrEqual(1000);
+  });
+
+  it('assigns every preset to an explicit group for UI separation', () => {
+    const validGroups = new Set(['import_json', 'planning', 'special_contour']);
+    for (const preset of PROMPT_PRESETS) {
+      expect(validGroups.has(preset.group)).toBe(true);
+    }
+    expect(PROMPT_PRESETS.some((p) => p.group === 'import_json')).toBe(true);
+    expect(PROMPT_PRESETS.some((p) => p.group === 'planning')).toBe(true);
+    expect(PROMPT_PRESETS.some((p) => p.group === 'special_contour')).toBe(true);
+  });
 });

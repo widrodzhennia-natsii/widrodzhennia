@@ -244,7 +244,7 @@ export interface DevelopmentalBundleData {
   mosaicTargets: RewardMosaicTarget[];
   memorySymbols: RewardMemorySymbol[];
   budgetRounds: RewardBudgetRound[];
-  coopMissions: any[];
+  coopMissions: Record<string, unknown>[];
   glossarySeeds: DevelopmentalGlossarySeed[];
   bridgePresets: ContextualBridgePreset[];
 }

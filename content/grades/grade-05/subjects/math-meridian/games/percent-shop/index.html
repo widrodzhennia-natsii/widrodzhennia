@@ -75,6 +75,13 @@ html[data-palette="combine"] .stage{border-color:var(--border)}
 html[data-palette="combine"] .ask{background:var(--surface);border-color:var(--border)}
 html[data-mono="true"] *{box-shadow:none!important;text-shadow:none!important}
 html[data-mono="true"] .stage,html[data-mono="true"] .opt,html[data-mono="true"] .lane,html[data-mono="true"] .hint,html[data-mono="true"] .go,html[data-mono="true"] .exact-wrap{border:2px solid var(--ink)!important}
+.result-summary{margin:8px auto 6px;padding:8px 10px;border-radius:12px;border:1px solid var(--border);background:var(--surface);text-align:left;max-height:175px;overflow:auto;font-size:clamp(.68rem,1.7vw,.8rem);font-variant-numeric:tabular-nums}
+.result-summary table{width:100%;border-collapse:collapse;margin-bottom:6px}
+.result-summary th,.result-summary td{padding:3px 5px;border-bottom:1px solid var(--border);text-align:left}
+.result-summary th{color:var(--accent);font-weight:800;font-size:.9em}
+.result-summary tfoot td{font-weight:800;color:var(--ok);border-top:1px solid var(--accent);border-bottom:0}
+.result-nv{padding:5px 7px;border-radius:8px;background:var(--surface-alt);border:1px solid var(--border);margin-bottom:5px;line-height:1.3}
+.result-think{padding:5px 7px;border-radius:8px;border:1px solid var(--accent);background:var(--surface-alt);color:var(--ink);line-height:1.3}
 </style>
 <script type="application/json" id="game-passport">
 {
@@ -146,6 +153,7 @@ html[data-mono="true"] .stage,html[data-mono="true"] .opt,html[data-mono="true"]
         <div class="stars" id="stars" role="img" aria-label="Оцінка: 1 із 3 зірок">☆☆☆</div>
         <p id="resultText"></p>
         <p class="stat" id="resultStat"></p>
+        <div class="result-summary" id="resultSummary" hidden></div>
         <button class="go" id="againBtn" type="button">Ще раз <kbd>⏎</kbd></button>
       </div>
     </section>
@@ -291,8 +299,100 @@ const { TASK_COUNT, generateSession, checkAnswer, getHint, starsFor } = ShopMode
 const $ = id => document.getElementById(id);
 const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const W = 800, H = 500, ARCHI = { x: 665, y: 390 };
-const S = { screen: 'intro', paused: false, busy: false, sound: true, tasks: [], idx: 0, selected: null, wrongPick: null, firstTry: 0, lift: 0, rot: 0, particles: [] };
+const SHOP_ITEMS = [
+  { title: 'Шкільний рюкзак', category: 'need' },
+  { title: 'Набір зошитів і ручок', category: 'need' },
+  { title: 'Світний брелок', category: 'want' },
+  { title: 'Колекційні наліпки', category: 'want' },
+];
+const S = { screen: 'intro', paused: false, busy: false, awaitingNext: false, sound: true, tasks: [], idx: 0, selected: null, wrongPick: null, firstTry: 0, lift: 0, rot: 0, particles: [], roundLogs: [], shopRows: [], wrongList: [], totalSaved: 0 };
 const task = () => S.tasks[S.idx];
+const totalCount = () => (S.tasks.length > 0 ? S.tasks.length : TASK_COUNT);
+const HOST_CFG = { storyContext: null, tasks: null, completionMode: 'freeze_confirm', autoTimer: 0 };
+function clearAutoAdvance(){
+  if (HOST_CFG.autoTimer) { clearTimeout(HOST_CFG.autoTimer); HOST_CFG.autoTimer = 0; }
+}
+function applyStoryContext(ctx){
+  HOST_CFG.storyContext = ctx && typeof ctx === 'object' ? ctx : null;
+  const introP = document.querySelector('#intro .panel p');
+  if (introP && HOST_CFG.storyContext) {
+    const loc = HOST_CFG.storyContext.location ? HOST_CFG.storyContext.location + '. ' : '';
+    const line = HOST_CFG.storyContext.introLine || '';
+    if (loc || line) introP.textContent = loc + line;
+  }
+}
+function normalizeHostTasks(rawList){
+  if (!Array.isArray(rawList) || rawList.length === 0) return null;
+  const out = [];
+  for (let i = 0; i < rawList.length; i++) {
+    const raw = rawList[i];
+    if (!raw || typeof raw !== 'object') continue;
+    const p = raw.params && typeof raw.params === 'object' ? raw.params : raw;
+    const price = Number(p.price ?? p.amount);
+    const pct = Number(p.pct ?? p.percent ?? p.discountPct);
+    const explicitExp = raw.expected !== undefined ? Number(raw.expected) : NaN;
+    if (!Number.isFinite(price) && !Number.isFinite(explicitExp)) continue;
+    const validPrice = Number.isFinite(price) ? price : 100;
+    const validPct = Number.isFinite(pct) ? pct : 0;
+    const discount = Number.isFinite(Number(p.discount)) ? Number(p.discount) : Math.round((validPrice * validPct) / 100 * 100) / 100;
+    const answer = Number.isFinite(explicitExp) ? explicitExp : Math.round((validPrice - discount) * 100) / 100;
+    const opts = Array.isArray(raw.options) && raw.options.length >= 2
+      ? raw.options.slice(0, 4).map((o) => Number(o)).filter((o) => Number.isFinite(o))
+      : null;
+    const tObj = {
+      id: raw.id || ('host_' + i),
+      price: validPrice,
+      pct: validPct,
+      discount,
+      answer,
+      exactNum: answer,
+      unit: typeof p.unit === 'string' ? p.unit : 'грн',
+      opts: opts && opts.length >= 2 ? opts : [answer, validPrice + discount],
+      correct: opts && opts.length >= 2 ? Math.max(0, opts.indexOf(answer)) : 0,
+      _upgradedOpts: Boolean(opts && opts.length >= 2),
+      prompt: typeof raw.prompt === 'string' ? raw.prompt : null,
+      title: typeof raw.title === 'string' ? raw.title : (typeof p.item === 'string' ? p.item : null),
+      category: p.category === 'need' || p.category === 'want' ? p.category : null,
+      difficulty: raw.difficulty || 'core',
+      hint: typeof raw.hint === 'string' ? raw.hint : null,
+      sampleHint: typeof raw.sampleHint === 'string' ? raw.sampleHint : null,
+      exactOnly: raw.exactOnly === true,
+    };
+    out.push(tObj);
+  }
+  return out.length > 0 ? out : null;
+}
+const HOST_INPUT = { inHost: window.parent && window.parent !== window, keypadMode: 'auto', isTouch: false };
+function shouldLockNativeInput(){
+  return Boolean(HOST_INPUT.inHost && (HOST_INPUT.keypadMode === 'always_internal' || (HOST_INPUT.keypadMode === 'auto' && HOST_INPUT.isTouch)));
+}
+function syncExactInputNativePolicy(){
+  const inp = $('exactInput');
+  if (!inp) return;
+  const locked = shouldLockNativeInput();
+  inp.readOnly = locked;
+  inp.inputMode = locked ? 'none' : 'decimal';
+}
+function requestHostKeypad(){
+  if (!HOST_INPUT.inHost || HOST_INPUT.keypadMode === 'system_only') return;
+  if (S.screen !== 'play' || S.busy || S.paused || !isExactStage()) return;
+  const inp = $('exactInput');
+  if (!inp || inp.disabled) return;
+  window.parent.postMessage({
+    type: 'GAME_REQUEST_INPUT',
+    fieldId: 'exactInput',
+    kind: 'decimal',
+    value: inp.value || '',
+    label: ($('exactLabel') && $('exactLabel').textContent) || 'Ціна зі знижкою',
+    unit: ($('exactUnit') && $('exactUnit').textContent) || 'грн',
+    maxLength: 16
+  }, '*');
+}
+function closeHostKeypad(){
+  if (HOST_INPUT.inHost) {
+    window.parent.postMessage({ type: 'GAME_CLOSE_INPUT', fieldId: 'exactInput' }, '*');
+  }
+}
 
 /* Звук: один AudioContext, до 4 голосів, 5 пресетів, пік ≤ 0.2 */
 let ac = null, master = null, live = 0;
@@ -397,7 +497,7 @@ function animateTag(ok, done){
       S.lift = -Math.sin(p * Math.PI) * 18; S.rot = Math.sin(p * Math.PI * 2) * 0.06 * (1 - p);
       setArchi(ARCHI.x, ARCHI.y - Math.sin(p * Math.PI) * 14); draw();
       if(p < 1) requestAnimationFrame(step);
-      else { S.lift = 0; S.rot = 0; setArchi(ARCHI.x, ARCHI.y); draw(); burst(470, 210, '#ffd77a'); setTimeout(done, 380); }
+      else { S.lift = 0; S.rot = 0; setArchi(ARCHI.x, ARCHI.y); draw(); burst(470, 210, '#ffd77a'); done(); }
     } else {
       S.lift = 0; S.rot = Math.sin(p * Math.PI * 5) * (1 - p) * 0.16;
       setArchi(ARCHI.x + Math.sin(p * Math.PI * 4) * (1 - p) * 6, ARCHI.y); draw();
@@ -510,22 +610,42 @@ function ensureFourOptions(t){
   t.exactNum = ans;
   return t;
 }
-function isExactStage(){ return S.idx >= 2; }
-
+function isExactStage(){
+  const t = task();
+  if (t && t.exactOnly) return true;
+  if (HOST_CFG.tasks) return S.idx >= Math.max(1, Math.floor(totalCount() / 2));
+  return S.idx >= 2;
+}
+function advanceFromFreeze(){
+  if (!S.awaitingNext || S.paused) return;
+  clearAutoAdvance();
+  S.awaitingNext = false;
+  S.busy = false;
+  S.idx++;
+  if (S.idx >= totalCount()) finish(); else showTask();
+}
 function showTask(){
   const t = task();
-  S.busy = false; S.paused = false; S.selected = null; S.wrongPick = null; S.lift = 0; S.rot = 0;
-  $('progress').textContent = `Товар ${S.idx + 1} із ${TASK_COUNT}`;
-  $('score').textContent = `З першої спроби: ${S.firstTry} із ${TASK_COUNT}`;
-  $('price').textContent = `${t.price} грн`; $('disc').textContent = `${t.pct}%`; $('ask').hidden = false;
+  const total = totalCount();
+  clearAutoAdvance();
+  S.busy = false; S.paused = false; S.awaitingNext = false; S.selected = null; S.wrongPick = null; S.wrongList = []; S.lift = 0; S.rot = 0;
+  $('progress').textContent = `Товар ${S.idx + 1} із ${total}`;
+  $('score').textContent = `З першої спроби: ${S.firstTry} із ${total}`;
+  const unit = t.unit || 'грн';
+  $('price').textContent = `${t.price} ${unit}`; $('disc').textContent = `${t.pct}%`; $('ask').hidden = false;
   ensureFourOptions(t);
   const exact = isExactStage();
   const ctrlEl = document.querySelector('.controls');
-  if (ctrlEl) ctrlEl.classList.toggle('is-exact', exact);
+  if (ctrlEl) {
+    ctrlEl.classList.toggle('is-exact', exact);
+    ctrlEl.setAttribute('data-choice-count', exact ? '0' : String(t.opts.length));
+  }
   if ($('exactWrap')) {
     $('exactWrap').hidden = !exact;
     $('exactInput').value = '';
     $('exactInput').disabled = !exact;
+    syncExactInputNativePolicy();
+    if ($('exactUnit')) $('exactUnit').textContent = unit;
     if ('percent-shop' === 'rumb-great-escape' && exact) {
       $('exactLabel').textContent = 'Мін. кроків від ' + t.opts[0] + ' чи ' + t.opts[1] + ' до ' + t.target + ':';
     } else {
@@ -534,77 +654,198 @@ function showTask(){
   }
   for(let i = 0; i < 4; i++){
     const b = $('opt' + i);
-    $('val' + i).textContent = t.opts[i];
-    b.disabled = exact; b.setAttribute('aria-pressed', 'false');
-    b.setAttribute('aria-label', `Варіант ${i + 1}, ${t.opts[i]}`);
+    const hasOpt = i < t.opts.length;
+    b.hidden = !hasOpt;
+    $('val' + i).textContent = hasOpt ? t.opts[i] : '—';
+    b.disabled = exact || !hasOpt; b.setAttribute('aria-pressed', 'false');
+    b.setAttribute('aria-label', hasOpt ? `Варіант ${i + 1}, ${t.opts[i]}` : `Варіант ${i + 1}`);
   }
+  $('goBtn').innerHTML = 'Купити! <kbd>⏎</kbd>';
   $('goBtn').disabled = true; $('hintBtn').disabled = false; $('pauseBtn').disabled = false;
-  setBubble('taya', 'Яка буде ціна після знижки?');
-  setArchi(ARCHI.x, ARCHI.y); draw(); if (exact && $('exactInput')) $('exactInput').focus(); else blurFocus(); say(`Товар ${S.idx + 1} із ${TASK_COUNT}. Ціна ${t.price} гривень, знижка ${t.pct} відсотків. Яка ціна після знижки? Варіант 1: ${t.opts[0]}. Варіант 2: ${t.opts[1]}.`);
+  const locPrefix = HOST_CFG.storyContext && HOST_CFG.storyContext.location ? HOST_CFG.storyContext.location + ' · ' : '';
+  const basePrompt = t.prompt || 'Яка буде ціна після знижки?';
+  const sampleNote = t.difficulty === 'scaffold' && t.sampleHint ? ' (' + t.sampleHint + ')' : '';
+  setBubble('taya', locPrefix + basePrompt + sampleNote);
+  setArchi(ARCHI.x, ARCHI.y); draw();
+  if (exact && $('exactInput')) {
+    if (shouldLockNativeInput()) { requestHostKeypad(); }
+    else { $('exactInput').focus(); requestHostKeypad(); }
+  } else { closeHostKeypad(); blurFocus(); }
+  say(`Товар ${S.idx + 1} із ${total}. ${basePrompt} Ціна ${t.price} ${unit}, знижка ${t.pct} відсотків.`);
 }
 function startSession(){
   if(praf){ cancelAnimationFrame(praf); praf = 0; plast = 0; }
-  S.screen = 'play'; S.idx = 0; S.firstTry = 0; S.selected = null; S.wrongPick = null;
-  S.paused = false; S.busy = false; S.particles = []; S.tasks = generateSession();
+  clearAutoAdvance();
+  S.screen = 'play'; S.idx = 0; S.firstTry = 0; S.selected = null; S.wrongPick = null; S.awaitingNext = false;
+  S.roundLogs = []; S.shopRows = []; S.wrongList = []; S.totalSaved = 0;
+  S.paused = false; S.busy = false; S.particles = [];
+  if ($('resultSummary')) { $('resultSummary').hidden = true; $('resultSummary').innerHTML = ''; }
+  const baseTasks = HOST_CFG.tasks ? HOST_CFG.tasks.map((t) => ({ ...t, opts: [...t.opts] })) : generateSession();
+  S.tasks = baseTasks.map((t, i) => {
+    const fallbackItem = SHOP_ITEMS[i % SHOP_ITEMS.length];
+    return {
+      ...t,
+      itemTitle: t.title || fallbackItem.title,
+      itemCategory: t.category || fallbackItem.category,
+    };
+  });
   $('intro').hidden = true; $('pause').hidden = true; $('result').hidden = true;
   sfx('go'); showTask();
 }
 function selectOption(i){
-  if(S.screen !== 'play' || S.busy || S.paused || isExactStage()) return;
+  if(S.screen !== 'play' || S.busy || S.paused || S.awaitingNext || isExactStage()) return;
+  const t = task();
+  if (!t || i >= t.opts.length) return;
   S.selected = i;
   CHOICE_IDS.forEach((id, idx) => $(id).setAttribute('aria-pressed', String(i === idx)));
   $('goBtn').disabled = false; sfx('tap');
-  say(`Обрано цінник ${i + 1}, ${task().opts[i]}. Натисни підтвердити.`); blurFocus();
+  say(`Обрано цінник ${i + 1}, ${t.opts[i]}. Натисни підтвердити.`); blurFocus();
 }
 function showHint(){
-  if(S.screen !== 'play' || S.paused || S.busy) return;
-  const text = getHint(task(), S.wrongPick);
+  if(S.screen !== 'play' || S.paused || S.busy || S.awaitingNext) return;
+  const t = task();
+  const text = (S.wrongPick === null && t.hint) ? t.hint : getHint(t, S.wrongPick);
   setBubble('taya', text, S.wrongPick === null ? '' : 'bad');
   say(text); sfx('tap'); blurFocus();
 }
 function handleDone(ok){
   const t = task();
+  const total = totalCount();
+  const unit = t.unit || 'грн';
   if(ok){
-    const clean = S.wrongPick === null;
+    clearAutoAdvance();
+    const clean = S.wrongList.length === 0 && S.wrongPick === null;
     if(clean) S.firstTry++;
-    $('score').textContent = `З першої спроби: ${S.firstTry} із ${TASK_COUNT}`;
-    const msg = `${clean ? 'Так!' : 'Тепер точно!'} Ціна після знижки — ${t.answer} грн.`;
-    setBubble('rumb', msg, 'good'); say('Правильно! ' + msg); sfx('good');
-    setTimeout(() => {
-      if(S.screen !== 'play') return;
-      S.idx++;
-      if(S.idx >= TASK_COUNT) finish(); else showTask();
-    }, REDUCED ? 120 : 650);
+    const saved = Math.round((Number(t.discount) || 0) * 100) / 100;
+    const paid = Math.round((Number(t.answer) || 0) * 100) / 100;
+    const orig = Math.round((Number(t.price) || 0) * 100) / 100;
+    const itemName = t.itemTitle || `Товар ${S.idx + 1}`;
+    const itemCat = t.itemCategory === 'want' ? 'want' : 'need';
+    S.totalSaved = Math.round((S.totalSaved + saved) * 100) / 100;
+    S.shopRows.push({
+      title: itemName,
+      price: orig,
+      pct: Number(t.pct) || 0,
+      paid,
+      saved,
+      unit,
+      category: itemCat,
+    });
+    S.roundLogs.push({
+      roundIndex: S.idx,
+      promptText: t.prompt || `${itemName}: ціна ${t.price} ${unit}, знижка ${t.pct}%`,
+      userAnswer: t.lastUserInput || `${t.answer} ${unit}`,
+      expectedAnswer: `${t.answer} ${unit}`,
+      wrongAttempts: S.wrongList.slice(),
+      attempts: S.wrongList.length + 1,
+      firstTry: clean,
+      practicalOutcome: `Економія ${saved} ${unit}`,
+    });
+    $('score').textContent = `З першої спроби: ${S.firstTry} із ${total}`;
+    const msg = `${clean ? 'Так!' : 'Тепер точно!'} Ціна після знижки — ${t.answer} ${unit}.`;
+    setBubble('rumb', msg, 'good'); say('Правильно! ' + msg + ' Натисни «Далі».'); sfx('good');
+    S.busy = false;
+    S.awaitingNext = true;
+    $('pauseBtn').disabled = false;
+    $('hintBtn').disabled = true;
+    $('goBtn').innerHTML = 'Далі → <kbd>⏎</kbd>';
+    $('goBtn').disabled = false;
+    $('goBtn').focus({ preventScroll: true });
+    if (HOST_CFG.completionMode === 'auto_advance') {
+      HOST_CFG.autoTimer = setTimeout(() => advanceFromFreeze(), REDUCED ? 700 : 2000);
+    }
   } else {
+    if (t.lastUserInput) S.wrongList.push(t.lastUserInput);
     const hint = getHint(t, S.wrongPick);
     setBubble('taya', hint, 'bad'); say(hint);
     S.busy = false; S.selected = null;
-    if (!isExactStage()) { CHOICE_IDS.forEach(id => { $(id).disabled = false; $(id).setAttribute('aria-pressed', 'false'); }); } else if ($('exactInput')) { $('exactInput').disabled = false; $('exactInput').focus(); }
+    if (!isExactStage()) { CHOICE_IDS.forEach((id, i) => { $(id).disabled = i >= t.opts.length; $(id).setAttribute('aria-pressed', 'false'); }); } else if ($('exactInput')) { $('exactInput').disabled = false; $('exactInput').focus(); }
     $('goBtn').disabled = true; $('hintBtn').disabled = false; $('pauseBtn').disabled = false; blurFocus();
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({
+        type: 'GAME_WRONG',
+        signature: 'percent-shop:attempt_wrong',
+        misconceptionHint: hint
+      }, '*');
+    }
   }
 }
 function confirmRun(){
   if(S.screen !== 'play' || S.busy || S.paused) return;
+  if(S.awaitingNext){ advanceFromFreeze(); return; }
   const t = task();
   let pick = S.selected, ok = false;
+  const unit = t.unit || 'грн';
   if (isExactStage()) {
     const raw = $('exactInput') ? $('exactInput').value : '';
     if (!raw.trim()) return;
+    t.lastUserInput = `${raw.trim()} ${unit}`;
     const val = parseExactVal(raw);
     const expected = ('percent-shop' === 'rumb-great-escape') ? t.exactGap : t.exactNum;
     ok = Number.isFinite(val) && Math.abs(val - expected) < 0.001;
     pick = 0;
   } else {
     if (S.selected === null) return;
+    t.lastUserInput = `${t.opts[pick]} ${unit}`;
     ok = checkAnswer(t, pick);
   }
   S.busy = true; if(!ok) S.wrongPick = pick;
+  closeHostKeypad();
   for(const id of ALL_CTRL_IDS) $(id).disabled = true; if ($('exactInput')) $('exactInput').disabled = true;
   sfx(ok ? 'go' : 'oops'); animateTag(ok, () => handleDone(ok));
 }
+function escapeXml(str){
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function buildShopReflectionSummary(unit, total){
+  const rowsData = S.shopRows;
+  const totalOrig = Math.round(rowsData.reduce((s, r) => s + r.price, 0) * 100) / 100;
+  const totalPaid = Math.round(rowsData.reduce((s, r) => s + r.paid, 0) * 100) / 100;
+  const totalSaved = Math.round(rowsData.reduce((s, r) => s + r.saved, 0) * 100) / 100;
+  const needItems = rowsData.filter((r) => r.category === 'need').map((r) => `${r.title} (${r.paid} ${r.unit})`);
+  const wantItems = rowsData.filter((r) => r.category === 'want').map((r) => `${r.title} (${r.paid} ${r.unit})`);
+  const wantTotal = Math.round(rowsData.filter((r) => r.category === 'want').reduce((s, r) => s + r.paid, 0) * 100) / 100;
+  return {
+    summaryTable: {
+      title: `Чек покупок (${rowsData.length} товарів)`,
+      columns: ['Товар', 'Було', 'Знижка', 'До сплати', 'Зекономлено'],
+      rows: rowsData.map((r) => [
+        r.title,
+        `${r.price} ${r.unit}`,
+        `${r.pct}%`,
+        `${r.paid} ${r.unit}`,
+        `${r.saved} ${r.unit}`,
+      ]),
+      totalsRow: ['Разом', `${totalOrig} ${unit}`, '—', `${totalPaid} ${unit}`, `${totalSaved} ${unit}`],
+    },
+    bonusQuestion: {
+      prompt: `Скільки всього ${unit} зекономлено за всі ${total} покупки?`,
+      expectedAnswer: totalSaved,
+      unit,
+    },
+    needVsWantComparison: {
+      needItems,
+      wantItems,
+      takeaway: `Якщо відмовитися від спонтанних покупок («хочу»), у резерві залишиться ще ${wantTotal} ${unit}.`,
+      potentialReserveAmount: wantTotal,
+      unit,
+    },
+    thinkPrompt: {
+      question: 'Чи дійсно це економія, якщо річ купили лише через знижку? Чи справді всі ці товари були потрібні?',
+      discussionHint: 'Порівняй покупки зі списку «Потрібно» та «Хочу». Порадьтеся, як перевіряти перед оплатою: «Я купив би це за повну ціну чи лише спокусився на жовтий цінник?»',
+      linkedLifeSkill: 'financial_literacy',
+      noteTemplate: `На розпродажі я сплатив(ла) ${totalPaid} ${unit} і ніби зекономив(ла) ${totalSaved} ${unit}. Мій висновок про «Потрібно vs Хочу»: `,
+    },
+  };
+}
 function finish(){
-  S.screen = 'result'; S.busy = false; S.paused = false;
-  const stars = starsFor(S.firstTry, TASK_COUNT);
+  clearAutoAdvance();
+  S.screen = 'result'; S.busy = false; S.paused = false; S.awaitingNext = false;
+  closeHostKeypad();
+  const total = totalCount();
+  const stars = starsFor(S.firstTry, total);
+  const unit = (S.tasks[0] && S.tasks[0].unit) || 'грн';
+  const reflectionSummary = buildShopReflectionSummary(unit, total);
   const titles = { 3: 'Вигідна покупка!', 2: 'Майже вигідно!', 1: 'Покупки зроблено!' };
   const texts = {
     3: 'Усі знижки пораховані! Румб задоволений.',
@@ -615,24 +856,64 @@ function finish(){
   $('stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
   $('stars').setAttribute('aria-label', `Оцінка: ${stars} із 3 зірок`);
   $('resultText').textContent = texts[stars];
-  $('resultStat').textContent = `З першої спроби: ${S.firstTry} із ${TASK_COUNT}`;
+  $('resultStat').textContent = `З першої спроби: ${S.firstTry} із ${total}`;
+  const sumEl = $('resultSummary');
+  if (sumEl && S.shopRows.length > 0) {
+    const tbl = reflectionSummary.summaryTable;
+    const nw = reflectionSummary.needVsWantComparison;
+    sumEl.innerHTML =
+      '<table><thead><tr>' +
+      tbl.columns.map((c) => `<th>${escapeXml(c)}</th>`).join('') +
+      '</tr></thead><tbody>' +
+      tbl.rows.map((r) => '<tr>' + r.map((c) => `<td>${escapeXml(c)}</td>`).join('') + '</tr>').join('') +
+      '</tbody><tfoot><tr>' +
+      tbl.totalsRow.map((c) => `<td>${escapeXml(c)}</td>`).join('') +
+      '</tr></tfoot></table>' +
+      `<div class="result-nv"><strong>Потрібно vs Хочу:</strong> ${escapeXml(nw.takeaway)}</div>` +
+      `<div class="result-think"><strong>💭 Питання на подумати:</strong> ${escapeXml(reflectionSummary.thinkPrompt.question)}</div>`;
+    sumEl.hidden = false;
+  }
+  $('goBtn').innerHTML = 'Купити! <kbd>⏎</kbd>';
   for(const id of ALL_CTRL_IDS) $(id).disabled = true; if ($('exactInput')) $('exactInput').disabled = true;
   $('ask').hidden = true; $('result').hidden = false;
-  sfx('win'); say(`Гра завершена. ${texts[stars]} З першої спроби: ${S.firstTry} із ${TASK_COUNT}.`);
+  sfx('win'); say(`Гра завершена. ${texts[stars]} З першої спроби: ${S.firstTry} із ${total}.`);
   $('againBtn').focus({ preventScroll: true });
+  if (window.parent && window.parent !== window) {
+    const pct = Math.round(((S.firstTry || 0) / Math.max(1, total)) * 100);
+    window.parent.postMessage({
+      type: 'GAME_SUBMIT',
+      completed: true,
+      score: pct,
+      roundsLog: S.roundLogs.slice(),
+      practicalTotals: {
+        'Загальна економія': `${S.totalSaved} ${unit}`,
+        'З першої спроби': `${S.firstTry}/${total}`,
+      },
+      reflectionSummary,
+    }, '*');
+  }
 }
 function pauseGame(){
   if(S.screen !== 'play' || S.busy || S.paused) return;
+  clearAutoAdvance();
   S.paused = true;
+  closeHostKeypad();
   for(const id of ALL_CTRL_IDS) $(id).disabled = true; if ($('exactInput')) $('exactInput').disabled = true;
   $('pause').hidden = false; say('Пауза. Натисни «Продовжити», щоб грати далі.');
   $('resumeBtn').focus({ preventScroll: true });
 }
 function resumeGame(){
   if(!S.paused) return;
+  const t = task();
   S.paused = false; $('pause').hidden = true;
-  if (!isExactStage()) { CHOICE_IDS.forEach(id => { $(id).disabled = false; }); } else if ($('exactInput')) { $('exactInput').disabled = false; } $('hintBtn').disabled = false;
-  $('goBtn').disabled = S.selected === null; $('pauseBtn').disabled = false; blurFocus(); say('Продовжуємо.');
+  $('pauseBtn').disabled = false;
+  if (S.awaitingNext) {
+    $('goBtn').disabled = false;
+  } else {
+    if (!isExactStage()) { CHOICE_IDS.forEach((id, i) => { $(id).disabled = i >= t.opts.length; }); } else if ($('exactInput')) { $('exactInput').disabled = false; syncExactInputNativePolicy(); requestHostKeypad(); } $('hintBtn').disabled = false;
+    $('goBtn').disabled = isExactStage() ? ($('exactInput').value.trim().length === 0) : (S.selected === null);
+  }
+  blurFocus(); say('Продовжуємо.');
 }
 function onKey(e){
   if(e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -657,6 +938,10 @@ function onKey(e){
     if(confirm){ e.preventDefault(); resumeGame(); }
     return;
   }
+  if(S.awaitingNext){
+    if(confirm){ e.preventDefault(); advanceFromFreeze(); }
+    return;
+  }
   if (document.activeElement === $('exactInput')) { if (k === 'Enter') { e.preventDefault(); confirmRun(); } return; }
   if(k === '1' || k === 'ArrowLeft'){ e.preventDefault(); selectOption(0); }
   else if(k === '2' || k === 'ArrowRight'){ e.preventDefault(); selectOption(1); }
@@ -671,11 +956,12 @@ $('resumeBtn').addEventListener('click', resumeGame);
 $('restartBtn').addEventListener('click', startSession);
 $('soundBtn').addEventListener('click', toggleSound);
 $('pauseBtn').addEventListener('click', pauseGame);
-$('opt0').addEventListener('click', () => selectOption(0));
 CHOICE_IDS.forEach((id, idx) => $(id).addEventListener('click', () => selectOption(idx)));
 if ($('exactInput')) {
+  $('exactInput').addEventListener('focus', () => requestHostKeypad());
+  $('exactInput').addEventListener('click', () => requestHostKeypad());
   $('exactInput').addEventListener('input', () => {
-    if (S.screen === 'play' && !S.busy && !S.paused && isExactStage()) {
+    if (S.screen === 'play' && !S.busy && !S.paused && !S.awaitingNext && isExactStage()) {
       $('goBtn').disabled = $('exactInput').value.trim().length === 0;
     }
   });
@@ -683,6 +969,33 @@ if ($('exactInput')) {
     if (e.key === 'Enter') { e.preventDefault(); confirmRun(); }
   });
 }
+window.addEventListener('message', (e) => {
+  const d = e.data;
+  if (!d || typeof d !== 'object') return;
+  if (d.type === 'COMBINE_INIT' || d.type === 'COMBINE_RESET') {
+    if (d.keypadMode) HOST_INPUT.keypadMode = d.keypadMode;
+    if (typeof d.isTouchDevice === 'boolean') HOST_INPUT.isTouch = d.isTouchDevice;
+    syncExactInputNativePolicy();
+    const cfg = d.config && typeof d.config === 'object' ? d.config : {};
+    if (cfg.completionMode === 'auto_advance' || cfg.completionMode === 'freeze_confirm') {
+      HOST_CFG.completionMode = cfg.completionMode;
+    }
+    if (cfg.storyContext) applyStoryContext(cfg.storyContext);
+    const parsedTasks = normalizeHostTasks(cfg.tasks);
+    if (parsedTasks) HOST_CFG.tasks = parsedTasks;
+    if (d.type === 'COMBINE_RESET' || (d.type === 'COMBINE_INIT' && (cfg.compact || d.compact) && S.screen === 'intro')) {
+      startSession();
+    } else if (d.type === 'COMBINE_INIT' && S.screen === 'play' && isExactStage() && !S.paused && !S.busy && !S.awaitingNext) {
+      requestHostKeypad();
+    }
+  } else if (d.type === 'COMBINE_INPUT_VALUE' && d.fieldId === 'exactInput' && $('exactInput')) {
+    $('exactInput').value = String(d.value ?? '');
+    if (S.screen === 'play' && !S.busy && !S.paused && !S.awaitingNext && isExactStage()) {
+      $('goBtn').disabled = $('exactInput').value.trim().length === 0;
+      if (d.submit === true && $('exactInput').value.trim().length > 0) confirmRun();
+    }
+  }
+});
 $('hintBtn').addEventListener('click', showHint);
 $('goBtn').addEventListener('click', confirmRun);
 window.addEventListener('keydown', onKey);

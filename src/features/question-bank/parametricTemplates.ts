@@ -65,9 +65,12 @@ function loadYamlParametricTemplates(): ParametricInverseTemplate[] {
     Object.values(modules).forEach((raw) => {
       if (!raw) return;
       const doc = safeLoadYaml(raw);
-      const list = Array.isArray(doc?.templates) ? doc.templates : [];
-      list.forEach((tpl: any) => {
-        if (!tpl || !tpl.id || !tpl.varsSpec || !tpl.forwardPrompt) return;
+      const docObj = doc && typeof doc === 'object' && !Array.isArray(doc) ? (doc as Record<string, unknown>) : null;
+      const list = Array.isArray(docObj?.templates) ? docObj.templates : [];
+      list.forEach((rawTpl: unknown) => {
+        if (!rawTpl || typeof rawTpl !== 'object' || Array.isArray(rawTpl)) return;
+        const tpl = rawTpl as Record<string, unknown>;
+        if (!tpl.id || !tpl.varsSpec || !tpl.forwardPrompt || typeof tpl.varsSpec !== 'object') return;
         out.push({
           id: String(tpl.id),
           subjectCategory: String(tpl.subjectCategory || 'math'),
@@ -76,7 +79,7 @@ function loadYamlParametricTemplates(): ParametricInverseTemplate[] {
           difficulty:
             tpl.difficulty === 'warmup' || tpl.difficulty === 'advanced' ? tpl.difficulty : 'core',
           formulaText: String(tpl.formulaText || ''),
-          varsSpec: tpl.varsSpec,
+          varsSpec: tpl.varsSpec as Record<string, VarDefinition>,
           where: typeof tpl.where === 'string' ? tpl.where : undefined,
           forwardPrompt: String(tpl.forwardPrompt),
           forwardAnswer: String(tpl.forwardAnswer || ''),
@@ -86,7 +89,9 @@ function loadYamlParametricTemplates(): ParametricInverseTemplate[] {
           inverseAnswer: tpl.inverseAnswer ? String(tpl.inverseAnswer) : undefined,
           inverseUnit: tpl.inverseUnit ? String(tpl.inverseUnit) : undefined,
           inverseHint: tpl.inverseHint ? String(tpl.inverseHint) : undefined,
-          inverseVariants: Array.isArray(tpl.inverseVariants) ? tpl.inverseVariants : undefined,
+          inverseVariants: Array.isArray(tpl.inverseVariants)
+            ? (tpl.inverseVariants as InverseVariantSpec[])
+            : undefined,
         });
       });
     });

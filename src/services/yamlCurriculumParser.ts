@@ -36,11 +36,11 @@ export class YamlCurriculumParser {
     return looksLikeJson(rawText);
   }
 
-  public static safeLoadJson(rawText: string): { data: any; error?: string } {
+  public static safeLoadJson(rawText: string): { data: unknown; error?: string } {
     return safeLoadJson(rawText);
   }
 
-  public static convertJsonToYaml(rawText: string): { yaml?: string; data?: any; error?: string } {
+  public static convertJsonToYaml(rawText: string): { yaml?: string; data?: unknown; error?: string } {
     return convertJsonToYaml(rawText);
   }
 
@@ -48,12 +48,12 @@ export class YamlCurriculumParser {
     return naturalCompare(a, b);
   }
 
-  public static normalizeBlockType(raw: any): string {
+  public static normalizeBlockType(raw: unknown): string {
     return normalizeBlockType(raw);
   }
 
   public static mapObjectBlocks(
-    rawInput: any,
+    rawInput: unknown,
     index: number,
     defaults: LessonDefaults = {}
   ): StoryBlock[] {
@@ -61,7 +61,7 @@ export class YamlCurriculumParser {
   }
 
   public static mapObjectBlock(
-    rawInput: any,
+    rawInput: unknown,
     index: number,
     defaults: LessonDefaults = {}
   ): StoryBlock | null {

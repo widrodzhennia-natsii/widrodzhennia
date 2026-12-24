@@ -1,10 +1,12 @@
 import { create } from 'zustand';
 import { db, StoredAudiobookCache } from '../../core/storage/db';
 import { AUDIOBOOK_CATALOG, AudiobookWork } from './audiobookCatalog';
+import { readJson, writeJson } from '../../core/storage/safeLocalStorage';
+import { STORAGE_KEYS } from '../../core/storage/storageRegistry';
 
 export type AudiobookSpeed = 0.75 | 1 | 1.15 | 1.25 | 1.5;
 
-const PREFS_KEY = 'nush_audiobook_prefs_v1';
+const PREFS_KEY = STORAGE_KEYS.AUDIOBOOK_PREFS;
 
 interface PersistedAudiobookPrefs {
   positionsByTrack: Record<string, number>;
@@ -23,38 +25,33 @@ const DEFAULT_PREFS: PersistedAudiobookPrefs = {
 };
 
 function loadPrefs(): PersistedAudiobookPrefs {
-  if (typeof window === 'undefined') return DEFAULT_PREFS;
-  try {
-    const raw = window.localStorage.getItem(PREFS_KEY);
-    if (!raw) return DEFAULT_PREFS;
-    const parsed = JSON.parse(raw);
-    const validSpeeds: AudiobookSpeed[] = [0.75, 1, 1.15, 1.25, 1.5];
-    const validPauses: Array<3 | 5 | 8> = [3, 5, 8];
-    return {
-      positionsByTrack:
-        parsed.positionsByTrack && typeof parsed.positionsByTrack === 'object'
-          ? parsed.positionsByTrack
-          : {},
-      playbackSpeed: validSpeeds.includes(parsed.playbackSpeed) ? parsed.playbackSpeed : 1,
-      autoScrollWithAudio:
-        typeof parsed.autoScrollWithAudio === 'boolean' ? parsed.autoScrollWithAudio : true,
-      isDictationMode: Boolean(parsed.isDictationMode),
-      dictationPauseSec: validPauses.includes(parsed.dictationPauseSec)
+  const parsed = readJson<Partial<PersistedAudiobookPrefs> | null>(
+    PREFS_KEY,
+    null,
+    (v): v is Partial<PersistedAudiobookPrefs> => Boolean(v && typeof v === 'object')
+  );
+  if (!parsed) return DEFAULT_PREFS;
+  const validSpeeds: AudiobookSpeed[] = [0.75, 1, 1.15, 1.25, 1.5];
+  const validPauses: Array<3 | 5 | 8> = [3, 5, 8];
+  return {
+    positionsByTrack:
+      parsed.positionsByTrack && typeof parsed.positionsByTrack === 'object'
+        ? parsed.positionsByTrack
+        : {},
+    playbackSpeed:
+      parsed.playbackSpeed && validSpeeds.includes(parsed.playbackSpeed) ? parsed.playbackSpeed : 1,
+    autoScrollWithAudio:
+      typeof parsed.autoScrollWithAudio === 'boolean' ? parsed.autoScrollWithAudio : true,
+    isDictationMode: Boolean(parsed.isDictationMode),
+    dictationPauseSec:
+      parsed.dictationPauseSec && validPauses.includes(parsed.dictationPauseSec)
         ? parsed.dictationPauseSec
         : 5,
-    };
-  } catch {
-    return DEFAULT_PREFS;
-  }
+  };
 }
 
 function savePrefs(p: PersistedAudiobookPrefs) {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(PREFS_KEY, JSON.stringify(p));
-  } catch {
-    // Ignore storage limit
-  }
+  writeJson(PREFS_KEY, p);
 }
 
 export interface CachedTrackSummary {

@@ -1,4 +1,5 @@
 import { StoryBlock } from '../../core/contracts/campaign.contract';
+import type { ContentAttribution } from '../../core/contracts/attribution.contract';
 import { MicroAnchorSpec } from '../../core/contracts/microFeed.contract';
 import { Chapter, SubjectConfig } from '../../curriculum/types';
 import { YamlCurriculumParser } from '../yamlCurriculumParser';
@@ -7,9 +8,11 @@ import { normalizeGradeId } from './contentPathRouter';
 import { RegisterVolumeParams, StoredCustomVolume, SubjectOverlay } from './contentTypes';
 import { sanitizeStoredVolumes, sanitizeSubjectOverlays } from './pipelineSanitizer';
 import { getFallbackSubjectLabel } from './subjectFallbackCatalog';
+import { readRaw, writeRaw } from '../../core/storage/safeLocalStorage';
+import { STORAGE_KEYS } from '../../core/storage/storageRegistry';
 
-const CUSTOM_BOOKS_STORAGE_KEY = 'nush_custom_books_v1';
-const SUBJECT_OVERLAYS_STORAGE_KEY = 'nush_subject_overlays_v1';
+const CUSTOM_BOOKS_STORAGE_KEY = STORAGE_KEYS.CUSTOM_BOOKS;
+const SUBJECT_OVERLAYS_STORAGE_KEY = STORAGE_KEYS.SUBJECT_OVERLAYS;
 
 let storageRevision = 0;
 const storageListeners = new Set<() => void>();
@@ -85,7 +88,11 @@ function registerCharactersOnce(characters?: StoredCustomVolume['characters']) {
 export function saveStoredCustomVolumes(volumes: StoredCustomVolume[]): void {
   try {
     const serialized = JSON.stringify(volumes);
-    localStorage.setItem(CUSTOM_BOOKS_STORAGE_KEY, serialized);
+    const res = writeRaw(CUSTOM_BOOKS_STORAGE_KEY, serialized);
+    if (!res.ok) {
+      console.error('Failed to save custom volumes:', res.reason, res.error);
+      return;
+    }
     cachedVolumesRaw = serialized;
     cachedVolumes = volumes;
     emitStorageChanged();
@@ -96,7 +103,7 @@ export function saveStoredCustomVolumes(volumes: StoredCustomVolume[]): void {
 
 export function getStoredCustomVolumes(): StoredCustomVolume[] {
   try {
-    const data = localStorage.getItem(CUSTOM_BOOKS_STORAGE_KEY);
+    const data = readRaw(CUSTOM_BOOKS_STORAGE_KEY);
     if (cachedVolumes !== null && cachedVolumesRaw === data) {
       return cachedVolumes;
     }
@@ -105,8 +112,8 @@ export function getStoredCustomVolumes(): StoredCustomVolume[] {
     cachedVolumes = volumes;
     if (changed) {
       const nextSerialized = JSON.stringify(volumes);
-      localStorage.setItem(CUSTOM_BOOKS_STORAGE_KEY, nextSerialized);
-      cachedVolumesRaw = nextSerialized;
+      const res = writeRaw(CUSTOM_BOOKS_STORAGE_KEY, nextSerialized);
+      cachedVolumesRaw = res.ok ? nextSerialized : data;
     } else {
       cachedVolumesRaw = data;
     }
@@ -120,7 +127,11 @@ export function getStoredCustomVolumes(): StoredCustomVolume[] {
 export function saveSubjectOverlays(overlays: Record<string, SubjectOverlay>): void {
   try {
     const serialized = JSON.stringify(overlays);
-    localStorage.setItem(SUBJECT_OVERLAYS_STORAGE_KEY, serialized);
+    const res = writeRaw(SUBJECT_OVERLAYS_STORAGE_KEY, serialized);
+    if (!res.ok) {
+      console.error('Failed to save subject overlays:', res.reason, res.error);
+      return;
+    }
     cachedOverlaysRaw = serialized;
     cachedOverlays = overlays;
     emitStorageChanged();
@@ -131,7 +142,7 @@ export function saveSubjectOverlays(overlays: Record<string, SubjectOverlay>): v
 
 export function getSubjectOverlays(): Record<string, SubjectOverlay> {
   try {
-    const data = localStorage.getItem(SUBJECT_OVERLAYS_STORAGE_KEY);
+    const data = readRaw(SUBJECT_OVERLAYS_STORAGE_KEY);
     if (cachedOverlays !== null && cachedOverlaysRaw === data) {
       return cachedOverlays;
     }
@@ -140,8 +151,8 @@ export function getSubjectOverlays(): Record<string, SubjectOverlay> {
     cachedOverlays = parsed;
     if (changed) {
       const nextSerialized = JSON.stringify(parsed);
-      localStorage.setItem(SUBJECT_OVERLAYS_STORAGE_KEY, nextSerialized);
-      cachedOverlaysRaw = nextSerialized;
+      const res = writeRaw(SUBJECT_OVERLAYS_STORAGE_KEY, nextSerialized);
+      cachedOverlaysRaw = res.ok ? nextSerialized : data;
     } else {
       cachedOverlaysRaw = data;
     }
@@ -211,6 +222,7 @@ export function registerCustomVolumeRecord(
     subjectDomain,
     bookTitle,
     authorLabel,
+    attribution,
     description,
     iconName,
     quest,
@@ -293,6 +305,9 @@ export function registerCustomVolumeRecord(
       existing.characters = [...existing.characters, ...characters];
     }
     if (mapSchema) existing.mapSchema = mapSchema;
+    if (attribution) {
+      existing.attribution = { ...(existing.attribution || {}), ...attribution };
+    }
 
     overlays[overlayKey] = existing;
     saveSubjectOverlays(overlays);
@@ -334,6 +349,7 @@ export function registerCustomVolumeRecord(
     }
     if (blueprint) vol.blueprints = { ...(vol.blueprints || {}), [blueprint.id]: blueprint };
     if (characters?.length) vol.characters = [...(vol.characters || []), ...characters];
+    if (attribution) vol.attribution = { ...(vol.attribution || {}), ...attribution };
     storedVolumes[volIndex] = vol;
     saveStoredCustomVolumes(storedVolumes);
     return { volumeId: vol.id, questId: effectiveQuestId };
@@ -355,7 +371,8 @@ export function registerCustomVolumeRecord(
     name: bookTitle.trim() || quest?.title || fallbackLabel.name,
     description: description?.trim() || quest?.description || fallbackLabel.desc || 'Навчальний курс із практичними завданнями.',
     iconName: iconName || fallbackLabel.icon,
-    authorLabel: authorLabel?.trim() || 'Авторський курс',
+    authorLabel: authorLabel?.trim() || attribution?.authorLabel || 'Авторський курс',
+    attribution,
     isAvailable: true,
     isCustom: true,
     chapters: newChapter ? [newChapter] : [],
@@ -376,7 +393,7 @@ export function deleteCustomVolumeRecord(volumeId: string, subjectName?: string)
   const targetNameStr = subjectName ? String(subjectName).trim().toLowerCase() : '';
 
   try {
-    const data = localStorage.getItem(CUSTOM_BOOKS_STORAGE_KEY);
+    const data = readRaw(CUSTOM_BOOKS_STORAGE_KEY);
     const stored: StoredCustomVolume[] = data ? JSON.parse(data) : [];
     const initialLength = stored.length;
 
@@ -399,7 +416,7 @@ export function deleteCustomVolumeRecord(volumeId: string, subjectName?: string)
 
 export function deleteChapterFromVolumeRecord(volumeId: string, chapterId: string): boolean {
   try {
-    const data = localStorage.getItem(CUSTOM_BOOKS_STORAGE_KEY);
+    const data = readRaw(CUSTOM_BOOKS_STORAGE_KEY);
     const stored: StoredCustomVolume[] = data ? JSON.parse(data) : [];
     const volIndex = stored.findIndex(
       (v) => String(v.id).trim().toLowerCase() === String(volumeId).trim().toLowerCase()
@@ -437,6 +454,8 @@ export function upsertChapterInVolumeRecord(
     teacherHook?: string;
     familyMission?: string;
     microAnchors?: MicroAnchorSpec[];
+    authorLabel?: string;
+    attribution?: ContentAttribution;
   },
   pipeline: StoryBlock[]
 ): boolean {
@@ -447,6 +466,7 @@ export function upsertChapterInVolumeRecord(
 
     const vol = stored[volIndex];
     const chIndex = vol.chapters.findIndex((c) => c.id === chapterMeta.id);
+    const existingChapter = chIndex >= 0 ? vol.chapters[chIndex] : undefined;
     const nextChapter = formatQuestToChapter({
       id: chapterMeta.id,
       title: chapterMeta.title,
@@ -456,6 +476,8 @@ export function upsertChapterInVolumeRecord(
       teacherHook: chapterMeta.teacherHook,
       familyMission: chapterMeta.familyMission,
       microAnchors: chapterMeta.microAnchors,
+      authorLabel: chapterMeta.authorLabel ?? existingChapter?.authorLabel,
+      attribution: chapterMeta.attribution ?? existingChapter?.attribution,
       pipeline,
     });
 

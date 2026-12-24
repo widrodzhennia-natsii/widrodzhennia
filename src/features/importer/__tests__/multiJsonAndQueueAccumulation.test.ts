@@ -234,10 +234,13 @@ describe('Multi-JSON conversion, queue accumulation, and YAML export', () => {
       '      const half = 1 / 2;',
     ].join('\n');
 
-    const yamlObj = safeLoadYaml(yamlWithComments);
+    const yamlObj = safeLoadYaml(yamlWithComments) as {
+      image?: string;
+      blocks?: Array<{ codeSnippet?: string }>;
+    };
     expect(yamlObj.image).toBe('/assets/diagram.png');
     expect(yamlObj.blocks).toHaveLength(1);
-    expect(yamlObj.blocks[0].codeSnippet).toContain('// Цей коментар усередині коду має лишитися');
+    expect(yamlObj.blocks?.[0]?.codeSnippet).toContain('// Цей коментар усередині коду має лишитися');
 
     const parsedYaml = YamlCurriculumParser.parseQuestYaml(yamlWithComments, 'commented.yaml');
     expect(parsedYaml.pipeline).toHaveLength(1);
@@ -271,8 +274,7 @@ describe('Multi-JSON conversion, queue accumulation, and YAML export', () => {
         developmentalMode: 'none',
         includeFewShot: false,
       });
-      expect(prompt.promptText).toContain('/ ... /');
-      expect(prompt.promptText).toContain('/ - ... /');
+      expect(prompt.promptText).toContain('без `//`/`/* */`/`#`');
     }
 
     const devYamlPrompt = composeTieredPrompt({

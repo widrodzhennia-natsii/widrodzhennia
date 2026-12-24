@@ -36,7 +36,7 @@ function extractRuleCandidatesFromPipeline(
   const seen = new Set<string>();
 
   for (let idx = 0; idx < steps.length; idx++) {
-    const s = steps[idx] as any;
+    const s = steps[idx] as unknown as Record<string, unknown>;
     const stepId = String(s.id || `step_${idx}`);
     if (
       s.type === 'block_theory_rule' ||
@@ -52,14 +52,17 @@ function extractRuleCandidatesFromPipeline(
       candidates.push({
         termId,
         termTitle: stripInlineMarkup(String(rawTitle)).slice(0, 96),
-        feynmanNote: [cleanSummary, s.formulaText].filter(Boolean).join(' · ') || undefined,
+        feynmanNote:
+          [cleanSummary, typeof s.formulaText === 'string' ? s.formulaText : '']
+            .filter(Boolean)
+            .join(' · ') || undefined,
       });
     }
   }
 
   // Fallback to at least one lesson-level concept if no explicit theory block was authored
   if (candidates.length === 0 && steps.length > 0) {
-    const firstStep = steps[0] as any;
+    const firstStep = steps[0] as unknown as Record<string, unknown>;
     const conceptId = deriveConceptId(firstStep, questId, subjectId);
     candidates.push({
       termId: `lesson_${questId}`,
@@ -151,7 +154,7 @@ export async function autoEnrollFsrsFromTaskErrors(
     questId: string;
     subjectId: string;
     gradeId?: string;
-    step: Partial<StoryBlock> | Record<string, any>;
+    step: Partial<StoryBlock> | Record<string, unknown>;
     stepsInLesson?: StoryBlock[];
     errorCount: number;
     questTitle?: string;
@@ -164,7 +167,7 @@ export async function autoEnrollFsrsFromTaskErrors(
   const deps = { ...defaultDeps(), ...(injectedDeps || {}) };
   const nowMs = params.nowMs ?? Date.now();
   const ref = canonicalizeSubjectRef(params.subjectId, params.gradeId);
-  const s = params.step as any;
+  const s = params.step as Record<string, unknown>;
   const theoryRefId = typeof s?.theoryRefId === 'string' ? s.theoryRefId.trim() : '';
 
   let targetTermId = '';
@@ -174,9 +177,9 @@ export async function autoEnrollFsrsFromTaskErrors(
   if (theoryRefId && Array.isArray(params.stepsInLesson)) {
     const linked = params.stepsInLesson.find(
       (st, idx) => (st.id || `step_${idx}`) === theoryRefId
-    ) as any;
+    ) as unknown as Record<string, unknown> | undefined;
     if (linked) {
-      targetTermId = `dyn_${params.questId}_${linked.id || theoryRefId}`;
+      targetTermId = `dyn_${params.questId}_${String(linked.id || theoryRefId)}`;
       targetTitle = stripInlineMarkup(
         String(linked.title || linked.headline || params.questTitle || 'Правило до задачі')
       ).slice(0, 96);

@@ -23,11 +23,23 @@ export interface QuestGraphViewportState {
   zoom: number;
 }
 
-interface QuestGraphLazyProps {
-  blocks: any[];
+export interface GraphBlockItem {
+  id?: string;
+  type?: string;
+  title?: string;
+  headline?: string;
+  speaker?: string;
+  question?: string;
+  engineId?: string;
+  nextBlockId?: string;
+  graphPosition?: { x: number; y: number };
+}
+
+interface QuestGraphLazyProps<T extends GraphBlockItem = GraphBlockItem> {
+  blocks: T[];
   selectedIndex: number;
   onSelectBlock: (index: number) => void;
-  onUpdateBlocks: (nextBlocks: any[]) => void;
+  onUpdateBlocks: (nextBlocks: T[]) => void;
 }
 
 const getBlockTypeLabel = (type: string): string => {
@@ -55,7 +67,7 @@ const getBlockTypeLabel = (type: string): string => {
   }
 };
 
-const buildNodesFromBlocks = (blocks: any[], selectedIndex: number): Node[] =>
+const buildNodesFromBlocks = (blocks: GraphBlockItem[], selectedIndex: number): Node[] =>
   blocks.map((blk, idx) => {
     const id = String(blk.id || `step_${idx}`);
     const savedPos = blk.graphPosition;
@@ -93,7 +105,7 @@ const buildNodesFromBlocks = (blocks: any[], selectedIndex: number): Node[] =>
     };
   });
 
-const buildEdgesFromBlocks = (blocks: any[]): Edge[] => {
+const buildEdgesFromBlocks = (blocks: GraphBlockItem[]): Edge[] => {
   const edges: Edge[] = [];
   const validIds = new Set(blocks.map((b, i) => String(b.id || `step_${i}`)));
 
@@ -121,12 +133,12 @@ const buildEdgesFromBlocks = (blocks: any[]): Edge[] => {
   return edges;
 };
 
-export const QuestGraphLazy: React.FC<QuestGraphLazyProps> = ({
+export function QuestGraphLazy<T extends GraphBlockItem = GraphBlockItem>({
   blocks,
   selectedIndex,
   onSelectBlock,
   onUpdateBlocks,
-}) => {
+}: QuestGraphLazyProps<T>): React.ReactElement {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(
     buildNodesFromBlocks(blocks, selectedIndex)
   );
@@ -169,8 +181,9 @@ export const QuestGraphLazy: React.FC<QuestGraphLazyProps> = ({
       const updated = blocks.map((blk, i) => {
         const id = String(blk.id || `step_${i}`);
         if (deletedSources.has(id) && blk.nextBlockId) {
-          const { nextBlockId: _removed, ...rest } = blk;
-          return rest;
+          const copy = { ...blk };
+          delete copy.nextBlockId;
+          return copy;
         }
         return blk;
       });

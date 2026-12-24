@@ -1,6 +1,14 @@
 import { BlockHintItem } from '../../core/contracts/campaign.contract';
 
-export function extractTextField(val: any): string {
+export type UnknownRecord = Record<string, unknown>;
+
+export function asRecord(val: unknown): UnknownRecord | null {
+  return val !== null && typeof val === 'object' && !Array.isArray(val)
+    ? (val as UnknownRecord)
+    : null;
+}
+
+export function extractTextField(val: unknown): string {
   if (val === undefined || val === null) return '';
   if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
     return String(val).trim();
@@ -8,45 +16,46 @@ export function extractTextField(val: any): string {
   if (Array.isArray(val)) {
     return val.map((item) => extractTextField(item)).filter(Boolean).join('\n');
   }
-  if (typeof val === 'object') {
+  const obj = asRecord(val);
+  if (obj) {
     const primary =
       firstNonEmptyText(
-        val.text,
-        val.content,
-        val.body,
-        val.main,
-        val.description,
-        val.summary,
-        val.rule,
-        val.ruleSummary,
-        val.contentSummary,
-        val.factText,
-        val.fact,
-        val.theory,
-        val.theoryText,
-        val.explanation,
-        val.definition,
-        val.markdown,
-        val.notes,
-        val.note,
-        val.uk,
-        val.value,
-        val.caption,
-        val.prompt,
-        val.instruction
+        obj.text,
+        obj.content,
+        obj.body,
+        obj.main,
+        obj.description,
+        obj.summary,
+        obj.rule,
+        obj.ruleSummary,
+        obj.contentSummary,
+        obj.factText,
+        obj.fact,
+        obj.theory,
+        obj.theoryText,
+        obj.explanation,
+        obj.definition,
+        obj.markdown,
+        obj.notes,
+        obj.note,
+        obj.uk,
+        obj.value,
+        obj.caption,
+        obj.prompt,
+        obj.instruction
       ) || '';
     const heading =
-      val.title || val.headline || val.name ? String(val.title || val.headline || val.name).trim() : '';
-    const formula = val.formulaText || val.formula ? `Формула: ${val.formulaText || val.formula}` : '';
-    const example = val.example ? `Приклад: ${extractTextField(val.example)}` : '';
-    const code = val.code ? `\`\`\`${val.language || ''}\n${String(val.code)}\n\`\`\`` : '';
+      obj.title || obj.headline || obj.name ? String(obj.title || obj.headline || obj.name).trim() : '';
+    const formula = obj.formulaText || obj.formula ? `Формула: ${obj.formulaText || obj.formula}` : '';
+    const example = obj.example ? `Приклад: ${extractTextField(obj.example)}` : '';
+    const code = obj.code ? `\`\`\`${obj.language || ''}\n${String(obj.code)}\n\`\`\`` : '';
 
     const ordered = [heading, primary, formula, example, code].filter(Boolean);
     if (ordered.length > 0) {
       return ordered.join('\n').trim();
     }
 
-    const genericParts = Object.entries(val)
+    const genericParts = Object.entries(obj)
       .filter(
         ([k, v]) =>
           !['id', 'type', 'blockType', 'kind', 'emote', 'avatar', 'order'].includes(k) &&
@@ -60,7 +69,7 @@ export function extractTextField(val: any): string {
   return '';
 }
 
-export function firstNonEmptyText(...candidates: any[]): string {
+export function firstNonEmptyText(...candidates: unknown[]): string {
   for (const c of candidates) {
     const extracted = extractTextField(c);
     if (extracted) return extracted;
@@ -68,7 +77,9 @@ export function firstNonEmptyText(...candidates: any[]): string {
   return '';
 }
 
-export function extractStepsArray(raw: any): string[] {
+export function extractStepsArray(rawInput: unknown): string[] {
+  const raw = asRecord(rawInput);
+  if (!raw) return [];
   const stepCandidates = [
     raw.stepByStepBreakdown,
     raw.step_by_step_breakdown,
@@ -89,7 +100,7 @@ export function extractStepsArray(raw: any): string[] {
   ];
   for (const candidate of stepCandidates) {
     if (Array.isArray(candidate) && candidate.length > 0) {
-      const items = candidate.map((st: any) => extractTextField(st)).filter(Boolean);
+      const items = candidate.map((st: unknown) => extractTextField(st)).filter(Boolean);
       if (items.length > 0) return items;
     }
     if (typeof candidate === 'string' && candidate.trim()) {
@@ -103,7 +114,9 @@ export function extractStepsArray(raw: any): string[] {
   return [];
 }
 
-export function extractCodeSnippet(raw: any): { codeSnippet?: string; codeLanguage?: string } {
+export function extractCodeSnippet(rawInput: unknown): { codeSnippet?: string; codeLanguage?: string } {
+  const raw = asRecord(rawInput);
+  if (!raw) return {};
   const rawCode =
     raw.codeSnippet ??
     raw.code_snippet ??
@@ -116,24 +129,25 @@ export function extractCodeSnippet(raw: any): { codeSnippet?: string; codeLangua
     raw.syntax ??
     (Array.isArray(raw.tags) ? raw.tags.join('\n') : undefined);
   if (rawCode === undefined || rawCode === null) return {};
+  const rawCodeObj = asRecord(rawCode);
   const codeText =
     typeof rawCode === 'string'
       ? rawCode.trim()
       : Array.isArray(rawCode)
       ? rawCode.map(String).join('\n')
-      : typeof rawCode === 'object' && rawCode.code
-      ? String(rawCode.code).trim()
+      : rawCodeObj && rawCodeObj.code
+      ? String(rawCodeObj.code).trim()
       : '';
   if (!codeText) return {};
   const codeLanguage =
-    raw.codeLanguage || raw.code_language || raw.language || raw.lang || rawCode?.language || undefined;
+    raw.codeLanguage || raw.code_language || raw.language || raw.lang || rawCodeObj?.language || undefined;
   return {
     codeSnippet: codeText,
     codeLanguage: codeLanguage ? String(codeLanguage) : undefined,
   };
 }
 
-export function normalizeEmote(rawEmote: any): 'idea' | 'sweat' | 'question' | 'joy' {
+export function normalizeEmote(rawEmote: unknown): 'idea' | 'sweat' | 'question' | 'joy' {
   const val = String(rawEmote || '').trim().toLowerCase();
   if (val === 'idea' || val === 'sweat' || val === 'question' || val === 'joy') {
     return val;
@@ -151,7 +165,7 @@ export function normalizeEmote(rawEmote: any): 'idea' | 'sweat' | 'question' | '
 }
 
 export function normalizeSomaticActivity(
-  rawAct: any
+  rawAct: unknown
 ): 'vocal_humming' | 'double_sigh' | 'eye_eight' | 'muscle_squeeze' | 'vowel_sound_flow' {
   const val = String(rawAct || '').trim().toLowerCase();
   if (
@@ -170,10 +184,10 @@ export function normalizeSomaticActivity(
   return 'double_sigh';
 }
 
-export function parseHintsArray(rawHints: any): BlockHintItem[] | undefined {
+export function parseHintsArray(rawHints: unknown): BlockHintItem[] | undefined {
   if (!Array.isArray(rawHints) || rawHints.length === 0) return undefined;
   const mapped: BlockHintItem[] = [];
-  rawHints.forEach((h: any, idx: number) => {
+  rawHints.forEach((h: unknown, idx: number) => {
     if (typeof h === 'string') {
       mapped.push({
         id: `hint_${idx + 1}`,
@@ -181,21 +195,24 @@ export function parseHintsArray(rawHints: any): BlockHintItem[] | undefined {
         correctAnswer: 'ОК',
         explanation: h,
       });
-    } else if (h && typeof h === 'object') {
+    } else {
+      const hintObj = asRecord(h);
+      if (!hintObj) return;
       mapped.push({
-        id: h.id ? String(h.id) : `hint_${idx + 1}`,
-        question: String(h.question || h.prompt || 'Запитання для самоперевірки'),
-        correctAnswer: String(h.correctAnswer ?? h.answer ?? 'ОК'),
-        explanation: h.explanation ? String(h.explanation) : h.text ? String(h.text) : '',
-        era: h.era ? String(h.era) : undefined,
+        id: hintObj.id ? String(hintObj.id) : `hint_${idx + 1}`,
+        question: String(hintObj.question || hintObj.prompt || 'Запитання для самоперевірки'),
+        correctAnswer: String(hintObj.correctAnswer ?? hintObj.answer ?? 'ОК'),
+        explanation: hintObj.explanation ? String(hintObj.explanation) : hintObj.text ? String(hintObj.text) : '',
+        era: hintObj.era ? String(hintObj.era) : undefined,
       });
     }
   });
   return mapped.length > 0 ? mapped : undefined;
 }
 
-export function extractRawBlocksArray(obj: any): any[] {
-  if (!obj || typeof obj !== 'object') return [];
+export function extractRawBlocksArray(input: unknown): unknown[] {
+  const obj = asRecord(input);
+  if (!obj) return [];
   const candidateKeys = [
     'blocks',
     'pipeline',
@@ -218,10 +235,14 @@ export function extractRawBlocksArray(obj: any): any[] {
     if (Array.isArray(val) && val.length > 0) {
       return val;
     }
-    if (val && typeof val === 'object' && !Array.isArray(val) && !val.type && !val.text && !val.content) {
-      const mappedList = Object.entries(val)
-        .filter(([, child]) => child && typeof child === 'object')
-        .map(([k, child]: [string, any]) => ({ id: child.id || k, ...child }));
+    const valObj = asRecord(val);
+    if (valObj && !valObj.type && !valObj.text && !valObj.content) {
+      const mappedList = Object.entries(valObj)
+        .filter(([, child]) => asRecord(child) !== null)
+        .map(([k, child]) => {
+          const childObj = child as UnknownRecord;
+          return { id: childObj.id || k, ...childObj };
+        });
       if (mappedList.length > 0) {
         return mappedList;
       }

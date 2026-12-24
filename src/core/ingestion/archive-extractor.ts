@@ -7,6 +7,8 @@ import { YamlDevelopmentalParser } from '../../services/yaml/yamlDevelopmentalPa
 import { DevelopmentalContentService } from '../../services/developmentalContentService';
 import { TextShorthandParser } from './text-shorthand-parser';
 import { db } from '../storage/db';
+import type { ContentAttribution } from '../contracts/attribution.contract';
+import { normalizeAttribution } from '../curriculum/attributionHelper';
 import type { CanvasGamePassport } from '../contracts/canvasGame.contract';
 import {
   extractOrSynthesizeGamePassport,
@@ -34,6 +36,8 @@ export interface ExtractedLessonItem {
   islandStageName?: string;
   fileType: 'lesson' | 'world_map' | 'manifest' | 'avatar' | 'voice_config' | 'blueprint' | 'media' | 'developmental_pack' | 'canvas_game';
   pipeline: StoryBlockZod[];
+  authorLabel?: string;
+  attribution?: ContentAttribution;
   mapData?: any;
   blueprintData?: Blueprint;
   characterData?: ParsedCharacterYaml | ParsedCharacterYaml[];
@@ -230,7 +234,12 @@ export class ArchiveExtractor {
             if (ext === 'json') {
               const parsed = JSON.parse(textContent);
               manifest = CampaignManifestSchema.parse(parsed);
-              manifestObj = manifest;
+              const normalizedAttr = normalizeAttribution(parsed);
+              manifestObj = {
+                ...manifest,
+                authorLabel: normalizedAttr?.authorLabel || parsed.authorLabel || parsed.author,
+                attribution: normalizedAttr,
+              };
             } else {
               manifestObj = YamlCurriculumParser.parseSubjectManifest(textContent, TextShorthandParser.sanitizeId(fileNameOnly));
             }
@@ -243,6 +252,8 @@ export class ArchiveExtractor {
               description: manifestObj?.description || 'Параметри та структура навчального курсу.',
               fileType: 'manifest',
               pipeline: [],
+              authorLabel: manifestObj?.authorLabel,
+              attribution: manifestObj?.attribution,
               manifestData: manifestObj,
               textContent,
             });
@@ -318,6 +329,8 @@ export class ArchiveExtractor {
                 islandStageName: parsedQuest.islandStageName,
                 fileType: 'lesson',
                 pipeline: parsedQuest.pipeline as StoryBlockZod[],
+                authorLabel: parsedQuest.authorLabel,
+                attribution: parsedQuest.attribution,
                 mapData: parsedQuest.mapTopology,
                 textContent,
                 sourceFormat: isJsonExt ? 'json' : 'yaml',

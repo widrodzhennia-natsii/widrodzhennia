@@ -8,13 +8,24 @@ import '@fontsource/noto-sans/cyrillic-ext-700.css';
 import '@fontsource/noto-sans/latin-400.css';
 import '@fontsource/noto-sans/latin-600.css';
 import '@fontsource/noto-sans/latin-700.css';
-import '@fontsource/andika/cyrillic-400.css';
-import '@fontsource/andika/cyrillic-700.css';
-import '@fontsource/andika/cyrillic-ext-400.css';
-import '@fontsource/andika/cyrillic-ext-700.css';
-import '@fontsource/andika/latin-400.css';
-import '@fontsource/andika/latin-700.css';
 import App from './App.tsx';
+import { RouteFallbackBoundary } from './components/ui/RouteFallbackBoundary';
+import { useSessionStore } from './core/state/useSessionStore';
 import './index.css';
 
-createRoot(document.getElementById('root')!).render(<App />);
+const handleRecoverHome = () => {
+  try {
+    useSessionStore.getState().setActiveView('doors');
+  } catch {
+    // Безпечне відновлення без падіння самого fallback-екрана.
+  }
+};
+
+createRoot(document.getElementById('root')!).render(
+  <RouteFallbackBoundary
+    title="Не вдалося відобразити застосунок"
+    onGoHome={handleRecoverHome}
+  >
+    <App />
+  </RouteFallbackBoundary>
+);

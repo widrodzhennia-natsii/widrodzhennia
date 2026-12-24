@@ -1,10 +1,11 @@
 import React from 'react';
 import { Button } from '../../../components/ui/Button';
+import type { VarDefinition } from '../../../core/vars/var-engine';
 
 interface VisualVarsBuilderProps {
-  vars?: Record<string, any>;
-  resolvedPreviewVars: Record<string, any>;
-  onUpdateVars: (nextVars: Record<string, any> | undefined) => void;
+  vars?: Record<string, VarDefinition>;
+  resolvedPreviewVars: Record<string, unknown>;
+  onUpdateVars: (nextVars: Record<string, VarDefinition> | undefined) => void;
   onRegenerateVars: () => void;
   onInsertVarToken?: (token: string) => void;
   onNotify: (msg: string, level: 'info' | 'success' | 'warning' | 'error') => void;
@@ -22,7 +23,15 @@ interface ParsedVarEntry {
   fixedVal: string;
 }
 
-function parseVarDefinition(raw: any): ParsedVarEntry {
+interface VarObjectShape {
+  range?: unknown[];
+  pick?: unknown[];
+  expr?: unknown;
+  formula?: unknown;
+  value?: unknown;
+}
+
+function parseVarDefinition(raw: unknown): ParsedVarEntry {
   const base: ParsedVarEntry = {
     kind: 'fixed',
     min: 2,
@@ -37,23 +46,24 @@ function parseVarDefinition(raw: any): ParsedVarEntry {
     return { ...base, kind: 'range', min: Number(raw[0] ?? 1), max: Number(raw[1] ?? 10), step: Number(raw[2] ?? 1) };
   }
   if (raw && typeof raw === 'object') {
-    if (Array.isArray(raw.range)) {
+    const obj = raw as VarObjectShape;
+    if (Array.isArray(obj.range)) {
       return {
         ...base,
         kind: 'range',
-        min: Number(raw.range[0] ?? 1),
-        max: Number(raw.range[1] ?? 10),
-        step: Number(raw.range[2] ?? 1),
+        min: Number(obj.range[0] ?? 1),
+        max: Number(obj.range[1] ?? 10),
+        step: Number(obj.range[2] ?? 1),
       };
     }
-    if (Array.isArray(raw.pick)) {
-      return { ...base, kind: 'pick', pickText: raw.pick.join(', ') };
+    if (Array.isArray(obj.pick)) {
+      return { ...base, kind: 'pick', pickText: obj.pick.join(', ') };
     }
-    if (typeof raw.expr === 'string' || typeof raw.formula === 'string') {
-      return { ...base, kind: 'formula', expr: String(raw.expr || raw.formula) };
+    if (typeof obj.expr === 'string' || typeof obj.formula === 'string') {
+      return { ...base, kind: 'formula', expr: String(obj.expr || obj.formula) };
     }
-    if (raw.value !== undefined) {
-      return { ...base, kind: 'fixed', fixedVal: String(raw.value) };
+    if (obj.value !== undefined) {
+      return { ...base, kind: 'fixed', fixedVal: String(obj.value) };
     }
   }
   if (typeof raw === 'string') {
@@ -73,7 +83,7 @@ function parseVarDefinition(raw: any): ParsedVarEntry {
   return base;
 }
 
-function serializeVarEntry(entry: ParsedVarEntry): any {
+function serializeVarEntry(entry: ParsedVarEntry): VarDefinition {
   if (entry.kind === 'range') {
     const lo = Number.isFinite(entry.min) ? entry.min : 1;
     const hi = Number.isFinite(entry.max) ? Math.max(lo, entry.max) : lo + 5;
@@ -123,14 +133,14 @@ export const VisualVarsBuilder: React.FC<VisualVarsBuilderProps> = ({
     return `v${entries.length + 1}`;
   };
 
-  const setVar = (name: string, nextRaw: any) => {
+  const setVar = (name: string, nextRaw: VarDefinition) => {
     onUpdateVars({ ...safeVars, [name]: nextRaw });
   };
 
   const renameVar = (oldName: string, rawNew: string) => {
     const cleaned = rawNew.replace(/[^a-zA-Z0-9_]/g, '');
     if (!cleaned || cleaned === oldName || Object.prototype.hasOwnProperty.call(safeVars, cleaned)) return;
-    const next: Record<string, any> = {};
+    const next: Record<string, VarDefinition> = {};
     for (const [k, v] of entries) {
       next[k === oldName ? cleaned : k] = v;
     }

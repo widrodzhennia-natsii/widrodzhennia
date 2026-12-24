@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
+import { loadViewDraft, saveViewDraft } from '../../core/storage/viewDraftPersistence';
 import { EcoBalanceSimEngine } from '../../engines/base-extension/BaseExtensionEngines';
 import { useProfileStore } from '../../core/state/useProfileStore';
 import { useSessionStore } from '../../core/state/useSessionStore';
@@ -83,8 +85,15 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
   initialTab = 'resilience',
   onClose,
 }) => {
-  const [activeTab, setActiveTab] = useState<LifeCartridgeTabId>(initialTab);
+  const [activeTab, setActiveTab] = useState<LifeCartridgeTabId>(() =>
+    loadViewDraft<LifeCartridgeTabId>('nush_cartridges_modal_tab_v1', 1, initialTab).value
+  );
+  const prevInitialTabRef = useRef(initialTab);
   const [answers, setAnswers] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    saveViewDraft('nush_cartridges_modal_tab_v1', 1, activeTab);
+  }, [activeTab]);
   const [packVersion, setPackVersion] = useState(0);
 
   // Diction metronome state
@@ -101,8 +110,19 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
   const [breathCompletedCount, setBreathCompletedCount] = useState(0);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const { profile, addTraitPoints, addResilienceXp } = useProfileStore();
-  const { selectedSubjectId, currentQuestId } = useSessionStore();
+  const { profile, addTraitPoints, addResilienceXp } = useProfileStore(
+    useShallow((s) => ({
+      profile: s.profile,
+      addTraitPoints: s.addTraitPoints,
+      addResilienceXp: s.addResilienceXp,
+    }))
+  );
+  const { selectedSubjectId, currentQuestId } = useSessionStore(
+    useShallow((s) => ({
+      selectedSubjectId: s.selectedSubjectId,
+      currentQuestId: s.currentQuestId,
+    }))
+  );
   const { notify } = useFeedbackStore();
 
   useEffect(() => {
@@ -186,7 +206,10 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      setActiveTab(initialTab);
+      if (initialTab && initialTab !== prevInitialTabRef.current) {
+        setActiveTab(initialTab);
+      }
+      prevInitialTabRef.current = initialTab;
     } else {
       setMetronomeOn(false);
       setIsBreathingActive(false);
