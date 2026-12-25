@@ -8,47 +8,104 @@ import {
   getSubjectsGroupedByDomain,
 } from '../../core/curriculum/educationSubjectCatalog';
 import {
+  CURRICULUM_PROFILE_OPTIONS,
+  CurriculumProfileId,
   GRADE_BAND_OPTIONS,
-  GradeBandId,
+  GRADE_NUMBER_OPTIONS,
   PromptSubjectId,
+  gradeNumberToBand,
 } from '../author-studio/presets/promptTagRegistry';
 import {
   PEDAGOGICAL_FOCUS_OPTIONS,
   PedagogicalFocusId,
   PromptComposeOptions,
   PromptScopeMode,
+  getRecommendedScopePatch,
 } from '../author-studio/presets/promptSpecComposer';
 
 interface PromptContextSelectorsProps {
   options: PromptComposeOptions;
   hideDestinationMetaFields?: boolean;
+  onScopeChanged?: (nextScope: PromptScopeMode) => void;
   onUpdateOptions: (updater: (prev: PromptComposeOptions) => PromptComposeOptions) => void;
 }
 
 export const PromptContextSelectors: React.FC<PromptContextSelectorsProps> = ({
   options,
   hideDestinationMetaFields = false,
+  onScopeChanged,
   onUpdateOptions,
 }) => {
   const groupedDomains = React.useMemo(() => getSubjectsGroupedByDomain(), []);
   const scope: PromptScopeMode = options.promptScope || 'lesson';
   const isBookScope = scope === 'book';
 
+  const currentExactGrade =
+    options.exactGrade ||
+    (options.gradeBand === '1-4'
+      ? 2
+      : options.gradeBand === '7-9'
+      ? 8
+      : options.gradeBand === '10-12'
+      ? 10
+      : 5);
+
+  const activeBandMeta =
+    GRADE_BAND_OPTIONS.find((g) => g.id === options.gradeBand) || GRADE_BAND_OPTIONS[1];
+
+  const activeProfiles: CurriculumProfileId[] =
+    options.curriculumProfiles && options.curriculumProfiles.length > 0
+      ? options.curriculumProfiles
+      : [options.curriculumProfile || 'standard'];
+
+  const toggleProfile = (profileId: CurriculumProfileId) => {
+    onUpdateOptions((prev) => {
+      const current: CurriculumProfileId[] =
+        prev.curriculumProfiles && prev.curriculumProfiles.length > 0
+          ? prev.curriculumProfiles
+          : [prev.curriculumProfile || 'standard'];
+      const exists = current.includes(profileId);
+      const next: CurriculumProfileId[] = exists
+        ? current.length > 1
+          ? current.filter((p) => p !== profileId)
+          : current
+        : [...current, profileId];
+      return {
+        ...prev,
+        curriculumProfiles: next,
+        curriculumProfile: next[0] || 'standard',
+      };
+    });
+  };
+
+  const handleScopeChange = (nextScope: PromptScopeMode) => {
+    onUpdateOptions((prev) => {
+      if ((prev.promptScope || 'lesson') === nextScope) return prev;
+      return {
+        ...prev,
+        ...getRecommendedScopePatch(nextScope),
+        // Preserve user's selected engines, combined profiles, and ambient picks
+        selectedEngineIds: prev.selectedEngineIds,
+        curriculumProfiles: prev.curriculumProfiles,
+        preferredAmbientPresetIds: prev.preferredAmbientPresetIds,
+        // Do not carry an individual lesson title into a whole-book prompt automatically
+        lessonTitle: nextScope === 'book' ? '' : prev.lessonTitle,
+      };
+    });
+    onScopeChanged?.(nextScope);
+  };
+
   const handleSubjectChange = (nextSubject: PromptSubjectId) => {
     onUpdateOptions((prev) => {
-      const prevBook = (prev.bookTitle || '').trim();
-      const prevMatchedCatalogDefault = groupedDomains.some((g) =>
-        g.subjects.some((s) => s.defaultBookTitle === prevBook)
-      );
-      const isGenericPlaceholder =
-        prevBook === 'Авторський навчальний курс' || prevMatchedCatalogDefault;
+      if (prev.subject === nextSubject) return prev;
 
       if (nextSubject === 'custom') {
         return {
           ...prev,
           subject: 'custom',
           subjectDomain: 'custom',
-          bookTitle: isGenericPlaceholder || prev.subject !== 'custom' ? '' : prev.bookTitle,
+          bookTitle: '',
+          lessonTitle: '',
         };
       }
 
@@ -58,15 +115,17 @@ export const PromptContextSelectors: React.FC<PromptContextSelectorsProps> = ({
         subject: nextSubject,
         customSubjectLabel: '',
         subjectDomain: found?.domain || 'custom',
-        bookTitle: isGenericPlaceholder ? '' : prev.bookTitle,
+        // Always clear previous lesson/book context when switching subjects to prevent leaking old topics
+        bookTitle: '',
+        lessonTitle: '',
       };
     });
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
           <span className="font-bold text-[var(--text-muted)]">Масштаб матеріалу:</span>
           {[
             { id: 'lesson' as const, label: '📄 Один урок' },
@@ -75,7 +134,7 @@ export const PromptContextSelectors: React.FC<PromptContextSelectorsProps> = ({
             <button
               key={item.id}
               type="button"
-              onClick={() => onUpdateOptions((prev) => ({ ...prev, promptScope: item.id }))}
+              onClick={() => handleScopeChange(item.id)}
               className={`px-2.5 py-1 rounded-[var(--radius-sm)] border text-[11px] font-bold cursor-pointer transition-colors ${
                 scope === item.id
                   ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
@@ -86,6 +145,11 @@ export const PromptContextSelectors: React.FC<PromptContextSelectorsProps> = ({
             </button>
           ))}
         </div>
+        <span className="text-[10px] text-[var(--text-muted)]">
+          {isBookScope
+            ? 'Увімкнено структурні секції 1–6 нижче — комбінуйте модулі без скидання масштабу'
+            : 'Компактний набір для окремого уроку (будь-який модуль можна додати вручну)'}
+        </span>
       </div>
 
       <div
@@ -95,17 +159,24 @@ export const PromptContextSelectors: React.FC<PromptContextSelectorsProps> = ({
       >
         {!hideDestinationMetaFields && (
           <label className="space-y-1 font-bold min-w-0">
-            <span className="text-[var(--text-muted)] block">Класи:</span>
+            <span className="text-[var(--text-muted)] block">
+              Клас <span className="font-normal">(група {activeBandMeta.label})</span>:
+            </span>
             <select
-              value={options.gradeBand}
-              onChange={(e) =>
-                onUpdateOptions((prev) => ({ ...prev, gradeBand: e.target.value as GradeBandId }))
-              }
+              value={currentExactGrade}
+              onChange={(e) => {
+                const num = Number(e.target.value);
+                onUpdateOptions((prev) => ({
+                  ...prev,
+                  exactGrade: num,
+                  gradeBand: gradeNumberToBand(num),
+                }));
+              }}
               className="input-field py-1 text-xs w-full"
             >
-              {GRADE_BAND_OPTIONS.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.title}
+              {GRADE_NUMBER_OPTIONS.map((num) => (
+                <option key={num} value={num}>
+                  {num} клас
                 </option>
               ))}
             </select>
@@ -178,6 +249,43 @@ export const PromptContextSelectors: React.FC<PromptContextSelectorsProps> = ({
           </label>
         )}
       </div>
+
+      {/* Combinable Learning Profiles (multi-select for holistic book or lesson planning) */}
+      {!hideDestinationMetaFields && (
+        <div className="p-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] space-y-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <span className="font-bold text-[var(--text-muted)]">
+              Профілі навчання (можна комбінувати декілька):
+            </span>
+            <span className="text-[10px] text-[var(--text-muted)]">
+              Обрано: {activeProfiles.length}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
+            {CURRICULUM_PROFILE_OPTIONS.map((p) => {
+              const checked = activeProfiles.includes(p.id);
+              return (
+                <label
+                  key={p.id}
+                  title={p.promptHint}
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-sm)] border text-[11px] font-semibold cursor-pointer transition-colors ${
+                    checked
+                      ? 'bg-[var(--hl-bg)] border-[var(--primary)] text-[var(--hl-text)]'
+                      : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)] hover:border-[var(--primary)]'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleProfile(p.id)}
+                  />
+                  <span>{p.label}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {!hideDestinationMetaFields && options.subject === 'custom' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] p-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)]">

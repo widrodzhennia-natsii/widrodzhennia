@@ -4,6 +4,7 @@ import {
   getEngineParameterSchema,
 } from './engineParameterSchemas';
 import {
+  CURRICULUM_PROFILE_OPTIONS,
   ENGINE_PROMPT_SPECS,
   GRADE_BAND_OPTIONS,
   INLINE_TEXT_TAG_SPECS,
@@ -13,6 +14,7 @@ import {
   getAllowedInlineTagsForContext,
   getAllowedWidgetsForContext,
   getRecommendedEnginesForContext,
+  gradeNumberToId,
 } from './promptTagRegistry';
 import { PROMPT_FEW_SHOT_EXAMPLES } from './promptFewShotExamples';
 import {
@@ -101,11 +103,21 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
       )
     : [];
 
+  const resolvedGradeId = options.exactGrade
+    ? gradeNumberToId(options.exactGrade)
+    : gradeMeta.defaultGradeId;
+  const gradeLabelDisplay = options.exactGrade
+    ? `${options.exactGrade} клас`
+    : gradeMeta.label;
+  const profileMeta = options.curriculumProfile
+    ? CURRICULUM_PROFILE_OPTIONS.find((p) => p.id === options.curriculumProfile)
+    : undefined;
+
   const isBookScopeEarly = options.promptScope === 'book';
   const allowUnlimited = Boolean(options.allowUnlimitedEngines || isBookScopeEarly);
   const manualEngineIds = allowUnlimited
     ? options.selectedEngineIds
-    : options.selectedEngineIds.slice(0, 3);
+    : options.selectedEngineIds.slice(0, 6);
 
   const selectedEngines = isAllSubjectEngines
     ? contextEngines
@@ -113,11 +125,16 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
         .map((id) => ENGINE_PROMPT_SPECS.find((e) => e.engineId === id))
         .filter((e): e is NonNullable<typeof e> => Boolean(e));
 
-  const allowedBlocks = selectBlocksForLayer1(
+  const wellbeingMode = options.wellbeingMode || 'in_scenario';
+  const rawAllowedBlocks = selectBlocksForLayer1(
     getAllowedBlocksForContext(options.gradeBand, options.subject, resolvedDomain),
     selectedEngines.length,
     options.selectedBlockTypes
   );
+  const allowedBlocks =
+    wellbeingMode === 'system_auto'
+      ? rawAllowedBlocks.filter((b) => b.type !== 'block_somatic_pause')
+      : rawAllowedBlocks;
 
   const contextWidgets = getAllowedWidgetsForContext(
     options.gradeBand,
@@ -138,6 +155,11 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
       ? contextWidgets
       : contextWidgets.slice(0, options.subject === 'all' ? 8 : 10);
 
+  const widgetListTruncated =
+    !(options.selectedWidgetIds && options.selectedWidgetIds.length > 0) &&
+    !options.includeAllInlinesWithHints &&
+    contextWidgets.length > allowedWidgets.length;
+
   const allowedTags = getAllowedInlineTagsForContext(
     options.gradeBand,
     options.subject,
@@ -156,6 +178,10 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
       : options.includeAllInlinesWithHints
       ? allowedTags
       : allowedTags.slice(0, 8);
+  const tagsListTruncated =
+    !(options.selectedInlineTagIds && options.selectedInlineTagIds.length > 0) &&
+    !options.includeAllInlinesWithHints &&
+    allowedTags.length > visibleTags.length;
 
   const focusMeta = options.pedagogicalFocus
     ? PEDAGOGICAL_FOCUS_OPTIONS.find((f) => f.id === options.pedagogicalFocus)
@@ -218,28 +244,28 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   }
 
   const scopeHeadline = isBookScope
-    ? `# СПЕЦИФІКАЦІЯ ЦІЛОГО ПІДРУЧНИКА / КУРСУ (${gradeMeta.label} · ${subjectDisplay})`
-    : `# СПЕЦИФІКАЦІЯ УРОКУ (${gradeMeta.label} · ${subjectDisplay})`;
+    ? `# СПЕЦИФІКАЦІЯ ЦІЛОГО ПІДРУЧНИКА / КУРСУ (${gradeLabelDisplay} · ${subjectDisplay})`
+    : `# СПЕЦИФІКАЦІЯ УРОКУ (${gradeLabelDisplay} · ${subjectDisplay})`;
 
   const formatInstruction = isBookScope
     ? options.outputFormat === 'json'
-      ? 'Поверни ОДИН чистий валідний JSON (`{"course":{...},"chapters":[...]}` без прози, коментарів, хвостових ком і <font>/style=).'
+      ? 'Поверни ОДИН чистий валідний JSON (`{"course":{...},"chapters":[...]}` без прози/коментарів/ком/<font>/style=).'
       : options.outputFormat === 'shorthand'
       ? 'Формат (уся книга): `=== Урок 1: Назва ===` (`> Факт`, `@Спікер: репліка`, `= Правило`, `? Питання`, `[Зошит: ... | відповідь: ...]`) або строгий JSON (автоконвертація в YAML).'
       : 'Поверни ОДИН YAML (`course:` + `chapters: [...]`), 2 пробіли, ":" у "...", без <font>/style=/коментарів.'
     : options.outputFormat === 'json'
-    ? 'Поверни ОДИН чистий валідний JSON-об’єкт (без прози, коментарів, хвостових ком і <font>/style=).'
+    ? 'Поверни ОДИН чистий валідний JSON (без прози/коментарів/хвостових ком/<font>/style=).'
     : options.outputFormat === 'shorthand'
     ? 'Формат: текстові теги (`# Назва`, `> Факт`, `@Спікер: репліка`, `= Правило`, `? Питання` + `+`/`-`, `[Зошит: умова | відповідь: ...]`) або строгий JSON (автоконвертація в YAML).'
     : 'Поверни ОДИН чистий YAML (2 пробіли, ":" у "...", без <font>/style=/коментарів/вигаданих полів).';
 
   const rootStructureLine = isBookScope
     ? options.outputFormat === 'json'
-      ? `Скелет: {"course":{"id":"...","title":"${options.bookTitle?.trim() || '...'}","subjectId":"${resolvedSubjectId}","gradeId":"${gradeMeta.defaultGradeId}","description":"...","authorLabel":"..."},"chapters":[{"id":"...","title":"...","estimatedMinutes":15,"description":"...","blocks":[...]}]}`
-      : `Корінь: course:{id,title${options.bookTitle?.trim() ? `:"${options.bookTitle.trim()}"` : ''},subjectId: "${resolvedSubjectId}",gradeId:"${gradeMeta.defaultGradeId}",description,authorLabel}, chapters:[{id,title,estimatedMinutes:15,description,blocks[]}].`
+      ? `Скелет: {"course":{"id":"...","title":"${options.bookTitle?.trim() || '...'}","subjectId":"${resolvedSubjectId}","gradeId":"${resolvedGradeId}","description":"...","authorLabel":"..."},"chapters":[{"id":"...","title":"...","estimatedMinutes":15,"description":"...","blocks":[...]}]}`
+      : `Корінь: course:{id,title${options.bookTitle?.trim() ? `:"${options.bookTitle.trim()}"` : ''},subjectId: "${resolvedSubjectId}",gradeId:"${resolvedGradeId}",description,authorLabel}, chapters:[{id,title,estimatedMinutes:15,description,blocks[]}].`
     : options.outputFormat === 'json'
-    ? `Скелет: {"id":"...","title":"${options.lessonTitle?.trim() || '...'}","subjectId":"${resolvedSubjectId}","gradeId":"${gradeMeta.defaultGradeId}","gradeBand":"${gradeMeta.id}","estimatedMinutes":15,"description":"...","blocks":[...]}`
-    : `Корінь: id,title${options.lessonTitle?.trim() ? `:"${options.lessonTitle.trim()}"` : ''},subjectId: "${resolvedSubjectId}",gradeId:"${gradeMeta.defaultGradeId}",gradeBand:"${gradeMeta.id}",estimatedMinutes:15,description,blocks[].`;
+    ? `Скелет: {"id":"...","title":"${options.lessonTitle?.trim() || '...'}","subjectId":"${resolvedSubjectId}","gradeId":"${resolvedGradeId}","gradeBand":"${gradeMeta.id}","estimatedMinutes":15,"description":"...","blocks":[...]}`
+    : `Корінь: id,title${options.lessonTitle?.trim() ? `:"${options.lessonTitle.trim()}"` : ''},subjectId: "${resolvedSubjectId}",gradeId:"${resolvedGradeId}",gradeBand:"${gradeMeta.id}",estimatedMinutes:15,description,blocks[].`;
 
   const composableNarrativeParts: string[] = [];
   if (purePractice) {
@@ -256,7 +282,7 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
     if (courseCanon) {
       composableNarrativeParts.push(
         isBookScope
-          ? 'Канон BIBLE для курсу (план: світ, межі чисел, арка)'
+          ? 'Канон BIBLE для курсу (course.canon, план; ≤2 персонажі/глава)'
           : 'канон світу й межі чисел класу (план)'
       );
     }
@@ -278,22 +304,25 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   const layer1Lines: string[] = [
     scopeHeadline,
     contextMetadataParts.length > 0 ? contextMetadataParts.join(' · ') : '',
+    profileMeta && profileMeta.id !== 'standard'
+      ? `Профіль навчання (${profileMeta.label}): ${profileMeta.promptHint}`
+      : '',
     effectiveFocusLine,
     narrativeLine,
-    narrativeMeta?.id === 'story_bible' && isBookScope
-      ? 'Канон BIBLE для курсу: course.canon (план, не авто-імпорт); ≤2 персонажі/глава.'
+    !hasExplicitNarrativeFlags && narrativeMeta?.id === 'story_bible' && isBookScope
+      ? 'Канон BIBLE для курсу: course.canon (план); ≤2 персонажі/глава.'
       : '',
-    `Ланка (${gradeMeta.id}): ${gradeMeta.pedagogicalNotes}`,
+    `Клас (${gradeLabelDisplay}, ${gradeMeta.id}): ${gradeMeta.pedagogicalNotes}`,
     '',
-    '## Шар 1. Структура і валідність',
+    '## Шар 1. Структура',
     formatInstruction,
     rootStructureLine,
     `- attribution(${isBookScope ? 'course/ch' : 'корінь'}): originKind,aiModel,aiSharePercent/humanSharePercent,humanRoles(authoring|editing|review|mentoring|normalization),modalityBreakdown:{text?:{originKind,aiSharePercent,humanSharePercent},minigames?,tasks?,media?,audio?},reviewStatus:"unverified",licenseId?(опц.).`,
-    isBookScope ? 'chapter: id/title/description + 5–8 блоків.' : '',
+    isBookScope ? 'ch:id,title,description,5–8 blocks.' : '',
     options.includePedagogicalBridge
-      ? `${isBookScope ? 'У кожен chapter' : 'У корінь'}: teacherHook, familyMission.`
+      ? `${isBookScope ? 'ch' : 'Корінь'}:teacherHook,familyMission.`
       : '',
-    'blocks[] (+id, type):',
+    'blocks[] (+id,type):',
   ].filter(Boolean);
 
   for (const blk of allowedBlocks) {
@@ -302,16 +331,23 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   layer1Lines.push(
     '- Тести: 3–4 опції+explanation; задачі: conceptId,hint/diagnosticTraps; теорія>250: microSummary≤150/microEligible:false.',
     options.includeAnswerFormatRules
-      ? '- Відповіді: у notebookPrompt вказуй формат; `correctAnswer`; ділення з остачею — 2 кроки; альт.`|`; `storyContext`.'
-      : '- Відповіді: у notebookPrompt вказуй формат (`correctAnswer`,answerFields[],answerOrder,answerFormatHint,inputPlaceholder,answerUnit); ділення з остачею — 2 кроки; альт.`|`; depthMode,`reflectionSummary.thinkPrompt`,storyContext.',
+      ? '- Відповіді: формат у notebookPrompt (обовʼязк.`correctAnswer`,альт.`|`; ділення з остачею=2 кр.; ANSWER-FORMATS).'
+      : '- Відповіді: у notebookPrompt вказуй формат (обовʼязк.`correctAnswer`,альт.`|`; ділення з остачею=2 кр.); `answerFields[]`({id,expected}),`answerOrder`,`answerFormatHint`,`inputPlaceholder`(без відповіді!),`answerUnit`,`storyContext`,`depthMode`,`reflectionSummary.thinkPrompt`.',
     '- formulaText — ЛИШЕ формула; [[thesis]]/[[law_warn]] — ЛИШЕ з нового рядка; blockRoleTag("theory"|"practice_task"|"engine_module"|"sandbox_game"),$...,nextBlockId; без `//`/`/* */`/`#`.'
   );
+  if (wellbeingMode === 'system_auto') {
+    layer1Lines.push('- Паузи: НЕ додавай (авто).');
+  } else if (wellbeingMode === 'tagged_companion') {
+    layer1Lines.push(
+      '- Паузи: лише тег `block_somatic_pause` (`scenarioCategory`,`activityId`,`durationSec`).'
+    );
+  }
   sections.push(layer1Lines.join('\n'));
 
   const layer2Lines: string[] = [
     '',
     options.includeAllInlinesWithHints
-      ? `## Шар 2. Інлайни та схеми з поясненнями (${gradeMeta.label} · ${subjectDisplay})`
+      ? `## Шар 2. Інлайни/схеми (${gradeMeta.label} · ${subjectDisplay})`
       : `## Шар 2. Теги й віджети (${gradeMeta.label} · ${subjectDisplay})`,
   ];
   if (visibleTags.length > 0) {
@@ -325,7 +361,7 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
     }
   }
   if (allowedWidgets.length > 0) {
-    layer2Lines.push('SVG {{type:k=v;...}} (";", пробіли у "..."):');
+    layer2Lines.push('SVG {{type:k=v;...}} (";","..."):');
     for (const w of allowedWidgets) {
       layer2Lines.push(
         options.includeAllInlinesWithHints
@@ -335,7 +371,7 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
     }
     layer2Lines.push(
       'Квоти наочності:',
-      '- Теорія/ch: ≥1 {{віджет}}/blueprint; ≥50% задач — {{віджет}}/blueprint{title,geometry,calculationSteps}.'
+      '- Теорія/ch: ≥1 {{віджет}}/blueprint; ≥50% задач — {{віджет}}/blueprint{title,geometry} (calculationSteps[] у корені).'
     );
     if (allowedTags.some((t) => t.id === 'tangle')) {
       layer2Lines.push(
@@ -351,6 +387,16 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   if (allowedTags.some((t) => t.id === 'morpheme_parts')) {
     layer2Lines.push(
       'УВАГА: у тексті — [[morpheme:...]], у block_text_marking.sentence — ТІЛЬКИ [[morpheme_parts:...]].'
+    );
+  }
+  if (allowedTags.some((t) => t.id === 'subj' || t.id === 'pred')) {
+    layer2Lines.push(
+      'Синтаксис (стандарт): [[subj]] = 1 лінія (───), [[pred]] = 2 лінії (═══), [[attr]] = 〰, [[obj]] = - - -, [[adv]] = ─·─·.'
+    );
+  }
+  if (tagsListTruncated || widgetListTruncated) {
+    layer2Lines.push(
+      `(${visibleTags.length}/${allowedTags.length} інл., ${allowedWidgets.length}/${contextWidgets.length} сх.)`
     );
   }
   sections.push(layer2Lines.join('\n'));
@@ -420,12 +466,12 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   const layer4Lines: string[] = [];
   if (options.includeVarsAndProfiles) {
     layer4Lines.push(
-      '- DAG vars: randInt/pick/[min,max,step] → round,floor,ceil,abs,min,max,sqrt,pow,gcd (ЗАБОРОНЕНО `Math.floor`/abs) → {{ans}} у correctAnswer; generatorSpecs.where й invariants(≠0); мікс→difficultyProfiles/autoScale:false; 0,5=0.5.'
+      '- DAG vars: randInt|pick(a,b)(без`[]`,чи`{pick:[]}`)|[min,max,step] → round,floor,ceil,abs,min,max,sqrt,pow,gcd (ЗАБОРОНЕНО `Math.floor`/abs) → correctAnswer:"{{ans}}"; where/invariants(≠0); мікс→difficultyProfiles/autoScale:false; 0,5=0.5.'
     );
   }
   if (options.includeAntiGuessing) {
     layer4Lines.push(
-      '- Анти-вгадування: 3–4 опції або поле вводу, conceptId, difficultyTier, theoryRefId, diagnosticTraps, distractorSpecs.'
+      '- Анти-вгадування: 3–4 опції або ввід, conceptId, difficultyTier, theoryRefId, diagnosticTraps, distractorSpecs.'
     );
   }
   if (options.includeMicroAnchors) {
@@ -481,6 +527,17 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   }
   if (options.includePipelineGuide) {
     sections.push('', PIPELINE_SEQUENCE_GUIDE_BLOCK);
+  }
+  if (wellbeingMode === 'tagged_companion' && options.emitCompanionDevPack) {
+    sections.push(
+      '',
+      '=== MODULE: COMPANION-WELLBEING-PACK (окремий файл поряд із предметом) ===',
+      'Додатково сформуй окремий JSON-пакет вправ (НЕ змішуй у blocks[] уроків): `{"packId":"...","subjectId":"' +
+        resolvedSubjectId +
+        '","gradeBand":"' +
+        gradeMeta.id +
+        '","scenarios":[{"id":"activityId","category":"somatic_pause|eye_rest|voice_and_speech","title":"...","durationSec":60,"steps":["..."],"voiceTip":"..."}]}`.'
+    );
   }
 
   if (options.includeFewShot) {

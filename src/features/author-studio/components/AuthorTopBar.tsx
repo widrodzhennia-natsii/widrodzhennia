@@ -15,6 +15,8 @@ interface AuthorTopBarProps {
   onExitStudio: () => void;
   onSetStudioTab: (tab: 'editor' | 'guide' | 'micro_feed') => void;
   onOpenPromptModal?: () => void;
+  onOpenDraftLibrary?: () => void;
+  savedDraftsCount?: number;
   onOpenImportModal: () => void;
   onToggleGateSettings: () => void;
   onLockSession: () => void;
@@ -33,6 +35,8 @@ export const AuthorTopBar: React.FC<AuthorTopBarProps> = ({
   onExitStudio,
   onSetStudioTab,
   onOpenPromptModal,
+  onOpenDraftLibrary,
+  savedDraftsCount = 0,
   onOpenImportModal,
   onToggleGateSettings,
   onLockSession,
@@ -77,6 +81,11 @@ export const AuthorTopBar: React.FC<AuthorTopBarProps> = ({
         {onOpenPromptModal && (
           <Button type="button" variant="primary" size="sm" onClick={onOpenPromptModal}>
             🤖 Промт для ШІ
+          </Button>
+        )}
+        {onOpenDraftLibrary && (
+          <Button type="button" variant="outline" size="sm" onClick={onOpenDraftLibrary}>
+            🗂️ Чернетки{savedDraftsCount > 0 ? ` (${savedDraftsCount})` : ''}
           </Button>
         )}
         <Button type="button" variant="outline" size="sm" onClick={onOpenImportModal}>

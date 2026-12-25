@@ -16,6 +16,14 @@ import {
   doesDraftMatchChapter,
   serializeLessonSnapshotToYaml,
 } from './authorDraftHelpers';
+import {
+  AuthorSavedDraftEntry,
+  DraftScopeKind,
+  deleteAuthorSavedDraft,
+  listAuthorSavedDrafts,
+  renameAuthorSavedDraft,
+  upsertAuthorSavedDraft,
+} from '../../../core/storage/draftLibraryStore';
 
 interface DraftPersistenceParams {
   activeGrade: GradeConfig | undefined;
@@ -62,6 +70,10 @@ export function useAuthorDraftPersistence({
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [restoredDraftAt, setRestoredDraftAt] = useState<number | null>(null);
   const [pendingOtherDraft, setPendingOtherDraft] = useState<AuthorLessonDraft | null>(null);
+  const [savedDrafts, setSavedDrafts] = useState<AuthorSavedDraftEntry[]>(() =>
+    listAuthorSavedDrafts()
+  );
+  const [activeSavedDraftId, setActiveSavedDraftId] = useState<string | null>(null);
 
   const isDirtyRef = useRef(false);
   const pendingRestoreTargetRef = useRef<AuthorLessonDraft | null>(null);
@@ -346,6 +358,80 @@ export function useAuthorDraftPersistence({
     notify('Відкладену чернетку видалено.', 'info');
   };
 
+  const handleSaveToLibrary = (title: string, kind: DraftScopeKind, note: string) => {
+    const snapshot = buildCurrentSnapshot();
+    const res = upsertAuthorSavedDraft({
+      title,
+      kind,
+      note,
+      subjectLabel: activeSubject?.name,
+      snapshot,
+    });
+    if (res.saved) {
+      setSavedDrafts(listAuthorSavedDrafts());
+      setActiveSavedDraftId(res.entry.id);
+      notify(`Збережено чернетку редактора «${res.entry.title}».`, 'success');
+    } else {
+      notify('Не вдалося зберегти чернетку: недостатньо місця у сховищі.', 'error');
+    }
+  };
+
+  const handleUpdateActiveLibraryDraft = () => {
+    if (!activeSavedDraftId) return;
+    const existing = savedDrafts.find((d) => d.id === activeSavedDraftId);
+    if (!existing) return;
+    const snapshot = buildCurrentSnapshot();
+    const res = upsertAuthorSavedDraft({
+      id: existing.id,
+      title: existing.title,
+      kind: existing.kind,
+      note: existing.note,
+      subjectLabel: activeSubject?.name || existing.subjectLabel,
+      snapshot,
+    });
+    if (res.saved) {
+      setSavedDrafts(listAuthorSavedDrafts());
+      notify(`Чернетку «${res.entry.title}» оновлено.`, 'success');
+    } else {
+      notify('Не вдалося оновити чернетку: недостатньо місця у сховищі.', 'error');
+    }
+  };
+
+  const handleLoadLibraryDraft = (entry: AuthorSavedDraftEntry) => {
+    const fullDraft: AuthorLessonDraft = {
+      ...entry.snapshot,
+      version: 1,
+      updatedAt: entry.updatedAt,
+    };
+    setActiveSavedDraftId(entry.id);
+    if (doesDraftMatchChapter(fullDraft, activeChapter, activeGrade, activeSubject)) {
+      applyDraftToState(fullDraft);
+      notify(`Відкрито чернетку редактора «${entry.title}».`, 'info');
+      return;
+    }
+    pendingRestoreTargetRef.current = fullDraft;
+    setSelectedGradeIdState(fullDraft.gradeId);
+    setSelectedSubjectIdState(fullDraft.subjectId);
+    setSelectedChapterIdState(fullDraft.chapterId);
+    applyDraftToState(fullDraft);
+    notify(`Завантажено чернетку «${entry.title}».`, 'info');
+  };
+
+  const handleRenameLibraryDraft = (id: string, nextTitle: string) => {
+    if (renameAuthorSavedDraft(id, nextTitle)) {
+      setSavedDrafts(listAuthorSavedDrafts());
+      notify('Назву чернетки оновлено.', 'info');
+    }
+  };
+
+  const handleDeleteLibraryDraft = (id: string) => {
+    if (deleteAuthorSavedDraft(id)) {
+      setSavedDrafts(listAuthorSavedDrafts());
+      if (activeSavedDraftId === id) setActiveSavedDraftId(null);
+      notify('Чернетку видалено з бази редактора.', 'info');
+    }
+  };
+
   return {
     editorMode,
     setEditorMode,
@@ -384,11 +470,18 @@ export function useAuthorDraftPersistence({
     hasUnsavedChanges,
     restoredDraftAt,
     pendingOtherDraft,
+    savedDrafts,
+    activeSavedDraftId,
     markDirty,
     flushDraftNow,
     resetDirtyState,
     handleRestoreOtherDraft,
     handleDiscardCurrentDraft,
     handleDismissOtherDraft,
+    handleSaveToLibrary,
+    handleUpdateActiveLibraryDraft,
+    handleLoadLibraryDraft,
+    handleRenameLibraryDraft,
+    handleDeleteLibraryDraft,
   };
 }

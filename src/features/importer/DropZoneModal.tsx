@@ -35,7 +35,7 @@ export const DropZoneModal: React.FC<DropZoneModalProps> = ({
         isOpen={isOpen}
         onClose={() => setIsPromptBuilderOpen(false)}
         title={IMPORT_PIPELINE_COPY.promptBuilderModalTitle}
-        maxWidthClass="max-w-4xl"
+        maxWidthClass="max-w-[95vw]"
       >
         <div className="space-y-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--color-border)]">

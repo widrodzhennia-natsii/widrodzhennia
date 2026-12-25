@@ -128,6 +128,20 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
 
   const chapterIdsOrder = useMemo(() => chapters.map((c) => c.id), [chapters]);
 
+  const subjectConceptIds = useMemo(() => {
+    const ids = new Set<string>();
+    chapters.forEach((ch) => {
+      const pipeline = ContentLoaderService.getPipelineForChapter(ch.id, selectedSubjectId) || [];
+      pipeline.forEach((step) => {
+        const cid = (step as { conceptId?: unknown }).conceptId;
+        if (typeof cid === 'string' && cid.trim()) {
+          ids.add(cid.trim());
+        }
+      });
+    });
+    return Array.from(ids);
+  }, [chapters, selectedSubjectId]);
+
   const gradeLabel = currentGrade ? currentGrade.name : 'Клас';
   const subjectCategoryName = ContentLoaderService.getSubjectCategoryName(
     subject?.subjectCategory || subject?.id,
@@ -415,8 +429,12 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
           <Suspense fallback={<CalmLoader mode="card" label="Підчитуємо зріз росту…" />}>
             <MultidimGrowthCard
               subjectId={selectedSubjectId}
+              subjectCategory={subject?.subjectCategory || subject?.id}
               subjectTitle={subjectTitle}
+              gradeId={selectedGradeId}
               gradeLabel={gradeLabel}
+              subjectQuestIds={chapterIdsOrder}
+              subjectConceptIds={subjectConceptIds}
               defaultScope="bySubject"
             />
           </Suspense>

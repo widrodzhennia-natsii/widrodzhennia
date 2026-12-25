@@ -2,34 +2,64 @@
    HUMANITIES SEMANTIC TOKENS, WIDGET FRAMES, ORTHOGRAMS & MORPHEME SYMBOLS
    ========================================================================== */
 
-/* 1. Підмет — суцільна лінія */
+/* 1. Підмет — ОДНА суцільна лінія (без дублювання text-decoration) */
 .sem-subj {
   text-decoration: none;
-  border-bottom: 2px solid var(--sem-subj);
-  padding-bottom: 1px;
+  border-bottom: 0;
+  padding-bottom: 6px;
   font-weight: 700;
+  background-image: linear-gradient(var(--sem-subj), var(--sem-subj));
+  background-repeat: repeat-x;
+  background-position: 0 calc(100% - 2px);
+  background-size: 100% 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
-/* 2. Присудок — подвійна лінія */
+/* 2. Присудок — ДВІ чітко розділені паралельні лінії (не зливаються у будь-якій темі й масштабі) */
 .sem-pred {
   text-decoration: none;
-  border-bottom: 4px double var(--sem-pred);
-  padding-bottom: 1px;
+  border-bottom: 0;
+  padding-bottom: 6px;
   font-weight: 700;
+  background-image: linear-gradient(
+    to top,
+    var(--sem-pred) 0 1.75px,
+    transparent 1.75px 4.25px,
+    var(--sem-pred) 4.25px 6px,
+    transparent 6px
+  );
+  background-repeat: repeat-x;
+  background-position: 0 100%;
+  background-size: 100% 6px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 /* 3. Додаток — пунктирна лінія */
 .sem-obj {
   text-decoration: none;
-  border-bottom: 2px dashed var(--sem-obj);
-  padding-bottom: 1px;
+  border-bottom: 0;
+  padding-bottom: 6px;
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--sem-obj) 0 6px,
+    transparent 6px 10px
+  );
+  background-repeat: repeat-x;
+  background-position: 0 calc(100% - 2px);
+  background-size: 10px 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 /* 4. Означення — хвиляста лінія через SVG-маску (працює без кольору в Ч/Б) */
 .sem-attr {
   position: relative;
   display: inline-block;
-  padding-bottom: 4px;
+  text-decoration: none;
+  border-bottom: 0;
+  padding-bottom: 6px;
 }
 
 .sem-attr::after {
@@ -38,20 +68,22 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: 4px;
+  height: 5px;
   background-color: var(--sem-attr);
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='4' viewBox='0 0 12 4'%3E%3Cpath d='M0 2 Q 3 0 6 2 T 12 2' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E");
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='4' viewBox='0 0 12 4'%3E%3Cpath d='M0 2 Q 3 0 6 2 T 12 2' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E");
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='5' viewBox='0 0 12 5'%3E%3Cpath d='M0 2.5 Q 3 0.4 6 2.5 T 12 2.5' fill='none' stroke='%23000' stroke-width='1.7'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='5' viewBox='0 0 12 5'%3E%3Cpath d='M0 2.5 Q 3 0.4 6 2.5 T 12 2.5' fill='none' stroke='%23000' stroke-width='1.7'/%3E%3C/svg%3E");
   -webkit-mask-repeat: repeat-x;
   mask-repeat: repeat-x;
   pointer-events: none;
 }
 
-/* 5. Обставина — пунктир-крапка через SVG-маску (працює без кольору в Ч/Б) */
+/* 5. Обставина — штрихпунктир через SVG-маску (працює без кольору в Ч/Б) */
 .sem-adv {
   position: relative;
   display: inline-block;
-  padding-bottom: 4px;
+  text-decoration: none;
+  border-bottom: 0;
+  padding-bottom: 6px;
 }
 
 .sem-adv::after {
@@ -59,14 +91,42 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
-  height: 3px;
+  bottom: 1px;
+  height: 3.5px;
   background-color: var(--sem-adv);
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='3' viewBox='0 0 16 3'%3E%3Cline x1='0' y1='1.5' x2='9' y2='1.5' stroke='%23000' stroke-width='2'/%3E%3Ccircle cx='13' cy='1.5' r='1.2' fill='%23000'/%3E%3C/svg%3E");
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='3' viewBox='0 0 16 3'%3E%3Cline x1='0' y1='1.5' x2='9' y2='1.5' stroke='%23000' stroke-width='2'/%3E%3Ccircle cx='13' cy='1.5' r='1.2' fill='%23000'/%3E%3C/svg%3E");
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='4' viewBox='0 0 17 4'%3E%3Cline x1='0' y1='2' x2='9' y2='2' stroke='%23000' stroke-width='2'/%3E%3Ccircle cx='13' cy='2' r='1.35' fill='%23000'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='4' viewBox='0 0 17 4'%3E%3Cline x1='0' y1='2' x2='9' y2='2' stroke='%23000' stroke-width='2'/%3E%3Ccircle cx='13' cy='2' r='1.35' fill='%23000'/%3E%3C/svg%3E");
   -webkit-mask-repeat: repeat-x;
   mask-repeat: repeat-x;
   pointer-events: none;
+}
+
+/* Нейтральна підкладка для прев’ю ліній усередині кольорових кнопок вибору інструмента */
+.syntax-preview-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--surface);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 0 5px 1px;
+  line-height: 1.25;
+  border: 1px solid var(--border);
+}
+
+@media (forced-colors: active) {
+  .sem-subj {
+    background-image: none;
+    border-bottom: 2px solid CanvasText;
+  }
+  .sem-pred {
+    background-image: none;
+    border-bottom: 6px double CanvasText;
+  }
+  .sem-obj {
+    background-image: none;
+    border-bottom: 2px dashed CanvasText;
+  }
 }
 
 /* Humanities Callouts (Цитата, Теза, Попередження) */
@@ -196,6 +256,37 @@
   border-radius: 3px;
   padding: 2px 5px;
   background-color: var(--surface-alt);
+}
+
+/* Основа — нижня дужка ⊔ */
+.morpheme-stem {
+  padding-bottom: 6px;
+}
+
+.morpheme-stem::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 1px;
+  right: 1px;
+  height: 5px;
+  border-bottom: 2px solid var(--sem-adv);
+  border-left: 2px solid var(--sem-adv);
+  border-right: 2px solid var(--sem-adv);
+  pointer-events: none;
+}
+
+/* Постфікс — верхній правий куточок ⌝ */
+.morpheme-postfix::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 1px;
+  width: 65%;
+  height: 6px;
+  border-top: 2px solid var(--sem-adv);
+  border-right: 2px solid var(--sem-adv);
+  pointer-events: none;
 }
 
 /* Offline KaTeX + MathML formula theme inheritance */

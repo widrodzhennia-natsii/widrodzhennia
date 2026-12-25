@@ -722,11 +722,61 @@ export function buildExportDocumentCss(palette: ExportThemePalette, forEpub = fa
       color: var(--exp-hl-text);
       break-inside: avoid;
     }
-    .export-sem--subj { border-bottom: 2px solid var(--exp-primary-dark); font-weight: 700; }
-    .export-sem--pred { border-bottom: 3px double var(--exp-primary-dark); font-weight: 700; }
-    .export-sem--obj { border-bottom: 2px dashed var(--exp-muted); }
-    .export-sem--attr { text-decoration: underline wavy var(--exp-muted); }
-    .export-sem--adv { border-bottom: 2px dotted var(--exp-muted); }
+    .export-sem--subj {
+      text-decoration: none;
+      padding-bottom: 5px;
+      font-weight: 700;
+      background-image: linear-gradient(var(--exp-primary-dark), var(--exp-primary-dark));
+      background-repeat: repeat-x;
+      background-position: 0 calc(100% - 1.5px);
+      background-size: 100% 2px;
+    }
+    .export-sem--pred {
+      text-decoration: none;
+      padding-bottom: 6px;
+      font-weight: 700;
+      background-image: linear-gradient(
+        to top,
+        var(--exp-primary-dark) 0 1.6px,
+        transparent 1.6px 4px,
+        var(--exp-primary-dark) 4px 5.6px,
+        transparent 5.6px
+      );
+      background-repeat: repeat-x;
+      background-position: 0 100%;
+      background-size: 100% 5.6px;
+    }
+    .export-sem--obj {
+      text-decoration: none;
+      padding-bottom: 5px;
+      background-image: repeating-linear-gradient(
+        to right,
+        var(--exp-muted) 0 6px,
+        transparent 6px 10px
+      );
+      background-repeat: repeat-x;
+      background-position: 0 calc(100% - 1.5px);
+      background-size: 10px 2px;
+    }
+    .export-sem--attr {
+      text-decoration: underline wavy var(--exp-muted);
+      text-underline-offset: 4px;
+      text-decoration-thickness: 1.5px;
+    }
+    .export-sem--adv {
+      text-decoration: none;
+      padding-bottom: 5px;
+      background-image: repeating-linear-gradient(
+        to right,
+        var(--exp-muted) 0 8px,
+        transparent 8px 11px,
+        var(--exp-muted) 11px 13px,
+        transparent 13px 16px
+      );
+      background-repeat: repeat-x;
+      background-position: 0 calc(100% - 1.5px);
+      background-size: 16px 2px;
+    }
     .export-ortho { padding: 0 3px; border: 1px dashed var(--exp-muted); border-radius: 4px; font-weight: 700; }
     .export-inline-pill { padding: 1px 6px; border: 1px solid var(--exp-border); border-radius: 4px; background-color: var(--exp-surface-alt); }
     .export-student-appendix {

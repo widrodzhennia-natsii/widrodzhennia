@@ -210,6 +210,48 @@ export const AuthorGuidePanel: React.FC<AuthorGuidePanelProps> = ({
                 <div className="leading-loose">
                   <RichBlockText text="[[attr:Ясний]] [[subj:місяць]] [[adv:тихо]] [[pred:освітлював]] [[obj:берег]]." />
                 </div>
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] pt-1">
+                  <li className="flex items-center gap-1.5">
+                    <span className="syntax-preview-chip" aria-hidden="true">
+                      <span className="sem-subj inline-block min-w-[24px] h-[11px]" />
+                    </span>
+                    <span>
+                      <strong>Підмет</strong> — 1 лінія (<code className="font-mono">───</code>)
+                    </span>
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <span className="syntax-preview-chip" aria-hidden="true">
+                      <span className="sem-pred inline-block min-w-[24px] h-[11px]" />
+                    </span>
+                    <span>
+                      <strong>Присудок</strong> — 2 лінії (<code className="font-mono">═══</code>)
+                    </span>
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <span className="syntax-preview-chip" aria-hidden="true">
+                      <span className="sem-attr inline-block min-w-[24px] h-[11px]" />
+                    </span>
+                    <span>
+                      <strong>Означення</strong> — хвиляста (<code className="font-mono">〰</code>)
+                    </span>
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <span className="syntax-preview-chip" aria-hidden="true">
+                      <span className="sem-obj inline-block min-w-[24px] h-[11px]" />
+                    </span>
+                    <span>
+                      <strong>Додаток</strong> — пунктир (<code className="font-mono">- - -</code>)
+                    </span>
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <span className="syntax-preview-chip" aria-hidden="true">
+                      <span className="sem-adv inline-block min-w-[24px] h-[11px]" />
+                    </span>
+                    <span>
+                      <strong>Обставина</strong> — штрихпунктир (<code className="font-mono">─·─·</code>)
+                    </span>
+                  </li>
+                </ul>
                 <code className="block text-[11px] font-mono bg-[var(--surface)] p-2 rounded border border-[var(--border)]">
                   {'[[attr:...]] [[subj:...]] [[adv:...]] [[pred:...]] [[obj:...]]'}
                 </code>

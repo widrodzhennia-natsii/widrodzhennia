@@ -97,32 +97,32 @@ describe('composable whole-book prompt stream', () => {
     expect(ukrWithAtom.promptText).toContain('{{atom_shell:');
   });
 
-  it('allows more than 3 engines in book mode or when allowUnlimitedEngines is enabled', () => {
-    const fiveEngineIds = ENGINE_PROMPT_SPECS.slice(0, 5).map((e) => e.engineId);
-    expect(fiveEngineIds.length).toBe(5);
+  it('allows more than 6 engines in book mode or when allowUnlimitedEngines is enabled', () => {
+    const eightEngineIds = ENGINE_PROMPT_SPECS.slice(0, 8).map((e) => e.engineId);
+    expect(eightEngineIds.length).toBe(8);
 
     const lessonCapped = composeTieredPrompt({
       ...baseOptions,
       promptScope: 'lesson',
       allowUnlimitedEngines: false,
-      selectedEngineIds: fiveEngineIds,
+      selectedEngineIds: eightEngineIds,
     });
-    expect(lessonCapped.includedEngineIds).toHaveLength(3);
+    expect(lessonCapped.includedEngineIds).toHaveLength(6);
 
     const bookUnlimited = composeTieredPrompt({
       ...baseOptions,
       promptScope: 'book',
-      selectedEngineIds: fiveEngineIds,
+      selectedEngineIds: eightEngineIds,
     });
-    expect(bookUnlimited.includedEngineIds).toHaveLength(5);
+    expect(bookUnlimited.includedEngineIds).toHaveLength(8);
 
     const explicitUnlimited = composeTieredPrompt({
       ...baseOptions,
       promptScope: 'lesson',
       allowUnlimitedEngines: true,
-      selectedEngineIds: fiveEngineIds,
+      selectedEngineIds: eightEngineIds,
     });
-    expect(explicitUnlimited.includedEngineIds).toHaveLength(5);
+    expect(explicitUnlimited.includedEngineIds).toHaveLength(8);
   });
 
   it('PromptInlineAndWidgetPicker renders both inline [[...]] and widget {{...}} pickers with full-base toggles', () => {
@@ -151,6 +151,6 @@ describe('composable whole-book prompt stream', () => {
     expect(html).toContain('руш.');
     expect(html).toContain('інл.');
     expect(html).toContain('сх.');
-    expect(html).toContain('Змінити предмет у промті');
+    expect(html).toContain('Змінити клас, предмет, профіль');
   });
 });

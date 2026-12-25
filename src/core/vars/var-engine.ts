@@ -75,8 +75,38 @@ function sampleRange(
 function parsePickCall(rawStr: string): VarPrimitive[] | null {
   const m = /^=?\s*pick\s*\(([\s\S]+)\)\s*$/i.exec(rawStr.trim());
   if (!m) return null;
-  const inner = m[1].trim();
+  let inner = m[1].trim();
   if (!inner) return null;
+
+  if (inner.startsWith('[') && inner.endsWith(']')) {
+    let depth = 0;
+    let quote: string | null = null;
+    let wrapsAll = true;
+    for (let idx = 0; idx < inner.length; idx++) {
+      const ch = inner[idx];
+      if (quote) {
+        if (ch === '\\') {
+          idx++;
+          continue;
+        }
+        if (ch === quote) quote = null;
+      } else {
+        if (ch === '"' || ch === "'") quote = ch;
+        else if (ch === '[') depth++;
+        else if (ch === ']') {
+          depth--;
+          if (depth === 0 && idx < inner.length - 1) {
+            wrapsAll = false;
+            break;
+          }
+        }
+      }
+    }
+    if (wrapsAll && depth === 0) {
+      inner = inner.slice(1, -1).trim();
+      if (!inner) return null;
+    }
+  }
 
   const args: VarPrimitive[] = [];
   let i = 0;

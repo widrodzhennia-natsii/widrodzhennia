@@ -9,13 +9,18 @@ import { useSolutionLogStore } from '../../core/state/useSolutionLogStore';
 import { useNotebookStore } from '../../features/notebook/useNotebookStore';
 import { useComfortStore } from '../../core/state/useComfortStore';
 import { DEPTH_MODE_OPTIONS } from '../../core/pedagogy/depthModeHelper';
+import { ContentLoaderService } from '../../services/contentLoaderService';
 
 interface MultidimGrowthCardProps {
   subjectId?: string;
+  subjectCategory?: string;
   subjectTitle?: string;
+  gradeId?: string;
   questId?: string;
   questTitle?: string;
   gradeLabel?: string;
+  subjectQuestIds?: string[];
+  subjectConceptIds?: string[];
   defaultScope?: GrowthScopeId;
   compact?: boolean;
 }
@@ -28,10 +33,14 @@ const SCOPE_TABS: Array<{ id: GrowthScopeId; label: string }> = [
 
 export const MultidimGrowthCard: React.FC<MultidimGrowthCardProps> = ({
   subjectId,
+  subjectCategory,
   subjectTitle,
+  gradeId,
   questId,
   questTitle,
   gradeLabel,
+  subjectQuestIds,
+  subjectConceptIds,
   defaultScope = 'bySubject',
   compact = false,
 }) => {
@@ -54,6 +63,31 @@ export const MultidimGrowthCard: React.FC<MultidimGrowthCardProps> = ({
     }
   }, [hydrateMastery, notesLoaded, loadNotes]);
 
+  const resolvedMeta = useMemo(() => {
+    if (!subjectId) {
+      return {
+        category: subjectCategory,
+        title: subjectTitle,
+        questIds: subjectQuestIds,
+      };
+    }
+    const subj = ContentLoaderService.getSubjectById(subjectId, gradeId);
+    const chapters =
+      subjectQuestIds !== undefined
+        ? null
+        : ContentLoaderService.getChaptersForSubject(subjectId, gradeId);
+    return {
+      category: subjectCategory || subj?.subjectCategory,
+      title: subjectTitle || subj?.name,
+      questIds:
+        subjectQuestIds !== undefined
+          ? subjectQuestIds
+          : chapters && chapters.length > 0
+          ? chapters.map((c) => c.id)
+          : undefined,
+    };
+  }, [subjectId, subjectCategory, subjectTitle, gradeId, subjectQuestIds]);
+
   const growthReport = useMemo(
     () =>
       calculateMultidimGrowth({
@@ -62,12 +96,30 @@ export const MultidimGrowthCard: React.FC<MultidimGrowthCardProps> = ({
         solutionEntries,
         notes,
         subjectId,
-        subjectTitle,
+        subjectCategory: resolvedMeta.category,
+        subjectTitle: resolvedMeta.title,
+        gradeId,
         questId,
         questTitle,
         gradeLabel,
+        subjectQuestIds: resolvedMeta.questIds,
+        subjectConceptIds,
       }),
-    [profile, conceptMastery, solutionEntries, notes, subjectId, subjectTitle, questId, questTitle, gradeLabel]
+    [
+      profile,
+      conceptMastery,
+      solutionEntries,
+      notes,
+      subjectId,
+      resolvedMeta.category,
+      resolvedMeta.title,
+      resolvedMeta.questIds,
+      gradeId,
+      questId,
+      questTitle,
+      gradeLabel,
+      subjectConceptIds,
+    ]
   );
 
   const currentScopeReport = growthReport[activeScope];
@@ -77,36 +129,41 @@ export const MultidimGrowthCard: React.FC<MultidimGrowthCardProps> = ({
       aria-label="Карта зростання і корисного залишку"
       className="p-3 sm:p-4 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] shadow-xs space-y-3 min-w-0 max-w-full"
     >
-      {/* Header + Scope Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 max-w-full">
-        <div className="space-y-0.5 min-w-0">
-          <h3 className="text-xs sm:text-sm font-extrabold text-[var(--primary-dark)] flex items-center gap-1.5">
+      {/* Header + Fixed Scope Tabs (separated from dynamic subtitle so buttons never shift) */}
+      <div className="space-y-1.5 min-w-0 max-w-full">
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 max-w-full">
+          <h3 className="text-xs sm:text-sm font-extrabold text-[var(--primary-dark)] flex items-center gap-1.5 min-w-0">
             <span aria-hidden="true">🌱</span>
             <span>Карта зростання («Корисний залишок»)</span>
           </h3>
-          <p className="text-[11px] text-[var(--text-muted)]">
-            {currentScopeReport.title} · {currentScopeReport.summaryLine}
-          </p>
+
+          <div
+            role="tablist"
+            aria-label="Масштаб звіту зростання"
+            className="density-seg-group flex-wrap min-w-0 max-w-full"
+          >
+            {SCOPE_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeScope === tab.id}
+                onClick={() => setActiveScope(tab.id)}
+                className={`density-seg-btn whitespace-nowrap ${
+                  activeScope === tab.id ? 'density-seg-btn--active' : ''
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Масштаб звіту зростання"
-          className="density-seg-group flex-wrap"
-        >
-          {SCOPE_TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={activeScope === tab.id}
-              onClick={() => setActiveScope(tab.id)}
-              className={`density-seg-btn ${activeScope === tab.id ? 'density-seg-btn--active' : ''}`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <p className="text-[11px] text-[var(--text-muted)] leading-snug min-w-0">
+          <span className="font-semibold text-[var(--text)]">{currentScopeReport.title}</span>
+          <span aria-hidden="true"> · </span>
+          <span>{currentScopeReport.summaryLine}</span>
+        </p>
       </div>
 
       {/* Depth Mode Quick Bar inside Subject/Topic Growth Hub */}

@@ -50,7 +50,7 @@ export const SmartPromptBuilderModal: React.FC<SmartPromptBuilderModalProps> = (
       if (blk?.type === 'block_interactive_sandbox' && typeof blk.engineId === 'string') {
         if (!ids.includes(blk.engineId)) ids.push(blk.engineId);
       }
-      if (ids.length >= 3) break;
+      if (ids.length >= 6) break;
     }
     return ids;
   }, [draftBlocks]);
@@ -60,7 +60,7 @@ export const SmartPromptBuilderModal: React.FC<SmartPromptBuilderModalProps> = (
       isOpen={isOpen}
       onClose={onClose}
       title={IMPORT_PIPELINE_COPY.promptBuilderModalTitle}
-      maxWidthClass="max-w-4xl"
+      maxWidthClass="max-w-[95vw]"
     >
       <div className="space-y-3 text-xs">
         <div className="space-y-1 text-[var(--text-muted)] leading-relaxed">

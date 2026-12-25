@@ -24,7 +24,8 @@ export interface PromptBuilderDraft {
  */
 export function usePromptBuilderPersistence(
   defaultOptions: PromptComposeOptions,
-  defaultExpanded: boolean
+  defaultExpanded: boolean,
+  sanitizeLoadedOptions?: (merged: PromptComposeOptions) => PromptComposeOptions
 ) {
   const [loaded] = useState(() =>
     loadViewDraft<PromptBuilderDraft | null>(
@@ -34,9 +35,12 @@ export function usePromptBuilderPersistence(
     )
   );
 
-  const [options, setOptions] = useState<PromptComposeOptions>(() =>
-    loaded.value?.options ? { ...defaultOptions, ...loaded.value.options } : defaultOptions
-  );
+  const [options, setOptions] = useState<PromptComposeOptions>(() => {
+    const merged = loaded.value?.options
+      ? { ...defaultOptions, ...loaded.value.options }
+      : defaultOptions;
+    return sanitizeLoadedOptions ? sanitizeLoadedOptions(merged) : merged;
+  });
   const [activePresetId, setActivePresetId] = useState<string>(
     () => loaded.value?.activePresetId || 'custom'
   );

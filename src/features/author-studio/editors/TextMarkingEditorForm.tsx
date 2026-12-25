@@ -22,7 +22,7 @@ interface MarkingToolDef {
 const MARKING_TOOL_PRESETS: MarkingToolDef[] = [
   { id: 'subj', label: 'Підмет', preview: '───', group: 'syntax' },
   { id: 'pred', label: 'Присудок', preview: '═══', group: 'syntax' },
-  { id: 'attr', label: 'Означення', preview: '〰️', group: 'syntax' },
+  { id: 'attr', label: 'Означення', preview: '〰', group: 'syntax' },
   { id: 'obj', label: 'Додаток', preview: '- - -', group: 'syntax' },
   { id: 'adv', label: 'Обставина', preview: '─·─·', group: 'syntax' },
   { id: 'ortho', label: 'Орфограма', preview: '[…]', group: 'morphology' },
@@ -133,7 +133,13 @@ export const TextMarkingEditorForm: React.FC<TextMarkingEditorFormProps> = ({
                     : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
-                <span className="font-mono">{tool.preview}</span>
+                {tool.group === 'syntax' ? (
+                  <span className="syntax-preview-chip" aria-hidden="true">
+                    <span className={`sem-${tool.id} inline-block min-w-[22px] h-[11px]`} />
+                  </span>
+                ) : (
+                  <span className="font-mono">{tool.preview}</span>
+                )}
                 <span>{tool.label}</span>
                 {isOn && <span>✓</span>}
               </button>

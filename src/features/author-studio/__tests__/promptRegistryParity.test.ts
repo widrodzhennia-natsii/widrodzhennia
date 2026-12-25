@@ -334,7 +334,7 @@ pipeline:
     expect(builderHtml).toContain('Весь перелік за предметом');
     expect(builderHtml).toContain('Показувати й тренажери молодших класів');
     expect(builderHtml).toContain('Усі інлайни й схеми списком із поясненнями');
-    expect(builderHtml).toContain('Окремий блок: складність, рівні й варіації завдань');
+    expect(builderHtml).toContain('Складність, рівні й варіації завдань');
     expect(builderHtml).toContain('Стороння гра (HTML5 / порт)');
   });
 

@@ -23,7 +23,7 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     complexityTier: 'core',
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: 'all',
-    requiredFieldsSummary: 'id, type, headline, contentSummary (+ locationLabel?, formulaText?, stepByStepBreakdown?)',
+    requiredFieldsSummary: 'id,type,headline,contentSummary(+locationLabel?,formulaText?,stepByStepBreakdown?)',
     compactYamlExample: `- id: "fact-1"
   type: "block_anchor_fact"
   headline: "Короткий заголовок факту"
@@ -37,7 +37,7 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     complexityTier: 'core',
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: 'all',
-    requiredFieldsSummary: 'id, type, speaker, avatar, text (+ emote?: idea|joy|question|sweat)',
+    requiredFieldsSummary: 'id,type,speaker,avatar,text(+emote?:idea|joy|question|sweat)',
     compactYamlExample: `- id: "dlg-1"
   type: "block_dialogue"
   speaker: "Наставник"
@@ -52,7 +52,7 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     complexityTier: 'core',
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: 'all',
-    requiredFieldsSummary: 'id, type, title, ruleSummary (+ formulaText?, codeSnippet?, codeLanguage?, stepByStepBreakdown[])',
+    requiredFieldsSummary: 'id,type,title,ruleSummary(+formulaText?,codeSnippet?,codeLanguage?,stepByStepBreakdown[])',
     compactYamlExample: `- id: "theory-1"
   type: "block_theory_rule"
   title: "Назва правила"
@@ -68,7 +68,7 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     complexityTier: 'core',
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: 'all',
-    requiredFieldsSummary: 'id, type, question, options[{text, isCorrect, feedbackSuccess?, feedbackFail?, theoryRefId?}], explanation',
+    requiredFieldsSummary: 'id,type,question,options[{text,isCorrect,feedbackSuccess?,feedbackFail?,theoryRefId?}],explanation',
     compactYamlExample: `- id: "quiz-1"
   type: "block_recognition_quiz"
   question: "Чітке запитання?"
@@ -85,7 +85,7 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: 'all',
     requiredFieldsSummary:
-      'id, type, title, notebookPrompt (+{{віджет}}), correctAnswer, unit?, hint?, blueprint?, calculationSteps[]',
+      'id,type,title,notebookPrompt(+{{віджет}}),correctAnswer,unit?,hint?,blueprint?,calculationSteps[{fieldKey,label,prompt,correctAnswer}]',
     compactYamlExample: `- id: "task-1"
   type: "block_notebook_task"
   title: "Обчислення в зошиті"
@@ -101,7 +101,7 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     complexityTier: 'intermediate',
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: 'all',
-    requiredFieldsSummary: 'id, type, engineId, instruction, engineConfig, reactionZones?',
+    requiredFieldsSummary: 'id,type,engineId,instruction,engineConfig,reactionZones?',
     compactYamlExample: `- id: "sim-1"
   type: "block_interactive_sandbox"
   engineId: "fraction-slicer"
@@ -115,7 +115,7 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     complexityTier: 'core',
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: 'all',
-    requiredFieldsSummary: 'id, type, activityId (double_sigh|eye_eight|muscle_squeeze|vocal_humming|vowel_sound_flow), durationSec',
+    requiredFieldsSummary: 'id,type,activityId(double_sigh|eye_eight|muscle_squeeze|vocal_humming|vowel_sound_flow),durationSec',
     compactYamlExample: `- id: "pause-1"
   type: "block_somatic_pause"
   activityId: "double_sigh"
@@ -129,7 +129,7 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: 'all',
     requiredFieldsSummary:
-      'id, type, title, notebookPrompt (+{{...}}|blueprint), correctAnswer, unit?, hint?, engineId?',
+      'id,type,title,notebookPrompt(+{{...}}|blueprint),correctAnswer,unit?,hint?,engineId?,calculationSteps[]?',
     compactYamlExample: `- id: "boss-1"
   type: "block_boss_challenge"
   title: "Фінальна перевірка"
@@ -143,7 +143,7 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     complexityTier: 'core',
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: 'all',
-    requiredFieldsSummary: 'id, type, title, prompt, templateText ([[gap:ans]]), distractors[], inputMode (bank|typing|hybrid)',
+    requiredFieldsSummary: 'id,type,title,prompt,templateText([[gap:ans]]),distractors[],inputMode(bank|typing|hybrid)',
     compactYamlExample: `- id: "cloze-1"
   type: "block_cloze_fill"
   title: "Вставте пропущене"
@@ -159,7 +159,7 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     complexityTier: 'core',
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: 'all',
-    requiredFieldsSummary: 'id, type, title, prompt, pairs[{id, left, right}]',
+    requiredFieldsSummary: 'id,type,title,prompt,pairs[{id,left,right}]',
     compactYamlExample: `- id: "match-1"
   type: "block_matching_pairs"
   title: "Поєднайте пари"
@@ -207,7 +207,7 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     gradeBands: ['5-6', '7-9', '10-12'],
     subjects: 'all',
     requiredFieldsSummary:
-      'id, type, title, scenarioPrompt, claimedLabel?, claimedValue?, expectedVerdict ("already_solved"|"error_found"|"missing_data"), verdictOptions?, followUpQuestion?, followUpAnswer?, explanation',
+      'id,type,title,scenarioPrompt,claimedLabel?,claimedValue?,expectedVerdict("already_solved"|"error_found"|"missing_data"),verdictOptions?,followUpQuestion?,followUpAnswer?,explanation',
     compactYamlExample: `- id: "review-1"
   type: "block_logic_review"
   title: "Перевірка формули периметра"
@@ -226,7 +226,7 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     complexityTier: 'advanced',
     gradeBands: ['5-6', '7-9', '10-12'],
     subjects: ['cybersecurity', 'informatics', 'history', 'math', 'biology'],
-    requiredFieldsSummary: 'id, type, title, headline, claimText, seriesLabels[], values[], truncatedMin, honestMin, maxVal, biasOptions[], expectedBiases[]',
+    requiredFieldsSummary: 'id,type,title,headline,claimText,seriesLabels[],values[],truncatedMin,honestMin,maxVal,biasOptions[],expectedBiases[]',
     compactYamlExample: `- id: "bias-1"
   type: "block_bias_detector"
   title: "Аудит графіка"
@@ -247,7 +247,7 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     complexityTier: 'advanced',
     gradeBands: ['5-6', '7-9', '10-12'],
     subjects: 'all',
-    requiredFieldsSummary: 'id, type, title, situationTag, scenarioPrompt, initialMetrics{}, choices[{id, label, outcomeText, isOptimal, effects{}, nextBlockId?}]',
+    requiredFieldsSummary: 'id,type,title,situationTag,scenarioPrompt,initialMetrics{},choices[{id,label,outcomeText,isOptimal,effects{},nextBlockId?}]',
     compactYamlExample: `- id: "branch-1"
   type: "block_branching_decision"
   title: "Вибір стратегії"

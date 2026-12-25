@@ -1,5 +1,6 @@
 import {
   CanonicalBlockSpec,
+  CurriculumProfileId,
   GradeBandId,
   PromptSubjectId,
 } from './promptTagRegistry';
@@ -97,10 +98,16 @@ export const PLATFORM_CONCEPT_INTRO_BLOCK = [
 
 export type PromptPipelineStage = 'standard' | 'course_blueprint' | 'cast_pack';
 
+export type WellbeingPromptMode = 'in_scenario' | 'tagged_companion' | 'system_auto';
+
 export interface PromptComposeOptions {
   promptScope?: PromptScopeMode;
   outputPipelineStage?: PromptPipelineStage;
   gradeBand: GradeBandId;
+  exactGrade?: number;
+  curriculumProfile?: CurriculumProfileId;
+  curriculumProfiles?: CurriculumProfileId[];
+  preferredAmbientPresetIds?: string[];
   subject: PromptSubjectId;
   outputFormat: PromptOutputFormat;
   selectedEngineIds: string[];
@@ -127,6 +134,8 @@ export interface PromptComposeOptions {
   includeAntiGuessing: boolean;
   includePedagogicalBridge: boolean;
   developmentalMode: DevelopmentalPromptMode;
+  wellbeingMode?: WellbeingPromptMode;
+  emitCompanionDevPack?: boolean;
   includeFewShot: boolean;
   includeMicroAnchors?: boolean;
   customSubjectLabel?: string;
@@ -169,6 +178,63 @@ export interface PromptPresetDefinition {
   apply: (base: PromptComposeOptions) => PromptComposeOptions;
 }
 
+const CLEAN_OPTIONAL_MODULES: Partial<PromptComposeOptions> = {
+  includePlatformConceptIntro: false,
+  includeDetailedPsychology: false,
+  includeOutputSequenceGuide: false,
+  includeCourseBlueprintSection: false,
+  includeVisualTaxonomyGuide: false,
+  includeFourStageArc: false,
+  includeAntiSpoilerRule: false,
+  includeAnswerFormatRules: false,
+  includeCastProfile: false,
+  includeRelicsModule: false,
+  includePlannedWidgetsGuide: false,
+  includeMinigameBible: false,
+  includeMinigameIntegrationSpec: false,
+  includeAssetManifest: false,
+  includePipelineGuide: false,
+  includeComplexityVariation: false,
+  includeMicroAnchors: false,
+  allowUnlimitedEngines: false,
+  emitCompanionDevPack: false,
+  selectedBlockTypes: undefined,
+  selectedWidgetIds: undefined,
+  selectedInlineTagIds: undefined,
+  selectedEngineParamKeys: undefined,
+};
+
+export function getRecommendedScopePatch(scope: PromptScopeMode): Partial<PromptComposeOptions> {
+  if (scope === 'book') {
+    return {
+      promptScope: 'book',
+      allowUnlimitedEngines: true,
+      includeCourseCanon: true,
+      includeOutputSequenceGuide: true,
+      includeCourseBlueprintSection: true,
+      includeCastProfile: true,
+      includeRelicsModule: true,
+      includeMinigameBible: true,
+      includeAssetManifest: true,
+      includePedagogicalBridge: true,
+      includeAnswerFormatRules: true,
+    };
+  }
+  return {
+    promptScope: 'lesson',
+    allowUnlimitedEngines: false,
+    includeCourseCanon: false,
+    includeOutputSequenceGuide: false,
+    includeCourseBlueprintSection: false,
+    includeCastProfile: false,
+    includeRelicsModule: false,
+    includeMinigameBible: false,
+    includeMinigameIntegrationSpec: false,
+    includeAssetManifest: false,
+    includePipelineGuide: false,
+  };
+}
+
 export const PROMPT_PRESETS: PromptPresetDefinition[] = [
   {
     id: 'basic_no_engines',
@@ -177,16 +243,17 @@ export const PROMPT_PRESETS: PromptPresetDefinition[] = [
     description: 'Мінімум токенів: факт, теорія, тест, чернетка та пауза.',
     apply: (base) => ({
       ...base,
+      ...CLEAN_OPTIONAL_MODULES,
+      promptScope: 'lesson',
       outputPipelineStage: 'standard',
       outputFormat: 'json',
       selectedEngineIds: [],
-      selectedBlockTypes: undefined,
-      selectedWidgetIds: undefined,
-      selectedEngineParamKeys: undefined,
       includeVarsAndProfiles: false,
       includeAntiGuessing: false,
       includePedagogicalBridge: true,
+      includeAllInlinesWithHints: true,
       developmentalMode: 'none',
+      wellbeingMode: 'system_auto',
       includeFewShot: false,
     }),
   },
@@ -197,6 +264,8 @@ export const PROMPT_PRESETS: PromptPresetDefinition[] = [
     description: 'Точна схема 1 рушія, варіативні числа та профілі складності.',
     apply: (base) => ({
       ...base,
+      ...CLEAN_OPTIONAL_MODULES,
+      promptScope: 'lesson',
       outputPipelineStage: 'standard',
       subject: base.subject === 'all' ? 'math' : base.subject,
       outputFormat: 'json',
@@ -208,7 +277,6 @@ export const PROMPT_PRESETS: PromptPresetDefinition[] = [
           : base.gradeBand === '10-12'
           ? ['matrix-determinant-lab']
           : ['fraction-slicer'],
-      selectedEngineParamKeys: undefined,
       includeVarsAndProfiles: true,
       includeAntiGuessing: true,
       includePedagogicalBridge: true,
@@ -223,11 +291,12 @@ export const PROMPT_PRESETS: PromptPresetDefinition[] = [
     description: 'Українська мова / література: морфеми, орфограми, пропуски і розбір речень.',
     apply: (base) => ({
       ...base,
+      ...CLEAN_OPTIONAL_MODULES,
+      promptScope: 'lesson',
       outputPipelineStage: 'standard',
       subject: 'ukrainian',
       outputFormat: 'json',
       selectedEngineIds: ['morpheme-syntax-builder'],
-      selectedEngineParamKeys: undefined,
       includeVarsAndProfiles: false,
       includeAntiGuessing: true,
       includePedagogicalBridge: true,
@@ -242,12 +311,13 @@ export const PROMPT_PRESETS: PromptPresetDefinition[] = [
     description: 'Детектор маніпуляцій, пошук помилок та розгалужене дерево рішень.',
     apply: (base) => ({
       ...base,
+      ...CLEAN_OPTIONAL_MODULES,
+      promptScope: 'lesson',
       outputPipelineStage: 'standard',
       gradeBand: base.gradeBand === '1-4' ? '5-6' : base.gradeBand,
       subject: base.subject === 'all' ? 'cybersecurity' : base.subject,
       outputFormat: 'json',
       selectedEngineIds: ['data-manipulator-xray'],
-      selectedEngineParamKeys: undefined,
       includeVarsAndProfiles: false,
       includeAntiGuessing: true,
       includePedagogicalBridge: true,

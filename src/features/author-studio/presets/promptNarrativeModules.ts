@@ -3,6 +3,7 @@ import {
   getEngineParameterSchema,
 } from './engineParameterSchemas';
 import {
+  ENGINE_PROMPT_SPECS,
   GRADE_BAND_OPTIONS,
   PROMPT_SUBJECT_OPTIONS,
   getRecommendedEnginesForContext,
@@ -24,15 +25,15 @@ export const MASTER_KEYS_CONTRACT_BLOCK = [
 export const FOUR_STAGE_LEARNING_ARC_BLOCK = [
   '=== MODULE: 4-STAGE-ARC ===',
   'Прихована 4-стадійна спіраль (ЗАБОРОНЕНО називати ці методичні/психологічні стадії учню!):',
-  '1) Знайомство: ситуація й наочність без сухого терміна наперед; чітке перше питання.',
-  '2) Перша проба: проста дія з опорою, підказкою формату й розбором типової помилки.',
-  '3) Закріплення: 2–3 різнорівневі задачі (`vars`/міні-гра), підказки, пауза фіксації.',
+  '1) Знайомство: ситуація й наочність без сухого терміна; перше питання.',
+  '2) Перша проба: проста дія з опорою, підказкою формату й розбором помилки.',
+  '3) Закріплення: 2–3 різнорівневі задачі (`vars`/гра), підказки, пауза фіксації.',
   '4) Застосування: сюжетний виклик (точний ввід, пошук помилки, «на подумати»).',
 ].join('\n');
 
 export const ANTI_SPOILER_RULE_BLOCK = [
   '=== MODULE: ANTI-SPOILER ===',
-  '- Схеми показують ЛИШЕ відоме (без шуканих величин і відповідей); невідоме відкривається після розв’язку; приклад у теорії має ІНШІ числа.',
+  '- Схеми й `inputPlaceholder` показують ЛИШЕ відоме/нейтральне (БЕЗ відповідей!); невідоме відкривається після розв’язку; приклад у теорії — з ІНШИМИ числами.',
 ].join('\n');
 
 export const CAST_PROFILE_MODULE_BLOCK = [
@@ -53,9 +54,9 @@ export const RELICS_MODULE_BLOCK = [
 
 export const ANSWER_FORMAT_RULES_BLOCK = [
   '=== MODULE: ANSWER-FORMATS ===',
-  '- Задачі (`block_notebook_task`/`block_boss_challenge`): `correctAnswer` (`expectedAnswer` — лише для `microAnchors[].miniCheck` та `reflectionSummary.bonusQuestion`) + опц. `answerFormatHint`, `inputPlaceholder`, `answerUnit` (`°`,`см`,`грн`,`%`), `unitPolicy` (`template_outside`|`optional_strip`|`required_inline`).',
-  '- `answerMode`: `value`|`multi_field` (`answerFields[]`, `answerOrder`: `"unordered"|"ordered"`)|`expression`|`equation` (`expressionCheck`).',
-  '- `depthMode` (`support`|`standard`|`challenge`); не-оцінюваний `reflectionSummary.thinkPrompt: { question }` (думка в нотатки).',
+  '- Задачі (`block_notebook_task`/`block_boss_challenge`): обов’язк.`correctAnswer` (для `vars` — `"{{ans}}"`; `expectedAnswer` — лише `microAnchors[].miniCheck`/`reflectionSummary.bonusQuestion`) + опц.`answerFormatHint`, `inputPlaceholder`(БЕЗ спойлера відповіді!), `answerUnit`(`°`,`см`,`грн`,`%`), `unitPolicy`(`template_outside`|`optional_strip`|`required_inline`).',
+  '- `answerMode`: `value`|`multi_field` (`answerFields[]` `{id,expected,label?,unit?,kind?}`, `answerOrder`: `"unordered"|"ordered"`)|`expression`|`equation` (`expressionCheck`).',
+  '- `depthMode`(`support`|`standard`|`challenge`); не-оцінюваний `reflectionSummary.thinkPrompt:{question}`.',
 ].join('\n');
 
 export const PLANNED_LIGHT_WIDGETS_BLOCK = [
@@ -97,7 +98,11 @@ export function buildMinigameBibleModule(options: PromptComposeOptions): string 
       ? contextEngines
       : selectedIds.length > 0
       ? selectedIds
-          .map((id) => contextEngines.find((e) => e.engineId === id))
+          .map(
+            (id) =>
+              contextEngines.find((e) => e.engineId === id) ||
+              ENGINE_PROMPT_SPECS.find((e) => e.engineId === id)
+          )
           .filter((e): e is NonNullable<typeof e> => Boolean(e))
       : contextEngines.slice(0, 3);
   const fallbackIds =
@@ -216,7 +221,7 @@ export function composeCourseBlueprintPrompt(
   if (options.includeVarsAndProfiles) {
     sections.push(
       '',
-      '- Врахуй для уроків Фази 2: DAG `vars` (`randInt`/`pick`, без `Math.floor`), `difficultyProfiles` та `invariants`.'
+      '- Врахуй для уроків Фази 2: DAG `vars` (`randInt(a,b)`, `pick(a,b)` без `[]` чи `{pick:[]}`, без `Math.floor`, + `correctAnswer:"{{ans}}"`), `difficultyProfiles` та `invariants`.'
     );
   }
   if (options.includeAntiGuessing) {
@@ -254,8 +259,13 @@ export function composeCourseBlueprintPrompt(
     includedWidgetIds: [],
     includedEngineIds:
       options.engineSelectionMode === 'all_for_subject'
-        ? []
-        : (options.selectedEngineIds || []).slice(0, 3),
+        ? getRecommendedEnginesForContext(
+            options.gradeBand,
+            options.subject,
+            options.subjectDomain || findEducationSubject(options.subject)?.domain,
+            Boolean(options.includeLowerGradeEngines)
+          ).map((e) => e.engineId)
+        : options.selectedEngineIds || [],
   };
 }
 

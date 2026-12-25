@@ -77,6 +77,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             chapterTitle={lesson.chapterTitle}
             steps={lesson.steps}
             completedBlockIds={lesson.completedBlockIds}
+            deferredBlockIds={lesson.deferredBlockIds}
             onSelectStep={lesson.navigateAndScrollToStep}
             effectiveDensity={lesson.effectiveDensity}
             cascadeStart={lesson.cascadeStart}

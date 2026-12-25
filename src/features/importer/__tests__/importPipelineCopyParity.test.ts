@@ -107,7 +107,7 @@ describe('Stage 4: JSON-to-YAML import pipeline clarity & parity', () => {
     expect(html).toContain(IMPORT_PIPELINE_COPY.promptBuilderModalTitle);
     expect(html).toContain(IMPORT_PIPELINE_COPY.pipelineFlowLine);
     expect(html).toContain(IMPORT_PIPELINE_COPY.promptFormatLabels.json);
-    expect(html).toContain('Контекст з кроку 1:');
+    expect(html).toContain('Контекст у промті:');
   });
 
   it('marks planning prompts clearly as non-auto-import references', () => {

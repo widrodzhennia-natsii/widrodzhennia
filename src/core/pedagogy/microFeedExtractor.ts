@@ -695,9 +695,9 @@ export function extractMicroFramesFromChapter(input: ChapterExtractInput): Micro
 const MICRO_MARK_TOOLS: Record<string, { label: string; preview: string }> = {
   subj: { label: 'Підмет', preview: '───' },
   pred: { label: 'Присудок', preview: '═══' },
-  attr: { label: 'Означення', preview: '〰️' },
-  obj: { label: 'Додаток', preview: '- -' },
-  adv: { label: 'Обставина', preview: '─·' },
+  attr: { label: 'Означення', preview: '〰' },
+  obj: { label: 'Додаток', preview: '- - -' },
+  adv: { label: 'Обставина', preview: '─·─·' },
   ortho: { label: 'Орфограма', preview: '[…]' },
   prefix: { label: 'Префікс', preview: '¬' },
   root: { label: 'Корінь', preview: '⌒' },

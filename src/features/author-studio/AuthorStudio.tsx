@@ -16,6 +16,7 @@ import { AuthorLessonMetaCard } from './components/AuthorLessonMetaCard';
 import { AuthorContractStatusPanel } from './components/AuthorContractStatusPanel';
 import { AuthorYamlEditorPane } from './components/AuthorYamlEditorPane';
 import { SmartPromptBuilderModal } from './components/SmartPromptBuilderModal';
+import { AuthorDraftLibraryModal } from './components/AuthorDraftLibraryModal';
 import { BlockPropertyEditorSwitch } from './editors/BlockPropertyEditorSwitch';
 import { useAuthorStudioState } from './hooks/useAuthorStudioState';
 
@@ -46,6 +47,7 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
 }) => {
   const st = useAuthorStudioState(initialGradeId, initialSubjectId);
   const [showPromptModal, setShowPromptModal] = React.useState(false);
+  const [showDraftLibrary, setShowDraftLibrary] = React.useState(false);
 
   const handleEditStepFromPreview = (idx: number) => {
     st.setStudioTab('editor');
@@ -71,10 +73,26 @@ export const AuthorStudio: React.FC<AuthorStudioProps> = ({
         onExitStudio={onExitStudio}
         onSetStudioTab={st.setStudioTab}
         onOpenPromptModal={() => setShowPromptModal(true)}
+        onOpenDraftLibrary={() => setShowDraftLibrary(true)}
+        savedDraftsCount={st.savedDrafts.length}
         onOpenImportModal={onOpenImportModal}
         onToggleGateSettings={() => st.setShowGateSettings((s) => !s)}
         onLockSession={st.lockAuthorSession}
         onNotify={st.notify}
+      />
+
+      <AuthorDraftLibraryModal
+        isOpen={showDraftLibrary}
+        onClose={() => setShowDraftLibrary(false)}
+        drafts={st.savedDrafts}
+        activeDraftId={st.activeSavedDraftId}
+        currentLessonTitle={st.lessonTitle}
+        currentBlocksCount={st.draftBlocks.length}
+        onSaveNew={st.handleSaveToLibrary}
+        onUpdateActive={st.handleUpdateActiveLibraryDraft}
+        onLoadDraft={st.handleLoadLibraryDraft}
+        onRenameDraft={st.handleRenameLibraryDraft}
+        onDeleteDraft={st.handleDeleteLibraryDraft}
       />
 
       <SmartPromptBuilderModal

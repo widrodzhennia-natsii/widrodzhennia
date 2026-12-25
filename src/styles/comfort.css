@@ -242,26 +242,18 @@ html[data-high-contrast='true'] .comfort-switch-control {
   }
 }
 
-/* Опційне подвійне кодування для гуманітарного розбору й акцентних блоків */
-body[data-dual-coding='true'] .sem-subj {
-  text-decoration: underline solid var(--sem-subj) 2px;
-  text-underline-offset: 4px;
-}
-body[data-dual-coding='true'] .sem-pred {
-  text-decoration: underline double var(--sem-pred) 2px;
-  text-underline-offset: 4px;
-}
-body[data-dual-coding='true'] .sem-attr {
-  text-decoration: underline wavy var(--sem-attr) 2px;
-  text-underline-offset: 4px;
-}
-body[data-dual-coding='true'] .sem-obj {
-  text-decoration: underline dashed var(--sem-obj) 2px;
-  text-underline-offset: 4px;
-}
+/* Подвійне кодування: НІКОЛИ не накладаємо text-decoration поверх базових ліній .sem-*,
+   щоб підмет (1 лінія) не перетворювався на подвійну лінію як присудок (2 лінії). */
+body[data-dual-coding='true'] .sem-subj,
+body[data-dual-coding='true'] .sem-pred,
+body[data-dual-coding='true'] .sem-attr,
+body[data-dual-coding='true'] .sem-obj,
 body[data-dual-coding='true'] .sem-adv {
-  text-decoration: underline dotted var(--sem-adv) 2.5px;
-  text-underline-offset: 4px;
+  text-decoration: none;
+}
+body[data-dual-coding='true'] .sem-subj,
+body[data-dual-coding='true'] .sem-pred {
+  font-weight: 800;
 }
 
 /* М'який неблокуючий оверлей при світлочутливості (без filter на html/body) */

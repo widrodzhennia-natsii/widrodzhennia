@@ -118,7 +118,7 @@ export class ContentValidator {
       } else {
         result.error.issues.forEach((issue) => {
           const fieldPath = issue.path.join('.');
-          const ukrMessage = this.formatUkrMessage(issue);
+          const ukrMessage = this.formatUkrMessage(issue, block);
           const blockType = typeof blockRec?.type === 'string' && blockRec.type ? blockRec.type : 'невідомий';
           const blockLabel = `Блок #${index + 1} (${blockType})`;
           issues.push({
@@ -148,14 +148,26 @@ export class ContentValidator {
 
     const issues: ValidationIssue[] = result.error.issues.map((issue) => ({
       path: issue.path.join('.'),
-      message: this.formatUkrMessage(issue),
+      message: this.formatUkrMessage(issue, manifest),
       suggestion: this.getSuggestion(issue),
     }));
 
     return { isValid: false, issues };
   }
 
-  private static formatUkrMessage(issue: z.ZodIssue): string {
+  private static resolveReceivedType(rootInput: unknown, issuePath: readonly PropertyKey[]): string {
+    let current: unknown = rootInput;
+    for (const seg of issuePath) {
+      if (current === null || current === undefined) return String(current);
+      if (typeof current !== 'object') return typeof current;
+      current = (current as Record<PropertyKey, unknown>)[seg];
+    }
+    if (current === null) return 'null';
+    if (Array.isArray(current)) return 'array';
+    return typeof current;
+  }
+
+  private static formatUkrMessage(issue: z.ZodIssue, rootInput?: unknown): string {
     const extra = issue as z.ZodIssue & {
       expected?: unknown;
       received?: unknown;
@@ -163,8 +175,15 @@ export class ContentValidator {
       values?: unknown[];
     };
     switch (issue.code) {
-      case 'invalid_type':
-        return `Очікувався тип "${String(extra.expected ?? 'unknown')}", отримано "${String(extra.received ?? 'некоректне значення')}".`;
+      case 'invalid_type': {
+        const received =
+          extra.received !== undefined
+            ? String(extra.received)
+            : rootInput !== undefined
+            ? this.resolveReceivedType(rootInput, issue.path)
+            : 'некоректне значення';
+        return `Очікувався тип "${String(extra.expected ?? 'unknown')}", отримано "${received}".`;
+      }
       case 'too_small':
         return `Значення надто коротке або менше за мінімальне (мін. ${String(extra.minimum ?? 0)}).`;
       case 'invalid_value':
@@ -180,6 +199,9 @@ export class ContentValidator {
 
   private static getSuggestion(issue: z.ZodIssue): string {
     const pathStr = issue.path.join('.');
+    if (pathStr.includes('calculationSteps')) {
+      return 'Кожен елемент calculationSteps має бути об’єктом { fieldKey, label, prompt, correctAnswer, unit?, hint? } на рівні блоку.';
+    }
     if (pathStr.includes('speaker')) return 'Перевірте наявність ім’я персонажа (наприклад, "Наставник").';
     if (pathStr.includes('emote')) return 'Дозволені емоції: idea, sweat, question, joy.';
     if (pathStr.includes('durationSec')) return 'Тривалість має бути позитивним числом у секундах.';

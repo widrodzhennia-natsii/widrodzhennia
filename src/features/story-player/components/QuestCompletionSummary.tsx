@@ -26,6 +26,7 @@ interface QuestCompletionSummaryProps {
   questId: string;
   questTitle?: string;
   subjectId: string;
+  gradeId?: string;
   hasNextChapter: boolean;
   nextChapterTitle?: string;
   onNextChapter?: () => void;
@@ -49,6 +50,7 @@ export const QuestCompletionSummary: React.FC<QuestCompletionSummaryProps> = ({
   questId,
   questTitle,
   subjectId,
+  gradeId,
   hasNextChapter,
   nextChapterTitle,
   onNextChapter,
@@ -167,6 +169,7 @@ export const QuestCompletionSummary: React.FC<QuestCompletionSummaryProps> = ({
             <Suspense fallback={<CalmLoader mode="card" label="Підчитуємо зріз росту…" />}>
               <MultidimGrowthCard
                 subjectId={subjectId}
+                gradeId={gradeId}
                 questId={questId}
                 questTitle={questTitle}
                 defaultScope="byTopic"

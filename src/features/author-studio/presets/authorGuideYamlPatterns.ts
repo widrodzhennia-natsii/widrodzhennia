@@ -15,10 +15,11 @@ type: "block_notebook_task"
 title: "Індивідуальний розрахунок"
 vars:
   w: "randInt(4, 9)"
-  h: "randInt(3, 6)"
+  h: "pick(3, 6, 8)" # без [] всередині pick(...)
   area: "w * h"
 notebookPrompt: "Знайдіть площу: {{rect_geo:w={{w}};h={{h}};unit=\\"см\\"}}"
 correctAnswer: "{{area}}"
+inputPlaceholder: "Наприклад: 15" # не підказуйте відповідь
 unit: "см²"`,
   },
   {

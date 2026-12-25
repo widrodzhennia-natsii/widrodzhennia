@@ -196,6 +196,7 @@ export function useTaskSubmission({
       conceptId,
       conceptLabel,
       subjectId,
+      gradeId,
       isCorrect: false,
       firstTryClean: false,
       hintUsed,
@@ -214,6 +215,7 @@ export function useTaskSubmission({
         title: diagnosed.title,
         explanation: diagnosed.explanation,
         subjectId,
+        gradeId,
         conceptId,
         sampleWrongAnswer: diagnosed.sampleWrongAnswer,
       });
@@ -317,6 +319,7 @@ export function useTaskSubmission({
       conceptId: deriveConceptId(stepObj, questId, subjectId),
       conceptLabel: deriveConceptLabel(stepObj, label || questTitle),
       subjectId,
+      gradeId: effectiveGradeId,
       isCorrect: true,
       firstTryClean,
       hintUsed,

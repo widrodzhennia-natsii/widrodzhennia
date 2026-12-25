@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ResolvedDensityMode } from '../../core/state/useLayoutPrefsStore';
+import { stripInlineMarkup } from '../../core/utils/stripInlineMarkup';
 
 interface ProgressStepMeta {
   id?: string;
@@ -14,6 +15,7 @@ interface ProgressBarProps {
   chapterTitle: string;
   steps?: ProgressStepMeta[];
   completedBlockIds?: string[];
+  deferredBlockIds?: string[];
   onSelectStep?: (index: number) => void;
   effectiveDensity?: ResolvedDensityMode;
   cascadeStart?: number;
@@ -28,6 +30,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   chapterTitle,
   steps = [],
   completedBlockIds = [],
+  deferredBlockIds = [],
   onSelectStep,
   effectiveDensity = 'slides',
   cascadeStart = 0,
@@ -35,6 +38,8 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   docScrollPercent = 0,
   docActiveStepIndex = 0,
 }) => {
+  const [showAllStepsDrawer, setShowAllStepsDrawer] = useState(false);
+
   const safeTotal = Math.max(1, totalSteps);
   const safeCurrent = Math.min(Math.max(1, currentStep), safeTotal);
   const activeIdx =
@@ -46,6 +51,10 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   const completedCount = steps.reduce((acc, meta, idx) => {
     const id = meta?.id || `step_${idx}`;
     return completedBlockIds.includes(id) ? acc + 1 : acc;
+  }, 0);
+  const deferredCount = steps.reduce((acc, meta, idx) => {
+    const id = meta?.id || `step_${idx}`;
+    return !completedBlockIds.includes(id) && deferredBlockIds.includes(id) ? acc + 1 : acc;
   }, 0);
 
   const maxDots = 12;
@@ -77,22 +86,23 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
     visibleCount > 1 ? (clampedWinEnd - clampedWinStart) / (visibleCount - 1) : 1;
 
   const isMultiCascade = effectiveDensity === 'cascade' && cascadeEnd > cascadeStart;
+  const deferredSuffix = deferredCount > 0 ? ` · ⏳ ${deferredCount}` : '';
 
   const desktopStatusText =
     effectiveDensity === 'document'
       ? `Конспект · ${docScrollPercent}% · Розділ ${activeIdx + 1}/${safeTotal}${
           completedCount > 0 ? ` (✓ ${completedCount})` : ''
-        }`
+        }${deferredSuffix}`
       : isMultiCascade
-      ? `Каскад ${cascadeStart + 1}–${cascadeEnd + 1} з ${safeTotal} · Крок ${safeCurrent} (${stepPercent}%)`
-      : `Етап ${safeCurrent} з ${safeTotal} (${stepPercent}%)`;
+      ? `Каскад ${cascadeStart + 1}–${cascadeEnd + 1} з ${safeTotal} · Крок ${safeCurrent} (${stepPercent}%)${deferredSuffix}`
+      : `Етап ${safeCurrent} з ${safeTotal} (${stepPercent}%)${deferredSuffix}`;
 
   const mobileStatusText =
     effectiveDensity === 'document'
-      ? `Конспект · ${docScrollPercent}%`
+      ? `Конспект · ${docScrollPercent}%${deferredSuffix}`
       : isMultiCascade
-      ? `${cascadeStart + 1}–${cascadeEnd + 1}/${safeTotal} · ${stepPercent}%`
-      : `${safeCurrent}/${safeTotal} · ${stepPercent}%`;
+      ? `${cascadeStart + 1}–${cascadeEnd + 1}/${safeTotal} · ${stepPercent}%${deferredSuffix}`
+      : `${safeCurrent}/${safeTotal} · ${stepPercent}%${deferredSuffix}`;
 
   return (
     <div className="lesson-progress-strip" aria-label="Прогрес уроку">
@@ -141,14 +151,26 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
               const meta = steps[idx];
               const stepId = meta?.id || `step_${idx}`;
               const isCompleted = completedBlockIds.includes(stepId);
+              const isDeferred = !isCompleted && deferredBlockIds.includes(stepId);
               const isCurrent = idx === activeIdx;
               const isInCascadeWindow =
                 effectiveDensity === 'cascade' && idx >= cascadeStart && idx <= cascadeEnd;
               const stepLabel = meta?.title || meta?.headline;
-              const tooltip = stepLabel ? `Етап ${idx + 1}: ${stepLabel}` : `Етап ${idx + 1}`;
+              const statusNote = isCompleted
+                ? 'пройдено'
+                : isDeferred
+                ? 'відкладено ⏳'
+                : isCurrent
+                ? 'поточний'
+                : 'ще не пройдено';
+              const tooltip = stepLabel
+                ? `Етап ${idx + 1}: ${stripInlineMarkup(stepLabel)} (${statusNote})`
+                : `Етап ${idx + 1} (${statusNote})`;
 
               const dotClass = isCurrent
-                ? 'progress-dot progress-dot--current'
+                ? `progress-dot progress-dot--current ${isDeferred ? 'ring-2 ring-[var(--warn-border)]' : ''}`
+                : isDeferred
+                ? `progress-dot bg-[var(--warn-bg)] border-[var(--warn-border)] ${isInCascadeWindow ? 'progress-dot--in-window' : ''}`
                 : isCompleted || (effectiveDensity !== 'document' && idx < activeIdx)
                 ? `progress-dot progress-dot--done ${isInCascadeWindow ? 'progress-dot--in-window' : ''}`
                 : isInCascadeWindow
@@ -163,6 +185,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
                   onClick={() => onSelectStep?.(idx)}
                   title={tooltip}
                   aria-label={tooltip}
+                  aria-current={isCurrent ? 'step' : undefined}
                   className={`${dotClass} ${onSelectStep ? 'cursor-pointer' : 'cursor-default'}`}
                 />
               );
@@ -181,7 +204,19 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+          {safeTotal > maxDots && onSelectStep && (
+            <button
+              type="button"
+              onClick={() => setShowAllStepsDrawer((v) => !v)}
+              aria-expanded={showAllStepsDrawer}
+              title="Показати всі кроки уроку"
+              className="px-1.5 py-0.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text)] hover:border-[var(--accent)] text-[10px] font-bold cursor-pointer leading-none"
+            >
+              {showAllStepsDrawer ? '▴' : `☰ ${safeTotal}`}
+            </button>
+          )}
+
           {onSelectStep && (
             <div className="inline-flex items-center gap-0.5">
               <button
@@ -211,6 +246,48 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
           </span>
         </div>
       </div>
+
+      {showAllStepsDrawer && safeTotal > maxDots && onSelectStep && (
+        <nav
+          aria-label="Усі кроки уроку"
+          className="max-w-[1440px] mx-auto px-3 pb-2 pt-1 flex flex-wrap gap-1 border-t border-[var(--border)]"
+        >
+          {steps.map((meta, idx) => {
+            const stepId = meta?.id || `step_${idx}`;
+            const isCompleted = completedBlockIds.includes(stepId);
+            const isDeferred = !isCompleted && deferredBlockIds.includes(stepId);
+            const isCurrent = idx === activeIdx;
+            const label = stripInlineMarkup(meta?.title || meta?.headline || '') || `Крок ${idx + 1}`;
+            const cls = isCompleted
+              ? 'bg-[var(--ok-bg)] border-[var(--ok-border)] text-[var(--ok-text)]'
+              : isDeferred
+              ? 'bg-[var(--warn-bg)] border-[var(--warn-border)] text-[var(--warn-text)]'
+              : isCurrent
+              ? 'bg-[var(--hl-bg)] border-[var(--hl-border)] text-[var(--hl-text)]'
+              : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--accent)]';
+
+            return (
+              <button
+                key={`${stepId}_${idx}`}
+                type="button"
+                onClick={() => {
+                  onSelectStep(idx);
+                  setShowAllStepsDrawer(false);
+                }}
+                aria-current={isCurrent ? 'step' : undefined}
+                title={`${idx + 1}. ${label}`}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--radius-sm)] border text-[11px] font-bold tabular-nums cursor-pointer ${cls} ${
+                  isCurrent ? 'ring-1 ring-[var(--accent)]' : ''
+                }`}
+              >
+                <span>{idx + 1}</span>
+                {isCompleted && <span aria-hidden="true">✓</span>}
+                {isDeferred && <span aria-hidden="true">⏳</span>}
+              </button>
+            );
+          })}
+        </nav>
+      )}
     </div>
   );
 };

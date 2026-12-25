@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import {
   EducationDomainId,
@@ -6,6 +6,8 @@ import {
   isOfficialSubjectId,
 } from '../../core/curriculum/educationSubjectCatalog';
 import {
+  CURRICULUM_PROFILE_OPTIONS,
+  extractGradeNum,
   getAllowedInlineTagsForContext,
   getAllowedWidgetsForContext,
   getRecommendedEnginesForContext,
@@ -20,8 +22,15 @@ import {
   composeTieredPrompt,
   estimatePromptTokens,
 } from '../author-studio/presets/promptSpecComposer';
+import {
+  PromptSavedDraftEntry,
+  deletePromptSavedDraft,
+  listPromptSavedDrafts,
+  upsertPromptSavedDraft,
+} from '../../core/storage/draftLibraryStore';
 import { PromptCombinatorialPalette } from './PromptCombinatorialPalette';
 import { PromptContextSelectors } from './PromptContextSelectors';
+import { PromptDraftLibraryBar } from './PromptDraftLibraryBar';
 import { PromptEngineParamSelector } from './PromptEngineParamSelector';
 import { usePromptBuilderPersistence } from './usePromptBuilderPersistence';
 import { IMPORT_PIPELINE_COPY } from './importPipelineCopy';
@@ -59,7 +68,7 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
   compactHeaderTitle = '🤖 Конструктор розумного промту для ШІ',
   onCopied,
 }) => {
-  const buildDefaultOptions = (): PromptComposeOptions => {
+  const resolveEditorContextPatch = (includeMetaTitles: boolean): Partial<PromptComposeOptions> => {
     const resolvedSubj = normalizePromptSubject(initialSubjectCategory);
     const hasCustomText = Boolean(
       initialCustomSubjectLabel?.trim() ||
@@ -69,37 +78,77 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
     );
     const fallbackDomain =
       initialSubjectDomain || findEducationSubject(initialSubjectCategory)?.domain || 'custom';
+    const exactGrade = extractGradeNum(initialGradeId);
     return {
-      promptScope: initialPromptScope,
       gradeBand: gradeIdToBand(initialGradeId),
+      exactGrade,
       subject: hasCustomText ? 'custom' : resolvedSubj,
       customSubjectLabel:
         initialCustomSubjectLabel ||
         (hasCustomText && initialSubjectCategory !== 'custom' ? initialSubjectCategory : ''),
       subjectDomain: fallbackDomain,
-      bookTitle: initialBookTitle || '',
-      authorLabel: initialAuthorLabel || '',
-      lessonTitle: initialLessonTitle || '',
-      pedagogicalFocus: 'balanced',
-      outputPipelineStage: 'standard',
-      outputFormat: initialOutputFormat,
-      includeStoryFrame: true,
-      includeDialogueBlocks: false,
-      includeCourseCanon: false,
-      purePracticeNoStory: false,
-      selectedEngineIds: (initialEngineIds || []).slice(0, 3),
-      engineSelectionMode: 'manual',
-      includeLowerGradeEngines: false,
-      includeAllInlinesWithHints: true,
-      includeComplexityVariation: false,
-      includePlatformConceptIntro: false,
-      includeVarsAndProfiles: false,
-      includeAntiGuessing: false,
-      includePedagogicalBridge: true,
-      developmentalMode: 'none',
-      includeFewShot: false,
-      includeMicroAnchors: false,
+      bookTitle: includeMetaTitles ? initialBookTitle || '' : '',
+      authorLabel: includeMetaTitles ? initialAuthorLabel || '' : '',
+      lessonTitle:
+        includeMetaTitles && initialPromptScope !== 'book' ? initialLessonTitle || '' : '',
+      selectedEngineIds: includeMetaTitles ? (initialEngineIds || []).slice(0, 6) : [],
     };
+  };
+
+  const buildDefaultOptions = (): PromptComposeOptions => ({
+    promptScope: initialPromptScope,
+    gradeBand: '5-6',
+    subject: 'math',
+    curriculumProfile: 'standard',
+    pedagogicalFocus: 'balanced',
+    outputPipelineStage: 'standard',
+    outputFormat: initialOutputFormat,
+    includeStoryFrame: true,
+    includeDialogueBlocks: false,
+    includeCourseCanon: initialPromptScope === 'book',
+    purePracticeNoStory: false,
+    selectedEngineIds: [],
+    engineSelectionMode: 'manual',
+    includeLowerGradeEngines: false,
+    includeAllInlinesWithHints: true,
+    includeComplexityVariation: false,
+    includePlatformConceptIntro: false,
+    includeVarsAndProfiles: false,
+    includeAntiGuessing: false,
+    includePedagogicalBridge: true,
+    developmentalMode: 'none',
+    wellbeingMode: 'in_scenario',
+    emitCompanionDevPack: false,
+    includeFewShot: false,
+    includeMicroAnchors: false,
+    ...resolveEditorContextPatch(!hideDestinationMetaFields),
+  });
+
+  const resolvedInitialSubjectKey = (() => {
+    const hasCustomText = Boolean(
+      initialCustomSubjectLabel?.trim() ||
+        (initialSubjectCategory &&
+          initialSubjectCategory !== 'all' &&
+          !isOfficialSubjectId(initialSubjectCategory))
+    );
+    return hasCustomText ? 'custom' : normalizePromptSubject(initialSubjectCategory);
+  })();
+
+  const sanitizeStaleEditorMeta = (merged: PromptComposeOptions): PromptComposeOptions => {
+    const editorBook = (initialBookTitle || '').trim();
+    const editorLesson = (initialLessonTitle || '').trim();
+    const subjMismatch = merged.subject !== resolvedInitialSubjectKey;
+    const isBook = (merged.promptScope || 'lesson') === 'book';
+    const nextBook =
+      editorBook && (merged.bookTitle || '').trim() === editorBook && subjMismatch
+        ? ''
+        : merged.bookTitle;
+    const nextLesson =
+      (editorLesson && (merged.lessonTitle || '').trim() === editorLesson && (subjMismatch || isBook))
+        ? ''
+        : merged.lessonTitle;
+    if (nextBook === merged.bookTitle && nextLesson === merged.lessonTitle) return merged;
+    return { ...merged, bookTitle: nextBook, lessonTitle: nextLesson };
   };
 
   const {
@@ -115,9 +164,23 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
     setEditedPromptText,
     restoredAt,
     resetToDefaults,
-  } = usePromptBuilderPersistence(buildDefaultOptions(), defaultExpanded);
+  } = usePromptBuilderPersistence(
+    buildDefaultOptions(),
+    defaultExpanded,
+    sanitizeStaleEditorMeta
+  );
+
   const [copied, setCopied] = useState<boolean>(false);
   const [overrideMetaInPrompt, setOverrideMetaInPrompt] = useState<boolean>(false);
+  const [widePreview, setWidePreview] = useState<boolean>(false);
+  const [presetApplyMode, setPresetApplyMode] = useState<'merge' | 'replace'>(
+    initialPromptScope === 'book' ? 'merge' : 'replace'
+  );
+  const [contextNotice, setContextNotice] = useState<string | null>(null);
+  const [savedPromptDrafts, setSavedPromptDrafts] = useState<PromptSavedDraftEntry[]>(() =>
+    listPromptSavedDrafts()
+  );
+  const [activePromptDraftId, setActivePromptDraftId] = useState<string | null>(null);
 
   const allowUnlimitedEngines =
     options.promptScope === 'book' || Boolean(options.allowUnlimitedEngines);
@@ -152,59 +215,27 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
     options.includeLowerGradeEngines,
   ]);
 
-  const initialEngineIdsKey = (initialEngineIds || []).slice(0, 3).join(',');
+  const subjectDisplayLabel =
+    options.subject === 'custom'
+      ? options.customSubjectLabel?.trim() || 'Новий предмет'
+      : options.subject === 'all'
+      ? 'Усі предмети'
+      : findEducationSubject(options.subject)?.label || options.subject;
 
-  useEffect(() => {
-    setOptions((prev) => {
-      const nextSubj = initialSubjectCategory
-        ? normalizePromptSubject(initialSubjectCategory)
-        : prev.subject;
-      const isCustom =
-        nextSubj === 'custom' ||
-        Boolean(initialCustomSubjectLabel?.trim()) ||
-        Boolean(
-          initialSubjectCategory &&
-            initialSubjectCategory !== 'all' &&
-            !isOfficialSubjectId(initialSubjectCategory)
-        );
-      const nextCustomLabel = !isCustom
-        ? ''
-        : initialCustomSubjectLabel !== undefined
-        ? initialCustomSubjectLabel
-        : initialSubjectCategory && initialSubjectCategory !== 'custom'
-        ? initialSubjectCategory
-        : '';
-      const resolvedDomain =
-        initialSubjectDomain ||
-        (isCustom ? 'custom' : findEducationSubject(initialSubjectCategory)?.domain) ||
-        prev.subjectDomain;
-      return {
-        ...prev,
-        gradeBand: initialGradeId ? gradeIdToBand(initialGradeId) : prev.gradeBand,
-        subject: isCustom ? 'custom' : nextSubj,
-        customSubjectLabel: nextCustomLabel,
-        subjectDomain: resolvedDomain,
-        bookTitle: initialBookTitle !== undefined ? initialBookTitle : prev.bookTitle,
-        authorLabel: initialAuthorLabel !== undefined ? initialAuthorLabel : prev.authorLabel,
-        lessonTitle: initialLessonTitle !== undefined ? initialLessonTitle : prev.lessonTitle,
-        outputFormat: initialOutputFormat || prev.outputFormat,
-        selectedEngineIds:
-          initialEngineIdsKey.length > 0
-            ? initialEngineIdsKey.split(',')
-            : prev.selectedEngineIds,
-      };
-    });
-  }, [
-    initialGradeId,
-    initialSubjectCategory,
-    initialCustomSubjectLabel,
-    initialSubjectDomain,
-    initialBookTitle,
-    initialAuthorLabel,
-    initialLessonTitle,
-    initialOutputFormat,
-    initialEngineIdsKey,
-  ]);
+  const gradeDisplayLabel = options.exactGrade
+    ? `${options.exactGrade} кл.`
+    : `Класи ${options.gradeBand}`;
+
+  const activeProfileIds =
+    options.curriculumProfiles && options.curriculumProfiles.length > 0
+      ? options.curriculumProfiles
+      : [options.curriculumProfile || 'standard'];
+
+  const profileDisplayLabel = activeProfileIds
+    .map(
+      (id) => CURRICULUM_PROFILE_OPTIONS.find((p) => p.id === id)?.label || id
+    )
+    .join(' + ');
 
   const composed = useMemo(() => composeTieredPrompt(options), [options]);
   const activePromptText = editedPromptText !== null ? editedPromptText : composed.promptText;
@@ -213,10 +244,35 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
   const activeLineCount =
     editedPromptText !== null ? editedPromptText.split('\n').length : composed.lineCount;
 
+  const flashNotice = (msg: string) => {
+    setContextNotice(msg);
+    window.setTimeout(() => setContextNotice((curr) => (curr === msg ? null : curr)), 2500);
+  };
+
   const updateOptions = (updater: (prev: PromptComposeOptions) => PromptComposeOptions) => {
     setActivePresetId('custom');
     setEditedPromptText(null);
     setOptions(updater);
+  };
+
+  const handlePullEditorContext = () => {
+    updateOptions((prev) => ({
+      ...prev,
+      ...resolveEditorContextPatch(true),
+      lessonTitle: prev.promptScope === 'book' ? '' : initialLessonTitle || '',
+    }));
+    flashNotice('Підтягнуто клас, предмет і тему з активного уроку редактора.');
+  };
+
+  const handleClearContextMeta = () => {
+    updateOptions((prev) => ({
+      ...prev,
+      bookTitle: '',
+      lessonTitle: '',
+      authorLabel: '',
+      customSubjectLabel: prev.subject === 'custom' ? '' : prev.customSubjectLabel,
+    }));
+    flashNotice('Поля теми, книги та автора очищено.');
   };
 
   const handleCopy = async () => {
@@ -233,8 +289,70 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
   const applyPreset = (presetId: string) => {
     const preset = PROMPT_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
-    setActivePresetId(presetId);
     setEditedPromptText(null);
+
+    if (presetApplyMode === 'merge' && preset.group !== 'special_contour') {
+      setActivePresetId('custom');
+      setOptions((prev) => {
+        const applied = preset.apply(prev);
+        const mergedFlags: Partial<PromptComposeOptions> = {};
+        const booleanModuleKeys: Array<keyof PromptComposeOptions> = [
+          'includePlatformConceptIntro',
+          'includeDetailedPsychology',
+          'includeOutputSequenceGuide',
+          'includeCourseBlueprintSection',
+          'includeVisualTaxonomyGuide',
+          'includeFourStageArc',
+          'includeAntiSpoilerRule',
+          'includeAnswerFormatRules',
+          'includeCastProfile',
+          'includeRelicsModule',
+          'includePlannedWidgetsGuide',
+          'includeMinigameBible',
+          'includeMinigameIntegrationSpec',
+          'includeAssetManifest',
+          'includePipelineGuide',
+          'includeComplexityVariation',
+          'includeMicroAnchors',
+          'includeVarsAndProfiles',
+          'includeAntiGuessing',
+          'includePedagogicalBridge',
+          'includeStoryFrame',
+          'includeDialogueBlocks',
+          'includeCourseCanon',
+          'includeAllInlinesWithHints',
+        ];
+        for (const key of booleanModuleKeys) {
+          if (applied[key]) {
+            (mergedFlags as Record<string, boolean>)[key] = true;
+          }
+        }
+        const mergedEngines = Array.from(
+          new Set([...prev.selectedEngineIds, ...applied.selectedEngineIds])
+        );
+        return {
+          ...prev,
+          ...mergedFlags,
+          developmentalMode: 'none',
+          // Keep current scope & pipeline stage so clicking a pack never jumps scale!
+          promptScope: prev.promptScope,
+          outputPipelineStage:
+            prev.outputPipelineStage === 'course_blueprint' ||
+            prev.outputPipelineStage === 'cast_pack'
+              ? prev.outputPipelineStage
+              : 'standard',
+          purePracticeNoStory: mergedFlags.includeStoryFrame || mergedFlags.includeDialogueBlocks
+            ? false
+            : prev.purePracticeNoStory,
+          selectedEngineIds: mergedEngines,
+        };
+      });
+      setIsExpanded(true);
+      flashNotice(`Додано модулі з «${preset.label}» без скидання масштабу та обраних рушіїв.`);
+      return;
+    }
+
+    setActivePresetId(presetId);
     setOptions((prev) =>
       preset.apply({
         ...prev,
@@ -254,7 +372,7 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
         };
       }
       const nextIds =
-        !allowUnlimitedEngines && prev.selectedEngineIds.length >= 3
+        !allowUnlimitedEngines && prev.selectedEngineIds.length >= 6
           ? [...prev.selectedEngineIds.slice(1), engineId]
           : [...prev.selectedEngineIds, engineId];
       return {
@@ -279,8 +397,83 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
     });
   };
 
+  const handleSavePromptDraftNew = (title: string) => {
+    const res = upsertPromptSavedDraft({
+      title,
+      gradeLabel: gradeDisplayLabel,
+      subjectLabel: subjectDisplayLabel,
+      activePresetId,
+      editedPromptText,
+      options,
+    });
+    if (res.saved) {
+      setSavedPromptDrafts(listPromptSavedDrafts());
+      setActivePromptDraftId(res.entry.id);
+      flashNotice(`Чернетку промту «${res.entry.title}» збережено в базу промтера.`);
+    }
+  };
+
+  const handleUpdateActivePromptDraft = () => {
+    if (!activePromptDraftId) return;
+    const existing = savedPromptDrafts.find((d) => d.id === activePromptDraftId);
+    if (!existing) return;
+    const res = upsertPromptSavedDraft({
+      id: existing.id,
+      title: existing.title,
+      note: existing.note,
+      gradeLabel: gradeDisplayLabel,
+      subjectLabel: subjectDisplayLabel,
+      activePresetId,
+      editedPromptText,
+      options,
+    });
+    if (res.saved) {
+      setSavedPromptDrafts(listPromptSavedDrafts());
+      flashNotice(`Чернетку промту «${res.entry.title}» оновлено.`);
+    }
+  };
+
+  const handleLoadPromptDraft = (entry: PromptSavedDraftEntry) => {
+    setActivePromptDraftId(entry.id);
+    setActivePresetId(entry.activePresetId || 'custom');
+    setEditedPromptText(entry.editedPromptText);
+    setOptions({ ...buildDefaultOptions(), ...entry.options });
+    flashNotice(`Завантажено чернетку промту «${entry.title}».`);
+  };
+
+  const handleDeletePromptDraft = (id: string) => {
+    if (deletePromptSavedDraft(id)) {
+      setSavedPromptDrafts(listPromptSavedDrafts());
+      if (activePromptDraftId === id) setActivePromptDraftId(null);
+      flashNotice('Чернетку видалено з бази промтера.');
+    }
+  };
+
+  const metaTitlesVisibleInPrompt =
+    options.developmentalMode === 'none' && options.outputPipelineStage !== 'cast_pack';
+  const rawBookTitle = options.bookTitle?.trim() || '';
+  const rawLessonTitle = options.lessonTitle?.trim() || '';
+  const activeBookTitle =
+    metaTitlesVisibleInPrompt &&
+    rawBookTitle &&
+    (editedPromptText === null || editedPromptText.includes(rawBookTitle))
+      ? rawBookTitle
+      : '';
+  const activeLessonTitle =
+    metaTitlesVisibleInPrompt &&
+    rawLessonTitle &&
+    (editedPromptText === null || editedPromptText.includes(rawLessonTitle))
+      ? rawLessonTitle
+      : '';
+
+  const suggestedPromptDraftTitle =
+    activeLessonTitle ||
+    activeBookTitle ||
+    `${options.promptScope === 'book' ? 'Книга' : 'Урок'} · ${subjectDisplayLabel} (${gradeDisplayLabel})`;
+
   return (
     <div className="p-3 surface-subtle rounded-[var(--radius-sm)] space-y-2.5 shadow-xs min-w-0 max-w-full border border-[var(--border)]">
+      {/* Header */}
       <div className="flex flex-wrap justify-between items-center gap-2 min-w-0 max-w-full">
         <div className="min-w-0 space-y-0.5">
           <span className="font-extrabold text-xs text-[var(--color-primary-dark)] block">
@@ -347,46 +540,98 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setShowPreview((v) => !v)}
+            onClick={() => {
+              setShowPreview((v) => !v);
+              setWidePreview(false);
+            }}
           >
             {showPreview ? '🙈 Сховати перегляд' : '👁️ Переглянути промт'}
           </Button>
         </div>
       </div>
 
+      {/* Separate Prompt Builder Draft Library */}
+      <PromptDraftLibraryBar
+        drafts={savedPromptDrafts}
+        activeDraftId={activePromptDraftId}
+        suggestedTitle={suggestedPromptDraftTitle}
+        onSaveNew={handleSavePromptDraftNew}
+        onUpdateActive={handleUpdateActivePromptDraft}
+        onLoadDraft={handleLoadPromptDraft}
+        onDeleteDraft={handleDeletePromptDraft}
+      />
+
+      {/* Context bar with explicit Pull / Clear / Edit actions (no silent overwrite!) */}
       {hideDestinationMetaFields && (
-        <div className="text-[11px] px-2.5 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text-muted)] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="font-bold text-[var(--text)]">Контекст з кроку 1:</span>
-            <span>Класи {options.gradeBand}</span>
-            <span>·</span>
-            <span>
-              {options.subject === 'custom'
-                ? options.customSubjectLabel?.trim() || 'Новий предмет'
-                : options.subject === 'all'
-                ? 'Усі предмети'
-                : findEducationSubject(options.subject)?.label || options.subject}
-            </span>
-            {options.bookTitle?.trim() && (
-              <>
-                <span>·</span>
-                <span>Книга: «{options.bookTitle.trim()}»</span>
-              </>
-            )}
-            <span>·</span>
-            <span className="text-[var(--primary-dark)] font-semibold tabular-nums">
-              Підтягнуто: {autoMatchedCounts.engines} руш. · {autoMatchedCounts.inlines} інл. ·{' '}
-              {autoMatchedCounts.widgets} сх.
-            </span>
+        <div className="text-[11px] p-2.5 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[var(--text-muted)]">
+              <span className="font-bold text-[var(--text)]">Контекст у промті:</span>
+              <span>{gradeDisplayLabel}</span>
+              <span>·</span>
+              <span>{profileDisplayLabel}</span>
+              <span>·</span>
+              <span className="font-semibold text-[var(--text)]">{subjectDisplayLabel}</span>
+              {activeBookTitle && (
+                <>
+                  <span>·</span>
+                  <span>Книга: «{activeBookTitle}»</span>
+                </>
+              )}
+              {activeLessonTitle && (
+                <>
+                  <span>·</span>
+                  <span>Тема: «{activeLessonTitle}»</span>
+                </>
+              )}
+              <span>·</span>
+              <span className="text-[var(--primary-dark)] font-semibold tabular-nums">
+                Підтягнуто: {autoMatchedCounts.engines} руш. · {autoMatchedCounts.inlines} інл. ·{' '}
+                {autoMatchedCounts.widgets} сх.
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                type="button"
+                variant={overrideMetaInPrompt ? 'primary' : 'outline'}
+                size="sm"
+                onClick={() => setOverrideMetaInPrompt((v) => !v)}
+              >
+                {overrideMetaInPrompt
+                  ? '✓ Сховати вибір контексту'
+                  : '✏️ Змінити клас, предмет, профіль'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handlePullEditorContext}
+                title="Вручну перенести клас, предмет, книгу й тему з активного уроку в редакторі"
+              >
+                ↙ Підтягнути з редактора
+              </Button>
+              {(options.bookTitle?.trim() || options.lessonTitle?.trim()) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleClearContextMeta}
+                  title="Очистити назву теми, книги та автора у промті"
+                >
+                  🧹 Очистити тему
+                </Button>
+              )}
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setOverrideMetaInPrompt((v) => !v)}
-            className="font-bold text-[var(--primary-dark)] hover:underline cursor-pointer shrink-0"
-          >
-            {overrideMetaInPrompt ? 'Сховати вибір предмета' : 'Змінити предмет у промті'}
-          </button>
+          {contextNotice && (
+            <div className="text-[11px] font-bold text-[var(--primary-dark)]">{contextNotice}</div>
+          )}
         </div>
+      )}
+
+      {!hideDestinationMetaFields && contextNotice && (
+        <div className="text-[11px] font-bold text-[var(--primary-dark)] px-1">{contextNotice}</div>
       )}
 
       {(options.outputPipelineStage === 'course_blueprint' ||
@@ -397,133 +642,213 @@ export const TieredPromptBuilder: React.FC<TieredPromptBuilderProps> = ({
           </div>
         )}
 
-      <PromptContextSelectors
-        options={options}
-        hideDestinationMetaFields={effectiveHideMeta}
-        onUpdateOptions={updateOptions}
-      />
-
-      <div className="space-y-1.5 min-w-0 max-w-full">
-        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
-          <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wide mr-1">
-            Для JSON-імпорту:
-          </span>
-          {PROMPT_PRESETS.filter((p) => p.group === 'import_json').map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              title={preset.description}
-              onClick={() => applyPreset(preset.id)}
-              className={`px-2 py-1 rounded-[var(--radius-sm)] border text-[11px] font-bold cursor-pointer transition-colors ${
-                activePresetId === preset.id
-                  ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-text)]'
-                  : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)]'
-              }`}
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
-          <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wide mr-1">
-            План / спецконтури:
-          </span>
-          {PROMPT_PRESETS.filter((p) => p.group !== 'import_json').map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              title={preset.description}
-              onClick={() => applyPreset(preset.id)}
-              className={`px-2 py-1 rounded-[var(--radius-sm)] border text-[11px] font-bold cursor-pointer transition-colors ${
-                activePresetId === preset.id
-                  ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-text)]'
-                  : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)]'
-              }`}
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {isExpanded && (
-        <div className="p-3 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] space-y-3 text-[11px]">
-          <PromptCombinatorialPalette
-            options={options}
-            subjectDomain={options.subjectDomain}
-            onUpdateOptions={updateOptions}
-          />
-
-          {options.developmentalMode === 'none' && (
-            <PromptEngineParamSelector
-              gradeBand={options.gradeBand}
-              subject={options.subject}
-              subjectDomain={options.subjectDomain}
-              engineSelectionMode={options.engineSelectionMode || 'manual'}
-              includeLowerGradeEngines={Boolean(options.includeLowerGradeEngines)}
-              selectedEngineIds={options.selectedEngineIds}
-              selectedEngineParamKeys={options.selectedEngineParamKeys}
-              onChangeEngineSelectionMode={(mode) =>
-                updateOptions((p) => ({
-                  ...p,
-                  developmentalMode: 'none',
-                  engineSelectionMode: mode,
-                }))
-              }
-              onToggleLowerGradeEngines={(checked) =>
-                updateOptions((p) => ({
-                  ...p,
-                  developmentalMode: 'none',
-                  includeLowerGradeEngines: checked,
-                }))
-              }
-              onToggleEngine={toggleEngine}
-              onClearEngines={() =>
-                updateOptions((p) => ({
-                  ...p,
-                  selectedEngineIds: [],
-                  selectedEngineParamKeys: undefined,
-                }))
-              }
-              onToggleParamKey={toggleParamKey}
-              allowUnlimited={allowUnlimitedEngines}
-              onResetParamKeys={(engineId) =>
-                updateOptions((p) => {
-                  const next = { ...(p.selectedEngineParamKeys || {}) };
-                  delete next[engineId];
-                  return { ...p, selectedEngineParamKeys: next };
-                })
-              }
+      {/* Main workspace: side-by-side controls + enlarged preview on desktop */}
+      <div
+        className={`grid grid-cols-1 gap-3 items-start ${
+          showPreview && !widePreview ? 'xl:grid-cols-12' : ''
+        }`}
+      >
+        {!(showPreview && widePreview) && (
+          <div
+            className={`space-y-2.5 min-w-0 ${showPreview ? 'xl:col-span-6' : ''}`}
+          >
+            <PromptContextSelectors
+              options={options}
+              hideDestinationMetaFields={effectiveHideMeta}
+              onScopeChanged={(nextScope) => {
+                if (nextScope === 'book') {
+                  setPresetApplyMode('merge');
+                  setIsExpanded(true);
+                }
+              }}
+              onUpdateOptions={updateOptions}
             />
-          )}
-        </div>
-      )}
 
-      {showPreview && (
-        <div className="space-y-1.5 pt-1">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <span className="font-bold text-[var(--text-muted)]">
-              👁️ Фінальний текст промту (можна перевірити або підправити перед копіюванням):
-            </span>
-            {editedPromptText !== null && (
-              <button
-                type="button"
-                onClick={() => setEditedPromptText(null)}
-                className="font-bold text-[var(--primary-dark)] hover:underline cursor-pointer"
-              >
-                ↺ Скинути ручні правки
-              </button>
+            <div className="p-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] space-y-2 min-w-0 max-w-full">
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 max-w-full">
+                <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wide">
+                  Швидкі набори модулів:
+                </span>
+                <div className="flex flex-wrap items-center gap-1 min-w-0 max-w-full">
+                  <button
+                    type="button"
+                    onClick={() => setPresetApplyMode('merge')}
+                    className={`px-2 py-0.5 rounded-[var(--radius-sm)] border text-[10px] font-bold cursor-pointer transition-colors ${
+                      presetApplyMode === 'merge'
+                        ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
+                        : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)] hover:border-[var(--primary)]'
+                    }`}
+                  >
+                    ➕ Доповнювати поточний набір
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPresetApplyMode('replace')}
+                    className={`px-2 py-0.5 rounded-[var(--radius-sm)] border text-[10px] font-bold cursor-pointer transition-colors ${
+                      presetApplyMode === 'replace'
+                        ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-text)]'
+                        : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)]'
+                    }`}
+                  >
+                    ↻ Замінити повним шаблоном
+                  </button>
+                </div>
+              </div>
+
+              <div className="text-[10px] text-[var(--text-muted)]">
+                {presetApplyMode === 'merge'
+                  ? 'Режим доповнення: натискання додає потрібні галочки й НЕ перемикає масштаб та НЕ стирає вже обрані рушії чи тему.'
+                  : 'Режим заміни: натискання застосовує готовий шаблон (може змінити масштаб «один урок / книга» та набір модулів).'}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+                <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wide mr-1">
+                  Для JSON-імпорту:
+                </span>
+                {PROMPT_PRESETS.filter((p) => p.group === 'import_json').map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    title={preset.description}
+                    onClick={() => applyPreset(preset.id)}
+                    className={`px-2 py-1 rounded-[var(--radius-sm)] border text-[11px] font-bold cursor-pointer transition-colors ${
+                      activePresetId === preset.id
+                        ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-text)]'
+                        : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)]'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+                <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wide mr-1">
+                  План / спецконтури:
+                </span>
+                {PROMPT_PRESETS.filter((p) => p.group !== 'import_json').map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    title={preset.description}
+                    onClick={() => applyPreset(preset.id)}
+                    className={`px-2 py-1 rounded-[var(--radius-sm)] border text-[11px] font-bold cursor-pointer transition-colors ${
+                      activePresetId === preset.id
+                        ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-text)]'
+                        : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)]'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {isExpanded && (
+              <div className="p-3 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] space-y-3 text-[11px]">
+                <PromptCombinatorialPalette
+                  options={options}
+                  subjectDomain={options.subjectDomain}
+                  onUpdateOptions={updateOptions}
+                  engineSectionSlot={
+                    options.developmentalMode === 'none' ? (
+                      <PromptEngineParamSelector
+                        gradeBand={options.gradeBand}
+                        subject={options.subject}
+                        subjectDomain={options.subjectDomain}
+                        engineSelectionMode={options.engineSelectionMode || 'manual'}
+                        includeLowerGradeEngines={Boolean(options.includeLowerGradeEngines)}
+                        selectedEngineIds={options.selectedEngineIds}
+                        selectedEngineParamKeys={options.selectedEngineParamKeys}
+                        onChangeEngineSelectionMode={(mode) =>
+                          updateOptions((p) => ({
+                            ...p,
+                            developmentalMode: 'none',
+                            engineSelectionMode: mode,
+                          }))
+                        }
+                        onToggleLowerGradeEngines={(checked) =>
+                          updateOptions((p) => ({
+                            ...p,
+                            developmentalMode: 'none',
+                            includeLowerGradeEngines: checked,
+                          }))
+                        }
+                        onToggleEngine={toggleEngine}
+                        onClearEngines={() =>
+                          updateOptions((p) => ({
+                            ...p,
+                            selectedEngineIds: [],
+                            selectedEngineParamKeys: undefined,
+                          }))
+                        }
+                        onToggleParamKey={toggleParamKey}
+                        allowUnlimited={allowUnlimitedEngines}
+                        onResetParamKeys={(engineId) =>
+                          updateOptions((p) => {
+                            const next = { ...(p.selectedEngineParamKeys || {}) };
+                            delete next[engineId];
+                            return { ...p, selectedEngineParamKeys: next };
+                          })
+                        }
+                      />
+                    ) : undefined
+                  }
+                />
+              </div>
             )}
           </div>
-          <textarea
-            rows={10}
-            value={activePromptText}
-            onChange={(e) => setEditedPromptText(e.target.value)}
-            aria-label="Перегляд і редагування фінального промту перед копіюванням"
-            className="input-field font-mono text-[11px] p-2.5 leading-relaxed w-full resize-y bg-[var(--surface)]"
-          />
-        </div>
-      )}
+        )}
+
+        {showPreview && (
+          <div
+            className={`space-y-1.5 min-w-0 xl:sticky xl:top-2 ${
+              widePreview ? 'w-full' : 'xl:col-span-6'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span className="font-bold text-[var(--text-muted)]">
+                👁️ Фінальний текст промту ({activeLineCount} рядків · ~{activeTokenCount} ток.):
+              </span>
+              <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+                {editedPromptText !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setEditedPromptText(null)}
+                    className="font-bold text-[var(--primary-dark)] hover:underline cursor-pointer"
+                  >
+                    ↺ Скинути ручні правки
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setWidePreview((v) => !v)}
+                  className="font-bold text-[var(--primary-dark)] hover:underline cursor-pointer"
+                >
+                  {widePreview ? '⤡ Показати налаштування' : '⤢ На всю ширину'}
+                </button>
+                <Button type="button" variant="accent" size="sm" onClick={handleCopy}>
+                  {copied ? '✅ Скопійовано' : `📋 Копіювати (~${activeTokenCount} ток.)`}
+                </Button>
+              </div>
+            </div>
+            <textarea
+              rows={widePreview ? 28 : 22}
+              value={activePromptText}
+              onChange={(e) => setEditedPromptText(e.target.value)}
+              aria-label="Перегляд і редагування фінального промту перед копіюванням"
+              className="input-field font-mono text-[12px] p-3 leading-relaxed w-full min-h-[420px] resize-y bg-[var(--surface)]"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px]">
+              <span className="text-[var(--text-muted)] tabular-nums">
+                {activeLineCount} рядків · ~{activeTokenCount} ток.
+              </span>
+              <Button type="button" variant="accent" size="sm" onClick={handleCopy}>
+                {copied ? '✅ Скопійовано' : `📋 Копіювати промт (~${activeTokenCount} ток.)`}
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

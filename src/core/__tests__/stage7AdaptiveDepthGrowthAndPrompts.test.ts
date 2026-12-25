@@ -233,11 +233,131 @@ describe('Stage 7: Adaptive Depth, Multidimensional Growth Map, and Prompt Specs
       questTitle: 'Відсотки',
     });
 
-    expect(richReport.bySubject.solvedCount).toBe(3);
+    expect(richReport.bySubject.solvedCount).toBe(2);
+    expect(richReport.byGrade.solvedCount).toBe(3);
     expect(richReport.bySubject.lifeSkillCount).toBe(1);
     expect(richReport.bySubject.notesCount).toBe(1);
     expect(richReport.bySubject.generatedVariantsCount).toBe(1);
     expect(richReport.bySubject.dimensions.every((d) => d.scorePct > 0)).toBe(true);
+
+    // Newly imported book/subject with 0 solved tasks in its own chapters must report 0
+    // even when profile has 20 completed tasks across other subjects/books of the same category
+    const importedFreshSubject = calculateMultidimGrowth({
+      profile: {
+        currentGrade: 5,
+        completedTaskIds: Array.from({ length: 20 }, (_, idx) => `other_task_${idx + 1}`),
+        traits: { analytics: 40, criticalThinking: 35, resilience: 45, curiosity: 30 },
+        questProgressMap: {
+          'builtin-art-ch1': {
+            lastStepIndex: 3,
+            completedBlockIds: ['a1', 'a2', 'a3'],
+            deferredBlockIds: [],
+            updatedAt: Date.now(),
+          },
+        },
+      },
+      conceptMastery: {
+        'builtin-art-ch1::c1': {
+          conceptId: 'builtin-art-ch1::c1',
+          conceptLabel: 'Коло Іттена',
+          subjectId: 'art',
+          gradeId: 'grade_5',
+          masteryScore: 0.9,
+          attemptsCount: 4,
+          firstTrySuccessCount: 3,
+          hintsUsedCount: 0,
+          avgResponseMs: 8000,
+          lastPracticedAt: Date.now(),
+        },
+      },
+      solutionEntries: [
+        {
+          id: 's_art_1',
+          timestamp: 1000,
+          gradeId: 'grade_5',
+          subjectId: 'grade_5_art',
+          questId: 'builtin-art-ch1',
+          questTitle: 'Кольори',
+          stepId: 'a1',
+          variantKey: 'builtin-art-ch1::a1::v0',
+          sourceKind: 'story_task',
+          promptText: 'Назвіть основні кольори',
+          userAnswer: 'Червоний, жовтий, синій',
+          wrongAttempts: [],
+          expectedAnswer: 'Червоний, жовтий, синій',
+          attempts: 1,
+          firstTry: true,
+        },
+        {
+          id: 's_eng_1',
+          timestamp: 2000,
+          gradeId: 'grade_5',
+          subjectId: 'grade_5_english',
+          questId: 'ch01',
+          questTitle: 'Greetings',
+          stepId: 'e1',
+          variantKey: 'ch01::e1::v0',
+          sourceKind: 'story_task',
+          promptText: 'Hello',
+          userAnswer: 'Hi',
+          wrongAttempts: [],
+          expectedAnswer: 'Hi',
+          attempts: 1,
+          firstTry: true,
+        },
+      ],
+      notes: [
+        {
+          id: 'n_art',
+          text: 'Нотатка з іншого підручника мистецтва',
+          noteType: 'conclusion',
+          contextRef: { subjectId: 'grade_5_art', lessonId: 'builtin-art-ch1', subjectTitle: 'Мистецтво' },
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+      ],
+      subjectId: 'vol_imported_art_custom',
+      subjectCategory: 'art',
+      subjectTitle: 'Образотворче мистецтво (новий курс)',
+      gradeId: 'grade_5',
+      subjectQuestIds: ['ch01', 'ch02'],
+      subjectConceptIds: ['imp-art-concept-1'],
+    });
+
+    expect(importedFreshSubject.bySubject.solvedCount).toBe(0);
+    expect(importedFreshSubject.bySubject.firstTryCount).toBe(0);
+    expect(importedFreshSubject.bySubject.notesCount).toBe(0);
+    expect(importedFreshSubject.bySubject.dimensions.every((d) => d.scorePct === 0)).toBe(true);
+    expect(importedFreshSubject.byTopic.solvedCount).toBe(0);
+    expect(importedFreshSubject.byGrade.solvedCount).toBe(20);
+
+    // Distinct foreign languages (english vs german) or grades (5 vs 6) must not cross-leak
+    const germanReport = calculateMultidimGrowth({
+      solutionEntries: [
+        {
+          id: 's_eng_2',
+          timestamp: 2000,
+          gradeId: 'grade_5',
+          subjectId: 'grade_5_english',
+          questId: 'eng-1',
+          questTitle: 'Unit 1',
+          stepId: 'b1',
+          variantKey: 'eng-1::b1::v0',
+          sourceKind: 'story_task',
+          promptText: 'Translate',
+          userAnswer: 'cat',
+          wrongAttempts: [],
+          expectedAnswer: 'cat',
+          attempts: 1,
+          firstTry: true,
+        },
+      ],
+      subjectId: 'grade_5_german',
+      subjectCategory: 'foreign',
+      gradeId: 'grade_5',
+      subjectQuestIds: ['de-1'],
+    });
+    expect(germanReport.bySubject.solvedCount).toBe(0);
 
     const html = renderToStaticMarkup(
       React.createElement(MultidimGrowthCard, {
@@ -249,6 +369,8 @@ describe('Stage 7: Adaptive Depth, Multidimensional Growth Map, and Prompt Specs
     expect(html).toContain('За темою');
     expect(html).toContain('За предметом');
     expect(html).toContain('Загальний зріз класу');
+    expect(html).toContain('density-seg-group flex-wrap min-w-0 max-w-full');
+    expect(html).toContain('density-seg-btn whitespace-nowrap');
   });
 
   it('embeds all Stage 7 prompt contracts in lesson and external game prompt builders', () => {

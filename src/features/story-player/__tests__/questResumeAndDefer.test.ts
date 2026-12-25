@@ -232,8 +232,9 @@ describe('Stage 1 (P0): Quest resume from last step & Defer ("Повернуся
     expect(resumeHtml).toContain('Зупинились на кроці 4 із 5');
     expect(resumeHtml).toContain('Продовжити');
     expect(resumeHtml).toContain('Почати спочатку');
-    expect(resumeHtml).toContain('✓');
     expect(resumeHtml).toContain('⏳');
+    // Duplicated numbered step bar is removed from QuestResumeBanner
+    expect(resumeHtml).not.toContain('Кроки теми та статус виконання');
 
     const deferBtnHtml = renderToStaticMarkup(
       React.createElement(StepDeferControl, {

@@ -243,7 +243,7 @@ export const StructuredRichFieldEditor: React.FC<StructuredRichFieldEditorProps>
                             size="sm"
                             onClick={() => applySelectionTag('subj')}
                           >
-                            ═ Підмет
+                            ─── Підмет
                           </Button>
                           <Button
                             type="button"

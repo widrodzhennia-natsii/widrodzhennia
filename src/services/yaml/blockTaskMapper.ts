@@ -62,6 +62,75 @@ function asScalarAnswer(val: unknown): string | number | undefined {
   return undefined;
 }
 
+function extractCalculationSteps(
+  raw: UnknownRecord,
+  bpRec: UnknownRecord | null
+): { steps?: BlueprintCalculationStep[]; fallbackHint?: string } {
+  const source = Array.isArray(raw.calculationSteps)
+    ? raw.calculationSteps
+    : Array.isArray(bpRec?.calculationSteps)
+    ? bpRec.calculationSteps
+    : null;
+  if (!source || source.length === 0) return {};
+
+  const steps: BlueprintCalculationStep[] = [];
+  const proseNotes: string[] = [];
+
+  source.forEach((entry: unknown, idx: number) => {
+    if (typeof entry === 'string') {
+      const trimmed = entry.trim();
+      if (trimmed) proseNotes.push(trimmed);
+      return;
+    }
+    const rec = asRecord(entry);
+    if (!rec) return;
+    const promptVal = asOptStr(rec.prompt ?? rec.question ?? rec.instruction);
+    const answerVal = asScalarAnswer(rec.correctAnswer ?? rec.expected ?? rec.answer);
+    const labelVal = asOptStr(rec.label ?? rec.title ?? rec.name) || `Крок ${idx + 1}`;
+    const fieldKeyVal = asOptStr(rec.fieldKey ?? rec.key ?? rec.id) || `step_${idx + 1}`;
+
+    if (!promptVal || answerVal === undefined || (typeof answerVal === 'string' && !answerVal.trim())) {
+      if (promptVal) proseNotes.push(promptVal);
+      else if (labelVal && labelVal !== `Крок ${idx + 1}`) proseNotes.push(labelVal);
+      return;
+    }
+
+    const mode =
+      rec.answerMode === 'value' ||
+      rec.answerMode === 'multi_field' ||
+      rec.answerMode === 'expression' ||
+      rec.answerMode === 'equation'
+        ? (rec.answerMode as AnswerMode)
+        : undefined;
+    const unitPol =
+      rec.unitPolicy === 'template_outside' ||
+      rec.unitPolicy === 'optional_strip' ||
+      rec.unitPolicy === 'required_inline'
+        ? (rec.unitPolicy as TaskUnitPolicy)
+        : undefined;
+
+    steps.push({
+      id: asOptStr(rec.id),
+      fieldKey: fieldKeyVal,
+      label: labelVal,
+      prompt: promptVal,
+      correctAnswer: answerVal,
+      unit: asOptStr(rec.unit),
+      unitPolicy: unitPol,
+      inputPlaceholder: asOptStr(rec.inputPlaceholder),
+      answerMode: mode,
+      answerFormatHint: asOptStr(rec.answerFormatHint),
+      expressionCheck: (asRecord(rec.expressionCheck) ?? undefined) as BlueprintCalculationStep['expressionCheck'],
+      hint: asOptStr(rec.hint),
+    });
+  });
+
+  return {
+    steps: steps.length > 0 ? steps : undefined,
+    fallbackHint: proseNotes.length > 0 ? proseNotes.join(' ') : undefined,
+  };
+}
+
 function extractAnswerFormatMeta(raw: UnknownRecord) {
   const answerFields = Array.isArray(raw.answerFields)
     ? raw.answerFields
@@ -366,6 +435,8 @@ export function mapTaskOrInteractiveBlock(
       raw.blueprintMode === 'audit'
         ? raw.blueprintMode
         : undefined;
+    const bpRec = asRecord(raw.blueprint);
+    const calcExtracted = extractCalculationSteps(raw, bpRec);
     return {
       type: 'block_notebook_task',
       id: blockId,
@@ -380,16 +451,14 @@ export function mapTaskOrInteractiveBlock(
         raw.answerTolerance !== undefined && Number.isFinite(Number(raw.answerTolerance))
           ? Math.max(0, Number(raw.answerTolerance))
           : undefined,
-      hint: asOptStr(raw.hint) || (hints && hints[0]?.explanation) || undefined,
+      hint: asOptStr(raw.hint) || (hints && hints[0]?.explanation) || calcExtracted.fallbackHint || undefined,
       hints,
       blueprintId: asOptStr(raw.blueprintId ?? raw.blueprintRef),
-      blueprint: (asRecord(raw.blueprint) ?? undefined) as Blueprint | undefined,
+      blueprint: (bpRec ?? undefined) as Blueprint | undefined,
       geometry: asRecord(raw.geometry) ?? undefined,
       blueprintMode: bpMode,
       targetField: asOptStr(raw.targetField),
-      calculationSteps: Array.isArray(raw.calculationSteps)
-        ? (raw.calculationSteps as BlueprintCalculationStep[])
-        : undefined,
+      calculationSteps: calcExtracted.steps,
       codeSnippet,
       codeLanguage,
       copilotAdvice,
@@ -422,6 +491,8 @@ export function mapTaskOrInteractiveBlock(
       raw.blueprintMode === 'audit'
         ? raw.blueprintMode
         : undefined;
+    const bossBpRec = asRecord(raw.blueprint);
+    const bossCalcExtracted = extractCalculationSteps(raw, bossBpRec);
     return {
       type: 'block_boss_challenge',
       id: blockId,
@@ -439,16 +510,18 @@ export function mapTaskOrInteractiveBlock(
         raw.answerTolerance !== undefined && Number.isFinite(Number(raw.answerTolerance))
           ? Math.max(0, Number(raw.answerTolerance))
           : undefined,
-      hint: asOptStr(raw.hint) || (hints && hints[0]?.explanation) || undefined,
+      hint:
+        asOptStr(raw.hint) ||
+        (hints && hints[0]?.explanation) ||
+        bossCalcExtracted.fallbackHint ||
+        undefined,
       hints,
       blueprintId: asOptStr(raw.blueprintId ?? raw.blueprintRef),
-      blueprint: (asRecord(raw.blueprint) ?? undefined) as Blueprint | undefined,
+      blueprint: (bossBpRec ?? undefined) as Blueprint | undefined,
       geometry: asRecord(raw.geometry) ?? undefined,
       blueprintMode: bpMode,
       targetField: asOptStr(raw.targetField),
-      calculationSteps: Array.isArray(raw.calculationSteps)
-        ? (raw.calculationSteps as BlueprintCalculationStep[])
-        : undefined,
+      calculationSteps: bossCalcExtracted.steps,
       codeSnippet,
       codeLanguage,
       copilotAdvice,

@@ -87,6 +87,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
         questId={questId}
         questTitle={questTitle}
         subjectId={subjectId}
+        gradeId={resolvedGradeId}
         hasNextChapter={hasNextChapter}
         nextChapterTitle={nextChapterTitle}
         onNextChapter={onNextChapter}

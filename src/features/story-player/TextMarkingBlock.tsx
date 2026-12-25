@@ -20,7 +20,7 @@ interface ToolMeta {
 const TOOL_CATALOG: Record<string, ToolMeta> = {
   subj: { id: 'subj', label: 'Підмет (хто? що?)', markerPreview: '───', className: 'sem-subj' },
   pred: { id: 'pred', label: 'Присудок (що робить?)', markerPreview: '═══', className: 'sem-pred' },
-  attr: { id: 'attr', label: 'Означення (який? чий?)', markerPreview: '〰️', className: 'sem-attr' },
+  attr: { id: 'attr', label: 'Означення (який? чий?)', markerPreview: '〰', className: 'sem-attr' },
   obj: { id: 'obj', label: 'Додаток (кого? чого?)', markerPreview: '- - -', className: 'sem-obj' },
   adv: { id: 'adv', label: 'Обставина (де? коли?)', markerPreview: '─·─·', className: 'sem-adv' },
   ortho: { id: 'ortho', label: 'Орфограма', markerPreview: '[…]', className: 'ortho-mark' },
@@ -28,8 +28,8 @@ const TOOL_CATALOG: Record<string, ToolMeta> = {
   root: { id: 'root', label: 'Корінь', markerPreview: '⌒', className: 'morpheme-chip morpheme-root' },
   suffix: { id: 'suffix', label: 'Суфікс', markerPreview: '∧', className: 'morpheme-chip morpheme-suffix' },
   ending: { id: 'ending', label: 'Закінчення', markerPreview: '□', className: 'morpheme-chip morpheme-ending' },
-  stem: { id: 'stem', label: 'Основа', markerPreview: '⊔', className: 'morpheme-chip morpheme-root' },
-  postfix: { id: 'postfix', label: 'Постфікс', markerPreview: '⌝', className: 'morpheme-chip morpheme-suffix' },
+  stem: { id: 'stem', label: 'Основа', markerPreview: '⊔', className: 'morpheme-chip morpheme-stem' },
+  postfix: { id: 'postfix', label: 'Постфікс', markerPreview: '⌝', className: 'morpheme-chip morpheme-postfix' },
   key_term: { id: 'key_term', label: 'Ключове слово', markerPreview: '◆', className: 'ortho-mark' },
   evidence: { id: 'evidence', label: 'Аргумент / доказ', markerPreview: '📌', className: 'sem-thesis' },
   fine_print: { id: 'fine_print', label: 'Ризик / умова', markerPreview: '⚠️', className: 'sem-warn' },
@@ -272,6 +272,12 @@ export const TextMarkingBlock: React.FC<TextMarkingBlockProps> = ({
         <div className="flex flex-wrap gap-2">
           {tools.map((tool) => {
             const isSelected = activeToolId === tool.id;
+            const isSyntaxRole =
+              tool.id === 'subj' ||
+              tool.id === 'pred' ||
+              tool.id === 'attr' ||
+              tool.id === 'obj' ||
+              tool.id === 'adv';
             return (
               <Button
                 key={tool.id}
@@ -280,7 +286,13 @@ export const TextMarkingBlock: React.FC<TextMarkingBlockProps> = ({
                 size="sm"
                 onClick={() => setActiveToolId(tool.id)}
               >
-                <span className="font-mono">{tool.markerPreview}</span>
+                {isSyntaxRole ? (
+                  <span className="syntax-preview-chip" aria-hidden="true">
+                    <span className={`${tool.className} inline-block min-w-[24px] h-[12px]`} />
+                  </span>
+                ) : (
+                  <span className="font-mono">{tool.markerPreview}</span>
+                )}
                 <span>{tool.label}</span>
               </Button>
             );

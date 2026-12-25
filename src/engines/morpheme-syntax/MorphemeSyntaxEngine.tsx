@@ -87,11 +87,11 @@ const MORPHEME_META: Record<MorphemeRole, { label: string; glyph: string; toneVa
 };
 
 const SYNTAX_META: Record<SyntaxRole, { label: string; code: string; semClass: string; lineDesc: string }> = {
-  subj: { label: 'Підмет (хто? що?)', code: 'П', semClass: 'sem-subj', lineDesc: 'суцільна' },
-  pred: { label: 'Присудок (що робить?)', code: 'Пр', semClass: 'sem-pred', lineDesc: 'подвійна' },
+  subj: { label: 'Підмет (хто? що?)', code: 'П', semClass: 'sem-subj', lineDesc: '1 суцільна лінія' },
+  pred: { label: 'Присудок (що робить?)', code: 'Пр', semClass: 'sem-pred', lineDesc: '2 паралельні лінії' },
   attr: { label: 'Означення (який? чий?)', code: 'Озн', semClass: 'sem-attr', lineDesc: 'хвиляста' },
   obj: { label: 'Додаток (кого? чого?)', code: 'Дод', semClass: 'sem-obj', lineDesc: 'пунктир' },
-  adv: { label: 'Обставина (де? як?)', code: 'Обст', semClass: 'sem-adv', lineDesc: 'крапка-тире' },
+  adv: { label: 'Обставина (де? як?)', code: 'Обст', semClass: 'sem-adv', lineDesc: 'штрихпунктир' },
 };
 
 export const MorphemeSyntaxEngine: React.FC<EngineProps<MorphemeSyntaxConfig>> = ({
@@ -341,7 +341,10 @@ export const MorphemeSyntaxEngine: React.FC<EngineProps<MorphemeSyntaxConfig>> =
                   disabled={isReadOnly}
                   onClick={() => setSelectedSyntaxBrush(role)}
                 >
-                  <span className={`${meta.semClass} px-1`}>{meta.code}</span> {meta.label}
+                  <span className="syntax-preview-chip">
+                    <span className={`${meta.semClass} px-0.5 text-[11px] font-extrabold`}>{meta.code}</span>
+                  </span>{' '}
+                  {meta.label}
                 </Button>
               );
             })}

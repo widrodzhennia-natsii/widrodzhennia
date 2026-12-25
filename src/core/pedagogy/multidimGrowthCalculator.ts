@@ -1,7 +1,11 @@
 import type { StudentProfile } from '../contracts/profile.contract';
 import type { SolutionLogEntry } from '../contracts/solutionLog.contract';
 import type { StoredConceptMastery, StoredStudentNote } from '../storage/db';
-import { canonicalizeSubjectKey } from './subjectIdentity';
+import { normalizeGradeId } from '../../services/content/contentPathRouter';
+import {
+  canonicalizeSubjectKey,
+  extractGradeIdFromSubjectRef,
+} from './subjectIdentity';
 
 export type GrowthDimensionId =
   | 'subject_knowledge'
@@ -50,10 +54,14 @@ export interface MultidimGrowthInput {
   solutionEntries?: SolutionLogEntry[] | null;
   notes?: StoredStudentNote[] | null;
   subjectId?: string;
+  subjectCategory?: string;
   subjectTitle?: string;
+  gradeId?: string;
   questId?: string;
   questTitle?: string;
   gradeLabel?: string;
+  subjectQuestIds?: string[];
+  subjectConceptIds?: string[];
 }
 
 function clampPct(value: number): number {
@@ -61,26 +69,195 @@ function clampPct(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
-function matchesSubject(candidateSubjectId: string | undefined, targetSubjectKey: string): boolean {
-  if (!targetSubjectKey || targetSubjectKey === 'general') return true;
-  if (!candidateSubjectId) return false;
-  return canonicalizeSubjectKey(candidateSubjectId) === targetSubjectKey;
+function isBareCanonicalSubject(rawId?: string): boolean {
+  const cleaned = String(rawId || '').trim().toLowerCase();
+  if (!cleaned) return false;
+  return cleaned === canonicalizeSubjectKey(cleaned);
 }
 
-function countDeferredResolved(profile?: Partial<StudentProfile> | null): number {
+function countProgressForQuests(
+  profile: Partial<StudentProfile> | null | undefined,
+  allowedQuestIds: Set<string> | null
+): { completedCount: number; deferredResolvedCount: number } {
   const map = profile?.questProgressMap;
-  if (!map || typeof map !== 'object') return 0;
-  let total = 0;
-  for (const rec of Object.values(map)) {
-    if (!rec || !Array.isArray(rec.deferredBlockIds) || !Array.isArray(rec.completedBlockIds)) {
-      continue;
+  if (!map || typeof map !== 'object') {
+    return { completedCount: 0, deferredResolvedCount: 0 };
+  }
+  const completedKeys = new Set<string>();
+  let deferredResolvedCount = 0;
+
+  for (const [questId, rec] of Object.entries(map)) {
+    if (!rec) continue;
+    if (allowedQuestIds && !allowedQuestIds.has(questId)) continue;
+    const completedList = Array.isArray(rec.completedBlockIds) ? rec.completedBlockIds : [];
+    const doneSet = new Set(completedList);
+    for (const blockId of completedList) {
+      completedKeys.add(`${questId}::${blockId}`);
     }
-    const doneSet = new Set(rec.completedBlockIds);
-    for (const defId of rec.deferredBlockIds) {
-      if (doneSet.has(defId)) total += 1;
+    if (Array.isArray(rec.deferredBlockIds)) {
+      for (const defId of rec.deferredBlockIds) {
+        if (doneSet.has(defId)) deferredResolvedCount += 1;
+      }
     }
   }
-  return total;
+
+  return { completedCount: completedKeys.size, deferredResolvedCount };
+}
+
+interface SubjectFilterContext {
+  rawSubjectId: string;
+  targetSubjectKey: string;
+  rawIsSpecific: boolean;
+  targetGradeId?: string;
+  questIdSet: Set<string> | null;
+  conceptIdSet: Set<string> | null;
+}
+
+function buildSubjectFilterContext(input: MultidimGrowthInput): SubjectFilterContext {
+  const rawSubjectId = String(input.subjectId || '').trim();
+  const categorySource = String(input.subjectCategory || rawSubjectId).trim();
+  const targetSubjectKey = categorySource ? canonicalizeSubjectKey(categorySource) : '';
+  const targetGradeId = input.gradeId
+    ? normalizeGradeId(input.gradeId)
+    : extractGradeIdFromSubjectRef(rawSubjectId);
+  const questIdSet =
+    Array.isArray(input.subjectQuestIds) ? new Set(input.subjectQuestIds.filter(Boolean)) : null;
+  const conceptIdSet =
+    Array.isArray(input.subjectConceptIds)
+      ? new Set(input.subjectConceptIds.filter(Boolean))
+      : null;
+
+  return {
+    rawSubjectId,
+    targetSubjectKey,
+    rawIsSpecific: Boolean(rawSubjectId) && !isBareCanonicalSubject(rawSubjectId),
+    targetGradeId,
+    questIdSet,
+    conceptIdSet,
+  };
+}
+
+function matchesEntryForSubject(entry: SolutionLogEntry, ctx: SubjectFilterContext): boolean {
+  const entryGradeId = extractGradeIdFromSubjectRef(entry.subjectId, entry.gradeId);
+  if (ctx.targetGradeId && entryGradeId && entryGradeId !== ctx.targetGradeId) {
+    return false;
+  }
+
+  const candSubj = String(entry.subjectId || '').trim();
+  const candIsSpecific = Boolean(candSubj) && !isBareCanonicalSubject(candSubj);
+
+  // Two distinct specific books/languages/volumes (e.g. "grade_5_english" vs "grade_5_german",
+  // or built-in "grade_5_art" vs imported "vol_art_2", or two custom books) must NEVER collide
+  if (
+    ctx.rawIsSpecific &&
+    candIsSpecific &&
+    candSubj.toLowerCase() !== ctx.rawSubjectId.toLowerCase()
+  ) {
+    return false;
+  }
+
+  // Subject key check
+  if (ctx.targetSubjectKey && ctx.targetSubjectKey !== 'general') {
+    if (!candSubj) {
+      return Boolean(ctx.questIdSet && entry.questId && ctx.questIdSet.has(entry.questId));
+    }
+    if (canonicalizeSubjectKey(candSubj) !== ctx.targetSubjectKey) {
+      return false;
+    }
+  } else if (ctx.rawSubjectId) {
+    // Unknown/general/empty target subject: only match exact subjectId or exact quest membership
+    const exactMatch = candSubj.toLowerCase() === ctx.rawSubjectId.toLowerCase();
+    const questMatch = Boolean(ctx.questIdSet && entry.questId && ctx.questIdSet.has(entry.questId));
+    if (!exactMatch && !questMatch) return false;
+  }
+
+  // When we know the active book's chapter IDs, block entries belonging to other books with the same category
+  if (ctx.questIdSet) {
+    const inBookChapters = Boolean(entry.questId && ctx.questIdSet.has(entry.questId));
+    const exactBookId =
+      Boolean(ctx.rawSubjectId) &&
+      candSubj.toLowerCase() === ctx.rawSubjectId.toLowerCase();
+    if (inBookChapters) return true;
+    // Allow non-chapter entries (diagnostic / microfeed) ONLY when tagged with this exact book ID
+    const isAuxiliaryEntry =
+      !entry.questId ||
+      entry.questId.startsWith('diagnostic') ||
+      entry.questId.startsWith('microfeed');
+    return exactBookId && isAuxiliaryEntry;
+  }
+
+  return true;
+}
+
+function matchesNoteForSubject(note: StoredStudentNote, ctx: SubjectFilterContext): boolean {
+  const noteSubj = String(note.contextRef?.subjectId || '').trim();
+  const noteLessonId = note.contextRef?.lessonId;
+  const candIsSpecific = Boolean(noteSubj) && !isBareCanonicalSubject(noteSubj);
+
+  if (
+    ctx.rawIsSpecific &&
+    candIsSpecific &&
+    noteSubj.toLowerCase() !== ctx.rawSubjectId.toLowerCase()
+  ) {
+    return false;
+  }
+
+  if (ctx.targetSubjectKey && ctx.targetSubjectKey !== 'general') {
+    if (!noteSubj) {
+      return Boolean(ctx.questIdSet && noteLessonId && ctx.questIdSet.has(noteLessonId));
+    }
+    if (canonicalizeSubjectKey(noteSubj) !== ctx.targetSubjectKey) {
+      return false;
+    }
+  } else if (ctx.rawSubjectId) {
+    const exactMatch = noteSubj.toLowerCase() === ctx.rawSubjectId.toLowerCase();
+    const questMatch = Boolean(ctx.questIdSet && noteLessonId && ctx.questIdSet.has(noteLessonId));
+    if (!exactMatch && !questMatch) return false;
+  }
+
+  if (ctx.questIdSet && noteLessonId) {
+    return (
+      ctx.questIdSet.has(noteLessonId) ||
+      (Boolean(ctx.rawSubjectId) && noteSubj.toLowerCase() === ctx.rawSubjectId.toLowerCase())
+    );
+  }
+
+  return true;
+}
+
+function matchesConceptForSubject(
+  concept: StoredConceptMastery,
+  ctx: SubjectFilterContext,
+  hasSubjectActivity: boolean
+): boolean {
+  if (ctx.targetGradeId && concept.gradeId) {
+    if (normalizeGradeId(concept.gradeId) !== ctx.targetGradeId) {
+      return false;
+    }
+  }
+
+  if (!ctx.targetSubjectKey || ctx.targetSubjectKey === 'general') {
+    return Boolean(ctx.conceptIdSet?.has(concept.conceptId));
+  }
+
+  if (canonicalizeSubjectKey(concept.subjectId) !== ctx.targetSubjectKey) {
+    return false;
+  }
+
+  // Multi-book isolation: conceptMastery stores canonical subjectId (without book/volume ID),
+  // so when viewing a specific book (questIdSet !== null), never leak concepts from another book
+  // of the same category when this book has zero solved tasks and no matching chapter/concept IDs.
+  if (ctx.questIdSet) {
+    if (ctx.conceptIdSet?.has(concept.conceptId)) return true;
+    for (const qId of ctx.questIdSet) {
+      if (concept.conceptId.includes(qId)) return true;
+    }
+    if (!hasSubjectActivity) return false;
+    // If conceptId is scoped to a specific chapter (`chapterId::blockId`) that is not ours, skip it
+    if (concept.conceptId.includes('::')) return false;
+  }
+
+  return true;
 }
 
 function buildScopeReport(params: {
@@ -91,6 +268,8 @@ function buildScopeReport(params: {
   concepts: StoredConceptMastery[];
   notes: StoredStudentNote[];
   profile?: Partial<StudentProfile> | null;
+  scopedCompletedCount?: number;
+  scopedDeferredResolvedCount?: number;
   includeGlobalProfileBoost: boolean;
 }): ScopeSummaryReport {
   const {
@@ -101,6 +280,8 @@ function buildScopeReport(params: {
     concepts,
     notes,
     profile,
+    scopedCompletedCount = 0,
+    scopedDeferredResolvedCount = 0,
     includeGlobalProfileBoost,
   } = params;
 
@@ -117,7 +298,7 @@ function buildScopeReport(params: {
     ? Array.isArray(profile?.completedTaskIds)
       ? profile!.completedTaskIds!.length
       : 0
-    : 0;
+    : scopedCompletedCount;
   const solvedCount = Math.max(entries.length, completedTasksFallback);
   const firstTryCount = entries.filter((e) => Boolean(e.firstTry)).length;
   const correctedAfterErrorCount = entries.filter((e) => !e.firstTry).length;
@@ -142,7 +323,7 @@ function buildScopeReport(params: {
     .filter((c) => safeNum(c.attemptsCount) > 0 && safeNum(c.masteryScore) < 0.65)
     .sort((a, b) => safeNum(a.masteryScore) - safeNum(b.masteryScore));
 
-  // Trait boosts above default 10
+  // Trait boosts above default 10 (only applied to the global grade overview, never leaked per-subject)
   const analyticsBoost = includeGlobalProfileBoost
     ? Math.max(0, safeNum(traits.analytics, 10) - 10)
     : 0;
@@ -155,7 +336,9 @@ function buildScopeReport(params: {
   const curiosityBoost = includeGlobalProfileBoost
     ? Math.max(0, safeNum(traits.curiosity, 10) - 10)
     : 0;
-  const deferredResolvedCount = includeGlobalProfileBoost ? countDeferredResolved(profile) : 0;
+  const deferredResolvedCount = includeGlobalProfileBoost
+    ? countProgressForQuests(profile, null).deferredResolvedCount
+    : scopedDeferredResolvedCount;
 
   const conceptFirstTrySum = concepts.reduce((acc, c) => acc + safeNum(c.firstTrySuccessCount), 0);
   const conceptAttemptsSum = concepts.reduce((acc, c) => acc + safeNum(c.attemptsCount), 0);
@@ -359,40 +542,18 @@ export function calculateMultidimGrowth(input: MultidimGrowthInput): MultidimGro
   const allConcepts = Object.values(masteryMap);
   const allNotes = Array.isArray(input.notes) ? input.notes : [];
 
-  const targetSubjectKey = canonicalizeSubjectKey(
-    input.subjectId || input.profile?.selectedSubjectId || ''
-  );
+  const subjectCtx = buildSubjectFilterContext(input);
 
-  // 1. By Topic
-  const topicEntries = input.questId
-    ? entries.filter((e) => e.questId === input.questId)
-    : entries.filter((e) => matchesSubject(e.subjectId, targetSubjectKey)).slice(0, 12);
-  const topicNotes = input.questId
-    ? allNotes.filter((n) => n.contextRef?.lessonId === input.questId)
-    : allNotes.filter((n) => matchesSubject(n.contextRef?.subjectId, targetSubjectKey)).slice(0, 8);
-  const latestTopicQuestId = input.questId || topicEntries[0]?.questId;
-  const topicConcepts = allConcepts.filter((c) => {
-    if (!matchesSubject(c.subjectId, targetSubjectKey)) return false;
-    if (!latestTopicQuestId) return true;
-    return c.conceptId.includes(latestTopicQuestId) || topicEntries.length > 0;
-  });
-
-  const byTopic = buildScopeReport({
-    scopeId: 'byTopic',
-    scopeLabel: 'За темою',
-    title: input.questTitle || (latestTopicQuestId ? 'Поточна чи остання тема' : 'Остання тема'),
-    entries: topicEntries,
-    concepts: topicConcepts.slice(0, 10),
-    notes: topicNotes,
-    profile: input.profile,
-    includeGlobalProfileBoost: false,
-  });
-
-  // 2. By Subject
-  const subjectEntries = entries.filter((e) => matchesSubject(e.subjectId, targetSubjectKey));
-  const subjectConcepts = allConcepts.filter((c) => matchesSubject(c.subjectId, targetSubjectKey));
-  const subjectNotes = allNotes.filter((n) =>
-    matchesSubject(n.contextRef?.subjectId, targetSubjectKey)
+  // 1. By Subject (strictly scoped to this subject/book/grade — never leaks global completedTaskIds or sibling books)
+  const subjectEntries = entries.filter((e) => matchesEntryForSubject(e, subjectCtx));
+  const subjectNotes = allNotes.filter((n) => matchesNoteForSubject(n, subjectCtx));
+  const subjectProgress = subjectCtx.questIdSet
+    ? countProgressForQuests(input.profile, subjectCtx.questIdSet)
+    : { completedCount: 0, deferredResolvedCount: 0 };
+  const hasSubjectActivity =
+    subjectEntries.length > 0 || subjectProgress.completedCount > 0;
+  const subjectConcepts = allConcepts.filter((c) =>
+    matchesConceptForSubject(c, subjectCtx, hasSubjectActivity)
   );
 
   const bySubject = buildScopeReport({
@@ -403,23 +564,72 @@ export function calculateMultidimGrowth(input: MultidimGrowthInput): MultidimGro
     concepts: subjectConcepts,
     notes: subjectNotes,
     profile: input.profile,
-    includeGlobalProfileBoost: true,
+    scopedCompletedCount: subjectProgress.completedCount,
+    scopedDeferredResolvedCount: subjectProgress.deferredResolvedCount,
+    includeGlobalProfileBoost: false,
   });
 
-  // 3. By Grade (whole student growth snapshot)
+  // 2. By Topic (strictly scoped to active/latest quest inside this subject)
+  const activeTopicQuestId = input.questId || subjectEntries[0]?.questId;
+  const topicEntries = activeTopicQuestId
+    ? subjectEntries.filter((e) => e.questId === activeTopicQuestId)
+    : [];
+  const topicNotes = activeTopicQuestId
+    ? subjectNotes.filter((n) => n.contextRef?.lessonId === activeTopicQuestId)
+    : [];
+  const topicProgress = activeTopicQuestId
+    ? countProgressForQuests(input.profile, new Set([activeTopicQuestId]))
+    : { completedCount: 0, deferredResolvedCount: 0 };
+  const topicConcepts = activeTopicQuestId
+    ? subjectConcepts.filter((c) => c.conceptId.includes(activeTopicQuestId))
+    : [];
+
+  const byTopic = buildScopeReport({
+    scopeId: 'byTopic',
+    scopeLabel: 'За темою',
+    title:
+      input.questTitle ||
+      (activeTopicQuestId ? 'Поточна чи остання тема' : 'Остання тема'),
+    entries: topicEntries,
+    concepts: topicConcepts.slice(0, 10),
+    notes: topicNotes,
+    profile: input.profile,
+    scopedCompletedCount: topicProgress.completedCount,
+    scopedDeferredResolvedCount: topicProgress.deferredResolvedCount,
+    includeGlobalProfileBoost: false,
+  });
+
+  // 3. By Grade (whole student growth snapshot for the selected grade)
   const gradeTitle =
     input.gradeLabel ||
     (input.profile?.currentGrade ? `${input.profile.currentGrade} клас · загальний зріз` : 'Загальний зріз класу');
+
+  const gradeEntries = subjectCtx.targetGradeId
+    ? entries.filter((e) => {
+        const entryGrade = extractGradeIdFromSubjectRef(e.subjectId, e.gradeId);
+        return !entryGrade || entryGrade === subjectCtx.targetGradeId;
+      })
+    : entries;
+
+  const gradeConcepts = subjectCtx.targetGradeId
+    ? allConcepts.filter((c) => !c.gradeId || normalizeGradeId(c.gradeId) === subjectCtx.targetGradeId)
+    : allConcepts;
+
+  const profileGradeId = input.profile?.currentGrade
+    ? normalizeGradeId(input.profile.currentGrade)
+    : undefined;
+  const includeGlobalForGrade =
+    !subjectCtx.targetGradeId || !profileGradeId || profileGradeId === subjectCtx.targetGradeId;
 
   const byGrade = buildScopeReport({
     scopeId: 'byGrade',
     scopeLabel: 'Загальний зріз класу',
     title: gradeTitle,
-    entries,
-    concepts: allConcepts,
+    entries: gradeEntries,
+    concepts: gradeConcepts,
     notes: allNotes,
     profile: input.profile,
-    includeGlobalProfileBoost: true,
+    includeGlobalProfileBoost: includeGlobalForGrade,
   });
 
   return { byTopic, bySubject, byGrade };

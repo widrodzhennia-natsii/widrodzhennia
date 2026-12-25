@@ -38,6 +38,21 @@ describe('generative variable evaluation & answer verification', () => {
       { profileSeed: 'u1', lessonId: 'l1', chapterId: 'c1', variantNonce: 0 }
     );
     expect(varsAgain).toEqual(vars);
+
+    for (let nonce = 0; nonce < 6; nonce++) {
+      const bracketed = resolveVarsSpec(
+        {
+          targetYear: 'pick([2026, 2027, 2028])',
+          op: "pick(['+', '-'])",
+          ans: 'targetYear - 1037',
+        },
+        { profileSeed: 'u1', lessonId: 'l1', chapterId: 'c1', variantNonce: nonce }
+      );
+      expect([2026, 2027, 2028]).toContain(bracketed.targetYear);
+      expect(typeof bracketed.targetYear).toBe('number');
+      expect(['+', '-']).toContain(bracketed.op);
+      expect(bracketed.ans).toBe(Number(bracketed.targetYear) - 1037);
+    }
   });
 
   it('unwraps nested difficultyProfiles[tier].vars instead of spreading a garbage vars key', () => {

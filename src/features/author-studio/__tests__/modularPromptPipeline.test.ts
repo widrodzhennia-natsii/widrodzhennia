@@ -92,6 +92,7 @@ describe('Modular Prompt Pipeline (learning-ux-2026-12 Stage 8)', () => {
     expect(res.promptText).toContain('=== MODULE: ANTI-SPOILER ===');
     expect(res.promptText).toContain('=== MODULE: ANSWER-FORMATS ===');
     expect(res.promptText).toContain('inputPlaceholder');
+    expect(res.promptText).toContain('БЕЗ спойлера відповіді');
     expect(res.promptText).toContain('answerFields[]');
     expect(res.promptText).toContain('depthMode');
     expect(res.promptText).toContain('thinkPrompt');
