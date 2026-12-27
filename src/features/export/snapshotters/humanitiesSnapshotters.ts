@@ -150,9 +150,23 @@ export function renderHumanitiesAndFlowSvg(
           const from = nodeMap.get(edge.from);
           const to = nodeMap.get(edge.to);
           if (!from || !to) return '';
-          const x1 = from.x + 62;
+          const sameRow = Math.abs(from.y - to.y) < 16;
+          const sameCol = Math.abs(from.x - to.x) < 16;
+          if (sameRow && to.x < from.x) {
+            const x1 = from.x - from.boxW / 2;
+            const x2 = to.x + to.boxW / 2;
+            return `<line x1="${x1}" y1="${from.y}" x2="${x2}" y2="${to.y}" stroke="${p.accent}" stroke-width="2" />
+              <polygon points="${x2},${to.y} ${x2 + 7},${to.y - 4} ${x2 + 7},${to.y + 4}" fill="${p.accent}" />`;
+          }
+          if (sameCol && to.y > from.y) {
+            const y1 = from.y + from.boxH / 2;
+            const y2 = to.y - to.boxH / 2;
+            return `<line x1="${from.x}" y1="${y1}" x2="${to.x}" y2="${y2}" stroke="${p.accent}" stroke-width="2" />
+              <polygon points="${to.x},${y2} ${to.x - 4},${y2 - 7} ${to.x + 4},${y2 - 7}" fill="${p.accent}" />`;
+          }
+          const x1 = from.x + from.boxW / 2;
           const y1 = from.y;
-          const x2 = to.x - 62;
+          const x2 = to.x - to.boxW / 2;
           const y2 = to.y;
           return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${p.accent}" stroke-width="2" />
             <polygon points="${x2},${y2} ${x2 - 7},${y2 - 4} ${x2 - 7},${y2 + 4}" fill="${p.accent}" />`;
@@ -163,9 +177,9 @@ export function renderHumanitiesAndFlowSvg(
           const isRoot = node.depth === 0;
           const fill = isRoot ? p.hlBg : p.surfaceAlt;
           const stroke = isRoot ? p.accent : p.borderHover;
-          const lbl = escapeXml(node.label.slice(0, 20));
-          const note = node.note ? escapeXml(node.note.slice(0, 18)) : '';
-          return `<rect x="${node.x - 62}" y="${node.y - 22}" width="124" height="44" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="1.6" />
+          const lbl = escapeXml(node.label.slice(0, 24));
+          const note = node.note ? escapeXml(node.note.slice(0, 22)) : '';
+          return `<rect x="${node.x - node.boxW / 2}" y="${node.y - node.boxH / 2}" width="${node.boxW}" height="${node.boxH}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="1.6" />
             <text x="${node.x}" y="${node.note ? node.y - 2 : node.y + 4}" text-anchor="middle" font-size="10" font-weight="800" fill="${p.text}">${lbl}</text>
             ${note ? `<text x="${node.x}" y="${node.y + 13}" text-anchor="middle" font-size="8.5" font-weight="600" fill="${p.textMuted}">${note}</text>` : ''}`;
         })

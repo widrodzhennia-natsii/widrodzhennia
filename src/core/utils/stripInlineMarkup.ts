@@ -3,6 +3,7 @@ import {
   formatLatexToPlainText,
   normalizeEscapedNewlines,
 } from './formatMathAndNewlines';
+import { unwrapDoubleBracketMarkup } from './doubleBracketMarkup';
 
 /**
  * Converts inline educational tags (`{{widget:...}}`, `[[role:word]]`, LaTeX `$...$`/`$$...$$`,
@@ -78,28 +79,8 @@ export function stripInlineMarkup(rawText: string): string {
   }
 
   // 3. Unwrap semantic & morpheme markers `[[tag:content]]` or `[[plain]]` -> readable text
-  text = text.replace(/\[\[([a-zA-Z_][a-zA-Z0-9_]*):((?:(?!\]\]).)+)\]\]/g, (_m, tag: string, body: string) => {
-    const cleanTag = tag.toLowerCase();
-    if (cleanTag === 'morpheme') {
-      if (body.includes('|')) {
-        return body
-          .split('|')
-          .map((part) => {
-            const idx = part.indexOf(':');
-            return idx > 0 ? part.slice(idx + 1) : part;
-          })
-          .join('');
-      }
-      return body.replace(/-/g, '').trim();
-    }
-    return body.trim();
-  });
-  text = text.replace(/\[\[((?:(?!\]\]).)+)\]\]/g, '$1');
-  text = text.replace(
-    /\[\[(?:subj|pred|attr|obj|adv|ortho|key_term|term|highlight|quote|citation|cite|thesis|note|important|fact|rule|tip|law_warn|warn|warning|attention|hint|morpheme):/gi,
-    ''
-  );
-  text = text.replace(/\]\]/g, '');
+  //    (balanced & recursive, drops technical metadata tags, preserves math matrices like `[[3, 2], [4, 5]]`)
+  text = unwrapDoubleBracketMarkup(text);
 
   // 4. Strip HTML comments and inline HTML formatting tags if present
   text = text

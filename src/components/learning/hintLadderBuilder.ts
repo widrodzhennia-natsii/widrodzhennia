@@ -4,7 +4,6 @@ import {
   type VarMap,
 } from '../../core/vars/var-engine';
 import { resolveBlockVariability } from '../../core/vars/variabilityStrategy';
-import { stripInlineMarkup } from '../../core/utils/stripInlineMarkup';
 
 export interface HintLadderStep {
   level: 1 | 2 | 3 | 4;
@@ -182,7 +181,7 @@ export function buildHintLadder(params: BuildHintLadderParams): HintLadderStep[]
       level: 1,
       shortLabel: 'Напрям',
       title: 'Крок 1 · Компас без спойлера',
-      body: stripInlineMarkup(step1Body) === step1Body ? step1Body : step1Body,
+      body: step1Body,
       vars,
     },
     {

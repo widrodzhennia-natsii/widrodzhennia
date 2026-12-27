@@ -90,3 +90,9 @@ export function resolveEffectiveDepthMode(
   }
   return blockDepthMode || userDepthMode || 'standard';
 }
+
+export {
+  resolveErrorResetPolicy,
+  type ErrorResetPolicy,
+  type ErrorPolicyConfigLike,
+} from '../../engines/shared/errorProgressPolicy';

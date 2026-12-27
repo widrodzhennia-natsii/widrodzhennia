@@ -290,6 +290,7 @@ export function normalizeBlockType(rawInput: unknown): string {
   if (
     raw.blueprintId ||
     raw.blueprintRef ||
+    (raw.blueprint && typeof raw.blueprint === 'object' && !Array.isArray(raw.blueprint)) ||
     raw.notebookPrompt ||
     raw.notebook_prompt ||
     raw.expectedValue !== undefined

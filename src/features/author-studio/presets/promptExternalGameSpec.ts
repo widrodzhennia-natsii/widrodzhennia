@@ -42,7 +42,7 @@ export function composeExternalGamePrompt(
 
   const tierLine = isFeatured
     ? '- Масштаб «Вітринна / фінальна гра (featured)»: 1–2 ключові ігри на предмет, виразний арт, кілька хвиль/рівнів `levels[]` (або фінальний бос курсу).'
-    : '- Масштаб «Мікро-аркада під слайд (simple)»: 1 самодостатній `index.html` (бюджет ≤650 рядків, 15–28 КБ), 1 ясна механіка, 3–5 швидких завдань для розширення й закріплення після слайда теорії.';
+    : '- Масштаб «Мікро-аркада під слайд (simple)»: 1 `index.html` (≤650 рядків, 15–28 КБ), 1 механіка, 3–5 швидких завдань для закріплення після теорії.';
 
   const composableStoryLine = (() => {
     if (!hasExplicitNarrativeFlags) return '';
@@ -83,31 +83,32 @@ export function composeExternalGamePrompt(
       : []),
     '',
     '## 1. Формат, сценарій vs оболонка і безпека (`<iframe sandbox="allow-scripts">`)',
-    '- ОДИН самодостатній `index.html` (`<canvas>` + компактний DOM HUD без CDN, шрифтів, мережі й `innerHTML` з текстом). БЕЗ `cookie`, `eval`, `new Function` і прямого `localStorage` (`try/catch` лише для рекордів `featured`).',
-    '- Розділення **«Сценарій задач (`tasks[]`, `storyContext`)»** vs **«Оболонка гри»**: оболонка читає `GAME_CONFIG.compact`, `isReadOnly`, `depthMode`, `tasks[]` і `storyContext` з `COMBINE_INIT.config` (запасний генератор — лише fallback).',
-    '- Чиста модель: `clampConfig(cfg)`, `generateSession()`, `stepState(dt)` (`dt = Math.min(0.05, rawDt)`), пауза на `visibilitychange`.',
-    '- Персонажі: якщо задано `characterId`, бери графіку з `COMBINE_INIT.characters[id]` (окремий ключ на кожного!), fallback — статичний кружечок із літерою.',
+    '- ОДИН самодостатній `index.html` (`<canvas>`+HUD без CDN/мережі/`innerHTML` із текстом/`cookie`/`eval`/`new Function`; `localStorage` у `try/catch`).',
+    '- **Сценарій задач (`tasks[]`, `storyContext`)** vs **Оболонка гри**: `GAME_CONFIG.compact`, `isReadOnly`, `depthMode` (`COMBINE_INIT.config.depthMode`), `tasks[]` (`{id,prompt,options[],expected,hint,difficulty}`), `storyContext`.',
+    '- Модель: `clampConfig(cfg)`, `generateSession()`, `stepState(dt)` (`dt = Math.min(0.05, rawDt)`), пауза на `visibilitychange`.',
+    '- Персонажі (`characterId`): `COMBINE_INIT.characters[id]`, fallback — кружечок із літерою.',
     '',
-    '## 2. Теми, палітра та гендерна нейтральність',
-    '- Усі кольори через CSS-змінні (`--bg`, `--surface`, `--surface-alt`, `--border`, `--text`, `--accent`, `--ok`, `--warn`) і `PALETTE` (без зашитих кольорів). Підтримай `combine_theme` (`isMono: true` → форма/штриховка) і стриману `game_native` (без неону/гіперстимуляції).',
-    '- Усі підписи/відзнаки — гендерно-нейтральні (без «дослідник/переможець/упорався»; вживай «Точність», «Витримка», «Вдалося»).',
+    '## 2. Теми та гендерна нейтральність',
+    '- `sandboxPalette`: `"combine_theme"` (CSS `--bg`,`--surface`,`--surface-alt`,`--border`,`--text`,`--accent`,`--ok`,`--warn`; `isMono`→форма/штрих) або `"game_native"` (спокійна `PALETTE`); `themePolicy:"user_toggle"`.',
+    '- Мова: гендерно-нейтральні підписи («Точність», «Витримка», «Вдалося»).',
     '',
     '## 3. Міст `postMessage` + паспорт',
-    '- У `<head>` `<script type="application/json" id="game-passport">`: `engineId`, `title`, `subject`, `gradeBands`, `engineRole: "sandbox_game"`, `sandboxPalette: "combine_theme" | "game_native"`, `themePolicy: "user_toggle"`, `supportsCompactCard`, `accessTier`, `unlockCostInvestment`, `defaultConfig`, `attribution:{originKind,aiModel,aiSharePercent,humanSharePercent,humanRoles,reviewStatus:"unverified",licenseId}`.',
-    '- Події: надсилає `GAME_READY`, `GAME_WRONG` (`{ signature, misconceptionHint }`), `GAME_REQUEST_INPUT` (компактна клавіатура: `int`|`decimal`|`signed`|`fraction`|`pair`) та `GAME_SUBMIT` (`{ completed, score, missedItems, roundsLog[], reflectionSummary? }`). `reflectionSummary`: практична таблиця + не-оцінюване `thinkPrompt` (у нотатки). Слухає `COMBINE_INIT`, `COMBINE_THEME`, `COMBINE_INPUT_VALUE`, `COMBINE_RESET`. Dev-бар (`window.parent === window`).',
+    '- `<script type="application/json" id="game-passport">` (`<head>`): `engineId`,`title`,`subject`,`gradeBands`,`engineRole:"sandbox_game"`,`sandboxPalette:"combine_theme"|"game_native"`,`themePolicy:"user_toggle"`,`supportsCompactCard`,`accessTier`,`unlockCostInvestment`,`defaultConfig`,`attribution:{originKind,aiModel,aiSharePercent,humanSharePercent,humanRoles,reviewStatus:"unverified",licenseId}`.',
+    '- Вихід: `GAME_READY`, `GAME_WRONG` (`{signature,expected,actual,misconceptionHint}`), `GAME_REQUEST_INPUT` (`int`|`decimal`|`signed`|`fraction`|`pair`), `GAME_SUBMIT` (`{completed:true,score,missedItems[],roundsLog:[{roundIndex,promptText,userAnswer,expectedAnswer,wrongAttempts[],attempts,firstTry,hintUsed?,practicalOutcome?,storyNote?}],practicalTotals?,reflectionSummary?}`). При рестарті в `challenge` `wrongAttempts[]` у `roundsLog[]` накопичується.',
+    '- Вхід: `COMBINE_INIT`,`COMBINE_THEME`,`COMBINE_INPUT_VALUE`,`COMBINE_RESET`. Dev-бар (`window.parent===window`). `reflectionSummary`: таблиця+`thinkPrompt`.',
     '',
-    '## 4. Анти-вгадування, `Freeze & Confirm` і матриця кнопок',
-    '- БЕЗ 2-кнопкового вгадування: 3–4 правдоподібні дистрактори або прямий ввід/перетягування/Canvas (приймай `.`, `,`, `б`/`ю` між цифрами).',
-    '- `Freeze & Confirm`: після відповіді ЗАМОРОЗЬ результат і пояснення до натискання `[Далі →]` — ЗАБОРОНЕНО миттєве автоскидання (напр. `setTimeout(..., 360)`!).',
-    '- Вікова × предметна матриця кнопок: інваріант — закріплені `Підтвердити` і `Скасувати / Підказка`; для 4–8 варіантів (мова, біологія, старші класи) — гнучка прокручувана сітка. Рівень `scaffold`: ясна опора, формат відповіді й чітке пояснення в `tasks[].hint`.',
+    '## 4. `Freeze & Confirm`, кнопки і матриця',
+    '- БЕЗ 2-кнопкового вгадування: 3–4 опції або ввід/Canvas (`.`,`,`,`б`/`ю`).',
+    '- `Freeze & Confirm`: після відповіді заморозь пояснення до `[Далі →]` (БЕЗ `setTimeout(..., 360)` автоскидання!).',
+    '- Вікова × предметна матриця кнопок: `Підтвердити` і `Скасувати / Підказка`; прокрутка (4–8 опц.); для `scaffold` — `tasks[].hint`.',
     '',
-    '## 5. Контракт адаптивного масштабування (без фіксованих розмірів)',
-    '- ЗАБОРОНЕНО: `max-width: 880px`, `max-width: 1280px`, `min-height: 100dvh`, `calc(100dvh - 185px)`, `100vw` / `100vh`.',
-    '- ОБОВ’ЯЗКОВО flex-стовпець: `html, body { height: 100%; overflow: hidden; }`, `[data-combine-root] { height: 100%; width: 100%; display: flex; flex-direction: column; }`, `[data-combine-stage] { flex: 1; min-height: 0; }`.',
-    '- ОБОВ’ЯЗКОВО `ResizeObserver` на `[data-combine-stage]` + `scale = Math.min(rect.width / W, rect.height / H)` (чистий fit). Адаптивна сітка варіантів: `1` в ряд (вузький екран), `2×2` (планшет), `4` в ряд (широкий екран).',
+    '## 5. Контракт адаптивного масштабування',
+    '- ЗАБОРОНЕНО: `max-width: 880px`, `1280px`, `min-height: 100dvh`, `calc(100dvh - 185px)`, `100vw`/`100vh`.',
+    '- Flex: `html,body{height:100%;overflow:hidden}`, `[data-combine-root]{height:100%;width:100%;display:flex;flex-direction:column}`, `[data-combine-stage]{flex:1;min-height:0}`.',
+    '- `ResizeObserver` на `[data-combine-stage]` + `scale = Math.min(rect.width / W, rect.height / H)`. Опції: `1` в ряд (вузький екран), `2×2` (планшет), `4` в ряд (широкий екран).',
     '',
     '## 6. Економний бюджет ефектів',
-    '- 600–750 рядків, 1 ясна механіка: ≤15 частинок (краще 0), без `backdrop-filter`/blur і важких `box-shadow` (посилені ефекти — лише у `featured_boss`). Без мерехтіння у спокої.',
+    '- ≤750 рядків, 1 механіка: ≤15 частинок (краще 0), без `backdrop-filter`/важких `box-shadow` (посилені — лише `featured_boss`), без мерехтіння.',
   ];
 
   if (options.includeComplexityVariation) {

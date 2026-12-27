@@ -18,6 +18,10 @@ import {
   LessonBookExportOptions,
   resolvePaletteFromExportOptions,
 } from './lessonBookExporter';
+import {
+  buildRoundInfoMap,
+  isSeriesRestartEntry,
+} from '../notebook/solutionLogGrouping';
 
 export type SolutionNotebookStyle = 'classic' | 'illustrated' | 'adventure';
 
@@ -62,6 +66,7 @@ const SOURCE_LABELS: Record<SolutionLogEntry['sourceKind'], string> = {
   story_task: 'Задача уроку',
   mini_game_round: 'Раунд міні-гри',
   generated_variant: 'Згенерований варіант',
+  arena_round: 'Раунд Арени',
 };
 
 const NOTE_TYPE_LABELS: Record<string, string> = {
@@ -205,14 +210,28 @@ function renderEntryHtml(
   entry: SolutionLogEntry,
   idx: number,
   style: SolutionNotebookStyle,
-  palette: ExportThemePalette
+  palette: ExportThemePalette,
+  roundLabel?: string
 ): string {
   const promptHtml = renderExportRichHtml(entry.promptText, undefined, undefined, palette);
   const userAnsHtml = renderExportRichHtml(entry.userAnswer, undefined, undefined, palette);
   const expectedHtml = renderExportRichHtml(entry.expectedAnswer, undefined, undefined, palette);
+  const restartedSeries = isSeriesRestartEntry(entry);
+  const restartBadgeHtml = restartedSeries
+    ? ' <span class="export-chip-item">↺ Після повтору серії</span>'
+    : '';
+  const wrongAttemptsHtml =
+    entry.wrongAttempts.length > 0
+      ? `<p class="export-meta-line">Попередні спроби: ${entry.wrongAttempts
+          .map((w) => escapeHtml(w))
+          .join(', ')}${restartedSeries ? ' · ↺ Після повтору серії' : ''}</p>`
+      : restartedSeries
+      ? `<p class="export-meta-line">↺ Після повтору серії</p>`
+      : '';
   const attemptBadge = entry.firstTry
     ? '✓ З першої спроби'
     : `↺ Спроб: ${entry.attempts}`;
+  const roundPrefix = roundLabel ? ` · ${escapeHtml(roundLabel)}` : '';
   const totalsHtml =
     entry.practicalTotals && Object.keys(entry.practicalTotals).length > 0
       ? `<div class="export-chip-list">${Object.entries(entry.practicalTotals)
@@ -227,7 +246,7 @@ function renderEntryHtml(
   if (style === 'classic') {
     return `
       <section class="export-step">
-        <div class="export-step-tag">Вправа №${idx + 1} · ${escapeHtml(SOURCE_LABELS[entry.sourceKind])} · ${escapeHtml(attemptBadge)}</div>
+        <div class="export-step-tag">Вправа №${idx + 1}${roundPrefix} · ${escapeHtml(SOURCE_LABELS[entry.sourceKind])} · ${escapeHtml(attemptBadge)}${restartBadgeHtml}</div>
         <div class="export-step-body">${promptHtml}</div>
         <p style="font-variant-numeric: tabular-nums;">
           <strong>Відповідь учня:</strong> ${userAnsHtml}
@@ -235,13 +254,7 @@ function renderEntryHtml(
           <strong>Еталон:</strong> ${expectedHtml}
           ${entry.practicalOutcome ? `&nbsp;|&nbsp; <em>${escapeHtml(entry.practicalOutcome)}</em>` : ''}
         </p>
-        ${
-          entry.wrongAttempts.length > 0
-            ? `<p class="export-meta-line">Попередні спроби: ${entry.wrongAttempts
-                .map((w) => escapeHtml(w))
-                .join(', ')}</p>`
-            : ''
-        }
+        ${wrongAttemptsHtml}
         ${totalsHtml}
         ${reflectionHtml}
       </section>`;
@@ -260,7 +273,7 @@ function renderEntryHtml(
       .join(' · ');
     return `
       <section class="export-step export-step--theory">
-        <div class="export-step-tag">📐 Завдання ${idx + 1} · ${escapeHtml(SOURCE_LABELS[entry.sourceKind])}${locationMeta ? ` · ${escapeHtml(locationMeta)}` : ''}</div>
+        <div class="export-step-tag">📐 Завдання ${idx + 1}${roundPrefix} · ${escapeHtml(SOURCE_LABELS[entry.sourceKind])}${locationMeta ? ` · ${escapeHtml(locationMeta)}` : ''}${restartBadgeHtml}</div>
         <div class="export-step-body">${promptHtml}</div>
         ${illustrationHtml}
         <div class="export-layer-window">
@@ -268,6 +281,7 @@ function renderEntryHtml(
           <span class="export-meta-line"> (Перевірка: ${expectedHtml} · ${escapeHtml(attemptBadge)})</span>
           ${entry.practicalOutcome ? `<div class="export-meta-line">Результат: ${escapeHtml(entry.practicalOutcome)}</div>` : ''}
         </div>
+        ${wrongAttemptsHtml}
         ${totalsHtml}
         ${reflectionHtml}
       </section>`;
@@ -283,7 +297,7 @@ function renderEntryHtml(
 
   return `
     <section class="export-step export-step--dialogue">
-      <div class="export-step-tag">✨ Епізод ${idx + 1} · ${escapeHtml(episodeLoc)}</div>
+      <div class="export-step-tag">✨ Епізод ${idx + 1}${roundPrefix} · ${escapeHtml(episodeLoc)}${restartBadgeHtml}</div>
       <p class="export-meta-line">${escapeHtml(roleLine)}</p>
       <div class="export-step-body">${promptHtml}</div>
       ${illustrationHtml}
@@ -292,6 +306,7 @@ function renderEntryHtml(
         ${entry.practicalOutcome ? ` — ${escapeHtml(entry.practicalOutcome)}` : ''}
         <span class="export-meta-line"> (${escapeHtml(attemptBadge)})</span>
       </div>
+      ${wrongAttemptsHtml}
       ${totalsHtml}
       ${reflectionHtml}
     </section>`;
@@ -362,10 +377,13 @@ export function buildSolutionNotebookChapterFragments(
 
   const allKeepsakes = input.keepsakes || [];
   const usedKeepsakeIds = new Set<string>();
+  const roundInfoMap = buildRoundInfoMap(input.entries);
 
   const chapters: SolutionNotebookChapterFragment[] = groups.map((grp, gIdx) => {
     const entriesHtml = grp.entries
-      .map((entry, eIdx) => renderEntryHtml(entry, eIdx, input.style, palette))
+      .map((entry, eIdx) =>
+        renderEntryHtml(entry, eIdx, input.style, palette, roundInfoMap.get(entry.id)?.label)
+      )
       .join('\n');
     const notesHtml = renderNotesSectionHtml(
       grp.notes,
@@ -504,15 +522,20 @@ export function buildSolutionNotebookExportMarkdown(
     '',
   ];
 
+  const roundInfoMap = buildRoundInfoMap(input.entries);
+
   groups.forEach((grp, gIdx) => {
     lines.push(`## ${gIdx + 1}. ${grp.questTitle}`, `_${grp.subjectLabel}_`, '');
     grp.entries.forEach((entry, eIdx) => {
+      const roundBadge = roundInfoMap.get(entry.id)?.label;
+      const roundSuffix = roundBadge ? ` · ${roundBadge}` : '';
+      const restartNote = isSeriesRestartEntry(entry) ? ' · ↺ Після повтору серії' : '';
       const prefix =
         input.style === 'adventure'
-          ? `### ✨ Епізод ${eIdx + 1}${entry.storyContext?.location ? `: ${entry.storyContext.location}` : ''}`
+          ? `### ✨ Епізод ${eIdx + 1}${roundSuffix}${entry.storyContext?.location ? `: ${entry.storyContext.location}` : ''}${restartNote}`
           : input.style === 'illustrated'
-          ? `### 📐 Завдання ${eIdx + 1} (${SOURCE_LABELS[entry.sourceKind]})`
-          : `### ${eIdx + 1}. ${SOURCE_LABELS[entry.sourceKind]}`;
+          ? `### 📐 Завдання ${eIdx + 1}${roundSuffix} (${SOURCE_LABELS[entry.sourceKind]})${restartNote}`
+          : `### ${eIdx + 1}. ${roundBadge || SOURCE_LABELS[entry.sourceKind]}${restartNote}`;
       lines.push(prefix);
       if (input.style === 'adventure' && entry.storyContext?.roleLine) {
         lines.push(`_${entry.storyContext.roleLine}_`);
@@ -520,6 +543,11 @@ export function buildSolutionNotebookExportMarkdown(
       lines.push(renderExportRichMarkdown(entry.promptText));
       lines.push(`- **Відповідь:** ${renderExportRichMarkdown(entry.userAnswer)}`);
       lines.push(`- **Правильно:** ${renderExportRichMarkdown(entry.expectedAnswer)}`);
+      if (entry.wrongAttempts.length > 0) {
+        lines.push(`- **Попередні спроби / помилки:** ${entry.wrongAttempts.join(', ')}`);
+      } else if (isSeriesRestartEntry(entry)) {
+        lines.push(`- **Статус серії:** ↺ Після повтору серії`);
+      }
       if (entry.practicalOutcome) {
         lines.push(`- **Підсумок:** ${entry.practicalOutcome}`);
       }

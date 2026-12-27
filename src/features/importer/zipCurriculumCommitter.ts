@@ -69,7 +69,7 @@ export async function commitImportedQueue(params: {
   }
 
   for (const m of mediaItems) {
-    if (m.mediaBlob) {
+    if (m.mediaBlob && !m.mediaPersisted) {
       await db.saveAssetBlob(
         m.relativePath || m.fileName,
         m.mediaBlob,
@@ -238,7 +238,8 @@ export async function commitImportedQueue(params: {
     };
   }
 
-  lessonItems.forEach((item, idx) => {
+  for (let idx = 0; idx < lessonItems.length; idx++) {
+    const item = lessonItems[idx];
     const finalTitle = item.title || 'Навчальний урок';
     const isFirst = idx === 0;
     const modeToUse = isFirst ? importMode : 'append';
@@ -276,7 +277,11 @@ export async function commitImportedQueue(params: {
       firstQuestId = res.questId;
       firstBlocks = item.pipeline;
     }
-  });
+
+    if ((idx + 1) % 3 === 0 && idx + 1 < lessonItems.length) {
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    }
+  }
 
   for (let i = 1; i < blueprintItems.length; i++) {
     if (blueprintItems[i].blueprintData && currentVolumeId) {

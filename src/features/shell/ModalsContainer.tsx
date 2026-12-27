@@ -243,6 +243,8 @@ export const ModalsContainer: React.FC = () => {
             onRetryFreshVariant={hintGate.onRetryFreshVariant}
             onRequestWarmupScaffold={hintGate.onRequestWarmupScaffold}
             onRequestCareBreak={hintGate.onRequestCareBreak}
+            careExerciseTitle={hintGate.careExerciseTitle}
+            careExerciseDurationSec={hintGate.careExerciseDurationSec}
             playHintUnlockedSound={audio.playHintUnlocked}
             captchaDurationSec={captchaDurationSec}
             captchaCyclesCompleted={attemptStats?.captchaCyclesCompleted ?? 0}

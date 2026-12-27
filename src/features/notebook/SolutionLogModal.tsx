@@ -10,6 +10,19 @@ import { useShallow } from 'zustand/react/shallow';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { ContentLoaderService } from '../../services/contentLoaderService';
 import { SolutionLogEntryCard } from './SolutionLogEntryCard';
+import { useNotebookStore } from './useNotebookStore';
+import { SolutionLogSingleCanvasView } from './SolutionLogSingleCanvasView';
+import {
+  buildFilteredSolutionNotebookInput,
+  buildRoundInfoMap,
+  triggerBlobTextDownload,
+} from './solutionLogGrouping';
+import {
+  buildSolutionNotebookExportHtml,
+  buildSolutionNotebookExportMarkdown,
+} from '../export/solutionNotebookExporter';
+import { resolveExportThemePalette } from '../export/exportThemeStyles';
+import { resolveDisplaySubjectTitle } from '../../core/pedagogy/microFeedDisplayLabels';
 
 const VIEW_MODES: Array<{ id: SolutionLogViewMode; label: string }> = [
   { id: 'business', label: 'Діловий (сухий)' },
@@ -20,11 +33,13 @@ const VIEW_MODES: Array<{ id: SolutionLogViewMode; label: string }> = [
 interface SolutionLogBodyProps {
   entriesOverride?: SolutionLogEntry[];
   questIdOverride?: string;
+  initialLayoutMode?: 'cards' | 'canvas';
 }
 
 export const SolutionLogBody: React.FC<SolutionLogBodyProps> = ({
   entriesOverride,
   questIdOverride,
+  initialLayoutMode = 'cards',
 }) => {
   const {
     closeSolutionLog,
@@ -34,6 +49,9 @@ export const SolutionLogBody: React.FC<SolutionLogBodyProps> = ({
     launchErrorsOnly,
   } = useSolutionLogStore();
   const entries = entriesOverride ?? storeEntries;
+  const studentNotes = useNotebookStore((s) => s.notes);
+  const notesLoaded = useNotebookStore((s) => s.isLoaded);
+  const loadNotes = useNotebookStore((s) => s.loadNotes);
 
   const {
     activeView,
@@ -62,6 +80,9 @@ export const SolutionLogBody: React.FC<SolutionLogBodyProps> = ({
     (activeView === 'game' ? currentQuestId || undefined : undefined);
 
   const [viewMode, setViewMode] = useState<SolutionLogViewMode>('story');
+  const [layoutMode, setLayoutMode] = useState<'cards' | 'canvas'>(initialLayoutMode);
+  const [includeNotes, setIncludeNotes] = useState<boolean>(false);
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [scope, setScope] = useState<'quest' | 'subject' | 'all'>(() =>
     effectiveQuestId ? 'quest' : effectiveSubjectId ? 'subject' : 'all'
   );
@@ -78,6 +99,8 @@ export const SolutionLogBody: React.FC<SolutionLogBodyProps> = ({
     });
   }, [entries, scope, effectiveQuestId, effectiveSubjectId, errorsOnly, miniGamesOnly]);
 
+  const roundInfoMap = useMemo(() => buildRoundInfoMap(filteredEntries), [filteredEntries]);
+
   const stats = useMemo(() => {
     const total = filteredEntries.length;
     const firstTry = filteredEntries.filter((e) => e.firstTry).length;
@@ -85,6 +108,68 @@ export const SolutionLogBody: React.FC<SolutionLogBodyProps> = ({
     const generated = filteredEntries.filter((e) => e.sourceKind === 'generated_variant').length;
     return { total, firstTry, miniRounds, generated };
   }, [filteredEntries]);
+
+  const buildCurrentNotebookInput = () => {
+    const subjectLabel =
+      scope === 'subject' && effectiveSubjectId
+        ? resolveDisplaySubjectTitle(effectiveSubjectId)
+        : scope === 'all'
+        ? 'Усі предмети'
+        : undefined;
+    return buildFilteredSolutionNotebookInput({
+      entries: filteredEntries,
+      viewMode,
+      notes: includeNotes ? studentNotes : [],
+      subjectLabel,
+      gradeLabel: selectedGradeId || undefined,
+    });
+  };
+
+  const buildCurrentCanvasHtml = (): string => {
+    const nbInput = buildCurrentNotebookInput();
+    const paletteOverride = resolveExportThemePalette('active');
+    return buildSolutionNotebookExportHtml(nbInput, {
+      includeStudentNotes: includeNotes,
+      includeAnswerKeys: true,
+      colorTheme: 'active',
+      paletteOverride,
+    });
+  };
+
+  const handleOpenCanvasPreview = () => {
+    if (includeNotes && !notesLoaded) {
+      void loadNotes();
+    }
+    setLayoutMode('canvas');
+    setPreviewHtml(buildCurrentCanvasHtml());
+  };
+
+  const handleDownloadHtml = () => {
+    const html = previewHtml || buildCurrentCanvasHtml();
+    triggerBlobTextDownload(
+      `zoshyt_polotno_${new Date().toISOString().slice(0, 10)}.html`,
+      html,
+      'text/html;charset=utf-8'
+    );
+  };
+
+  const handleDownloadMarkdown = () => {
+    const nbInput = buildCurrentNotebookInput();
+    const md = buildSolutionNotebookExportMarkdown(nbInput, includeNotes);
+    triggerBlobTextDownload(
+      `zoshyt_polotno_${new Date().toISOString().slice(0, 10)}.md`,
+      md,
+      'text/markdown;charset=utf-8'
+    );
+  };
+
+  const handleToggleIncludeNotes = () => {
+    const next = !includeNotes;
+    if (next && !notesLoaded) {
+      void loadNotes();
+    }
+    setIncludeNotes(next);
+  };
 
   const handleRetryEntry = (entry: SolutionLogEntry) => {
     closeSolutionLog();
@@ -121,30 +206,65 @@ export const SolutionLogBody: React.FC<SolutionLogBodyProps> = ({
 
   return (
     <div className="max-w-[1040px] mx-auto w-full space-y-4 pb-6 min-w-0">
-      {/* Reading Mode Switcher + Scope + Filters */}
+      {/* Reading Mode Switcher + Layout Switcher + Scope + Filters */}
       <div className="p-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] space-y-2.5 min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-          <div
-            className="flex flex-wrap items-center gap-1 p-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)]"
-            role="tablist"
-            aria-label="Режим читання журналу"
-          >
-            {VIEW_MODES.map((m) => (
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <div
+              className="flex flex-wrap items-center gap-1 p-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)]"
+              role="tablist"
+              aria-label="Режим читання журналу"
+            >
+              {VIEW_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === m.id}
+                  onClick={() => setViewMode(m.id)}
+                  className={`px-2.5 py-1 rounded text-xs font-extrabold cursor-pointer transition-colors ${
+                    viewMode === m.id
+                      ? 'bg-[var(--accent)] text-[var(--accent-text)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            <div
+              className="flex flex-wrap items-center gap-1 p-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)]"
+              role="tablist"
+              aria-label="Формат перегляду списку"
+            >
               <button
-                key={m.id}
                 type="button"
                 role="tab"
-                aria-selected={viewMode === m.id}
-                onClick={() => setViewMode(m.id)}
+                aria-selected={layoutMode === 'cards'}
+                onClick={() => setLayoutMode('cards')}
                 className={`px-2.5 py-1 rounded text-xs font-extrabold cursor-pointer transition-colors ${
-                  viewMode === m.id
+                  layoutMode === 'cards'
                     ? 'bg-[var(--accent)] text-[var(--accent-text)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
-                {m.label}
+                Картки
               </button>
-            ))}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={layoutMode === 'canvas'}
+                onClick={() => setLayoutMode('canvas')}
+                className={`px-2.5 py-1 rounded text-xs font-extrabold cursor-pointer transition-colors ${
+                  layoutMode === 'canvas'
+                    ? 'bg-[var(--accent)] text-[var(--accent-text)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                Суцільне полотно
+              </button>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
@@ -205,18 +325,50 @@ export const SolutionLogBody: React.FC<SolutionLogBodyProps> = ({
             >
               Тільки міні-ігри
             </button>
+            {layoutMode === 'canvas' && (
+              <button
+                type="button"
+                aria-pressed={includeNotes}
+                onClick={handleToggleIncludeNotes}
+                className={`px-2.5 py-1 rounded-[var(--radius-sm)] border text-xs font-bold cursor-pointer ${
+                  includeNotes
+                    ? 'bg-[var(--hl-bg)] border-[var(--hl-border)] text-[var(--hl-text)]'
+                    : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text)]'
+                }`}
+              >
+                ✍️ Нотатки записничка
+              </button>
+            )}
           </div>
 
-          {firstErrorEntry && (
+          <div className="flex flex-wrap items-center gap-1.5">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => handleRetryEntry(firstErrorEntry)}
+              onClick={handleOpenCanvasPreview}
             >
-              ↺ Повторити помилкові
+              📜 Полотно (перегляд / друк)
             </Button>
-          )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleDownloadMarkdown}
+            >
+              ⬇ .md
+            </Button>
+            {firstErrorEntry && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleRetryEntry(firstErrorEntry)}
+              >
+                ↺ Повторити помилкові
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -236,8 +388,20 @@ export const SolutionLogBody: React.FC<SolutionLogBodyProps> = ({
         </span>
       </div>
 
-      {/* Entries List */}
-      {filteredEntries.length === 0 ? (
+      {/* Entries List / Single Canvas */}
+      {layoutMode === 'canvas' ? (
+        <SolutionLogSingleCanvasView
+          entries={filteredEntries}
+          notes={studentNotes}
+          includeNotes={includeNotes}
+          viewMode={viewMode}
+          previewHtml={previewHtml}
+          onClosePreview={() => setPreviewHtml(null)}
+          onDownloadHtml={handleDownloadHtml}
+          onDownloadMarkdown={handleDownloadMarkdown}
+          onRetryEntry={handleRetryEntry}
+        />
+      ) : filteredEntries.length === 0 ? (
         <div className="p-6 text-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] text-xs font-bold text-[var(--text-muted)]">
           Поки що немає записів за обраними фільтрами. Розв’яжіть задачу або раунд міні-гри в уроці — і вони з’являться тут.
         </div>
@@ -248,6 +412,7 @@ export const SolutionLogBody: React.FC<SolutionLogBodyProps> = ({
               key={entry.id}
               entry={entry}
               mode={viewMode}
+              roundLabel={roundInfoMap.get(entry.id)?.label}
               onRetryEntry={handleRetryEntry}
             />
           ))}

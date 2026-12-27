@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { WidgetDefinition, numArg, strArg } from './widget.types';
+import { stripInlineMarkup } from '../../core/utils/stripInlineMarkup';
 
 interface HotspotPoint {
   x: number;
@@ -15,20 +16,27 @@ const HotspotDiagramCard: React.FC<{
   ariaSummary?: string;
 }> = ({ title, themeKind, points, ariaSummary }) => {
   const [activeIndex, setActiveIndex] = useState(0);
-  const current = points[activeIndex] || points[0];
+  const cleanTitle = stripInlineMarkup(title);
+  const cleanPoints = points.map((p) => ({
+    ...p,
+    title: stripInlineMarkup(p.title),
+    desc: stripInlineMarkup(p.desc),
+  }));
+  const current = cleanPoints[activeIndex] || cleanPoints[0];
   const resolvedSummary =
-    ariaSummary ||
-    `${title}. Точки схеми: ${points.map((p, idx) => `${idx + 1}) ${p.title}: ${p.desc}`).join('; ')}`;
+    ariaSummary
+      ? stripInlineMarkup(ariaSummary)
+      : `${cleanTitle}. Точки схеми: ${cleanPoints.map((p, idx) => `${idx + 1}) ${p.title}: ${p.desc}`).join('; ')}`;
 
   return (
     <div className="w-full max-w-[420px] space-y-2">
       <span className="sr-only-summary">{resolvedSummary}</span>
-      <div className="text-xs font-extrabold text-[var(--primary-dark)] text-center">{title}</div>
+      <div className="text-xs font-extrabold text-[var(--primary-dark)] text-center">{cleanTitle}</div>
       <svg
         viewBox="0 0 260 150"
         className="w-full h-auto rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)]"
         role="img"
-        aria-label={title}
+        aria-label={cleanTitle}
       >
         <desc>{resolvedSummary}</desc>
         {/* Base schema illustration according to themeKind */}
@@ -48,7 +56,7 @@ const HotspotDiagramCard: React.FC<{
         )}
 
         {/* Interactive Hotspot Pins */}
-        {points.map((pt, idx) => {
+        {cleanPoints.map((pt, idx) => {
           const isSelected = idx === activeIndex;
           return (
             <g

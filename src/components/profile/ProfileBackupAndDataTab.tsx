@@ -16,6 +16,11 @@ import {
   StorageQuotaSnapshot,
 } from '../../services/storageQuotaService';
 import { LearningRhythmCompass } from '../../features/analytics/LearningRhythmCompass';
+import { summarizeCareStats, useCareRhythmStore } from '../../core/state/useCareRhythmStore';
+import {
+  ARENA_COLOR_SCHEME_OPTIONS,
+  loadArenaPracticeLog,
+} from '../../features/life-cartridges/resilience/arenaPaletteResolver';
 
 interface ProfileBackupAndDataTabProps {
   journal: JournalEntry[];
@@ -31,6 +36,12 @@ export const ProfileBackupAndDataTab: React.FC<ProfileBackupAndDataTabProps> = (
   const [isBusy, setIsBusy] = useState(false);
   const [quota, setQuota] = useState<StorageQuotaSnapshot | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const careDailyStats = useCareRhythmStore((s) => s.dailyStats);
+  const care7d = summarizeCareStats(careDailyStats, 7);
+  const arenaLog = loadArenaPracticeLog();
+  const arenaSolvedUnique = new Set(
+    Object.values(arenaLog.solvedByMode).flatMap((list) => list)
+  ).size;
 
   const refreshQuota = () => {
     getStorageQuotaSnapshot()
@@ -287,7 +298,80 @@ export const ProfileBackupAndDataTab: React.FC<ProfileBackupAndDataTabProps> = (
         </section>
       )}
 
-      {/* 3. Private Learning Rhythm Compass */}
+      {/* 3. Care Rhythm & Arena 7-Day Report */}
+      <section
+        aria-label="Ритм турботи й Арени за 7 днів"
+        className="p-3.5 rounded-[var(--radius-sm)] bg-[var(--surface-alt)] border border-[var(--border)] space-y-2.5 text-xs tabular-nums"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-extrabold text-[var(--primary-dark)]">
+            🧘 Ритм турботи й Арени (7 днів)
+          </span>
+          {care7d.averageIntervalMinutes !== null && (
+            <span className="text-[11px] font-bold text-[var(--text-muted)]">
+              Середній інтервал: ~{care7d.averageIntervalMinutes} хв
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+          <div className="p-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)]">
+            <div className="text-[var(--text-muted)] font-semibold">👀 Очі</div>
+            <div className="text-sm font-black text-[var(--text)]">{care7d.bySlot.eye_rest}</div>
+          </div>
+          <div className="p-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)]">
+            <div className="text-[var(--text-muted)] font-semibold">🧘 Тіло</div>
+            <div className="text-sm font-black text-[var(--text)]">{care7d.bySlot.somatic_body}</div>
+          </div>
+          <div className="p-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)]">
+            <div className="text-[var(--text-muted)] font-semibold">🎙️ Мовлення</div>
+            <div className="text-sm font-black text-[var(--text)]">{care7d.bySlot.voice_speech}</div>
+          </div>
+          <div className="p-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)]">
+            <div className="text-[var(--text-muted)] font-semibold">🌬️ Дихання</div>
+            <div className="text-sm font-black text-[var(--text)]">{care7d.bySlot.breath_or_brain}</div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--text-muted)]">
+          <span>
+            Завершено пауз: <strong className="text-[var(--text)]">{care7d.completedCount}</strong>
+          </span>
+          <span>
+            Пропущено/відкладено:{' '}
+            <strong className="text-[var(--text)]">
+              {care7d.skippedCount + care7d.snoozedCount + care7d.earlyClosedCount}
+            </strong>
+          </span>
+          <span>
+            Фокус: <strong className="text-[var(--text)]">{Math.round(care7d.totalFocusSeconds / 60)} хв</strong>
+          </span>
+          <span>
+            Задач Арени: <strong className="text-[var(--text)]">{arenaSolvedUnique}</strong>
+          </span>
+          <span>
+            Пасток обійдено:{' '}
+            <strong className="text-[var(--ok-text)]">{arenaLog.trapsAvoidedCount ?? 0}</strong>
+          </span>
+          <span>
+            Серій Арени:{' '}
+            <strong className="text-[var(--text)]">{arenaLog.seriesCompletedCount ?? 0}</strong>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5 text-[10px]">
+          {ARENA_COLOR_SCHEME_OPTIONS.map((opt) => (
+            <span
+              key={opt.mode}
+              className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text-muted)] font-bold"
+            >
+              {opt.shortTag}: {arenaLog.solvedByMode[opt.mode]?.length ?? 0}
+            </span>
+          ))}
+        </div>
+      </section>
+
+      {/* 4. Private Learning Rhythm Compass */}
       <LearningRhythmCompass journal={journal} />
     </div>
   );

@@ -410,6 +410,9 @@ export function mapTaskOrInteractiveBlock(
       feedbackFail: asOptStr(raw.feedbackFail),
       codeSnippet,
       codeLanguage,
+      blueprintId: asOptStr(raw.blueprintId ?? raw.blueprintRef),
+      blueprint: asRecord(raw.blueprint) ?? undefined,
+      geometry: asRecord(raw.geometry) ?? undefined,
       hints,
       copilotAdvice,
     };

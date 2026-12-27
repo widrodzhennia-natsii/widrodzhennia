@@ -6,6 +6,8 @@ import { resolveEffectiveDepthMode } from '../../core/pedagogy/depthModeHelper';
 import { useAudioEngine } from '../../hooks/useAudioEngine';
 import { useNotebookStore } from '../notebook/useNotebookStore';
 import { useSolutionLogStore } from '../../core/state/useSolutionLogStore';
+import { CareRhythmToolbarPill } from '../care-rhythm/CareRhythmToolbarPill';
+import { useQuestCareBarOffer } from '../care-rhythm/questCareHelpers';
 import { evaluateZpdState } from '../../core/pedagogy/zpdRouter';
 import { resolveBlockVariability } from '../../core/vars/variabilityStrategy';
 import { isInteractiveTaskBlockType, resolveMicroAnchorLabel } from './blocks/blockCapabilities';
@@ -21,6 +23,7 @@ import { useTaskSubmission } from './pipeline/useTaskSubmission';
 import { ZpdFastTrackAndCareBar, ZpdScaffoldBanner } from './pipeline/ZpdSupportPanels';
 import { QuestStepsList } from './pipeline/QuestStepsList';
 import { QuestPipelineModals } from './pipeline/QuestPipelineModals';
+import { CalmLoader } from '../../components/ui/CalmLoader';
 
 interface QuestPipelineProps {
   questId: string;
@@ -64,6 +67,8 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
 
   const nav = useQuestNavigation({ questId, questTitle, subjectId, gradeId, steps });
+  const gradeNumForCare = extractGradeNumber(String(nav.profile.currentGrade || 'grade_5'));
+  const careOffer = useQuestCareBarOffer(gradeNumForCare);
   const sub = useTaskSubmission({
     questId,
     questTitle,
@@ -75,7 +80,11 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
   });
 
   if (!nav.activeRawStep || nav.totalSteps === 0) {
-    return null;
+    return (
+      <div className="min-h-[260px] flex items-start">
+        <CalmLoader mode="card" delayMs={120} label="Готуємо матеріали уроку…" />
+      </div>
+    );
   }
 
   const { session, layout, profile, depthMode, safeIndex, totalSteps, activeRawStep } = nav;
@@ -154,8 +163,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
   );
 
   const openCareBreakByCategory = (category: 'somatic_pause' | 'eye_rest' | 'voice_and_speech') => {
-    const gNum = extractGradeNumber(String(profile.currentGrade || 'grade_5'));
-    const nextSc = DevelopmentalContentService.pickNextScenario(category, gNum);
+    const nextSc = DevelopmentalContentService.pickNextScenario(category, gradeNumForCare);
     if (nextSc) setActiveCareScenario(nextSc);
   };
 
@@ -213,6 +221,7 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
             />
           ) : undefined
         }
+        careIndicatorSlot={<CareRhythmToolbarPill gradeNum={gradeNumForCare} />}
         onOpenNotebook={() => useNotebookStore.getState().openWithTab('current')}
         onOpenSolutionLog={() => useSolutionLogStore.getState().openSolutionLog({ questId, subjectId })}
         onOpenAudiobook={session.openAudiobook}
@@ -307,13 +316,14 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
           nav.setDismissedFastTrack(true);
         }}
         showCareBreakOffer={
-          totalSteps >= 6 &&
-          safeIndex >= 4 &&
           activeRawStep.type !== 'block_somatic_pause' &&
           activeRawStep.type !== 'somatic_break' &&
-          !zpd.scaffoldSupport
+          !zpd.scaffoldSupport &&
+          ((careOffer.careIsDue && careOffer.careMode !== 'off') || (totalSteps >= 6 && safeIndex >= 4))
         }
-        onOpenCareBreak={() => openCareBreakByCategory(safeIndex % 2 === 0 ? 'eye_rest' : 'voice_and_speech')}
+        carePromptText={careOffer.carePromptText}
+        careActionLabel={careOffer.careActionLabel}
+        onOpenCareBreak={careOffer.openCareNow}
         copilotText={copilotStepMeta.copilotAdvice || copilotStepMeta.copilotHint}
         activeStepVars={activeStepVars}
       />

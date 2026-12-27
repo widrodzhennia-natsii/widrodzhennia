@@ -197,3 +197,31 @@ export function extractOrSynthesizeGamePassport(
     entryFile: relativePath.replace(/^\.\//, ''),
   };
 }
+
+export interface CanvasGameTelemetryInspection {
+  hasGameSubmit: boolean;
+  hasRoundsLog: boolean;
+  hasGameWrong: boolean;
+  warning?: string;
+}
+
+export function inspectCanvasGameTelemetry(htmlContent: string): CanvasGameTelemetryInspection {
+  const src = typeof htmlContent === 'string' ? htmlContent : '';
+  const hasGameSubmit = /GAME_SUBMIT/.test(src);
+  const hasRoundsLog = /roundsLog/.test(src);
+  const hasGameWrong = /GAME_WRONG/.test(src);
+
+  let warning: string | undefined;
+  if (!hasGameSubmit || !hasRoundsLog) {
+    warning = 'Гра не містить `roundsLog` — у журнал потрапить лише підсумковий бал.';
+  } else if (!hasGameWrong) {
+    warning = 'Гра не містить `GAME_WRONG` — помилкові спроби не фіксуватимуться детально.';
+  }
+
+  return {
+    hasGameSubmit,
+    hasRoundsLog,
+    hasGameWrong,
+    warning,
+  };
+}

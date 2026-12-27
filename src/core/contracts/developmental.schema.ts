@@ -53,9 +53,19 @@ export const DevelopmentalRewardSchema = z.object({
   traitPoints: z.number().nonnegative().default(10),
 });
 
+export const DevelopmentalSubkindSchema = z.enum([
+  'breath',
+  'body_mobility',
+  'eye_focus',
+  'articulation',
+  'voice_resonance',
+]);
+export type DevelopmentalSubkind = z.infer<typeof DevelopmentalSubkindSchema>;
+
 export const DevelopmentalScenarioSchema = z.object({
   id: z.string().min(1),
   category: DevelopmentalCategorySchema.default('somatic_pause'),
+  subkind: DevelopmentalSubkindSchema.optional(),
   gradeRange: z.tuple([z.number().int().min(1).max(12), z.number().int().min(1).max(12)]).default([1, 12]),
   tags: z.array(z.string()).default([]),
   title: z.string().min(1),
@@ -74,13 +84,55 @@ export type DevelopmentalScenario = z.infer<typeof DevelopmentalScenarioSchema>;
 export const LifeCaseDomainSchema = z.enum(['law', 'valeology', 'resilience', 'ecology', 'diction']);
 export type LifeCaseDomain = z.infer<typeof LifeCaseDomainSchema>;
 
+export const ArenaChallengeKindSchema = z.enum([
+  'choice',
+  'numeric_input',
+  'multi_step',
+  'engine_drill',
+]);
+export type ArenaChallengeKind = z.infer<typeof ArenaChallengeKindSchema>;
+
+export const ArenaTrapTypeSchema = z.enum([
+  'impulsive_math',
+  'reverse_percent',
+  'harmonic_mean',
+  'logic_negation',
+  'attention_reading',
+]);
+export type ArenaTrapType = z.infer<typeof ArenaTrapTypeSchema>;
+
+export const ArenaSubStepSchema = z.object({
+  prompt: z.string().min(1),
+  kind: z.enum(['choice', 'numeric']).default('choice'),
+  options: z.array(z.string().min(1)).min(2).optional(),
+  correctIdx: z.number().int().nonnegative().optional(),
+  expectedNumber: z.number().optional(),
+  unit: z.string().optional(),
+  tolerance: z.number().nonnegative().optional(),
+  trapValues: z.array(z.number()).optional(),
+  trapHint: z.string().optional(),
+  tip: z.string().optional(),
+});
+export type ArenaSubStep = z.infer<typeof ArenaSubStepSchema>;
+
 export const LifeCaseItemSchema = z.object({
   id: z.string().min(1),
   domain: LifeCaseDomainSchema,
   title: z.string().min(1),
   prompt: z.string().min(1),
-  options: z.array(z.string().min(1)).min(2),
-  correctIdx: z.number().int().nonnegative(),
+  instruction: z.string().optional(),
+  kind: ArenaChallengeKindSchema.optional(),
+  options: z.array(z.string().min(1)).default([]),
+  correctIdx: z.number().int().nonnegative().default(0),
+  expectedNumber: z.number().optional(),
+  unit: z.string().optional(),
+  tolerance: z.number().nonnegative().optional(),
+  trapValues: z.array(z.number()).optional(),
+  trapHint: z.string().optional(),
+  trapType: ArenaTrapTypeSchema.optional(),
+  steps: z.array(ArenaSubStepSchema).optional(),
+  engineId: z.string().min(1).optional(),
+  engineConfig: z.record(z.string(), z.unknown()).optional(),
   explanation: z.string().min(1),
   difficultyTier: z.enum(['adaptive', 'resilience_arena']).optional(),
   gradeRange: z.tuple([z.number().int().min(1).max(12), z.number().int().min(1).max(12)]).optional(),

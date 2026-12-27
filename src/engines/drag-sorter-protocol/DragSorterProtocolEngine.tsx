@@ -1,7 +1,21 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
 import { useTapOrDrag } from '../../hooks/useTapOrDrag';
+import {
+  type ErrorPolicyConfigLike,
+  resolveErrorResetPolicy,
+  stableConfigSignature,
+} from '../shared/errorProgressPolicy';
+import {
+  buildBasketsVerifyResultWithHistory,
+  buildProtocolVerifyResultWithHistory,
+  deterministicShuffleItems,
+} from './sorterVerification';
+import {
+  createRoundLogAccumulator,
+  type RoundLogAccumulator,
+} from '../shared/roundLogBuilder';
 
 export interface SorterBasketConfig {
   id: string;
@@ -21,7 +35,7 @@ export interface ProtocolStepConfig {
   hint?: string;
 }
 
-export interface DragSorterProtocolConfig {
+export interface DragSorterProtocolConfig extends ErrorPolicyConfigLike {
   mode?: 'baskets' | 'protocol';
   title?: string;
   instruction?: string;
@@ -33,35 +47,9 @@ export interface DragSorterProtocolConfig {
 const DEFAULT_SYMBOLS = ['●', '◆', '▲', '■', '✦'];
 const BORDER_STYLES: Array<'solid' | 'dashed' | 'dotted'> = ['solid', 'dashed', 'dotted'];
 
-function deterministicShuffle<T extends { id: string }>(arr: T[], seedStr: string): T[] {
-  if (arr.length <= 1) return [...arr];
-  let hash = 2166136261;
-  for (let i = 0; i < seedStr.length; i++) {
-    hash ^= seedStr.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  const nextRand = () => {
-    hash = (hash + 0x6d2b79f5) | 0;
-    let t = Math.imul(hash ^ (hash >>> 15), 1 | hash);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(nextRand() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  // Never start already solved in protocol mode
-  const isAlreadySolved = copy.every((item, idx) => item.id === arr[idx].id);
-  if (isAlreadySolved && copy.length >= 2) {
-    [copy[0], copy[copy.length - 1]] = [copy[copy.length - 1], copy[0]];
-  }
-  return copy;
-}
-
 export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolConfig>> = ({
   config,
+  topicPayload,
   onSubmitAnswer,
   onWrongAttempt,
   isReadOnly = false,
@@ -69,6 +57,30 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
   const hasBaskets = Array.isArray(config.baskets) && config.baskets.length > 0;
   const resolvedMode: 'baskets' | 'protocol' =
     config.mode || (hasBaskets ? 'baskets' : 'protocol');
+
+  const configSignature = useMemo(
+    () =>
+      stableConfigSignature({
+        mode: resolvedMode,
+        title: config.title,
+        instruction: config.instruction,
+        baskets: config.baskets,
+        items: config.items,
+        steps: config.steps,
+        chapterId: topicPayload?.chapterId,
+      }),
+    [
+      resolvedMode,
+      config.title,
+      config.instruction,
+      config.baskets,
+      config.items,
+      config.steps,
+      topicPayload?.chapterId,
+    ]
+  );
+
+  const errorPolicy = resolveErrorResetPolicy(config);
 
   const baskets: SorterBasketConfig[] = useMemo(() => {
     if (Array.isArray(config.baskets) && config.baskets.length > 0) {
@@ -78,7 +90,8 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
       { id: 'safe', label: 'Безпечно', symbol: '●' },
       { id: 'risk', label: 'Загроза', symbol: '▲' },
     ];
-  }, [config.baskets]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configSignature]);
 
   const basketItems: SorterItemConfig[] = useMemo(() => {
     const raw =
@@ -88,8 +101,9 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
             { id: 'i1', text: 'Офіційний домен школи (.edu.ua)', targetBasketId: baskets[0]?.id || 'safe' },
             { id: 'i2', text: 'Лист «Виграш 10 000 ₴ — введіть пароль картки»', targetBasketId: baskets[1]?.id || baskets[0]?.id || 'risk' },
           ];
-    return deterministicShuffle(raw, `${config.title || ''}:${raw.map((x) => x.id).join(',')}`);
-  }, [config.items, config.title, baskets]);
+    return deterministicShuffleItems(raw, `${config.title || ''}:${raw.map((x) => x.id).join(',')}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configSignature, baskets]);
 
   const targetProtocolSteps: ProtocolStepConfig[] = useMemo(() => {
     if (Array.isArray(config.steps) && config.steps.length > 0) {
@@ -103,7 +117,8 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
       { id: 's2', text: 'Збережіть скріншот повідомлення' },
       { id: 's3', text: 'Повідомте дорослих або вчителя' },
     ];
-  }, [config.steps, config.items]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configSignature]);
 
   // State for Baskets Mode: maps itemId -> basketId | null
   const [assignments, setAssignments] = useState<Record<string, string | null>>({});
@@ -111,13 +126,14 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
 
   // State for Protocol Mode: ordered step IDs
   const [orderedSteps, setOrderedSteps] = useState<ProtocolStepConfig[]>(() =>
-    deterministicShuffle(targetProtocolSteps, targetProtocolSteps.map((s) => s.id).join('|'))
+    deterministicShuffleItems(targetProtocolSteps, targetProtocolSteps.map((s) => s.id).join('|'))
   );
   const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
   const [protocolDraggedId, setProtocolDraggedId] = useState<string | null>(null);
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isSuccessState, setIsSuccessState] = useState(false);
+  const attemptHistoryRef = useRef<RoundLogAccumulator>(createRoundLogAccumulator());
 
   const moveItemToBasket = useCallback(
     (itemId: string, basketId: string | null) => {
@@ -140,22 +156,27 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
     onPlaceItem: moveItemToBasket,
   });
 
+  const clearBasketSelectionRef = useRef(clearBasketSelection);
+  clearBasketSelectionRef.current = clearBasketSelection;
+
   useEffect(() => {
+    attemptHistoryRef.current = createRoundLogAccumulator();
     const emptyMap: Record<string, string | null> = {};
     basketItems.forEach((it) => {
       emptyMap[it.id] = null;
     });
     setAssignments(emptyMap);
-    clearBasketSelection();
+    clearBasketSelectionRef.current();
     setMismatchedIds([]);
     setOrderedSteps(
-      deterministicShuffle(targetProtocolSteps, targetProtocolSteps.map((s) => s.id).join('|'))
+      deterministicShuffleItems(targetProtocolSteps, targetProtocolSteps.map((s) => s.id).join('|'))
     );
     setSelectedStepId(null);
     setProtocolDraggedId(null);
     setFeedback(null);
     setIsSuccessState(false);
-  }, [resolvedMode, basketItems, targetProtocolSteps, clearBasketSelection]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configSignature]);
 
   const moveProtocolStep = (index: number, direction: -1 | 1) => {
     if (isReadOnly) return;
@@ -196,6 +217,7 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
 
   const handleReset = () => {
     if (isReadOnly) return;
+    attemptHistoryRef.current = createRoundLogAccumulator();
     if (resolvedMode === 'baskets') {
       const emptyMap: Record<string, string | null> = {};
       basketItems.forEach((it) => {
@@ -205,7 +227,7 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
       clearBasketSelection();
     } else {
       setOrderedSteps(
-        deterministicShuffle(targetProtocolSteps, targetProtocolSteps.map((s) => s.id).join('|'))
+        deterministicShuffleItems(targetProtocolSteps, targetProtocolSteps.map((s) => s.id).join('|'))
       );
       setSelectedStepId(null);
       setProtocolDraggedId(null);
@@ -217,66 +239,62 @@ export const DragSorterProtocolEngine: React.FC<EngineProps<DragSorterProtocolCo
 
   const handleVerify = () => {
     if (resolvedMode === 'baskets') {
-      const unassigned = basketItems.filter((it) => !assignments[it.id]);
-      if (unassigned.length > 0) {
-        setIsSuccessState(false);
-        const hint = `Спочатку розподіліть усі картки по категоріях (залишилось: ${unassigned.length}).`;
-        setFeedback(`💡 ${hint}`);
+      const { outcome, submitPayload } = buildBasketsVerifyResultWithHistory(
+        assignments,
+        basketItems,
+        baskets,
+        errorPolicy,
+        attemptHistoryRef.current
+      );
+      setAssignments(outcome.nextAssignments);
+      setMismatchedIds(outcome.nextMismatchedIds);
+      if (outcome.clearSelection) clearBasketSelection();
+      setIsSuccessState(outcome.status === 'correct');
+      setFeedback(outcome.feedback);
+
+      if (outcome.status === 'correct' && submitPayload) {
+        onSubmitAnswer?.(submitPayload);
+      } else if (outcome.status === 'incomplete') {
         onWrongAttempt?.({
           signature: 'sorter_baskets_incomplete',
           expected: basketItems.length,
-          actual: basketItems.length - unassigned.length,
-          misconceptionHint: hint,
+          actual: basketItems.length - outcome.unassignedCount,
+          misconceptionHint: outcome.feedback.replace(/^💡\s*/, ''),
         });
-        return;
-      }
-
-      const wrong = basketItems.filter((it) => assignments[it.id] !== it.targetBasketId);
-      if (wrong.length === 0) {
-        setMismatchedIds([]);
-        setIsSuccessState(true);
-        setFeedback(`🎯 Бездоганно! Усі ${basketItems.length} карток розподілено правильно.`);
-        onSubmitAnswer?.(assignments);
       } else {
-        setMismatchedIds(wrong.map((w) => w.id));
-        setIsSuccessState(false);
-        const correctCount = basketItems.length - wrong.length;
-        const hint = `Правильно визначено ${correctCount} з ${basketItems.length} карток. Перегляньте картки, позначені знаком ⚠.`;
-        setFeedback(`⚠️ ${hint}`);
         onWrongAttempt?.({
           signature: 'sorter_baskets_mismatch',
-          expected: wrong.map((w) => ({ id: w.id, basket: w.targetBasketId })),
-          actual: wrong.map((w) => ({ id: w.id, basket: assignments[w.id] })),
-          misconceptionHint: hint,
+          expected: outcome.wrongItems.map((w) => ({ id: w.id, basket: w.targetBasketId })),
+          actual: outcome.wrongItems.map((w) => ({ id: w.id, basket: assignments[w.id] })),
+          misconceptionHint: outcome.feedback.replace(/^⚠️\s*/, ''),
         });
       }
       return;
     }
 
-    // Protocol ordering verification
-    const wrongStepIds: string[] = [];
-    orderedSteps.forEach((st, idx) => {
-      if (targetProtocolSteps[idx]?.id !== st.id) {
-        wrongStepIds.push(st.id);
-      }
-    });
+    const { outcome: protoOutcome, submitPayload } = buildProtocolVerifyResultWithHistory(
+      orderedSteps,
+      targetProtocolSteps,
+      errorPolicy,
+      attemptHistoryRef.current
+    );
+    setOrderedSteps(protoOutcome.nextOrderedSteps);
+    setMismatchedIds(protoOutcome.nextMismatchedIds);
+    if (protoOutcome.clearSelection) {
+      setSelectedStepId(null);
+      setProtocolDraggedId(null);
+    }
+    setIsSuccessState(protoOutcome.status === 'correct');
+    setFeedback(protoOutcome.feedback);
 
-    if (wrongStepIds.length === 0) {
-      setMismatchedIds([]);
-      setIsSuccessState(true);
-      setFeedback(`🎯 Протокол зібрано у правильній послідовності (${orderedSteps.length} кроків)!`);
-      onSubmitAnswer?.(orderedSteps.map((s) => s.id));
+    if (protoOutcome.status === 'correct' && submitPayload) {
+      onSubmitAnswer?.(submitPayload);
     } else {
-      setMismatchedIds(wrongStepIds);
-      setIsSuccessState(false);
-      const rightCount = orderedSteps.length - wrongStepIds.length;
-      const hint = `На правильному місці зараз ${rightCount} з ${orderedSteps.length} кроків. Використовуйте ↑ / ↓ або перетягування, щоб виправити порядок.`;
-      setFeedback(`⚠️ ${hint}`);
       onWrongAttempt?.({
         signature: 'sorter_protocol_order_error',
         expected: targetProtocolSteps.map((s) => s.id),
         actual: orderedSteps.map((s) => s.id),
-        misconceptionHint: hint,
+        misconceptionHint: protoOutcome.feedback.replace(/^⚠️\s*/, ''),
       });
     }
   };

@@ -16,13 +16,18 @@ import type {
   DictionTwisterItem,
   LifeCaseItem,
 } from '../../core/contracts/developmental.schema';
+import { useCareRhythmStore } from '../../core/state/useCareRhythmStore';
 import { SomaticPauseModal } from '../story-player/SomaticPauseModal';
+import { ResilienceArenaTab } from './resilience/ResilienceArenaTab';
+import type { ArenaColorSchemeMode } from './resilience/resilienceArena.types';
 
 export type LifeCartridgeTabId = 'law' | 'valeology' | 'ecology' | 'diction' | 'resilience';
 
 interface LifeCartridgesModalProps {
   isOpen: boolean;
   initialTab?: LifeCartridgeTabId;
+  forceTab?: LifeCartridgeTabId;
+  initialArenaMode?: ArenaColorSchemeMode;
   onClose: () => void;
 }
 
@@ -83,11 +88,15 @@ const TAB_LIST: Array<{ id: LifeCartridgeTabId; icon: string; label: string }> =
 export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
   isOpen,
   initialTab = 'resilience',
+  forceTab,
+  initialArenaMode,
   onClose,
 }) => {
-  const [activeTab, setActiveTab] = useState<LifeCartridgeTabId>(() =>
+  const [selectedTab, setActiveTab] = useState<LifeCartridgeTabId>(() =>
+    forceTab ||
     loadViewDraft<LifeCartridgeTabId>('nush_cartridges_modal_tab_v1', 1, initialTab).value
   );
+  const activeTab = forceTab ?? selectedTab;
   const prevInitialTabRef = useRef(initialTab);
   const [answers, setAnswers] = useState<Record<string, number>>({});
 
@@ -538,97 +547,47 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
         )}
 
         {activeTab === 'resilience' && (
-          <div className="space-y-4">
-            <div className="p-3.5 rounded-[var(--radius-md)] border border-[var(--hl-border)] bg-[var(--hl-bg)] text-[var(--hl-text)] flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1 flex-prose-safe">
-                <div className="text-xs font-extrabold uppercase">
-                  {resilienceBreathScenario?.title || '🌬️ Соматичне відновлення перед викликом'}
-                </div>
-                <p className="text-xs font-medium">
-                  Складна задача — це тренування «бажаного зусилля». Поточна фаза:{' '}
-                  <strong>
-                    {isBreathingActive
-                      ? resilienceBreathPhases[breathStepIdx]?.label || 'Дихання'
-                      : 'Готовий до фокусування'}
-                  </strong>{' '}
-                  (циклів: {breathCompletedCount}).
-                </p>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant={isBreathingActive ? 'accent' : 'primary'}
-                onClick={() => setIsBreathingActive((v) => !v)}
-              >
-                {isBreathingActive ? '⏸ Завершити дихання' : '🌬️ 12-сек дихальна пауза'}
-              </Button>
-            </div>
-
-            <div className="space-y-3">
-              {resilienceCases.map((ch) => {
-                const chosen = answers[ch.id];
-                const isRight = chosen === ch.correctIdx;
-                return (
-                  <div
-                    key={ch.id}
-                    className="p-3.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] space-y-2.5"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold text-[var(--primary-dark)]">{ch.title}</span>
-                      <span className="text-[11px] font-mono font-bold text-[var(--text-muted)]">
-                        {ch.difficultyTier === 'resilience_arena' ? 'Рівень: Арена' : 'Рівень: Адаптивний'}
-                      </span>
-                    </div>
-                    <p className="text-xs font-semibold text-[var(--text)] leading-relaxed">{ch.prompt}</p>
-                    <div className="grid sm:grid-cols-3 gap-2">
-                      {ch.options.map((opt, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => {
-                            const prev = answers[ch.id];
-                            setAnswers((p) => ({ ...p, [ch.id]: idx }));
-                            if (prev !== ch.correctIdx && idx === ch.correctIdx) {
-                              addTraitPoints('resilience', 6);
-                              notify('🛡️ Задача «Бажаного зусилля» подолана! +6 до стійкості.', 'success');
-                            }
-                          }}
-                          className="p-2.5 rounded-[var(--radius-sm)] border text-xs font-bold cursor-pointer"
-                          style={{
-                            borderColor:
-                              chosen === idx
-                                ? idx === ch.correctIdx
-                                  ? 'var(--ok-border)'
-                                  : 'var(--err-border)'
-                                : 'var(--border)',
-                            backgroundColor:
-                              chosen === idx
-                                ? idx === ch.correctIdx
-                                  ? 'var(--ok-bg)'
-                                  : 'var(--err-bg)'
-                                : 'var(--surface-alt)',
-                          }}
-                        >
-                          {opt}
-                        </button>
-                      ))}
-                    </div>
-                    {chosen !== undefined && (
-                      <div
-                        className={`p-2.5 rounded-[var(--radius-sm)] border text-xs font-medium ${
-                          isRight
-                            ? 'bg-[var(--ok-bg)] border-[var(--ok-border)] text-[var(--ok-text)]'
-                            : 'bg-[var(--hl-bg)] border-[var(--hl-border)] text-[var(--hl-text)]'
-                        }`}
-                      >
-                        {ch.explanation}
-                      </div>
-                    )}
-                  </div>
+          <ResilienceArenaTab
+            resilienceCases={resilienceCases}
+            answers={answers}
+            resilienceBreathScenario={resilienceBreathScenario ?? null}
+            resilienceBreathPhases={resilienceBreathPhases}
+            isBreathingActive={isBreathingActive}
+            breathStepIdx={breathStepIdx}
+            breathCompletedCount={breathCompletedCount}
+            initialArenaMode={initialArenaMode}
+            onToggleBreathing={() => setIsBreathingActive((v) => !v)}
+            onOpenDiary={() => {
+              onClose();
+              useSessionStore.getState().openDiary('diary');
+            }}
+            onRoundSolved={(ch, outcome, arenaMode, reward) => {
+              const modeNote =
+                arenaMode === 'difficulty_swapped'
+                  ? ' (інверсія кольорів)'
+                  : arenaMode === 'series_uniform'
+                  ? ' (серійний колір)'
+                  : '';
+              if (reward && !reward.allowed) {
+                notify(
+                  `✓ Задачу «${ch.title}» пройдено повторно для тренування (без повторного нарахування балів).`,
+                  'info'
                 );
-              })}
-            </div>
-          </div>
+                return;
+              }
+              const pts = reward?.points ?? (outcome.solvedCleanly ? 8 : 6);
+              addTraitPoints('resilience', pts);
+              const bonusLabel =
+                reward?.reason === 'new_mode_daily' ? ' · бонус нового режиму' : '';
+              notify(
+                `🛡️ Раунд Арени подолано${modeNote}${bonusLabel}! +${pts} до стійкості.`,
+                'success'
+              );
+            }}
+            onSelectAnswer={(ch, idx) => {
+              setAnswers((p) => ({ ...p, [ch.id]: idx }));
+            }}
+          />
         )}
       </div>
 
@@ -636,14 +595,39 @@ export const LifeCartridgesModal: React.FC<LifeCartridgesModalProps> = ({
         <SomaticPauseModal
           isOpen={true}
           scenario={activeVoiceScenario}
-          onComplete={() => {
-            DevelopmentalContentService.recordRecentScenarioId(activeVoiceScenario.id);
-            const rewardXp = activeVoiceScenario.reward?.resilienceXp ?? 15;
-            const trait = activeVoiceScenario.reward?.trait ?? 'selfRegulation';
-            const pts = activeVoiceScenario.reward?.traitPoints ?? 10;
-            addResilienceXp(rewardXp);
-            addTraitPoints(trait, pts);
-            notify(`🎙️ Вправу «${activeVoiceScenario.title}» завершено! +${pts} балів`, 'success');
+          onComplete={(meta) => {
+            const isEarlyClose = Boolean(meta?.isEarlyClose);
+            const result = useCareRhythmStore.getState().markExternalCareCompleted({
+              scenarioId: activeVoiceScenario.id,
+              slotKind: 'voice_speech',
+              source: 'manual_banner',
+              elapsedSec: meta?.elapsedSec ?? 0,
+              scenarioDurationSec: activeVoiceScenario.durationSec ?? 20,
+              isEarlyClose,
+              advanceQueue: !isEarlyClose,
+              resetFocusTimer: !isEarlyClose,
+            });
+            if (isEarlyClose) {
+              notify(
+                'Паузу закрито занадто швидко — нагорода не нарахована.',
+                'info'
+              );
+              setActiveVoiceScenario(null);
+              return;
+            }
+            if (result.rewarded) {
+              const rewardXp = activeVoiceScenario.reward?.resilienceXp ?? 15;
+              const trait = activeVoiceScenario.reward?.trait ?? 'selfRegulation';
+              const pts = activeVoiceScenario.reward?.traitPoints ?? 10;
+              addResilienceXp(rewardXp);
+              addTraitPoints(trait, pts);
+              notify(`🎙️ Вправу «${activeVoiceScenario.title}» завершено! +${pts} балів`, 'success');
+            } else {
+              notify(
+                `🎙️ Вправу «${activeVoiceScenario.title}» записано у щоденник турботи (денний ліміт балів уже досягнуто).`,
+                'info'
+              );
+            }
             setActiveVoiceScenario(null);
           }}
           onClose={() => setActiveVoiceScenario(null)}

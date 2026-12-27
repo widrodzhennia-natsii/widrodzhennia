@@ -29,6 +29,7 @@ export type {
 
 export type KeypadMode = 'auto' | 'always_internal' | 'system_only';
 export type DepthMode = 'support' | 'standard' | 'challenge';
+export type SandboxFocusTintPolicy = 'system_only' | 'user_toggle' | 'focus_tint_default';
 
 export interface ComfortPersistedState {
   theme: ThemeMode;
@@ -49,6 +50,7 @@ export interface ComfortPersistedState {
   dialogueRevealWithSound: boolean;
   keypadMode: KeypadMode;
   depthMode: DepthMode;
+  sandboxFocusTintPolicy: SandboxFocusTintPolicy;
   cvdMode: CvdMode;
   highContrast: boolean;
   followSystemContrast: boolean;
@@ -64,6 +66,11 @@ export const COMFORT_STORAGE_KEY = 'nush_comfort_v1';
 export const ALLOWED_SCALES: FontScale[] = [1, 1.15, 1.3, 1.5];
 export const ALLOWED_KEYPAD_MODES: KeypadMode[] = ['auto', 'always_internal', 'system_only'];
 export const ALLOWED_DEPTH_MODES: DepthMode[] = ['support', 'standard', 'challenge'];
+export const ALLOWED_SANDBOX_FOCUS_TINT_POLICIES: SandboxFocusTintPolicy[] = [
+  'system_only',
+  'user_toggle',
+  'focus_tint_default',
+];
 export const ALLOWED_CVD_MODES: CvdMode[] = ['none', 'deuteranopia-protanopia', 'tritanopia'];
 export const ALLOWED_DUAL_MODES: DualCodingMode[] = ['auto', 'on', 'off'];
 export const ALLOWED_TINTS: TintPreset[] = [
@@ -98,6 +105,7 @@ export const buildDefaultComfortState = (opts: {
   dialogueRevealWithSound: true,
   keypadMode: 'auto',
   depthMode: 'standard',
+  sandboxFocusTintPolicy: 'user_toggle',
   cvdMode: 'none',
   highContrast: opts.highContrast,
   followSystemContrast: true,

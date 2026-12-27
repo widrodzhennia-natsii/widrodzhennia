@@ -50,5 +50,11 @@ describe('EngineParameterSchemas parity & contracts (Stage 4)', () => {
     expect(bridgePreset.targetScorePct).toBe(60);
 
     expect(formatEngineParamsForPrompt('fraction-slicer')).toContain('targetNumerator');
+    const sorterKeys = getEngineParameterSchema('drag-sorter-protocol')?.params.map((p) => p.key) || [];
+    const bridgeKeys = getEngineParameterSchema('sandbox-game-bridge')?.params.map((p) => p.key) || [];
+    expect(sorterKeys).toContain('sandboxPalette');
+    expect(sorterKeys).toContain('preserveProgressOnError');
+    expect(bridgeKeys).toContain('sandboxPalette');
+    expect(bridgeKeys).toContain('preserveProgressOnError');
   });
 });

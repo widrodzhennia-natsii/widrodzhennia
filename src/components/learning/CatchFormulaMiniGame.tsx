@@ -79,12 +79,12 @@ export const CatchFormulaMiniGame: React.FC<CatchFormulaMiniGameProps> = ({
 
   return (
     <div className="space-y-3 p-4 bg-[var(--color-guidance-bg)] border border-[var(--color-guidance-border)] rounded-[var(--radius-sm)] shadow-sm">
-      <div className="flex items-center justify-between text-xs font-bold text-[var(--color-guidance-text)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[var(--color-guidance-text)]">
         <span>🧩 Спокійне впорядкування кроків</span>
         <span>Крок {placedPieces.length} з {totalCount}</span>
       </div>
 
-      <p className="text-xs text-[var(--hl-text)]">
+      <p className="text-xs text-[var(--hl-text)] leading-relaxed">
         Натисніть на етапи розв&apos;язання по черзі, щоб спокійно налаштуватися та відкрити підказку:
       </p>
 
@@ -97,7 +97,7 @@ export const CatchFormulaMiniGame: React.FC<CatchFormulaMiniGameProps> = ({
           placedPieces.map((p) => (
             <span
               key={p.id}
-              className="px-2.5 py-1 status-panel--success border rounded-[var(--radius-sm)] font-bold text-xs"
+              className="px-2.5 py-1 status-panel--success border rounded-[var(--radius-sm)] font-bold text-xs max-w-full break-words leading-snug"
             >
               ✓ <RichBlockText inline text={p.label} />
             </span>
@@ -106,7 +106,7 @@ export const CatchFormulaMiniGame: React.FC<CatchFormulaMiniGameProps> = ({
       </div>
 
       {!isCompleted && (
-        <div className="flex flex-wrap gap-2 pt-1">
+        <div className="flex flex-col gap-2 pt-1">
           {pieces.map((piece) => {
             const isWrong = wrongPieceId === piece.id;
             return (
@@ -115,11 +115,14 @@ export const CatchFormulaMiniGame: React.FC<CatchFormulaMiniGameProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={() => handleSelectPiece(piece)}
-                className={`font-semibold text-left transition-colors ${
+                className={`w-full !flex-nowrap !items-start justify-start h-auto py-2 px-3 gap-2 font-semibold text-left transition-colors ${
                   isWrong ? '!border-[var(--warn-border)] !bg-[var(--warn-bg)] !text-[var(--warn-text)]' : ''
                 }`}
               >
-                {isWrong ? '↺' : '✨'} <RichBlockText inline text={piece.label} />
+                <span className="shrink-0 mt-0.5">{isWrong ? '↺' : '✨'}</span>
+                <span className="min-w-0 flex-1 whitespace-normal break-words leading-snug text-left">
+                  <RichBlockText inline text={piece.label} />
+                </span>
               </Button>
             );
           })}
@@ -127,7 +130,7 @@ export const CatchFormulaMiniGame: React.FC<CatchFormulaMiniGameProps> = ({
       )}
 
       {wrongNotice && !isCompleted && (
-        <div className="status-panel status-panel--warning text-xs" role="status">
+        <div className="status-panel status-panel--warning text-xs break-words leading-snug" role="status">
           {wrongNotice}
         </div>
       )}

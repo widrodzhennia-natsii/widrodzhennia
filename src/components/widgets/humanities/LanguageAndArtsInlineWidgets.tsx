@@ -209,7 +209,15 @@ export const PerspectiveGuideSvg: React.FC<{
       <line x1="284" y1="14" x2={vX} y2={hY} stroke="var(--hl-border)" strokeWidth="1.1" strokeDasharray="3 3" />
       {canDrag && <circle cx={vX} cy={hY} r="18" fill="transparent" />}
       <circle cx={vX} cy={hY} r={canDrag ? 6 : 5} fill="var(--accent)" stroke="var(--surface)" strokeWidth="1.5" />
-      <text x={vX} y={Math.max(18, hY - 8)} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="var(--primary-dark)" style={{ fontVariantNumeric: 'tabular-nums' }}>
+      <text
+        x={Math.max(86, Math.min(214, vX))}
+        y={Math.max(18, hY - 8)}
+        textAnchor="middle"
+        fontSize="9.5"
+        fontWeight="800"
+        fill="var(--primary-dark)"
+        style={{ fontVariantNumeric: 'tabular-nums' }}
+      >
         Горизонт {hPct}% · Точка сходу F ({vPct}%)
       </text>
     </svg>

@@ -247,6 +247,9 @@ export type StoryBlockRaw =
       feedbackFail?: string;
       codeSnippet?: string;
       codeLanguage?: string;
+      blueprintId?: string;
+      blueprint?: Record<string, any>;
+      geometry?: Record<string, any>;
       illustration?: TaskIllustrationSpec;
       hints?: BlockHintItem[];
       copilotAdvice?: string;

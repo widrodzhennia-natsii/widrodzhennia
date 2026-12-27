@@ -249,22 +249,22 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
 
   const formatInstruction = isBookScope
     ? options.outputFormat === 'json'
-      ? 'Поверни ОДИН чистий валідний JSON (`{"course":{...},"chapters":[...]}` без прози/коментарів/ком/<font>/style=).'
+      ? 'ОДИН чистий валідний JSON (`{"course":{...},"chapters":[...]}` без прози/ком/<font>/style=).'
       : options.outputFormat === 'shorthand'
-      ? 'Формат (уся книга): `=== Урок 1: Назва ===` (`> Факт`, `@Спікер: репліка`, `= Правило`, `? Питання`, `[Зошит: ... | відповідь: ...]`) або строгий JSON (автоконвертація в YAML).'
-      : 'Поверни ОДИН YAML (`course:` + `chapters: [...]`), 2 пробіли, ":" у "...", без <font>/style=/коментарів.'
+      ? 'Формат (уся книга): `=== Урок 1: Назва ===` (`> Факт`, `@Спікер: репліка`, `= Правило`, `? Питання`, `[Зошит: ... | відповідь: ...]`) або JSON.'
+      : 'ОДИН YAML (`course:` + `chapters: [...]`), 2 пробіли, ":" у "...", без <font>/style=/коментарів.'
     : options.outputFormat === 'json'
-    ? 'Поверни ОДИН чистий валідний JSON (без прози/коментарів/хвостових ком/<font>/style=).'
+    ? 'ОДИН чистий валідний JSON (без прози/ком/<font>/style=).'
     : options.outputFormat === 'shorthand'
-    ? 'Формат: текстові теги (`# Назва`, `> Факт`, `@Спікер: репліка`, `= Правило`, `? Питання` + `+`/`-`, `[Зошит: умова | відповідь: ...]`) або строгий JSON (автоконвертація в YAML).'
-    : 'Поверни ОДИН чистий YAML (2 пробіли, ":" у "...", без <font>/style=/коментарів/вигаданих полів).';
+    ? 'Формат: текстові теги (`# Назва`, `> Факт`, `@Спікер: репліка`, `= Правило`, `? Питання` + `+`/`-`, `[Зошит: умова | відповідь: ...]`) або JSON.'
+    : 'ОДИН чистий YAML (2 пробіли, ":" у "...", без <font>/style=/коментарів).';
 
   const rootStructureLine = isBookScope
     ? options.outputFormat === 'json'
-      ? `Скелет: {"course":{"id":"...","title":"${options.bookTitle?.trim() || '...'}","subjectId":"${resolvedSubjectId}","gradeId":"${resolvedGradeId}","description":"...","authorLabel":"..."},"chapters":[{"id":"...","title":"...","estimatedMinutes":15,"description":"...","blocks":[...]}]}`
+      ? `Скелет: {"course":{"id":"...","title":"${options.bookTitle?.trim() || '...'}","subjectId":"${resolvedSubjectId}","gradeId":"${resolvedGradeId}","description":"...","authorLabel":"..."},"chapters":[{"id":"...","title":"...","estimatedMinutes":15,"blocks":[]}]}`
       : `Корінь: course:{id,title${options.bookTitle?.trim() ? `:"${options.bookTitle.trim()}"` : ''},subjectId: "${resolvedSubjectId}",gradeId:"${resolvedGradeId}",description,authorLabel}, chapters:[{id,title,estimatedMinutes:15,description,blocks[]}].`
     : options.outputFormat === 'json'
-    ? `Скелет: {"id":"...","title":"${options.lessonTitle?.trim() || '...'}","subjectId":"${resolvedSubjectId}","gradeId":"${resolvedGradeId}","gradeBand":"${gradeMeta.id}","estimatedMinutes":15,"description":"...","blocks":[...]}`
+    ? `Скелет: {"id":"...","title":"${options.lessonTitle?.trim() || '...'}","subjectId":"${resolvedSubjectId}","gradeId":"${resolvedGradeId}","gradeBand":"${gradeMeta.id}","estimatedMinutes":15,"blocks":[]}`
     : `Корінь: id,title${options.lessonTitle?.trim() ? `:"${options.lessonTitle.trim()}"` : ''},subjectId: "${resolvedSubjectId}",gradeId:"${resolvedGradeId}",gradeBand:"${gradeMeta.id}",estimatedMinutes:15,description,blocks[].`;
 
   const composableNarrativeParts: string[] = [];
@@ -298,7 +298,7 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   const narrativeLine = narrativeMeta
     ? `Концепція (${narrativeMeta.label}): ${narrativeMeta.promptHint}`
     : composableNarrativeParts.length > 0
-    ? `Сюжетна концепція: ${composableNarrativeParts.join('; ')}.`
+    ? `Сюжет: ${composableNarrativeParts.join('; ')}.`
     : '';
 
   const layer1Lines: string[] = [
@@ -310,9 +310,9 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
     effectiveFocusLine,
     narrativeLine,
     !hasExplicitNarrativeFlags && narrativeMeta?.id === 'story_bible' && isBookScope
-      ? 'Канон BIBLE для курсу: course.canon (план); ≤2 персонажі/глава.'
+      ? 'Канон BIBLE для курсу: course.canon; ≤2 перс./гл.'
       : '',
-    `Клас (${gradeLabelDisplay}, ${gradeMeta.id}): ${gradeMeta.pedagogicalNotes}`,
+    `${gradeLabelDisplay} (${gradeMeta.id}): вікові норми й межі класу.`,
     '',
     '## Шар 1. Структура',
     formatInstruction,
@@ -329,10 +329,10 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
     layer1Lines.push(`- ${blk.type}: ${blk.requiredFieldsSummary.replace(/^id,\s*type,\s*/, '')}`);
   }
   layer1Lines.push(
-    '- Тести: 3–4 опції+explanation; задачі: conceptId,hint/diagnosticTraps; теорія>250: microSummary≤150/microEligible:false.',
+    '- Тест: 3–4 опц.+explanation; задачі: conceptId,hint,diagnosticTraps; >250с: microSummary≤150/microEligible:false.',
     options.includeAnswerFormatRules
-      ? '- Відповіді: формат у notebookPrompt (обовʼязк.`correctAnswer`,альт.`|`; ділення з остачею=2 кр.; ANSWER-FORMATS).'
-      : '- Відповіді: у notebookPrompt вказуй формат (обовʼязк.`correctAnswer`,альт.`|`; ділення з остачею=2 кр.); `answerFields[]`({id,expected}),`answerOrder`,`answerFormatHint`,`inputPlaceholder`(без відповіді!),`answerUnit`,`storyContext`,`depthMode`,`reflectionSummary.thinkPrompt`.',
+      ? '- Відповіді: у notebookPrompt формат (`correctAnswer`, альт.`|`; ділення з остачею=2 кр.; ANSWER-FORMATS).'
+      : '- Відповіді: у notebookPrompt вказуй формат (`correctAnswer`, альт.`|`; ділення з остачею=2 кр.); `answerFields[]`({id,expected}),answerOrder,answerFormatHint,inputPlaceholder(без відп.),answerUnit,storyContext,depthMode,`reflectionSummary.thinkPrompt`.',
     '- formulaText — ЛИШЕ формула; [[thesis]]/[[law_warn]] — ЛИШЕ з нового рядка; blockRoleTag("theory"|"practice_task"|"engine_module"|"sandbox_game"),$...,nextBlockId; без `//`/`/* */`/`#`.'
   );
   if (wellbeingMode === 'system_auto') {
@@ -348,7 +348,7 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
     '',
     options.includeAllInlinesWithHints
       ? `## Шар 2. Інлайни/схеми (${gradeMeta.label} · ${subjectDisplay})`
-      : `## Шар 2. Теги й віджети (${gradeMeta.label} · ${subjectDisplay})`,
+      : '## Шар 2. Теги й віджети',
   ];
   if (visibleTags.length > 0) {
     layer2Lines.push('Інлайн-маркери [[...]]:');
@@ -359,9 +359,12 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
           : `- ${tag.syntax} — ${tag.hint}`
       );
     }
+    layer2Lines.push(
+      'НЕ вкладай одні [[...]] всередину інших [[...]] (окрім [...] у [[ortho:...]]); заборонено у SVG ({{venn}},{{cycle_diagram}},{{tree}},{{timeline}},{{flow}}), кнопках і службові нотатки.'
+    );
   }
   if (allowedWidgets.length > 0) {
-    layer2Lines.push('SVG {{type:k=v;...}} (";","..."):');
+    layer2Lines.push('SVG {{type:k=v;...}}:');
     for (const w of allowedWidgets) {
       layer2Lines.push(
         options.includeAllInlinesWithHints
@@ -375,7 +378,7 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
     );
     if (allowedTags.some((t) => t.id === 'tangle')) {
       layer2Lines.push(
-        '- Живі числа: {{tangle:var="a";...}} + {{scope_expr}} + {{rect_geo:varW=a;varH=b}}(varNum/varDen/varDeg).'
+        '- {{tangle:var="a";...}} + {{scope_expr}} + {{rect_geo:varW=a;varH=b}}.'
       );
     }
     if (allowedWidgets.some((w) => w.id === 'grid')) {
@@ -386,12 +389,12 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   }
   if (allowedTags.some((t) => t.id === 'morpheme_parts')) {
     layer2Lines.push(
-      'УВАГА: у тексті — [[morpheme:...]], у block_text_marking.sentence — ТІЛЬКИ [[morpheme_parts:...]].'
+      'УВАГА: текст — [[morpheme:...]], block_text_marking.sentence — ТІЛЬКИ [[morpheme_parts:...]].'
     );
   }
   if (allowedTags.some((t) => t.id === 'subj' || t.id === 'pred')) {
     layer2Lines.push(
-      'Синтаксис (стандарт): [[subj]] = 1 лінія (───), [[pred]] = 2 лінії (═══), [[attr]] = 〰, [[obj]] = - - -, [[adv]] = ─·─·.'
+      'Синтаксис: [[subj]] = 1 лінія (───), [[pred]] = 2 лінії (═══), [[attr]]=〰, [[obj]]=- - -, [[adv]]=─·─·.'
     );
   }
   if (tagsListTruncated || widgetListTruncated) {
@@ -404,7 +407,7 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   if (selectedEngines.length > 0) {
     const layer3Title = isAllSubjectEngines
       ? `## Шар 3. Повний перелік рушіїв за предметом (${selectedEngines.length} шт.${options.includeLowerGradeEngines ? ', включно з молодшими класами до верхньої межі' : ''})`
-      : '## Шар 3. Обрані рушії (block_interactive_sandbox)';
+      : '## Шар 3. Рушії (block_interactive_sandbox)';
     const layer3Lines: string[] = ['', layer3Title];
     if (isAllSubjectEngines) {
       layer3Lines.push(
@@ -449,7 +452,7 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
           `  Приклад: ${JSON.stringify({
             type: 'block_interactive_sandbox',
             engineId: eng.engineId,
-            instruction: eng.presetInstruction,
+            instruction: '...',
             engineConfig: eng.presetConfig,
           })}`
         );
@@ -457,7 +460,7 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
     }
     if (selectedEngines.some((e) => e.engineId === 'sandbox-game-bridge')) {
       layer3Lines.push(
-        '- sandbox_game: sandboxPalette ("combine_theme"|"game_native"), storyContext, tasks[].'
+        '- sandbox_game: sandboxPalette ("combine_theme"|"game_native"), preserveProgressOnError?, storyContext, rounds[...]/tasks[] (games/<id>/index.html: tasks[]+storyContext).'
       );
     }
     sections.push(layer3Lines.join('\n'));
@@ -466,7 +469,7 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   const layer4Lines: string[] = [];
   if (options.includeVarsAndProfiles) {
     layer4Lines.push(
-      '- DAG vars: randInt|pick(a,b)(без`[]`,чи`{pick:[]}`)|[min,max,step] → round,floor,ceil,abs,min,max,sqrt,pow,gcd (ЗАБОРОНЕНО `Math.floor`/abs) → correctAnswer:"{{ans}}"; where/invariants(≠0); мікс→difficultyProfiles/autoScale:false; 0,5=0.5.'
+      '- DAG vars: randInt|pick(a,b)|[min,max,step]→round/floor/ceil/abs/min/max/sqrt/pow/gcd (ЗАБОРОНЕНО `Math.floor`/abs)→correctAnswer:"{{ans}}"; where/invariants(≠0); autoScale:false; 0.5.'
     );
   }
   if (options.includeAntiGuessing) {
@@ -476,7 +479,7 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
   }
   if (options.includeMicroAnchors) {
     layer4Lines.push(
-      '- 1 картка = 1–2 тези: microAnchors[](id,title,sourceStepId,targetConceptId,associativeHook,explanation), microEligible, microSummary≤150, associativeHook.'
+      '- 1 картка = 1–2 тези: microAnchors[](id,title,sourceStepId,targetConceptId,associativeHook), microEligible, microSummary≤150.'
     );
   }
   if (layer4Lines.length > 0) {

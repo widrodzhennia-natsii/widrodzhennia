@@ -5,6 +5,8 @@ import { DialogueCard } from '../DialogueCard';
 import { SomaticPauseModal, type SomaticActivityId } from '../SomaticPauseModal';
 import { ResolvedBlockContext } from './blockProps';
 import { useProfileStore } from '../../../core/state/useProfileStore';
+import { useCareRhythmStore } from '../../../core/state/useCareRhythmStore';
+import { inferSlotKindFromScenario } from '../../care-rhythm/careQueueResolver';
 import { extractGradeNumber } from '../../../services/content/contentPathRouter';
 import { DevelopmentalContentService } from '../../../services/developmentalContentService';
 
@@ -97,15 +99,27 @@ export const SomaticPauseStepBlock: React.FC<DialogueSomaticProps> = ({ step, ct
         exhaleSec={s.exhaleSec}
         restSec={s.restSec}
         cues={s.cues}
-        onComplete={() => {
-          if (resolvedScenario?.id) {
-            DevelopmentalContentService.recordRecentScenarioId(resolvedScenario.id);
+        onComplete={(meta) => {
+          const isEarlyClose = Boolean(meta?.isEarlyClose);
+          useCareRhythmStore.getState().markExternalCareCompleted({
+            scenarioId: resolvedScenario?.id,
+            slotKind: resolvedScenario ? inferSlotKindFromScenario(resolvedScenario) : 'breath_or_brain',
+            source: 'story_block',
+            elapsedSec: meta?.elapsedSec ?? 0,
+            isEarlyClose,
+            advanceQueue: !isEarlyClose,
+            resetFocusTimer: !isEarlyClose,
+          });
+          if (!isEarlyClose) {
+            if (resolvedScenario?.id) {
+              DevelopmentalContentService.recordRecentScenarioId(resolvedScenario.id);
+            }
+            const rewardXp = resolvedScenario?.reward?.resilienceXp ?? 15;
+            const traitName = resolvedScenario?.reward?.trait ?? 'selfRegulation';
+            const traitPoints = resolvedScenario?.reward?.traitPoints ?? 15;
+            ctx.onAddResilienceXp(rewardXp);
+            ctx.onAddTraitPoints(traitName, traitPoints);
           }
-          const rewardXp = resolvedScenario?.reward?.resilienceXp ?? 15;
-          const traitName = resolvedScenario?.reward?.trait ?? 'selfRegulation';
-          const traitPoints = resolvedScenario?.reward?.traitPoints ?? 15;
-          ctx.onAddResilienceXp(rewardXp);
-          ctx.onAddTraitPoints(traitName, traitPoints);
           ctx.onStepAdvance();
         }}
       />

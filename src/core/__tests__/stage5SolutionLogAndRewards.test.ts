@@ -100,11 +100,12 @@ describe('Stage 5: Solution Log, 3 Reading Modes & Proportional Rewards', () => 
       variantNonce: 0,
       score: 85,
       missedItems: ['Крок 2'],
+      fallbackWrongAttempts: ['Спроба 99'],
       fallbackPrompt: 'Лабіринт',
     });
     expect(fallbackSummary).toHaveLength(1);
     expect(fallbackSummary[0].userAnswer).toContain('85%');
-    expect(fallbackSummary[0].wrongAttempts).toEqual(['Крок 2']);
+    expect(fallbackSummary[0].wrongAttempts).toEqual(['Крок 2', 'Спроба 99']);
 
     // Compaction caps length & strips heavy data: URIs
     const bigBatch: SolutionLogEntry[] = Array.from(
@@ -254,5 +255,74 @@ describe('Stage 5: Solution Log, 3 Reading Modes & Proportional Rewards', () => 
     expect(html).toContain('wrongList');
     expect(html).toContain('roundsLog: S.roundLogs.slice()');
     expect(html).toContain('practicalTotals:');
+  });
+
+  it('renders single-canvas continuous stream with 4-round numbering, wrongAttempts, restart badge, and drawer cross-link', async () => {
+    const fourRoundEntries: SolutionLogEntry[] = [1, 2, 3, 4].map((num, idx) => ({
+      id: `round_entry_${num}`,
+      timestamp: 1_700_000_000_000 + num * 1000,
+      gradeId: 'grade-05',
+      subjectId: 'math-meridian',
+      questId: 'q_percent',
+      questTitle: 'Відсотки на ярмарку',
+      stepId: 'sandbox_shop',
+      stepIndex: 2,
+      variantKey: `q_percent::sandbox_shop::v0::r${idx}`,
+      sourceKind: 'mini_game_round',
+      promptText: `Товар ${num}: ціна ${num * 100} грн, знижка 10%`,
+      userAnswer: `${num * 90} грн`,
+      wrongAttempts: num === 2 ? ['190 грн'] : [],
+      expectedAnswer: `${num * 90} грн`,
+      attempts: num === 2 ? 2 : 1,
+      firstTry: num !== 2,
+      storyContext: {
+        location: 'Ярмарок Мерідіану',
+        roleLine: num === 2 ? 'Успішно після повернення серії на початок' : 'Допомога Румбу',
+      },
+    }));
+
+    const cardsHtml = renderToStaticMarkup(
+      React.createElement(SolutionLogBody, {
+        entriesOverride: fourRoundEntries,
+        questIdOverride: 'q_percent',
+      })
+    );
+    expect(cardsHtml).toContain('Картки');
+    expect(cardsHtml).toContain('Суцільне полотно');
+    expect(cardsHtml).toContain('Полотно (перегляд / друк)');
+    expect(cardsHtml).toContain('⬇ .md');
+    expect(cardsHtml).toContain('Раунд 1/4');
+    expect(cardsHtml).toContain('Раунд 4/4');
+    expect(cardsHtml).toContain('↺ Після повтору серії');
+
+    const canvasHtml = renderToStaticMarkup(
+      React.createElement(SolutionLogBody, {
+        entriesOverride: fourRoundEntries,
+        questIdOverride: 'q_percent',
+        initialLayoutMode: 'canvas',
+      })
+    );
+    expect(canvasHtml).toContain('data-canvas-view="story"');
+    expect(canvasHtml).toContain('Раунд 1/4');
+    expect(canvasHtml).toContain('Раунд 2/4');
+    expect(canvasHtml).toContain('Раунд 4/4');
+    expect(canvasHtml).toContain('190 грн');
+    expect(canvasHtml).toContain('↺ Після повтору серії');
+
+    const cardWithRound = renderToStaticMarkup(
+      React.createElement(SolutionLogEntryCard, {
+        entry: fourRoundEntries[1],
+        mode: 'adventure',
+        roundLabel: 'Раунд 2/4',
+      })
+    );
+    expect(cardWithRound).toContain('Раунд 2/4');
+    expect(cardWithRound).toContain('↺ Після повтору серії');
+
+    const { GlobalNotebookDrawer } = await import('../../features/notebook/GlobalNotebookDrawer');
+    const drawerHtml = renderToStaticMarkup(
+      React.createElement(GlobalNotebookDrawer, { forceOpen: true, initialTab: 'archive' })
+    );
+    expect(drawerHtml).toContain('Журнал розв’язаних вправ');
   });
 });

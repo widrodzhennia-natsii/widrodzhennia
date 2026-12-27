@@ -2,13 +2,22 @@ import React from 'react';
 import { Button } from '../../../components/ui/Button';
 import { DIARY_MOOD_LABELS, formatMinutesUk } from '../useDiaryStore';
 import { DiaryMood } from '../../../core/storage/db';
+import { CareDailyStats, useCareRhythmStore } from '../../../core/state/useCareRhythmStore';
 import { useDiaryModalState } from './useDiaryModalState';
 
 interface DiaryEntriesTabProps {
   state: ReturnType<typeof useDiaryModalState>;
+  dailyCareStatsOverride?: Record<string, CareDailyStats>;
 }
 
-export const DiaryEntriesTab: React.FC<DiaryEntriesTabProps> = ({ state }) => (
+export const DiaryEntriesTab: React.FC<DiaryEntriesTabProps> = ({
+  state,
+  dailyCareStatsOverride,
+}) => {
+  const storeDailyStatsMap = useCareRhythmStore((s) => s.dailyStats);
+  const dailyStatsMap = dailyCareStatsOverride ?? storeDailyStatsMap;
+
+  return (
   <div className="space-y-3.5">
     <div className="p-2.5 rounded-[var(--radius-sm)] bg-[var(--hl-bg)] border border-[var(--hl-border)] text-[var(--hl-text)] text-xs flex flex-wrap items-center justify-between gap-2 tabular-nums">
       <span className="font-extrabold">📖 Записів у щоденнику: {state.entries.length}</span>
@@ -86,6 +95,19 @@ export const DiaryEntriesTab: React.FC<DiaryEntriesTabProps> = ({ state }) => (
           const dayLoggedMin = dayEntries.reduce((sum, item) => sum + (item.durationMin || 0), 0);
           const lessonsDoneCount = dayEntries.filter((e) => e.kind === 'auto_lesson').length;
           const lastMood = dayEntries.find((e) => e.mood)?.mood;
+          const careDay = dailyStatsMap[dateKey] ?? null;
+          const careTotalCount = careDay
+            ? careDay.completedBySlot.eye_rest +
+              careDay.completedBySlot.somatic_body +
+              careDay.completedBySlot.voice_speech +
+              careDay.completedBySlot.breath_or_brain
+            : 0;
+          const hasCareStrip = Boolean(
+            careDay &&
+              (careDay.focusSeconds >= 60 ||
+                careTotalCount > 0 ||
+                careDay.arenaSeriesCompleted > 0)
+          );
           return (
             <div
               key={dateKey}
@@ -108,6 +130,26 @@ export const DiaryEntriesTab: React.FC<DiaryEntriesTabProps> = ({ state }) => (
                 {dayLoggedMin > 0 && <span>⏱️ {formatMinutesUk(dayLoggedMin)}</span>}
               </div>
 
+              {hasCareStrip && careDay && (
+                <div className="p-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-[var(--text)] tabular-nums">
+                  <span className="font-extrabold text-[var(--primary-dark)]">
+                    Баланс фокусу й турботи:
+                  </span>
+                  {careDay.focusSeconds >= 60 && (
+                    <span>🎯 {Math.round(careDay.focusSeconds / 60)} хв</span>
+                  )}
+                  <span>👀 Очі: {careDay.completedBySlot.eye_rest}</span>
+                  <span>🧘 Тіло: {careDay.completedBySlot.somatic_body}</span>
+                  <span>🎙️ Мовлення: {careDay.completedBySlot.voice_speech}</span>
+                  <span>🌬️ Дихання: {careDay.completedBySlot.breath_or_brain}</span>
+                  {careDay.arenaSeriesCompleted > 0 && (
+                    <span className="font-bold text-[var(--ok-text)]">
+                      🛡️ Серій Арени: {careDay.arenaSeriesCompleted}
+                    </span>
+                  )}
+                </div>
+              )}
+
               <div className="space-y-1.5">
                 {dayEntries.map((item) => {
                   const relatedNotesCount = item.lessonId
@@ -125,7 +167,11 @@ export const DiaryEntriesTab: React.FC<DiaryEntriesTabProps> = ({ state }) => (
                     >
                       <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
                         <span className="truncate font-semibold">
-                          {item.kind === 'auto_lesson' ? '✓ Автозвіт уроку' : '✍️ Нотатка'}
+                          {item.kind === 'auto_lesson'
+                            ? '✓ Автозвіт уроку'
+                            : item.kind === 'auto_task'
+                            ? '🛡️ Підсумок тренування'
+                            : '✍️ Нотатка'}
                           {item.subjectTitle ? ` · ${item.subjectTitle}` : ''}
                           {item.durationMin ? ` · ${item.durationMin} хв` : ''}
                         </span>
@@ -173,4 +219,5 @@ export const DiaryEntriesTab: React.FC<DiaryEntriesTabProps> = ({ state }) => (
       )}
     </div>
   </div>
-);
+  );
+};

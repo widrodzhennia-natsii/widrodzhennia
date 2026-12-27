@@ -8,7 +8,10 @@ import { ContentLoaderService } from '../../services/contentLoaderService';
 import { YamlBlueprintParser, YamlCurriculumParser } from '../../services/yamlCurriculumParser';
 import { YamlDevelopmentalParser } from '../../services/yaml/yamlDevelopmentalParser';
 import { dumpObjectToYaml } from '../../services/yaml/yamlSyntaxSanitizer';
-import { extractOrSynthesizeGamePassport } from '../../core/ingestion/canvasGamePassportParser';
+import {
+  extractOrSynthesizeGamePassport,
+  inspectCanvasGameTelemetry,
+} from '../../core/ingestion/canvasGamePassportParser';
 
 export function serializeLessonItemToYaml(item: ExtractedLessonItem): string {
   if (item.convertedYaml && item.convertedYaml.trim()) {
@@ -65,13 +68,18 @@ export function resolveUpdatedQueueItem(
   item: ExtractedLessonItem,
   newType: ExtractedLessonItem['fileType']
 ): { nextItem: ExtractedLessonItem; error?: string } {
-  let { mapData, blueprintData, characterData, developmentalMeta, canvasGameMeta } = item;
+  let { mapData, blueprintData, characterData, developmentalMeta, canvasGameMeta, telemetryWarning } = item;
 
-  if (newType === 'canvas_game' && !canvasGameMeta) {
-    canvasGameMeta = extractOrSynthesizeGamePassport(
-      item.textContent || '',
-      item.relativePath || item.fileName
-    );
+  if (newType === 'canvas_game') {
+    if (!canvasGameMeta) {
+      canvasGameMeta = extractOrSynthesizeGamePassport(
+        item.textContent || '',
+        item.relativePath || item.fileName
+      );
+    }
+    if (!telemetryWarning && item.textContent) {
+      telemetryWarning = inspectCanvasGameTelemetry(item.textContent).warning;
+    }
   }
   if (newType === 'world_map' && !mapData && item.textContent) {
     mapData = YamlCurriculumParser.parseWorldMapContent(item.textContent, item.title);
@@ -116,6 +124,7 @@ export function resolveUpdatedQueueItem(
       characterData,
       developmentalMeta,
       canvasGameMeta,
+      telemetryWarning,
     },
   };
 }

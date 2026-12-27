@@ -7,6 +7,7 @@ import {
   ALLOWED_DEPTH_MODES,
   ALLOWED_DUAL_MODES,
   ALLOWED_KEYPAD_MODES,
+  ALLOWED_SANDBOX_FOCUS_TINT_POLICIES,
   ALLOWED_SCALES,
   ALLOWED_TINTS,
   COMFORT_STORAGE_KEY,
@@ -72,6 +73,11 @@ export const loadComfortState = (): ComfortPersistedState => {
         parsed.dialogueRevealWithSound !== undefined ? Boolean(parsed.dialogueRevealWithSound) : true,
       keypadMode: ALLOWED_KEYPAD_MODES.includes(parsed.keypadMode) ? parsed.keypadMode : 'auto',
       depthMode: ALLOWED_DEPTH_MODES.includes(parsed.depthMode) ? parsed.depthMode : 'standard',
+      sandboxFocusTintPolicy: ALLOWED_SANDBOX_FOCUS_TINT_POLICIES.includes(
+        parsed.sandboxFocusTintPolicy
+      )
+        ? parsed.sandboxFocusTintPolicy
+        : 'user_toggle',
       cvdMode: ALLOWED_CVD_MODES.includes(parsed.cvdMode) ? parsed.cvdMode : 'none',
       highContrast,
       followSystemContrast,
@@ -113,6 +119,7 @@ export const pickComfortPersisted = (s: ComfortPersistedState): ComfortPersisted
   dialogueRevealWithSound: s.dialogueRevealWithSound,
   keypadMode: s.keypadMode,
   depthMode: s.depthMode,
+  sandboxFocusTintPolicy: s.sandboxFocusTintPolicy,
   cvdMode: s.cvdMode,
   highContrast: s.highContrast,
   followSystemContrast: s.followSystemContrast,

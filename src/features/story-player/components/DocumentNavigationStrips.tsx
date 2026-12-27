@@ -153,7 +153,7 @@ export const DocumentNavigationStrips: React.FC<DocumentNavigationStripsProps> =
             <div className="text-[10px] font-extrabold uppercase tracking-wide opacity-80">
               📌 Орієнтир · Крок {safeIndex + 1}
             </div>
-            <div className="text-xs font-extrabold truncate">
+            <div className="text-xs font-extrabold break-words leading-snug">
               {stripInlineMarkup(microAnchorLabel) || microAnchorLabel}
             </div>
           </div>

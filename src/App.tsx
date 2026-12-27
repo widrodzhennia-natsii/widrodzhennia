@@ -3,6 +3,7 @@ import { AppShell } from './components/layout/AppShell';
 import { MainHubRouter } from './features/shell/MainHubRouter';
 import { ModalsContainer } from './features/shell/ModalsContainer';
 import { FeedbackHost } from './components/ui/FeedbackHost';
+import { CareRhythmHeartbeat } from './features/care-rhythm/CareRhythmHeartbeat';
 import { useAudioEngine } from './hooks/useAudioEngine';
 import { useAppNavigation } from './hooks/useAppNavigation';
 import { useNavigationHistorySync } from './hooks/useNavigationHistorySync';
@@ -16,7 +17,7 @@ export default function App() {
   const audio = useAudioEngine();
   const nav = useAppNavigation();
   useNavigationHistorySync();
-  const { activeView, currentQuestId, currentStepIndex, selectedGradeId } = useProfileDataView();
+  const { activeView, selectedGradeId } = useProfileDataView();
   const resources = useProfileStore((s) => s.profile.resources);
 
   useEffect(() => {
@@ -36,7 +37,7 @@ export default function App() {
         timestamp: Date.now(),
       };
     });
-  }, [currentQuestId, currentStepIndex]);
+  }, []);
 
   return (
     <AppShell
@@ -52,6 +53,7 @@ export default function App() {
       <MainHubRouter />
       <ModalsContainer />
       <FeedbackHost />
+      <CareRhythmHeartbeat />
     </AppShell>
   );
 }

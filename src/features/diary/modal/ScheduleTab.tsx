@@ -9,6 +9,8 @@ import { ScheduleSlotCard } from '../ScheduleSlotCard';
 import type { GuidedBreakMode } from '../useGuidedScheduleStore';
 import type { SomaticActivityId } from '../../story-player/SomaticPauseModal';
 import { ScheduleAutoStudio } from './ScheduleAutoStudio';
+import { GuidedSoundSettingsPanel } from './GuidedSoundSettingsPanel';
+import { CareRhythmSettingsSection } from '../../../components/comfort/CareRhythmSettingsSection';
 import { BREAK_OPTIONS, DURATION_OPTIONS, useDiaryModalState } from './useDiaryModalState';
 
 interface ScheduleTabProps {
@@ -180,6 +182,12 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ state, onClose, onTrig
             <span>Перехід через мапу дня</span>
           </label>
         </div>
+
+        <GuidedSoundSettingsPanel
+          options={state.guidedOptions}
+          onUpdate={state.updateGuidedOptions}
+          notify={state.notify}
+        />
       </div>
     )}
 
@@ -308,5 +316,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({ state, onClose, onTrig
         </div>
       </form>
     </details>
+
+    <CareRhythmSettingsSection compact={true} />
   </div>
 );

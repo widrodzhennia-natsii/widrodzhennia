@@ -110,7 +110,7 @@ describe('Modular Prompt Pipeline (learning-ux-2026-12 Stage 8)', () => {
     expect(res.promptText).toContain('geo_step_reveal');
   });
 
-  it('keeps external_game prompt token-efficient while embedding Freeze & Confirm, GAME_REQUEST_INPUT, roundsLog, tasks[], characters fallback, and responsive grid', () => {
+  it('keeps external_game prompt token-efficient while embedding full GAME_WRONG, roundsLog, practicalTotals, sandboxPalette, tasks[], depthMode, and responsive grid', () => {
     const res = composeTieredPrompt({
       ...BASE_OPTIONS,
       developmentalMode: 'external_game',
@@ -120,7 +120,17 @@ describe('Modular Prompt Pipeline (learning-ux-2026-12 Stage 8)', () => {
     expect(res.promptText).toContain('Freeze & Confirm');
     expect(res.promptText).toContain('GAME_REQUEST_INPUT');
     expect(res.promptText).toContain('COMBINE_INPUT_VALUE');
-    expect(res.promptText).toContain('roundsLog[]');
+    expect(res.promptText).toContain('expected');
+    expect(res.promptText).toContain('actual');
+    expect(res.promptText).toContain('roundsLog');
+    expect(res.promptText).toContain('promptText');
+    expect(res.promptText).toContain('userAnswer');
+    expect(res.promptText).toContain('expectedAnswer');
+    expect(res.promptText).toContain('wrongAttempts');
+    expect(res.promptText).toContain('firstTry');
+    expect(res.promptText).toContain('practicalTotals');
+    expect(res.promptText).toContain('sandboxPalette');
+    expect(res.promptText).toContain('depthMode');
     expect(res.promptText).toContain('reflectionSummary');
     expect(res.promptText).toContain('tasks[]');
     expect(res.promptText).toContain('storyContext');

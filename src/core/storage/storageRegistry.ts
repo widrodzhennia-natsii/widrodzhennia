@@ -32,6 +32,7 @@ export const STORAGE_KEYS = {
   LEARNING_RHYTHM: 'nush_learning_rhythm_v1',
   UNLOCKED_LAB_PRESETS: 'nush_unlocked_lab_presets_v1',
   GUIDED_SCHEDULE_SESSION: 'nush_guided_schedule_session_v1',
+  CARE_RHYTHM_STATE: 'nush_care_rhythm_state_v1',
 
   // Preferences (durable settings)
   THEME: 'nush_theme_v1',
@@ -43,6 +44,10 @@ export const STORAGE_KEYS = {
   MICRO_FEED_PREFS: 'nush_micro_feed_prefs_v1',
   AUDIOBOOK_PREFS: 'nush_audiobook_prefs_v1',
   AUTHOR_GATE_CONFIG: 'nush_author_gate_cfg_v1',
+  GUIDED_SCHEDULE_OPTIONS: 'nush_guided_schedule_options_v1',
+  CARE_RHYTHM_PREFS: 'nush_care_rhythm_prefs_v1',
+  ARENA_COLOR_SCHEME: 'nush_resilience_arena_palette_v1',
+  ARENA_PRACTICE_LOG: 'nush_resilience_arena_log_v1',
 
   // Window drafts (active UI state preserved across reloads)
   AUTHOR_LESSON_DRAFT: 'nush_author_lesson_draft_v1',
@@ -142,6 +147,12 @@ export const STORAGE_REGISTRY: Record<StorageKeyValue, StorageKeyMeta> = {
     schemaVersion: 1,
     description: 'Активний маршрут навчання за розкладом.',
   },
+  [STORAGE_KEYS.CARE_RHYTHM_STATE]: {
+    category: 'user-data',
+    includeInBackup: true,
+    schemaVersion: 1,
+    description: 'Поточний індекс та останній канал циклічної черги турботи.',
+  },
 
   [STORAGE_KEYS.THEME]: {
     category: 'preferences',
@@ -196,6 +207,30 @@ export const STORAGE_REGISTRY: Record<StorageKeyValue, StorageKeyMeta> = {
     includeInBackup: false,
     schemaVersion: 1,
     description: 'Локальний спосіб перевірки доступу дорослого (PIN не включається в експорт).',
+  },
+  [STORAGE_KEYS.GUIDED_SCHEDULE_OPTIONS]: {
+    category: 'preferences',
+    includeInBackup: true,
+    schemaVersion: 1,
+    description: 'Налаштування звукових оповіщень, перерв і вигляду таймера розкладу.',
+  },
+  [STORAGE_KEYS.CARE_RHYTHM_PREFS]: {
+    category: 'preferences',
+    includeInBackup: true,
+    schemaVersion: 1,
+    description: 'Налаштування режиму, інтервалу та каналів ритму турботи.',
+  },
+  [STORAGE_KEYS.ARENA_COLOR_SCHEME]: {
+    category: 'preferences',
+    includeInBackup: true,
+    schemaVersion: 1,
+    description: 'Режим колірної палітри та чергування карток у Арені стресостійкості.',
+  },
+  [STORAGE_KEYS.ARENA_PRACTICE_LOG]: {
+    category: 'user-data',
+    includeInBackup: true,
+    schemaVersion: 1,
+    description: 'Локальна статистика пройдених кейсів Арени за режимами кольору.',
   },
 
   [STORAGE_KEYS.AUTHOR_LESSON_DRAFT]: {

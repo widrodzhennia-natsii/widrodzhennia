@@ -4,6 +4,7 @@ import { DevelopmentalContentService } from '../../services/developmentalContent
 import { CurriculumContextBridge, normalizeSubjectCategory } from '../../services/pedagogy/curriculumContextBridge';
 import { OfflineGlossaryService } from '../../services/offlineGlossaryService';
 import { useSessionStore } from '../../core/state/useSessionStore';
+import { stripInlineMarkup } from '../../core/utils/stripInlineMarkup';
 
 interface MiniGameProps {
   onUnlockHint: () => void;
@@ -55,8 +56,8 @@ export const ConceptMatchMiniGame: React.FC<MiniGameProps> = ({
     };
     return extracted.slice(0, 4).map((p) => ({
       id: p.id,
-      left: p.left,
-      right: p.right,
+      left: stripInlineMarkup(p.left),
+      right: stripInlineMarkup(p.right),
       symbol: symbolMap[p.sourceType] || '📘',
     }));
   }, [activeQuestId, activeSubjectId]);
@@ -74,8 +75,8 @@ export const ConceptMatchMiniGame: React.FC<MiniGameProps> = ({
           .sort((a, b) => Number(cardIds.has(b.id)) - Number(cardIds.has(a.id)));
         const mapped = prioritizedTerms.slice(0, 4).map((t) => ({
           id: `srs_${t.id}`,
-          left: t.term,
-          right: t.summary.slice(0, 75),
+          left: stripInlineMarkup(t.term),
+          right: stripInlineMarkup(t.summary).slice(0, 75),
           symbol: cardIds.has(t.id) ? '🧠' : '🏷️',
         }));
         if (mapped.length >= 2) {
@@ -167,10 +168,10 @@ export const ConceptMatchMiniGame: React.FC<MiniGameProps> = ({
                   setMismatchNote(null);
                   setSelectedLeft(p.id);
                 }}
-                className="w-full justify-start text-left"
+                className="w-full !flex-nowrap !items-start justify-start text-left h-auto py-2.5 px-3 gap-2"
               >
-                <span>{isMatched ? '✓' : p.symbol}</span>
-                <span className="truncate">{p.left}</span>
+                <span className="shrink-0 mt-0.5">{isMatched ? '✓' : p.symbol}</span>
+                <span className="min-w-0 flex-1 whitespace-normal break-words leading-snug text-left">{stripInlineMarkup(p.left)}</span>
               </Button>
             );
           })}
@@ -187,10 +188,10 @@ export const ConceptMatchMiniGame: React.FC<MiniGameProps> = ({
                 size="sm"
                 disabled={isMatched || !selectedLeft}
                 onClick={() => handleRightPick(p.id)}
-                className="w-full justify-start text-left"
+                className="w-full !flex-nowrap !items-start justify-start text-left h-auto py-2.5 px-3 gap-2"
               >
-                <span>{isMatched ? '✓' : '◇'}</span>
-                <span className="truncate">{p.right}</span>
+                <span className="shrink-0 mt-0.5">{isMatched ? '✓' : '◇'}</span>
+                <span className="min-w-0 flex-1 whitespace-normal break-words leading-snug text-left">{stripInlineMarkup(p.right)}</span>
               </Button>
             );
           })}
@@ -253,7 +254,7 @@ export const PatternSequenceMiniGame: React.FC<MiniGameProps> = ({
 
   return (
     <div className="space-y-3 p-4 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)]">
-      <div className="flex items-center justify-between text-xs font-extrabold text-[var(--primary-dark)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold text-[var(--primary-dark)]">
         <span>🧩 Логічний патерн</span>
         <Button
           type="button"
@@ -268,7 +269,7 @@ export const PatternSequenceMiniGame: React.FC<MiniGameProps> = ({
         </Button>
       </div>
 
-      <p className="text-xs font-semibold text-[var(--text)]">{task.title}:</p>
+      <p className="text-xs font-semibold text-[var(--text)] break-words leading-snug">{stripInlineMarkup(task.title)}:</p>
 
       <div className="flex flex-wrap items-center justify-center gap-2 p-3 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-sm)]">
         {task.sequence.map((item, idx) => (
@@ -280,7 +281,7 @@ export const PatternSequenceMiniGame: React.FC<MiniGameProps> = ({
                 : 'bg-[var(--bg)] border-[var(--border)] text-[var(--text)]'
             }`}
           >
-            {item}
+            {stripInlineMarkup(item)}
           </span>
         ))}
       </div>
@@ -293,22 +294,22 @@ export const PatternSequenceMiniGame: React.FC<MiniGameProps> = ({
             variant={picked === opt ? (isSolved ? 'primary' : 'outline') : 'outline'}
             size="sm"
             onClick={() => handleChoose(opt)}
-            className="font-mono tabular-nums"
+            className="font-mono tabular-nums h-auto py-2 whitespace-normal break-words leading-snug"
           >
-            {opt}
+            {stripInlineMarkup(opt)}
           </Button>
         ))}
       </div>
 
       {picked && !isSolved && (
-        <div className="status-panel status-panel--warning text-xs">
+        <div className="status-panel status-panel--warning text-xs break-words leading-snug">
           Поки інша відповідь. Підказка: подивіться, як змінюється кожен наступний елемент.
         </div>
       )}
 
       {isSolved && (
-        <div className="status-panel status-panel--success text-xs">
-          Вірно! {task.ruleHint}
+        <div className="status-panel status-panel--success text-xs break-words leading-snug">
+          Вірно! {stripInlineMarkup(task.ruleHint)}
         </div>
       )}
     </div>
@@ -377,7 +378,7 @@ export const FocusSortMiniGame: React.FC<MiniGameProps> = ({
 
   return (
     <div className="space-y-3 p-4 bg-[var(--surface-alt)] border border-[var(--border)] rounded-[var(--radius-sm)]">
-      <div className="flex items-center justify-between text-xs font-extrabold text-[var(--primary-dark)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold text-[var(--primary-dark)]">
         <span>⚖️ Баланс уваги</span>
         <span className="tabular-nums font-mono">
           Розподілено {Object.keys(placements).length} / {deck.items.length}
@@ -394,25 +395,27 @@ export const FocusSortMiniGame: React.FC<MiniGameProps> = ({
           return (
             <div
               key={item.id}
-              className="p-2.5 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+              className="p-3 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-sm)] flex flex-col gap-2"
             >
-              <span className="text-xs font-bold text-[var(--text)]">{item.label}</span>
-              <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+              <span className="text-xs font-bold text-[var(--text)] break-words leading-snug">{stripInlineMarkup(item.label)}</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 min-w-0 max-w-full">
                 <Button
                   type="button"
                   variant={current === 'left' ? 'primary' : 'outline'}
                   size="sm"
                   onClick={() => assignBucket(item.id, 'left')}
+                  className="w-full h-auto py-2 whitespace-normal break-words leading-snug text-center"
                 >
-                  {deck.leftLabel}
+                  {stripInlineMarkup(deck.leftLabel)}
                 </Button>
                 <Button
                   type="button"
                   variant={current === 'right' ? 'accent' : 'outline'}
                   size="sm"
                   onClick={() => assignBucket(item.id, 'right')}
+                  className="w-full h-auto py-2 whitespace-normal break-words leading-snug text-center"
                 >
-                  {deck.rightLabel}
+                  {stripInlineMarkup(deck.rightLabel)}
                 </Button>
               </div>
             </div>
@@ -421,7 +424,7 @@ export const FocusSortMiniGame: React.FC<MiniGameProps> = ({
       </div>
 
       {feedback && (
-        <div className={`status-panel ${feedback.ok ? 'status-panel--success' : 'status-panel--warning'} text-xs`}>
+        <div className={`status-panel ${feedback.ok ? 'status-panel--success' : 'status-panel--warning'} text-xs break-words leading-snug`}>
           {feedback.text}
         </div>
       )}

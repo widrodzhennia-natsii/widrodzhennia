@@ -14,21 +14,21 @@ import { findEducationSubject } from '../../../core/curriculum/educationSubjectC
 
 export const MASTER_KEYS_CONTRACT_BLOCK = [
   '=== MODULE: MASTER-KEYS ===',
-  'Паспорт `masterKeys` (план для уроків/ігор, не авто-імпорт):',
-  '- `subjectVector` (зв’язок із життям/PISA), `numericAndConceptBounds` (межі класу), `antiSpoilerRules`.',
-  '- `toneAndInclusivity`: підтримка + гендерно-нейтральна мова (замість «дослідник/переможець/упорався» — «Дослідження», «Мої дослідження», «Точність», «Витримка», «Вдалося»).',
-  '- `visualBudgetAndPalette`: `combine_theme` як база, спокійна `game_native` без неону.',
-  '- `castAndRelicIds`: унікальні `id` (`rumb`, `kiki-monkey`); один виклик `COMBINE_INIT.characters[id]`, fallback — літера.',
+  'Паспорт `masterKeys` (план, не авто-імпорт):',
+  '- `subjectVector` (PISA), `numericAndConceptBounds` (клас), `antiSpoilerRules`.',
+  '- `toneAndInclusivity`: гендерно-нейтральна мова («Дослідження», «Точність», «Витримка», «Вдалося»).',
+  '- `visualBudgetAndPalette`: `combine_theme` базово, спокійна `game_native`.',
+  '- `castAndRelicIds`: унікальні `id`; `COMBINE_INIT.characters[id]`, fallback — літера.',
   '- `attribution`: `originKind`, `aiModel`, `aiSharePercent`/`humanSharePercent`, `humanRoles` ("authoring"|"editing"|"review"|"mentoring"|"normalization"), `modalityBreakdown:{text?:{originKind,aiSharePercent,humanSharePercent},minigames?,tasks?,media?,audio?}`, `reviewStatus:"unverified"`, `licenseId?` (опц.).',
 ].join('\n');
 
 export const FOUR_STAGE_LEARNING_ARC_BLOCK = [
   '=== MODULE: 4-STAGE-ARC ===',
-  'Прихована 4-стадійна спіраль (ЗАБОРОНЕНО називати ці методичні/психологічні стадії учню!):',
-  '1) Знайомство: ситуація й наочність без сухого терміна; перше питання.',
-  '2) Перша проба: проста дія з опорою, підказкою формату й розбором помилки.',
-  '3) Закріплення: 2–3 різнорівневі задачі (`vars`/гра), підказки, пауза фіксації.',
-  '4) Застосування: сюжетний виклик (точний ввід, пошук помилки, «на подумати»).',
+  'Прихована спіраль (ЗАБОРОНЕНО називати ці методичні/психологічні стадії учню!):',
+  '1) Знайомство: ситуація й схема без сухого терміна; перше питання.',
+  '2) Проба: проста дія з опорою, підказкою формату й розбором помилки.',
+  '3) Закріплення: 2–3 задачі (`vars`/гра), підказки, фіксація.',
+  '4) Застосування: виклик (ввід, пошук помилки, «на подумати»).',
 ].join('\n');
 
 export const ANTI_SPOILER_RULE_BLOCK = [
@@ -54,9 +54,9 @@ export const RELICS_MODULE_BLOCK = [
 
 export const ANSWER_FORMAT_RULES_BLOCK = [
   '=== MODULE: ANSWER-FORMATS ===',
-  '- Задачі (`block_notebook_task`/`block_boss_challenge`): обов’язк.`correctAnswer` (для `vars` — `"{{ans}}"`; `expectedAnswer` — лише `microAnchors[].miniCheck`/`reflectionSummary.bonusQuestion`) + опц.`answerFormatHint`, `inputPlaceholder`(БЕЗ спойлера відповіді!), `answerUnit`(`°`,`см`,`грн`,`%`), `unitPolicy`(`template_outside`|`optional_strip`|`required_inline`).',
-  '- `answerMode`: `value`|`multi_field` (`answerFields[]` `{id,expected,label?,unit?,kind?}`, `answerOrder`: `"unordered"|"ordered"`)|`expression`|`equation` (`expressionCheck`).',
-  '- `depthMode`(`support`|`standard`|`challenge`); не-оцінюваний `reflectionSummary.thinkPrompt:{question}`.',
+  '- Задачі: обов’язк.`correctAnswer` (для `vars` — `"{{ans}}"`; `expectedAnswer` — `microAnchors[].miniCheck`/`bonusQuestion`) + `answerFormatHint`, `inputPlaceholder`(БЕЗ спойлера відповіді!), `answerUnit`(`°`,`см`,`грн`,`%`), `unitPolicy`(`template_outside`|`optional_strip`|`required_inline`).',
+  '- `answerMode`: `value`|`multi_field`(`answerFields[]` `{id,expected,label?,unit?,kind?}`, `answerOrder`: `"unordered"|"ordered"`)|`expression`|`equation`(`expressionCheck`).',
+  '- `depthMode`(`support`|`standard`|`challenge`); `reflectionSummary.thinkPrompt:{question}`.',
 ].join('\n');
 
 export const PLANNED_LIGHT_WIDGETS_BLOCK = [
@@ -66,13 +66,11 @@ export const PLANNED_LIGHT_WIDGETS_BLOCK = [
 
 export const ASSET_MANIFEST_MODULE_BLOCK = [
   '=== MODULE: ASSET-MANIFEST ===',
-  'Реєстр асетів і чеклист «Що підготувати далі»:',
-  '- Персонажі (`assets/characters/<char-id>-<mood>.svg`): окремо під `char-id`, сітка **`2×2`** (tl=idle, tr=happy, bl=think, br=warn).',
-  '- Пам’ятки (`assets/relics/<relic-id>.svg`): SVG або сітка **`2×2`** (`1..4`).',
-  '- Креслення (`assets/diagrams/<id>.svg`): якщо мало віджета (з «Анти-спойлер»).',
-  '- Фото/мапи (`assets/media/<id>.webp`): *«відкриті/вільні джерела або стилізована генерація»* + джерело.',
-  '- Аудіо (`assets/audio/<id>.ogg`, опц.): базові звуки/TTS.',
-  '- UI-грід (окремо від `2×2`): `1` в ряд (смартфон), `2×2` (планшет), `4` в ряд (ПК) + обов’язковість і fallback.',
+  'Реєстр асетів і чеклист:',
+  '- Персонажі (`assets/characters/<id>-<mood>.svg`): окремо під `id`, сітка **`2×2`** (idle/happy/think/warn).',
+  '- Пам’ятки (`assets/relics/<id>.svg`): SVG або **`2×2`** (`1..4`).',
+  '- Креслення (`assets/diagrams/<id>.svg`, «Анти-спойлер»); фото/мапи (`assets/media/<id>.webp`): *«відкриті/вільні джерела»*.',
+  '- Аудіо (`assets/audio/<id>.ogg`, опц.); UI-грід: `1` в ряд (смартфон), `2×2` (планшет), `4` в ряд (ПК).',
 ].join('\n');
 
 export const PIPELINE_SEQUENCE_GUIDE_BLOCK = [
@@ -116,7 +114,7 @@ export function buildMinigameBibleModule(options: PromptComposeOptions): string 
     '=== MODULE: MINIGAME-BIBLE ===',
     'ВІДОКРЕМЛЕНА біблія міні-ігор (без тексту уроків):',
     '- Обери: **вбудований системний рушій** (`engineId` + `engineConfig`) або **окрема гра** `games/<id>/` (`index.html`+`README.md`, черга в `games/README.md`).',
-    '- `README.md`: `engineId`, навичка, `COMBINE_INIT.config`, `roundsLog[]`, `reflectionSummary`, клавіатура (`int`|`decimal`|`signed`|`fraction`|`pair`), палітра, `characterId`.',
+    '- `README.md`: `engineId`, навичка, `COMBINE_INIT.config`, `loggingKeys` (`roundsLog[]`, `practicalTotals`, `reflectionSummary`), клавіатура (`int`|`decimal`|`signed`|`fraction`|`pair`), `sandboxPalette`, `characterId`.',
     '- `tasks[]` (діапазони, дистрактори, підказки), `Freeze & Confirm`, сітка `1`/`2×2`/`4`, `Підтвердити`/`Підказка`.',
   ];
 

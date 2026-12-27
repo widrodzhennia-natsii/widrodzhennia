@@ -1,0 +1,203 @@
+/* ==========================================================================
+   STAGE 6: RESILIENCE ARENA ISOLATED PALETTES & ALTERNATION
+   Strictly scoped to `.resilience-arena-scope` — zero impact on global themes
+   or core lesson blocks (`StoryBlockRenderer`, engines, quizzes).
+   ========================================================================== */
+
+.resilience-arena-scope {
+  --arena-card-bg: var(--surface);
+  --arena-card-border: var(--border);
+  --arena-card-text: var(--text);
+  --arena-card-badge-bg: var(--surface-alt);
+  --arena-card-badge-border: var(--border);
+  --arena-card-badge-text: var(--text-muted);
+}
+
+.resilience-arena-scope .arena-card {
+  background-color: var(--arena-card-bg);
+  border-color: var(--arena-card-border);
+  border-width: 1.5px;
+  border-style: solid;
+  color: var(--arena-card-text);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.resilience-arena-scope .arena-card[data-arena-border='dashed'] {
+  border-style: dashed;
+}
+
+.resilience-arena-scope .arena-card[data-arena-border='double'] {
+  border-width: 3px;
+  border-style: double;
+}
+
+.resilience-arena-scope .arena-card[data-arena-border='dotted'] {
+  border-width: 2px;
+  border-style: dotted;
+}
+
+.resilience-arena-scope .arena-card-badge {
+  background-color: var(--arena-card-badge-bg);
+  border-color: var(--arena-card-badge-border);
+  color: var(--arena-card-badge-text);
+}
+
+/* Light themes: soft low-glare tones with WCAG AA+ readability */
+.resilience-arena-scope .arena-card[data-arena-tone='series'] {
+  --arena-card-bg: #eef4f3;
+  --arena-card-border: #3a756f;
+  --arena-card-badge-bg: #dcebe8;
+  --arena-card-badge-border: #3a756f;
+  --arena-card-badge-text: #184742;
+}
+
+.resilience-arena-scope .arena-card[data-arena-tone='calm_adaptive'] {
+  --arena-card-bg: #eff4fa;
+  --arena-card-border: #3c6996;
+  --arena-card-badge-bg: #dde8f5;
+  --arena-card-badge-border: #3c6996;
+  --arena-card-badge-text: #183d63;
+}
+
+.resilience-arena-scope .arena-card[data-arena-tone='challenge_arena'] {
+  --arena-card-bg: #f8f0e8;
+  --arena-card-border: #9a5223;
+  --arena-card-badge-bg: #f2dfd0;
+  --arena-card-badge-border: #9a5223;
+  --arena-card-badge-text: #592808;
+}
+
+.resilience-arena-scope .arena-card[data-arena-tone='cycle_1'] {
+  --arena-card-bg: #eff4fa;
+  --arena-card-border: #356391;
+  --arena-card-badge-bg: #dde8f5;
+  --arena-card-badge-border: #356391;
+  --arena-card-badge-text: #163a5e;
+}
+
+.resilience-arena-scope .arena-card[data-arena-tone='cycle_2'] {
+  --arena-card-bg: #eff6f1;
+  --arena-card-border: #2e704c;
+  --arena-card-badge-bg: #dceddf;
+  --arena-card-badge-border: #2e704c;
+  --arena-card-badge-text: #15472b;
+}
+
+.resilience-arena-scope .arena-card[data-arena-tone='cycle_3'] {
+  --arena-card-bg: #f7f2e8;
+  --arena-card-border: #8f5e1e;
+  --arena-card-badge-bg: #efe2cb;
+  --arena-card-badge-border: #8f5e1e;
+  --arena-card-badge-text: #523209;
+}
+
+.resilience-arena-scope .arena-card[data-arena-tone='cycle_4'] {
+  --arena-card-bg: #f3eff8;
+  --arena-card-border: #664291;
+  --arena-card-badge-bg: #e6def2;
+  --arena-card-badge-border: #664291;
+  --arena-card-badge-text: #391d5c;
+}
+
+/* Dark themes: matte accessible contrast without harsh neon glare */
+html.dark .resilience-arena-scope .arena-card[data-arena-tone='series'] {
+  --arena-card-bg: #182929;
+  --arena-card-border: #63b5ac;
+  --arena-card-badge-bg: #203838;
+  --arena-card-badge-border: #63b5ac;
+  --arena-card-badge-text: #c2f0eb;
+}
+
+html.dark .resilience-arena-scope .arena-card[data-arena-tone='calm_adaptive'] {
+  --arena-card-bg: #182433;
+  --arena-card-border: #6ba8e5;
+  --arena-card-badge-bg: #203147;
+  --arena-card-badge-border: #6ba8e5;
+  --arena-card-badge-text: #cce4ff;
+}
+
+html.dark .resilience-arena-scope .arena-card[data-arena-tone='challenge_arena'] {
+  --arena-card-bg: #2b2019;
+  --arena-card-border: #e09255;
+  --arena-card-badge-bg: #3b2a1e;
+  --arena-card-badge-border: #e09255;
+  --arena-card-badge-text: #ffd9ba;
+}
+
+html.dark .resilience-arena-scope .arena-card[data-arena-tone='cycle_1'] {
+  --arena-card-bg: #182433;
+  --arena-card-border: #6ba8e5;
+  --arena-card-badge-bg: #203147;
+  --arena-card-badge-border: #6ba8e5;
+  --arena-card-badge-text: #cce4ff;
+}
+
+html.dark .resilience-arena-scope .arena-card[data-arena-tone='cycle_2'] {
+  --arena-card-bg: #182920;
+  --arena-card-border: #66c28f;
+  --arena-card-badge-bg: #20382b;
+  --arena-card-badge-border: #66c28f;
+  --arena-card-badge-text: #c7f5dc;
+}
+
+html.dark .resilience-arena-scope .arena-card[data-arena-tone='cycle_3'] {
+  --arena-card-bg: #292217;
+  --arena-card-border: #deb168;
+  --arena-card-badge-bg: #382e1e;
+  --arena-card-badge-border: #deb168;
+  --arena-card-badge-text: #fae5be;
+}
+
+html.dark .resilience-arena-scope .arena-card[data-arena-tone='cycle_4'] {
+  --arena-card-bg: #241e30;
+  --arena-card-border: #b391e6;
+  --arena-card-badge-bg: #312842;
+  --arena-card-badge-border: #b391e6;
+  --arena-card-badge-text: #e6d6ff;
+}
+
+/* CVD-safe overrides (Okabe-Ito Blue vs Burnt Orange) */
+html:not(.dark)[data-cvd='deuteranopia-protanopia'] .resilience-arena-scope .arena-card[data-arena-tone='challenge_arena'],
+html:not(.dark)[data-cvd='tritanopia'] .resilience-arena-scope .arena-card[data-arena-tone='challenge_arena'] {
+  --arena-card-bg: #fdf1e6;
+  --arena-card-border: #b84a00;
+  --arena-card-badge-bg: #fae0c8;
+  --arena-card-badge-border: #b84a00;
+  --arena-card-badge-text: #6e2900;
+}
+
+html.dark[data-cvd='deuteranopia-protanopia'] .resilience-arena-scope .arena-card[data-arena-tone='challenge_arena'],
+html.dark[data-cvd='tritanopia'] .resilience-arena-scope .arena-card[data-arena-tone='challenge_arena'] {
+  --arena-card-bg: #2e1d10;
+  --arena-card-border: #f09a59;
+  --arena-card-badge-bg: #422917;
+  --arena-card-badge-border: #f09a59;
+  --arena-card-badge-text: #ffdbbf;
+}
+
+/* High contrast & E-Ink monochrome fallback: preserve neutral surface + crisp border/shape cues */
+html[data-high-contrast='true'] .resilience-arena-scope .arena-card,
+html[data-theme^='mono-'] .resilience-arena-scope .arena-card,
+.resilience-arena-scope .arena-card[data-arena-monochrome='true'] {
+  --arena-card-bg: var(--surface);
+  --arena-card-border: var(--border);
+  --arena-card-text: var(--text);
+  --arena-card-badge-bg: var(--surface-alt);
+  --arena-card-badge-border: var(--border);
+  --arena-card-badge-text: var(--text);
+  border-width: 2px;
+}
+
+html[data-high-contrast='true'] .resilience-arena-scope .arena-card[data-arena-border='double'],
+html[data-theme^='mono-'] .resilience-arena-scope .arena-card[data-arena-border='double'],
+.resilience-arena-scope .arena-card[data-arena-monochrome='true'][data-arena-border='double'] {
+  border-width: 3px;
+}
+
+@media (forced-colors: active) {
+  .resilience-arena-scope .arena-card,
+  .resilience-arena-scope .arena-card-badge {
+    border-color: ButtonText;
+    forced-color-adjust: auto;
+  }
+}

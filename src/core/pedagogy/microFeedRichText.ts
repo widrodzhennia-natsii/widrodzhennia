@@ -193,7 +193,7 @@ export function toVisiblePlainText(raw: unknown): string {
       const unclosedMatch = out
         .slice(bIdx + 2)
         .match(
-          /^(subj|pred|attr|obj|adv|ortho|key_term|term|highlight|quote|citation|cite|thesis|note|important|fact|rule|tip|law_warn|warn|warning|attention|hint|morpheme):/i
+          /^(subj|pred|attr|obj|adv|ortho|key_term|term|highlight|quote|citation|cite|thesis|note|important|fact|rule|tip|law_warn|warn|warning|attention|hint|morpheme|morpheme_parts|morpheme_word|gap|cause|evidence):/i
         );
       if (unclosedMatch) {
         bIdx += 2 + unclosedMatch[0].length;

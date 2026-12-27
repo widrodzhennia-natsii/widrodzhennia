@@ -11,6 +11,7 @@ import { ContentLoaderService } from '../../services/contentLoaderService';
 import { useSettingsStore } from '../../core/state/useSettingsStore';
 import { useFeedbackStore } from '../../core/state/useFeedbackStore';
 import { Button } from '../../components/ui/Button';
+import { useSolutionLogStore } from '../../core/state/useSolutionLogStore';
 import {
   resolveDisplayChapterTitle,
   resolveDisplaySubjectTitle,
@@ -18,11 +19,19 @@ import {
 
 const NOTE_TYPES: StudentNoteType[] = ['thought', 'rule', 'question', 'conclusion'];
 
-export const GlobalNotebookDrawer: React.FC = () => {
+interface GlobalNotebookDrawerProps {
+  forceOpen?: boolean;
+  initialTab?: 'current' | 'archive' | 'voice';
+}
+
+export const GlobalNotebookDrawer: React.FC<GlobalNotebookDrawerProps> = ({
+  forceOpen,
+  initialTab,
+}) => {
   const {
-    isOpen,
+    isOpen: storeIsOpen,
     setOpen,
-    activeTab,
+    activeTab: storeActiveTab,
     setActiveTab,
     archiveViewMode,
     setArchiveViewMode,
@@ -30,6 +39,8 @@ export const GlobalNotebookDrawer: React.FC = () => {
     addNote,
     deleteNote,
   } = useNotebookStore();
+  const isOpen = forceOpen ?? storeIsOpen;
+  const activeTab = initialTab ?? storeActiveTab;
 
   const {
     activeView,
@@ -458,7 +469,20 @@ export const GlobalNotebookDrawer: React.FC = () => {
                   🕒 Суцільний список
                 </button>
               </div>
-              <div className="flex gap-1">
+              <div className="flex flex-wrap gap-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    useSolutionLogStore.getState().openSolutionLog({
+                      questId: currentQuestId || undefined,
+                      subjectId: selectedSubjectId || undefined,
+                    })
+                  }
+                >
+                  📜 Журнал розв’язаних вправ
+                </Button>
                 <Button type="button" variant="outline" size="sm" onClick={() => handleDownloadExport('md')}>
                   .md
                 </Button>

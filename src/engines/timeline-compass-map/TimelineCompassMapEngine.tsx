@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button';
 import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 import { SafeCanvasStage } from '../../components/canvas/SafeCanvasStage';
 import type { TimelineCompassEvent } from './timelineCompass.types';
+import { stableConfigSignature } from '../shared/errorProgressPolicy';
 
 export interface TimelineCompassMapConfig {
   mode?: 'compass' | 'timeline' | 'both';
@@ -52,6 +53,7 @@ const CARDINALS: Array<{ label: string; deg: number }> = [
 
 export const TimelineCompassMapEngine: React.FC<EngineProps<TimelineCompassMapConfig>> = ({
   config,
+  topicPayload,
   onStateChange,
   onSubmitAnswer,
   isReadOnly = false,
@@ -62,7 +64,28 @@ export const TimelineCompassMapEngine: React.FC<EngineProps<TimelineCompassMapCo
   const targetDeg = config.targetAzimuthDeg ?? 90;
   const toleranceDeg = config.azimuthToleranceDeg ?? 10;
 
-  const sourceEvents = useMemo(() => normalizeTimelineEvents(config.events), [config.events]);
+  const configSignature = useMemo(
+    () =>
+      stableConfigSignature({
+        mode: config.mode,
+        targetAzimuthDeg: config.targetAzimuthDeg,
+        azimuthToleranceDeg: config.azimuthToleranceDeg,
+        events: config.events,
+        instruction: config.instruction,
+        chapterId: topicPayload?.chapterId,
+      }),
+    [
+      config.mode,
+      config.targetAzimuthDeg,
+      config.azimuthToleranceDeg,
+      config.events,
+      config.instruction,
+      topicPayload?.chapterId,
+    ]
+  );
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const sourceEvents = useMemo(() => normalizeTimelineEvents(config.events), [configSignature]);
 
   const [azimuthDeg, setAzimuthDeg] = useState(0);
   const [orderedEvents, setOrderedEvents] = useState<TimelineCompassEvent[]>(() =>
@@ -76,7 +99,8 @@ export const TimelineCompassMapEngine: React.FC<EngineProps<TimelineCompassMapCo
     setOrderedEvents([...sourceEvents].sort((a, b) => b.year - a.year));
     setFeedback(null);
     setIsSuccess(false);
-  }, [config, sourceEvents]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configSignature]);
 
   useEffect(() => {
     onStateChange?.({ azimuthDeg, orderedYears: orderedEvents.map((e) => e.year) });

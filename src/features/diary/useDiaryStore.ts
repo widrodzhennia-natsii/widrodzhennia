@@ -302,6 +302,16 @@ interface DiaryState {
     hintsUsed?: number;
     linkedNoteIds?: string[];
   }) => Promise<void>;
+  recordAutoTaskCompletion: (params: {
+    gradeId?: string;
+    subjectId?: string;
+    subjectTitle?: string;
+    lessonId?: string;
+    lessonTitle?: string;
+    summaryText: string;
+    durationMin?: number;
+    hintsUsed?: number;
+  }) => Promise<void>;
   addManualDiaryNote: (params: {
     dateKey?: string;
     subjectTitle?: string;
@@ -439,6 +449,42 @@ export const useDiaryStore = create<DiaryState>((set, get) => ({
         matchingBlocks.some((m) => m.id === b.id) ? { ...b, status: 'completed' } : b
       ),
     }));
+  },
+
+  recordAutoTaskCompletion: async ({
+    gradeId,
+    subjectId,
+    subjectTitle,
+    lessonId,
+    lessonTitle,
+    summaryText,
+    durationMin,
+    hintsUsed = 0,
+  }) => {
+    const cleanSummary = summaryText.trim();
+    if (!cleanSummary) return;
+    const now = Date.now();
+    const dateKey = getTodayDateKey();
+    const entry: StoredDiaryEntry = {
+      id: `diary_task_${now}_${Math.random().toString(36).slice(2, 6)}`,
+      dateKey,
+      kind: 'auto_task',
+      gradeId,
+      subjectId,
+      subjectTitle,
+      lessonId,
+      lessonTitle,
+      durationMin:
+        typeof durationMin === 'number' && Number.isFinite(durationMin) && durationMin > 0
+          ? Math.round(durationMin)
+          : undefined,
+      hintsUsed,
+      summaryText: cleanSummary,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db.diaryEntries.put(entry);
+    set((s) => ({ entries: [entry, ...s.entries] }));
   },
 
   addManualDiaryNote: async ({

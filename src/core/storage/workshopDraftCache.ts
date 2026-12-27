@@ -157,27 +157,53 @@ export function clearAuthorStudioDraft(): void {
   }
 }
 
+const MAX_DRAFT_PASTE_CHARS = 350_000;
+const MAX_DRAFT_QUEUE_JSON_CHARS = 1_500_000;
+const MAX_UNPARSED_ITEM_TEXT_CHARS = 120_000;
+
+function hasParsedQueuePayload(item: ExtractedLessonItem): boolean {
+  return (
+    (item.fileType === 'lesson' && Array.isArray(item.pipeline) && item.pipeline.length > 0) ||
+    (item.fileType === 'blueprint' && Boolean(item.blueprintData)) ||
+    (item.fileType === 'world_map' && Boolean(item.mapData)) ||
+    (item.fileType === 'manifest' && Boolean(item.manifestData)) ||
+    ((item.fileType === 'avatar' || item.fileType === 'voice_config') &&
+      Boolean(item.characterData))
+  );
+}
+
 export function sanitizeQueueForDraft(
   items: ExtractedLessonItem[],
-  stripRedundantText = false
+  stripRedundantText = true
 ): ExtractedLessonItem[] {
-  return items.map((item) => {
-    const { mediaBlob: _ignoredBlob, ...rest } = item;
-    if (stripRedundantText) {
-      const hasParsedPayload =
-        (item.fileType === 'lesson' && Array.isArray(item.pipeline) && item.pipeline.length > 0) ||
-        (item.fileType === 'blueprint' && Boolean(item.blueprintData)) ||
-        (item.fileType === 'world_map' && Boolean(item.mapData)) ||
-        (item.fileType === 'manifest' && Boolean(item.manifestData)) ||
-        ((item.fileType === 'avatar' || item.fileType === 'voice_config') &&
-          Boolean(item.characterData));
-      if (hasParsedPayload) {
-        const { textContent: _ignoredText, convertedYaml: _ignoredYaml, ...withoutText } = rest;
+  return items
+    .filter((item) => Boolean(item && typeof item === 'object'))
+    .map((item) => {
+      const { mediaBlob: _ignoredBlob, ...rest } = item;
+      if (stripRedundantText && hasParsedQueuePayload(item)) {
+        const {
+          textContent: _ignoredText,
+          convertedYaml: _ignoredYaml,
+          ...withoutText
+        } = rest;
         return withoutText as ExtractedLessonItem;
       }
-    }
-    return rest as ExtractedLessonItem;
-  });
+      if (
+        typeof rest.textContent === 'string' &&
+        rest.textContent.length > MAX_UNPARSED_ITEM_TEXT_CHARS
+      ) {
+        const { textContent: _oversizedText, ...withoutOversized } = rest;
+        return withoutOversized as ExtractedLessonItem;
+      }
+      if (
+        typeof rest.convertedYaml === 'string' &&
+        rest.convertedYaml.length > MAX_UNPARSED_ITEM_TEXT_CHARS
+      ) {
+        const { convertedYaml: _oversizedYaml, ...withoutOversizedYaml } = rest;
+        return withoutOversizedYaml as ExtractedLessonItem;
+      }
+      return rest as ExtractedLessonItem;
+    });
 }
 
 export function hasImporterWorkInProgress(
@@ -187,44 +213,96 @@ export function hasImporterWorkInProgress(
   return draft.fileQueue.length > 0 || draft.rawPasteText.trim().length > 0;
 }
 
+function trySafeStringify(value: unknown): string | null {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return null;
+  }
+}
+
+const FULL_DRAFT_TRY_TEXT_BUDGET = 100_000;
+
 export function saveImporterDraft(
   draft: Omit<ImporterDraft, 'version' | 'updatedAt'>
 ): { saved: boolean; trimmed?: boolean } {
   const storage = getStorage();
   if (!storage) return { saved: false };
 
-  const basePayload: ImporterDraft = {
+  const safePaste =
+    draft.rawPasteText.length > MAX_DRAFT_PASTE_CHARS ? '' : draft.rawPasteText;
+  const pasteWasTrimmed = safePaste.length !== draft.rawPasteText.length;
+
+  let estimatedRawTextChars = safePaste.length;
+  for (const item of draft.fileQueue) {
+    if (item && typeof item === 'object') {
+      if (typeof item.textContent === 'string') estimatedRawTextChars += item.textContent.length;
+      if (typeof item.convertedYaml === 'string') estimatedRawTextChars += item.convertedYaml.length;
+    }
+  }
+
+  // Only attempt preserving raw textContent for small queues; large JSON/book queues
+  // go straight to compact mode to avoid multi-megabyte stringify spikes and quota thrashing.
+  if (!pasteWasTrimmed && estimatedRawTextChars <= FULL_DRAFT_TRY_TEXT_BUDGET) {
+    const fullQueue = sanitizeQueueForDraft(draft.fileQueue, false);
+    const fullPayload: ImporterDraft = {
+      ...draft,
+      version: 1,
+      updatedAt: Date.now(),
+      rawPasteText: safePaste,
+      fileQueue: fullQueue,
+    };
+    const fullJson = trySafeStringify(fullPayload);
+    if (fullJson && fullJson.length <= MAX_DRAFT_QUEUE_JSON_CHARS) {
+      try {
+        storage.setItem(IMPORTER_DRAFT_STORAGE_KEY, fullJson);
+        return { saved: true, trimmed: false };
+      } catch {
+        // Fall through to compact save
+      }
+    }
+  }
+
+  const compactQueue = sanitizeQueueForDraft(draft.fileQueue, true);
+  const queueWasTrimmed = compactQueue.some((item, idx) => {
+    const orig = draft.fileQueue[idx];
+    if (!orig) return false;
+    return (
+      (orig.textContent !== undefined && item.textContent === undefined) ||
+      (orig.convertedYaml !== undefined && item.convertedYaml === undefined)
+    );
+  });
+  const compactPayload: ImporterDraft = {
     ...draft,
     version: 1,
     updatedAt: Date.now(),
-    fileQueue: sanitizeQueueForDraft(draft.fileQueue, false),
+    rawPasteText: safePaste,
+    fileQueue: compactQueue,
   };
 
-  try {
-    storage.setItem(IMPORTER_DRAFT_STORAGE_KEY, JSON.stringify(basePayload));
-    return { saved: true, trimmed: false };
-  } catch {
-    // Retry without redundant raw textContent for already-parsed queue items
+  const compactJson = trySafeStringify(compactPayload);
+  if (compactJson && compactJson.length <= MAX_DRAFT_QUEUE_JSON_CHARS) {
     try {
-      const compactPayload: ImporterDraft = {
-        ...basePayload,
-        fileQueue: sanitizeQueueForDraft(draft.fileQueue, true),
-      };
-      storage.setItem(IMPORTER_DRAFT_STORAGE_KEY, JSON.stringify(compactPayload));
-      return { saved: true, trimmed: true };
+      storage.setItem(IMPORTER_DRAFT_STORAGE_KEY, compactJson);
+      return { saved: true, trimmed: pasteWasTrimmed || queueWasTrimmed };
     } catch {
-      // Last-resort: preserve form configuration and raw pasted text without oversized queue
-      try {
-        const minimalPayload: ImporterDraft = {
-          ...basePayload,
-          fileQueue: [],
-        };
-        storage.setItem(IMPORTER_DRAFT_STORAGE_KEY, JSON.stringify(minimalPayload));
-        return { saved: true, trimmed: true };
-      } catch {
-        return { saved: false };
-      }
+      // Fall through to minimal metadata-only draft
     }
+  }
+
+  // Last-resort: preserve form configuration without oversized queue or paste text
+  const minimalPayload: ImporterDraft = {
+    ...compactPayload,
+    fileQueue: [],
+    rawPasteText: safePaste.length <= 80_000 ? safePaste : '',
+  };
+  const minimalJson = trySafeStringify(minimalPayload);
+  if (!minimalJson) return { saved: false, trimmed: true };
+  try {
+    storage.setItem(IMPORTER_DRAFT_STORAGE_KEY, minimalJson);
+    return { saved: true, trimmed: true };
+  } catch {
+    return { saved: false, trimmed: true };
   }
 }
 
@@ -234,9 +312,16 @@ export function loadImporterDraft(): ImporterDraft | null {
 
   try {
     const raw = storage.getItem(IMPORTER_DRAFT_STORAGE_KEY);
-    if (!raw) return null;
+    if (!raw || raw.length > MAX_DRAFT_QUEUE_JSON_CHARS * 1.5) return null;
     const parsed = JSON.parse(raw) as Partial<ImporterDraft>;
     if (!parsed || parsed.version !== 1) return null;
+
+    const safeQueue = Array.isArray(parsed.fileQueue)
+      ? parsed.fileQueue.filter(
+          (item): item is ExtractedLessonItem =>
+            Boolean(item && typeof item === 'object' && typeof item.fileName === 'string')
+        )
+      : [];
 
     return {
       version: 1,
@@ -263,7 +348,7 @@ export function loadImporterDraft(): ImporterDraft | null {
         typeof parsed.targetSubjectId === 'string' ? parsed.targetSubjectId : '',
       targetChapterId:
         typeof parsed.targetChapterId === 'string' ? parsed.targetChapterId : '',
-      fileQueue: Array.isArray(parsed.fileQueue) ? parsed.fileQueue : [],
+      fileQueue: safeQueue,
       rawPasteText: typeof parsed.rawPasteText === 'string' ? parsed.rawPasteText : '',
     };
   } catch {

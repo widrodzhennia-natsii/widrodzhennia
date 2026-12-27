@@ -5,10 +5,12 @@ import type {
 } from '../../core/contracts/solutionLog.contract';
 import { TaskIllustrationCard } from '../story-player/components/TaskIllustrationCard';
 import { Button } from '../../components/ui/Button';
+import { isSeriesRestartEntry } from './solutionLogGrouping';
 
 interface SolutionLogEntryCardProps {
   entry: SolutionLogEntry;
   mode: SolutionLogViewMode;
+  roundLabel?: string;
   onRetryEntry?: (entry: SolutionLogEntry) => void;
 }
 
@@ -16,21 +18,64 @@ const SOURCE_LABELS: Record<SolutionLogEntry['sourceKind'], string> = {
   story_task: 'Задача уроку',
   mini_game_round: 'Раунд міні-гри',
   generated_variant: 'Нові числа',
+  arena_round: 'Раунд Арени',
 };
 
 export const SolutionLogEntryCard: React.FC<SolutionLogEntryCardProps> = ({
   entry,
   mode,
+  roundLabel,
   onRetryEntry,
 }) => {
   const [showWrongDetails, setShowWrongDetails] = useState(false);
   const hasErrors = !entry.firstTry || entry.wrongAttempts.length > 0;
+  const restartedSeries = isSeriesRestartEntry(entry);
   const locationLabel = entry.storyContext?.location || entry.questTitle || 'Навчальна тема';
   const roleLine =
     entry.storyContext?.roleLine ||
     (entry.storyContext?.characterName
       ? `Допомога для ${entry.storyContext.characterName}`
       : `Крок із теми «${entry.questTitle || 'Урок'}»`);
+
+  const wrongAttemptsBlock =
+    entry.wrongAttempts.length > 0 ? (
+      <div className="pt-1 border-t border-[var(--border)] space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowWrongDetails((v) => !v)}
+            className="text-[11px] font-bold text-[var(--hl-text)] cursor-pointer hover:underline"
+          >
+            {showWrongDetails
+              ? '▴ Сховати попередні спроби'
+              : `▾ Попередні спроби (${entry.wrongAttempts.length})`}
+          </button>
+          {restartedSeries && (
+            <span className="px-1.5 py-0.5 rounded bg-[var(--hl-bg)] border border-[var(--hl-border)] text-[var(--hl-text)] text-[10px] font-extrabold">
+              ↺ Після повтору серії
+            </span>
+          )}
+        </div>
+        {showWrongDetails && (
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {entry.wrongAttempts.map((wa, i) => (
+              <span
+                key={`${entry.id}_w_${i}`}
+                className="px-2 py-0.5 rounded bg-[var(--hl-bg)] border border-[var(--hl-border)] text-[var(--hl-text)] text-[11px] font-mono"
+              >
+                {wa}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    ) : restartedSeries ? (
+      <div className="pt-1 border-t border-[var(--border)]">
+        <span className="px-1.5 py-0.5 rounded bg-[var(--hl-bg)] border border-[var(--hl-border)] text-[var(--hl-text)] text-[10px] font-extrabold">
+          ↺ Після повтору серії
+        </span>
+      </div>
+    ) : null;
 
   if (mode === 'business') {
     return (
@@ -45,7 +90,7 @@ export const SolutionLogEntryCard: React.FC<SolutionLogEntryCardProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-[var(--text-muted)] min-w-0">
             <span className="px-1.5 py-0.5 rounded bg-[var(--surface-alt)] border border-[var(--border)] text-[var(--text)]">
-              {SOURCE_LABELS[entry.sourceKind]}
+              {roundLabel || SOURCE_LABELS[entry.sourceKind]}
             </span>
             <span className="truncate">{entry.questTitle}</span>
             <span>·</span>
@@ -94,31 +139,7 @@ export const SolutionLogEntryCard: React.FC<SolutionLogEntryCardProps> = ({
           )}
         </div>
 
-        {entry.wrongAttempts.length > 0 && (
-          <div className="pt-1 border-t border-[var(--border)]">
-            <button
-              type="button"
-              onClick={() => setShowWrongDetails((v) => !v)}
-              className="text-[11px] font-bold text-[var(--hl-text)] cursor-pointer hover:underline"
-            >
-              {showWrongDetails
-                ? '▴ Сховати попередні спроби'
-                : `▾ Попередні спроби (${entry.wrongAttempts.length})`}
-            </button>
-            {showWrongDetails && (
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {entry.wrongAttempts.map((wa, i) => (
-                  <span
-                    key={`${entry.id}_w_${i}`}
-                    className="px-2 py-0.5 rounded bg-[var(--hl-bg)] border border-[var(--hl-border)] text-[var(--hl-text)] text-[11px] font-mono"
-                  >
-                    {wa}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+        {wrongAttemptsBlock}
       </article>
     );
   }
@@ -132,6 +153,11 @@ export const SolutionLogEntryCard: React.FC<SolutionLogEntryCardProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
           <div className="flex flex-wrap items-center gap-1.5 text-xs font-extrabold text-[var(--primary-dark)] min-w-0">
             <span>🧭 {locationLabel}</span>
+            {roundLabel && (
+              <span className="px-1.5 py-0.5 rounded bg-[var(--surface-alt)] border border-[var(--border)] text-[10px] font-extrabold text-[var(--text)]">
+                {roundLabel}
+              </span>
+            )}
             <span className="text-[var(--text-muted)]">·</span>
             <span className="text-[var(--text-muted)] font-semibold">{roleLine}</span>
           </div>
@@ -160,6 +186,8 @@ export const SolutionLogEntryCard: React.FC<SolutionLogEntryCardProps> = ({
             </Button>
           )}
         </div>
+
+        {wrongAttemptsBlock}
       </article>
     );
   }
@@ -171,9 +199,16 @@ export const SolutionLogEntryCard: React.FC<SolutionLogEntryCardProps> = ({
       className="p-4 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-alt)] space-y-2.5 min-w-0 max-w-full"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-        <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--accent)]">
-          ✨ Епізод: {locationLabel}
-        </span>
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--accent)]">
+            ✨ Епізод: {locationLabel}
+          </span>
+          {roundLabel && (
+            <span className="px-1.5 py-0.5 rounded bg-[var(--surface)] border border-[var(--border)] text-[10px] font-extrabold text-[var(--text)]">
+              {roundLabel}
+            </span>
+          )}
+        </div>
         <span className="text-[11px] font-bold text-[var(--text-muted)]">
           {entry.questTitle}
         </span>
@@ -207,6 +242,8 @@ export const SolutionLogEntryCard: React.FC<SolutionLogEntryCardProps> = ({
           </Button>
         )}
       </div>
+
+      {wrongAttemptsBlock}
     </article>
   );
 };

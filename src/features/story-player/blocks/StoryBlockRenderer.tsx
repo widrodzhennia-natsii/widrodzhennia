@@ -260,7 +260,7 @@ export const StoryBlockRenderer: React.FC<StepBlockCardProps> = ({
               Крок {stepIndex + 1}/{totalSteps}
             </span>
             {stepLabel && (
-              <span className="font-semibold normal-case truncate max-w-[240px] sm:max-w-[420px]">
+              <span className="font-semibold normal-case break-words text-left leading-snug">
                 · {stepLabel}
               </span>
             )}

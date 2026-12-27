@@ -235,4 +235,71 @@ describe('Stage 6: Practical Reflection, Notebook Linking & Solution Export', ()
     expect(epubBytes[0]).toBe(0x50);
     expect(epubBytes[1]).toBe(0x4b);
   });
+
+  it('exports multi-round mini-game entries with round numbering, wrongAttempts, and restart markers into HTML and Markdown', () => {
+    const roundEntries: SolutionLogEntry[] = buildMiniGameRoundEntries({
+      gradeId: 'grade_5',
+      subjectId: 'math-meridian',
+      questId: 'q_percent',
+      questTitle: 'Магазин знижок',
+      stepId: 'step_shop',
+      variantNonce: 0,
+      fallbackPrompt: 'Порахуй знижки',
+      roundsLog: [
+        {
+          roundIndex: 0,
+          promptText: 'Рюкзак 400 грн, знижка 25%',
+          userAnswer: '300 грн',
+          expectedAnswer: '300 грн',
+          wrongAttempts: ['320 грн'],
+          attempts: 2,
+          firstTry: false,
+          storyNote: 'Успішно після повернення серії на початок',
+        },
+        {
+          roundIndex: 1,
+          promptText: 'Зошити 200 грн, знижка 10%',
+          userAnswer: '180 грн',
+          expectedAnswer: '180 грн',
+          wrongAttempts: [],
+          attempts: 1,
+          firstTry: true,
+        },
+      ],
+    }).map((item, idx) => ({
+      ...item,
+      id: `round_${idx}`,
+      timestamp: 1_700_000_000_000 + idx * 1000,
+    }));
+
+    const styles: SolutionNotebookStyle[] = ['classic', 'illustrated', 'adventure'];
+    styles.forEach((style) => {
+      const html = buildSolutionNotebookExportHtml(
+        {
+          style,
+          entries: roundEntries,
+          subjectLabel: 'Математика',
+        },
+        {
+          includeStudentNotes: false,
+          includeAnswerKeys: true,
+          colorTheme: 'bw',
+        }
+      );
+      expect(html).toContain('Раунд 1/2');
+      expect(html).toContain('Раунд 2/2');
+      expect(html).toContain('320 грн');
+      expect(html).toContain('↺ Після повтору серії');
+
+      const md = buildSolutionNotebookExportMarkdown({
+        style,
+        entries: roundEntries,
+        subjectLabel: 'Математика',
+      });
+      expect(md).toContain('Раунд 1/2');
+      expect(md).toContain('Раунд 2/2');
+      expect(md).toContain('320 грн');
+      expect(md).toContain('↺ Після повтору серії');
+    });
+  });
 });

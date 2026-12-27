@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
 import { useComfortStore, resolveEffectiveDualCoding } from '../../core/state/useComfortStore';
 import { useThemeStore } from '../../core/state/useThemeStore';
+import { stableConfigSignature } from '../shared/errorProgressPolicy';
 
 export type MorphemeRole = 'prefix' | 'root' | 'suffix' | 'ending';
 export type SyntaxRole = 'subj' | 'pred' | 'attr' | 'obj' | 'adv';
@@ -96,6 +97,7 @@ const SYNTAX_META: Record<SyntaxRole, { label: string; code: string; semClass: s
 
 export const MorphemeSyntaxEngine: React.FC<EngineProps<MorphemeSyntaxConfig>> = ({
   config,
+  topicPayload,
   onStateChange,
   onSubmitAnswer,
   isReadOnly = false,
@@ -103,6 +105,28 @@ export const MorphemeSyntaxEngine: React.FC<EngineProps<MorphemeSyntaxConfig>> =
   const mode = config.mode ?? 'both';
   const showMorpheme = mode === 'morpheme' || mode === 'both';
   const showSyntax = mode === 'syntax' || mode === 'both';
+
+  const configSignature = useMemo(
+    () =>
+      stableConfigSignature({
+        mode: config.mode,
+        wordTitle: config.wordTitle,
+        morphemeTiles: config.morphemeTiles,
+        alternationNote: config.alternationNote,
+        sentenceTokens: config.sentenceTokens,
+        instruction: config.instruction,
+        chapterId: topicPayload?.chapterId,
+      }),
+    [
+      config.mode,
+      config.wordTitle,
+      config.morphemeTiles,
+      config.alternationNote,
+      config.sentenceTokens,
+      config.instruction,
+      topicPayload?.chapterId,
+    ]
+  );
 
   const theme = useThemeStore((s) => s.themeMode);
   const { cvdMode, highContrast, dualCodingMode } = useComfortStore();
@@ -121,8 +145,14 @@ export const MorphemeSyntaxEngine: React.FC<EngineProps<MorphemeSyntaxConfig>> =
       ? config.alternationNote
       : MORPHEME_PRESETS[presetIdx].note;
 
-  const activeSentence =
-    config.sentenceTokens && config.sentenceTokens.length > 0 ? config.sentenceTokens : DEFAULT_SENTENCE;
+  const activeSentence = useMemo(
+    () =>
+      config.sentenceTokens && config.sentenceTokens.length > 0
+        ? config.sentenceTokens
+        : DEFAULT_SENTENCE,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [configSignature]
+  );
 
   const [selectedMorphemeBrush, setSelectedMorphemeBrush] = useState<MorphemeRole>('root');
   const [morphemeMap, setMorphemeMap] = useState<Record<string, MorphemeRole | undefined>>({});
@@ -141,7 +171,8 @@ export const MorphemeSyntaxEngine: React.FC<EngineProps<MorphemeSyntaxConfig>> =
     setSyntaxMap({});
     setFeedback(null);
     setIsSuccess(false);
-  }, [config]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configSignature]);
 
   useEffect(() => {
     onStateChange?.({ morphemeMap, syntaxMap, wordOrder: syntaxTokens.map((t) => t.text) });

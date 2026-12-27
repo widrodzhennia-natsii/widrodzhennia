@@ -36,6 +36,8 @@ interface HintGateStoreState {
   onRetryFreshVariant?: () => void;
   onRequestWarmupScaffold?: () => void;
   onRequestCareBreak?: () => void;
+  careExerciseTitle?: string;
+  careExerciseDurationSec?: number;
   openGate: (params?: {
     blockId?: string;
     hintText?: string;
@@ -53,6 +55,8 @@ interface HintGateStoreState {
     onRetryFreshVariant?: () => void;
     onRequestWarmupScaffold?: () => void;
     onRequestCareBreak?: () => void;
+    careExerciseTitle?: string;
+    careExerciseDurationSec?: number;
   }) => void;
   setMode: (mode: HintGateMode) => void;
   closeGate: () => void;
@@ -111,6 +115,8 @@ export const useHintGate = create<HintGateStoreState>((set, get) => ({
       onRetryFreshVariant: params?.onRetryFreshVariant,
       onRequestWarmupScaffold: params?.onRequestWarmupScaffold,
       onRequestCareBreak: params?.onRequestCareBreak,
+      careExerciseTitle: params?.careExerciseTitle,
+      careExerciseDurationSec: params?.careExerciseDurationSec,
     });
   },
 

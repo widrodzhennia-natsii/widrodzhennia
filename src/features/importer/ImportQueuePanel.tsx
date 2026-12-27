@@ -219,17 +219,24 @@ export const ImportQueuePanel: React.FC<ImportQueuePanelProps> = ({
                     : ''}
                 </div>
                 {item.fileType === 'canvas_game' && (
-                  <div className="text-[11px] font-sans font-semibold text-[var(--color-primary-dark)] pt-0.5">
-                    🎮 Canvas-гра ·{' '}
-                    {item.canvasGameMeta?.sandboxPalette === 'game_native'
-                      ? 'Власна тема'
-                      : 'Тема комбайна'}
-                    {' · '}
-                    {item.canvasGameMeta?.themePolicy === 'combine_theme'
-                      ? 'лише системна'
-                      : item.canvasGameMeta?.themePolicy === 'game_native'
-                      ? 'лише власна'
-                      : 'перемикання теми'}
+                  <div className="space-y-1 pt-0.5 font-sans">
+                    <div className="text-[11px] font-semibold text-[var(--color-primary-dark)]">
+                      🎮 Canvas-гра ·{' '}
+                      {item.canvasGameMeta?.sandboxPalette === 'game_native'
+                        ? 'Власна тема'
+                        : 'Тема комбайна'}
+                      {' · '}
+                      {item.canvasGameMeta?.themePolicy === 'combine_theme'
+                        ? 'лише системна'
+                        : item.canvasGameMeta?.themePolicy === 'game_native'
+                        ? 'лише власна'
+                        : 'перемикання теми'}
+                    </div>
+                    {item.telemetryWarning && (
+                      <div className="text-[11px] font-semibold px-2 py-0.5 rounded border border-[var(--warn-border)] bg-[var(--warn-bg)] text-[var(--warn-text)] break-words">
+                        ⚠ {item.telemetryWarning}
+                      </div>
+                    )}
                   </div>
                 )}
                 {item.fileType === 'developmental_pack' && (

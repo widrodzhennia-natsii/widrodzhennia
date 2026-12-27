@@ -1,6 +1,8 @@
 import React from 'react';
 import { SvgHatchDefs, useWidgetHatchIds } from '../SvgHatchDefs';
 import { WidgetDefinition, numArg, strArg } from '../widget.types';
+import { wrapDiagramText } from '../../../core/diagrams/indentedDiagramParser';
+import { stripInlineMarkup } from '../../../core/utils/stripInlineMarkup';
 
 export const CircuitSvg: React.FC<{ voltage: number; resistance: number; closed: boolean }> = ({
   voltage,
@@ -94,30 +96,79 @@ export const CircuitSvg: React.FC<{ voltage: number; resistance: number; closed:
 };
 
 export const CycleDiagramSvg: React.FC<{ nodes: string[]; title?: string }> = ({ nodes, title }) => {
-  const safeNodes = nodes.slice(0, 4);
-  const coords = [
-    { x: 160, y: 24 },
-    { x: 256, y: 68 },
-    { x: 160, y: 112 },
-    { x: 64, y: 68 },
-  ];
+  const safeNodes = nodes.map((n) => stripInlineMarkup(n.trim())).filter(Boolean);
+  const cleanTitle = title ? stripInlineMarkup(title) : '';
+  const count = Math.max(1, safeNodes.length);
+  const wrapped = safeNodes.map((n) => wrapDiagramText(n, 16));
+  const maxLines = Math.max(1, ...wrapped.map((l) => l.length));
+  const lineH = 12.5;
+  const pillW = Math.max(
+    98,
+    Math.min(136, Math.max(...wrapped.flat().map((l) => l.length), 6) * 6.8 + 20)
+  );
+  const pillH = Math.max(28, maxLines * lineH + 14);
+
+  const rx = count <= 4 ? 116 : Math.min(182, 98 + count * 13);
+  const ry = count <= 4 ? 54 : Math.min(92, 46 + count * 7);
+  const width = Math.round(rx * 2 + pillW + 24);
+  const height = Math.round(ry * 2 + pillH + 24);
+  const cx0 = width / 2;
+  const cy0 = height / 2;
+
   return (
-    <svg viewBox="0 0 320 136" className="w-full max-w-[340px] h-auto" role="img" aria-label={title || 'Природний цикл'}>
-      <ellipse cx="160" cy="68" rx="92" ry="42" fill="none" stroke="var(--accent)" strokeWidth="2" strokeDasharray="5 3" />
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className="w-full h-auto block mx-auto"
+      style={{ maxWidth: `${Math.max(width, 460)}px` }}
+      role="img"
+      aria-label={cleanTitle || 'Природний цикл'}
+    >
+      <ellipse
+        cx={cx0}
+        cy={cy0}
+        rx={rx}
+        ry={ry}
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth="2"
+        strokeDasharray="5 3"
+      />
       {safeNodes.map((n, idx) => {
-        const c = coords[idx % coords.length];
+        const angle = -Math.PI / 2 + (idx / count) * Math.PI * 2;
+        const x = cx0 + rx * Math.cos(angle);
+        const y = cy0 + ry * Math.sin(angle);
+        const lines = wrapped[idx] || [n];
         return (
           <g key={idx}>
-            <rect x={c.x - 46} y={c.y - 13} width="92" height="26" rx="13" fill="var(--surface)" stroke="var(--accent)" strokeWidth="1.6" />
-            <text x={c.x} y={c.y + 4} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="var(--text)">
-              {n.slice(0, 15)}
-            </text>
+            <rect
+              x={x - pillW / 2}
+              y={y - pillH / 2}
+              width={pillW}
+              height={pillH}
+              rx={Math.min(14, pillH / 2)}
+              fill="var(--surface)"
+              stroke="var(--accent)"
+              strokeWidth="1.6"
+            />
+            {lines.map((line, lIdx) => (
+              <text
+                key={lIdx}
+                x={x}
+                y={y - (lines.length * lineH) / 2 + 9.5 + lIdx * lineH}
+                textAnchor="middle"
+                fontSize="10.5"
+                fontWeight="800"
+                fill="var(--text)"
+              >
+                {line}
+              </text>
+            ))}
           </g>
         );
       })}
-      {title && (
-        <text x="160" y="72" textAnchor="middle" fontSize="10" fontWeight="800" fill="var(--text-muted)">
-          {title}
+      {cleanTitle && (
+        <text x={cx0} y={cy0 + 4} textAnchor="middle" fontSize="11" fontWeight="800" fill="var(--text-muted)">
+          {cleanTitle}
         </text>
       )}
     </svg>
@@ -128,8 +179,10 @@ export const AtomShellSvg: React.FC<{ element: string; protons: number; shells: 
   element,
   protons,
   shells,
-}) => (
-  <svg viewBox="0 0 220 132" className="w-full max-w-[230px] h-auto" role="img" aria-label={`Модель атома ${element}`}>
+}) => {
+  const cleanElement = stripInlineMarkup(element);
+  return (
+  <svg viewBox="0 0 220 132" className="w-full max-w-[230px] h-auto" role="img" aria-label={`Модель атома ${cleanElement}`}>
     <circle cx="80" cy="66" r="14" fill="var(--hl-bg)" stroke="var(--accent)" strokeWidth="2" />
     <text x="80" y="70" textAnchor="middle" fontSize="10" fontWeight="800" fill="var(--hl-text)">
       +{protons}
@@ -155,13 +208,14 @@ export const AtomShellSvg: React.FC<{ element: string; protons: number; shells: 
       );
     })}
     <text x="152" y="60" fontSize="13" fontWeight="800" fill="var(--primary-dark)">
-      {element}
+      {cleanElement}
     </text>
     <text x="152" y="78" fontSize="10" fontWeight="700" fill="var(--text-muted)">
       e⁻: {shells.join(' | ')}
     </text>
   </svg>
-);
+  );
+};
 
 export const SCIENCE_INLINE_WIDGETS: Record<string, WidgetDefinition> = {
   circuit: {

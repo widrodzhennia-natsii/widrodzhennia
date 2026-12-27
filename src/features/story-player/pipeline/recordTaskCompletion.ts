@@ -152,6 +152,7 @@ export function recordCompletedTaskAndComputeReward(p: RecordTaskCompletionParam
       roundsLog: p.logMeta?.roundsLog,
       score: p.logMeta?.score,
       missedItems: p.logMeta?.missedItems,
+      fallbackWrongAttempts: combinedWrong,
       fallbackPrompt: resolvedPrompt,
       practicalTotals: p.logMeta?.practicalTotals,
       reflectionSummary: safeReflection,

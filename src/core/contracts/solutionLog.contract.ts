@@ -4,7 +4,8 @@ import type { ReflectionSummarySpec } from './canvasGame.contract';
 export type SolutionLogSourceKind =
   | 'story_task'
   | 'mini_game_round'
-  | 'generated_variant';
+  | 'generated_variant'
+  | 'arena_round';
 
 export type SolutionLogViewMode = 'business' | 'story' | 'adventure';
 

@@ -16,6 +16,7 @@ import { ComfortToggleControl } from './ComfortToggleControl';
 import { ComfortQuickPresetsBar } from './ComfortQuickPresetsBar';
 import { ComfortPresetsManager } from './ComfortPresetsManager';
 import { VisualAccessibilitySection } from './VisualAccessibilitySection';
+import { CareRhythmSettingsSection } from './CareRhythmSettingsSection';
 
 const FONT_SCALES: Array<{ value: FontScale; label: string }> = [
   { value: 1, label: '1×' },
@@ -368,7 +369,10 @@ export const ComfortSettingsPanel: React.FC = () => {
           </div>
         </div>
 
-        {/* 7. Кольорова доступність (CVD, Високий контраст, Подвійне кодування, Ірлен) */}
+        {/* 7. Ритм турботи й перемикань */}
+        <CareRhythmSettingsSection />
+
+        {/* 8. Кольорова доступність (CVD, Високий контраст, Подвійне кодування, Ірлен) */}
         <VisualAccessibilitySection />
 
         {/* 8. Поведінка перемикача та швидкі набори (до 10 слотів) */}

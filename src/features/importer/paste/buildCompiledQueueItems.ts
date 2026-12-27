@@ -1,7 +1,6 @@
 import { TextShorthandParser } from '../../../core/ingestion/text-shorthand-parser';
 import { StoryBlockZod } from '../../../core/contracts/blocks.schema';
 import { ExtractedLessonItem } from '../../../core/ingestion/archive-extractor';
-import { dumpObjectToYaml } from '../../../services/yaml/yamlSyntaxSanitizer';
 import type { ContentAttribution } from '../../../core/contracts/attribution.contract';
 import type { ParsedDevPackMeta, ParsedLessonDraftMeta } from './compilePastedInput';
 
@@ -56,7 +55,6 @@ export function buildQueueItemsFromCompiledOutcome(params: {
         },
         textContent: convertedYaml || rawText,
         sourceFormat: parsedSourceFormat,
-        convertedYaml: convertedYaml || undefined,
       },
     ];
   }
@@ -92,14 +90,6 @@ export function buildQueueItemsFromCompiledOutcome(params: {
           ? lesson.id
           : TextShorthandParser.sanitizeId(lesson.title || `lesson_${stamp}_${idx + 1}`) ||
             `lesson_${stamp}_${idx + 1}`;
-      const lessonYamlObj: Record<string, any> = {
-        id: lessonId,
-        title: lesson.title,
-        description: lesson.description,
-      };
-      if (lesson.authorLabel) lessonYamlObj.authorLabel = lesson.authorLabel;
-      if (lesson.attribution) lessonYamlObj.attribution = lesson.attribution;
-      lessonYamlObj.blocks = lesson.blocks;
       items.push({
         fileName: `pasted_${String(queuedCount + idx + 1).padStart(2, '0')}.${
           parsedSourceFormat === 'json' ? 'json' : 'yaml'
@@ -112,7 +102,6 @@ export function buildQueueItemsFromCompiledOutcome(params: {
         authorLabel: lesson.authorLabel,
         attribution: lesson.attribution,
         sourceFormat: parsedSourceFormat,
-        convertedYaml: dumpObjectToYaml(lessonYamlObj),
       });
     });
     return items;
@@ -121,14 +110,6 @@ export function buildQueueItemsFromCompiledOutcome(params: {
   if (parsedBlocks.length > 0) {
     const lessonId =
       parsedId || TextShorthandParser.sanitizeId(parsedTitle || `lesson_${stamp}`) || `lesson_${stamp}`;
-    const singleYamlObj: Record<string, any> = {
-      id: lessonId,
-      title: parsedTitle,
-      description: parsedDesc,
-    };
-    if (parsedAuthorLabel) singleYamlObj.authorLabel = parsedAuthorLabel;
-    if (parsedAttribution) singleYamlObj.attribution = parsedAttribution;
-    singleYamlObj.blocks = parsedBlocks;
     return [
       {
         fileName: `pasted_${String(queuedCount + 1).padStart(2, '0')}.${
@@ -142,7 +123,6 @@ export function buildQueueItemsFromCompiledOutcome(params: {
         authorLabel: parsedAuthorLabel || undefined,
         attribution: parsedAttribution,
         sourceFormat: parsedSourceFormat,
-        convertedYaml: convertedYaml || dumpObjectToYaml(singleYamlObj),
       },
     ];
   }

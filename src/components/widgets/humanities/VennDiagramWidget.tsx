@@ -1,6 +1,7 @@
 import React from 'react';
 import { SvgHatchDefs, useWidgetHatchIds } from '../SvgHatchDefs';
 import { WidgetDefinition, strArg } from '../widget.types';
+import { stripInlineMarkup } from '../../../core/utils/stripInlineMarkup';
 
 const wrapSvgWords = (text: string, maxChars: number): string[] => {
   const clean = text.trim().replace(/\s+/g, ' ');
@@ -41,7 +42,7 @@ const wrapSvgWords = (text: string, maxChars: number): string[] => {
 
   words.forEach(pushWord);
   if (current) lines.push(current);
-  return lines.slice(0, 4);
+  return lines;
 };
 
 interface VennCalloutBoxProps {
@@ -151,12 +152,16 @@ export const VennSvg: React.FC<{ a: string; b: string; both: string; c?: string 
   c,
 }) => {
   const ids = useWidgetHatchIds();
-  const aLines = wrapSvgWords(a, 12);
-  const bLines = wrapSvgWords(b, 12);
+  const cleanA = stripInlineMarkup(a);
+  const cleanB = stripInlineMarkup(b);
+  const cleanBoth = stripInlineMarkup(both);
+  const cleanC = c ? stripInlineMarkup(c) : '';
+  const aLines = wrapSvgWords(cleanA, 12);
+  const bLines = wrapSvgWords(cleanB, 12);
 
-  if (c && c.trim()) {
-    const bothLines = wrapSvgWords(both, 28);
-    const cLines = wrapSvgWords(c, 32);
+  if (cleanC && cleanC.trim()) {
+    const bothLines = wrapSvgWords(cleanBoth, 28);
+    const cLines = wrapSvgWords(cleanC, 32);
 
     const topBoxH = bothLines.length * 14.5 + 10;
     const bothCy = 6 + topBoxH / 2;
@@ -177,7 +182,7 @@ export const VennSvg: React.FC<{ a: string; b: string; both: string; c?: string 
     return (
       <svg
         viewBox={`0 0 360 ${svgHeight}`}
-        className="block mx-auto w-full max-w-[380px] h-auto"
+        className="block mx-auto w-full max-w-[520px] h-auto"
         role="img"
         aria-label="Діаграма Ейлера-Венна"
       >
@@ -260,7 +265,7 @@ export const VennSvg: React.FC<{ a: string; b: string; both: string; c?: string 
     );
   }
 
-  const bothLines = wrapSvgWords(both, 36);
+  const bothLines = wrapSvgWords(cleanBoth, 36);
   const bothBoxH = bothLines.length * 14.5 + 10;
   const cy = 60;
   const bothCy = 124 + bothBoxH / 2;
@@ -273,7 +278,7 @@ export const VennSvg: React.FC<{ a: string; b: string; both: string; c?: string 
   return (
     <svg
       viewBox={`0 0 360 ${svgHeight}`}
-      className="block mx-auto w-full max-w-[380px] h-auto"
+      className="block mx-auto w-full max-w-[520px] h-auto"
       role="img"
       aria-label="Діаграма Ейлера-Венна"
     >

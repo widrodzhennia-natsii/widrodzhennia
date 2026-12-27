@@ -42,7 +42,7 @@ export function compactSolutionLogEntries(entries: SolutionLogEntry[]): Solution
     userAnswer: String(e.userAnswer || '').slice(0, 200),
     expectedAnswer: String(e.expectedAnswer || '').slice(0, 200),
     wrongAttempts: Array.isArray(e.wrongAttempts)
-      ? e.wrongAttempts.map((w) => String(w).slice(0, 120)).slice(0, 6)
+      ? e.wrongAttempts.map((w) => String(w).slice(0, 120)).slice(0, 10)
       : [],
     storyContext: sanitizeStoryContext(e.storyContext),
     practicalOutcome: e.practicalOutcome ? String(e.practicalOutcome).slice(0, 180) : undefined,
@@ -124,6 +124,7 @@ export function buildMiniGameRoundEntries(params: {
   roundsLog?: GameRoundLogItem[];
   score?: number;
   missedItems?: string[];
+  fallbackWrongAttempts?: string[];
   fallbackPrompt: string;
   practicalTotals?: Record<string, string | number>;
   reflectionSummary?: ReflectionSummarySpec;
@@ -140,6 +141,7 @@ export function buildMiniGameRoundEntries(params: {
     roundsLog,
     score,
     missedItems,
+    fallbackWrongAttempts,
     fallbackPrompt,
     practicalTotals,
     reflectionSummary,
@@ -159,7 +161,7 @@ export function buildMiniGameRoundEntries(params: {
       sourceKind: 'mini_game_round' as SolutionLogSourceKind,
       promptText: r.promptText || `${fallbackPrompt} (Раунд ${idx + 1})`,
       userAnswer: r.userAnswer || 'Виконано',
-      wrongAttempts: Array.isArray(r.wrongAttempts) ? r.wrongAttempts : [],
+      wrongAttempts: Array.isArray(r.wrongAttempts) ? r.wrongAttempts.slice(0, 10) : [],
       expectedAnswer: r.expectedAnswer || r.userAnswer || '—',
       attempts: Math.max(1, r.attempts || (Array.isArray(r.wrongAttempts) ? r.wrongAttempts.length + 1 : 1)),
       firstTry: Boolean(r.firstTry),
@@ -173,7 +175,20 @@ export function buildMiniGameRoundEntries(params: {
     }));
   }
 
-  const wrongList = Array.isArray(missedItems) ? missedItems : [];
+  const wrongSet = new Set<string>();
+  if (Array.isArray(missedItems)) {
+    missedItems.forEach((item) => {
+      const clean = String(item || '').trim();
+      if (clean) wrongSet.add(clean);
+    });
+  }
+  if (Array.isArray(fallbackWrongAttempts)) {
+    fallbackWrongAttempts.forEach((item) => {
+      const clean = String(item || '').trim();
+      if (clean) wrongSet.add(clean);
+    });
+  }
+  const wrongList = Array.from(wrongSet).slice(0, 10);
   const cleanFirstTry = wrongList.length === 0 && (score === undefined || score >= 95);
   return [
     {

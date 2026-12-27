@@ -403,7 +403,7 @@
 }
 
 .slides-viewport-compact .widget-frame svg {
-  max-height: 195px;
+  max-height: min(340px, 46dvh);
   width: auto;
   max-width: 100%;
   margin-inline: auto;
@@ -420,3 +420,138 @@
     height: 58px;
   }
 }
+
+/* ==========================================================================
+   SANDBOX BRIDGE MINI-BLOCK: SYSTEM THEME & SOFT FOCUS TINT PALETTE
+   ========================================================================== */
+
+.sandbox-bridge-shell {
+  background-color: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sandbox-bridge-shell--focus {
+  background-color: var(--surface-alt);
+  background-color: color-mix(in srgb, var(--surface-alt) 90%, var(--accent) 10%);
+  border-color: var(--accent);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.sandbox-bridge-prompt {
+  background-color: var(--surface-alt);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.sandbox-bridge-prompt--focus {
+  background-color: var(--surface);
+  background-color: color-mix(in srgb, var(--surface) 92%, var(--accent) 8%);
+  border-color: var(--border-hover);
+  color: var(--text);
+}
+
+.sandbox-bridge-option {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  background-color: var(--surface-alt);
+  border-color: var(--border);
+  color: var(--text);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.sandbox-bridge-option:hover:not(:disabled),
+.sandbox-bridge-option:focus-visible {
+  background-color: var(--hl-bg);
+  border-color: var(--accent);
+  color: var(--hl-text);
+}
+
+.sandbox-bridge-option--focus {
+  background-color: var(--surface);
+  background-color: color-mix(in srgb, var(--surface) 94%, var(--accent) 6%);
+  border-color: var(--border-hover);
+  color: var(--text);
+}
+
+.sandbox-bridge-option--focus:hover:not(:disabled),
+.sandbox-bridge-option--focus:focus-visible {
+  background-color: var(--hl-bg);
+  border-color: var(--accent);
+  color: var(--hl-text);
+}
+
+.sandbox-bridge-option:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.sandbox-bridge-summary {
+  background-color: var(--surface-alt);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+/* Dual-coded focus framing for monochrome (E-Ink) & high contrast modes */
+html[data-theme^='mono-'] .sandbox-bridge-shell--focus,
+html[data-high-contrast='true'] .sandbox-bridge-shell--focus {
+  background-color: var(--surface-alt);
+  border-style: double;
+  border-width: 3px;
+  border-color: var(--text);
+}
+
+html[data-theme^='mono-'] .sandbox-bridge-prompt--focus,
+html[data-high-contrast='true'] .sandbox-bridge-prompt--focus {
+  background-color: var(--surface);
+  border-style: dashed;
+  border-width: 2px;
+  border-color: var(--text);
+}
+
+html[data-theme^='mono-'] .sandbox-bridge-option--focus,
+html[data-high-contrast='true'] .sandbox-bridge-option--focus {
+  background-color: var(--surface);
+  border-style: dashed;
+  border-color: var(--text);
+}
+
+@media (prefers-contrast: more) {
+  .sandbox-bridge-shell--focus {
+    background-color: var(--surface-alt);
+    border-style: double;
+    border-width: 3px;
+    border-color: var(--text);
+  }
+
+  .sandbox-bridge-prompt--focus {
+    background-color: var(--surface);
+    border-style: dashed;
+    border-width: 2px;
+    border-color: var(--text);
+  }
+
+  .sandbox-bridge-option--focus {
+    background-color: var(--surface);
+    border-style: dashed;
+    border-color: var(--text);
+  }
+}
+
+@media (forced-colors: active) {
+  .sandbox-bridge-shell--focus {
+    border: 3px double Highlight;
+  }
+
+  .sandbox-bridge-prompt--focus,
+  .sandbox-bridge-option--focus {
+    border: 2px dashed Highlight;
+  }
+}
+

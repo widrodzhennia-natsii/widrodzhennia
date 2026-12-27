@@ -5,6 +5,7 @@ import { Button } from '../../../components/ui/Button';
 import { RichBlockText } from '../../../components/ui/RichBlockText';
 import { ReadAloudBar } from '../../../components/comfort/ReadAloudBar';
 import { TaskIllustrationCard } from '../components/TaskIllustrationCard';
+import { BlueprintDiagramCard } from '../BlueprintDiagramCard';
 import { ResolvedBlockContext } from './blockProps';
 
 interface RecognitionQuizBlockProps {
@@ -145,6 +146,10 @@ export const RecognitionQuizBlock: React.FC<RecognitionQuizBlockProps> = ({ step
           />
         </h4>
       </div>
+
+      {(s.blueprint || s.geometry) && (
+        <BlueprintDiagramCard blueprint={s.blueprint} geometry={s.geometry} />
+      )}
 
       {s.illustration && (
         <TaskIllustrationCard illustration={s.illustration} vars={ctx.resolvedVars} />

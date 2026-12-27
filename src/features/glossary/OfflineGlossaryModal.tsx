@@ -647,7 +647,7 @@ export const OfflineGlossaryModal: React.FC<OfflineGlossaryModalProps> = ({
                           <span className="font-extrabold">{formatRelativeDue(card.nextReviewAt)}</span>
                         </div>
                         {card.feynmanNote && (
-                          <div className="text-[11px] italic text-[var(--text)] truncate">
+                          <div className="text-[11px] italic text-[var(--text)] break-words leading-snug">
                             «{card.feynmanNote}»
                           </div>
                         )}

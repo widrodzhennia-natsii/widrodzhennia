@@ -10,6 +10,7 @@ import {
 import {
   ALLOWED_DEPTH_MODES,
   ALLOWED_KEYPAD_MODES,
+  ALLOWED_SANDBOX_FOCUS_TINT_POLICIES,
   ALLOWED_SCALES,
   ComfortPersistedState,
   ComfortToggleStyle,
@@ -21,10 +22,12 @@ import {
   LinkedComfortTheme,
   LinkedContrastTheme,
   PresetDisplayMode,
+  SandboxFocusTintPolicy,
   TextAiriness,
   TintPreset,
   buildDefaultComfortState,
 } from './comfort/comfortTypes';
+import type { EnginePaletteMode } from '../contracts/engine.contract';
 import {
   applyComfortToDom,
   applyGlobalAudioMute,
@@ -52,7 +55,12 @@ export type {
   TextAiriness,
   TintPreset,
 } from './comfortPresets';
-export type { ComfortPersistedState, DepthMode, KeypadMode } from './comfort/comfortTypes';
+export type {
+  ComfortPersistedState,
+  DepthMode,
+  KeypadMode,
+  SandboxFocusTintPolicy,
+} from './comfort/comfortTypes';
 export {
   applyComfortToDom,
   applyGlobalAudioMute,
@@ -70,6 +78,10 @@ interface ComfortStoreState extends ComfortPersistedState {
   isPanelOpen: boolean;
   setPanelOpen: (open: boolean) => void;
   togglePanel: () => void;
+  sessionFocusPaletteMode: EnginePaletteMode | null;
+  sessionExternalPaletteMode: EnginePaletteMode | null;
+  setSessionFocusPaletteMode: (mode: EnginePaletteMode | null) => void;
+  setSessionExternalPaletteMode: (mode: EnginePaletteMode | null) => void;
 
   setTheme: (theme: ThemeMode) => void;
   activateComfortMode: () => void;
@@ -107,6 +119,7 @@ interface ComfortStoreState extends ComfortPersistedState {
   setDialogueRevealWithSound: (enabled: boolean) => void;
   setKeypadMode: (mode: KeypadMode) => void;
   setDepthMode: (mode: DepthMode) => void;
+  setSandboxFocusTintPolicy: (policy: SandboxFocusTintPolicy) => void;
   playStaticAudioPreview: () => void;
   resetComfortDefaults: () => void;
 }
@@ -127,9 +140,13 @@ const commitPatch = (
 export const useComfortStore = create<ComfortStoreState>((set, get) => ({
   ...initialComfort,
   isPanelOpen: false,
+  sessionFocusPaletteMode: null,
+  sessionExternalPaletteMode: null,
 
   setPanelOpen: (isPanelOpen) => set({ isPanelOpen }),
   togglePanel: () => set((s) => ({ isPanelOpen: !s.isPanelOpen })),
+  setSessionFocusPaletteMode: (sessionFocusPaletteMode) => set({ sessionFocusPaletteMode }),
+  setSessionExternalPaletteMode: (sessionExternalPaletteMode) => set({ sessionExternalPaletteMode }),
 
   setTheme: (theme) => {
     useThemeStore.getState().setThemeMode(theme);
@@ -329,6 +346,13 @@ export const useComfortStore = create<ComfortStoreState>((set, get) => ({
     commitPatch(set, () => ({
       depthMode: ALLOWED_DEPTH_MODES.includes(depthMode) ? depthMode : 'standard',
     })),
+  setSandboxFocusTintPolicy: (policy) => {
+    const validPolicy = ALLOWED_SANDBOX_FOCUS_TINT_POLICIES.includes(policy)
+      ? policy
+      : 'user_toggle';
+    commitPatch(set, () => ({ sandboxFocusTintPolicy: validPolicy }));
+    set({ sessionFocusPaletteMode: null, sessionExternalPaletteMode: null });
+  },
 
   playStaticAudioPreview: () => {
     soundEngine.playQuietPreview();
@@ -344,7 +368,11 @@ export const useComfortStore = create<ComfortStoreState>((set, get) => ({
     });
     applyComfortToDom(next);
     persistComfortState(next);
-    set(next);
+    set({
+      ...next,
+      sessionFocusPaletteMode: null,
+      sessionExternalPaletteMode: null,
+    });
   },
 }));
 

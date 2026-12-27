@@ -156,7 +156,7 @@ const ENGINE_METADATA_MAP: Record<
     title: 'Фонетична транскрипція',
     gradeBands: ['1-4', '5-6'],
     subjects: ['ukrainian'],
-    configSchemaSummary: '{ word: string, targetSyllables: string, targetStressedIndex: number, targetTranscription: string }',
+    configSchemaSummary: '{ word: string, targetSyllables: string, targetStressedIndex: number, targetTranscription: string, hideHelperNotes?: boolean }',
   },
   'morpheme-syntax-builder': {
     title: 'Конструктор морфем і синтаксису',
@@ -198,7 +198,7 @@ const ENGINE_METADATA_MAP: Record<
     title: 'Сортувальник категорій і протоколів',
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: ['cybersecurity', 'informatics', 'science', 'ukrainian', 'history'],
-    configSchemaSummary: '{ mode: "baskets", baskets: Array<{id, label, symbol}>, items: Array<{id, text, targetBasketId}> }',
+    configSchemaSummary: '{ mode: "baskets", baskets: Array<{id, label, symbol}>, items: Array<{id, text, targetBasketId}>, sandboxPalette?: "combine_theme"|"game_native", preserveProgressOnError?: boolean }',
   },
   'logic-gates-tracer': {
     title: 'Логічні вентилі AND/OR/XOR/NOT',
@@ -252,7 +252,7 @@ const ENGINE_METADATA_MAP: Record<
     title: 'Міст зовнішніх і тематичних міні-ігор',
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: ['all'],
-    configSchemaSummary: '{ gameTitle?: string, targetScorePct?: number, rounds?: Array<{ id, prompt, options[], correctIndex }> }',
+    configSchemaSummary: '{ gameTitle?: string, targetScorePct?: number, sandboxPalette?: "combine_theme"|"game_native", preserveProgressOnError?: boolean, rounds?: Array<{ id, prompt, options[], correctIndex, hint? }> }',
   },
   'motion-kinematics-lab': {
     title: 'Тренажер задач на рух і швидкості',

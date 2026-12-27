@@ -206,6 +206,32 @@ export class ScenarioContractValidator {
             });
           }
         }
+
+        if (bType === 'block_interactive_sandbox' && engIdLower === 'sandbox-game-bridge') {
+          const cfg = getEffectiveEngineConfig(blk);
+          if (Array.isArray(cfg.rounds)) {
+            cfg.rounds.forEach((rawRound, rIdx) => {
+              const r = rawRound && typeof rawRound === 'object' ? (rawRound as UnknownRecord) : null;
+              const opts = r && Array.isArray(r.options) ? r.options : [];
+              const cIdx = r ? r.correctIndex : undefined;
+              const validIdx =
+                typeof cIdx === 'number' &&
+                Number.isInteger(cIdx) &&
+                cIdx >= 0 &&
+                cIdx < opts.length;
+              if (!r || opts.length < 2 || !validIdx) {
+                errors.push({
+                  severity: 'error',
+                  code: 'INVALID_SANDBOX_BRIDGE_ROUND',
+                  blockIndex: idx,
+                  path: `${blockPathPrefix}: rounds[${rIdx}]`,
+                  message: `У раунді #${rIdx + 1} для sandbox-game-bridge некоректні options або correctIndex поза межами масиву.`,
+                  suggestion: 'Задайте щонайменше 2 варіанти в options[] та цілий correctIndex від 0 до options.length - 1.',
+                });
+              }
+            });
+          }
+        }
       }
 
       // 3. Broken theoryRefId -> Critical error

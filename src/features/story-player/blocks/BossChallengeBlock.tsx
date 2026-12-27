@@ -13,9 +13,12 @@ import { ResolvedBlockContext } from './blockProps';
 import { StructuredAnswerInput } from '../components/StructuredAnswerInput';
 import { ExternalCanvasGameHost } from '../../../engines/external-canvas/ExternalCanvasGameHost';
 import { useResolvedCanvasGame } from '../../../engines/external-canvas/useResolvedCanvasGame';
-import { resolveEffectivePaletteMode } from '../../../engines/external-canvas/themeBridge';
-import type { EnginePaletteMode } from '../../../core/contracts/engine.contract';
-import { useState } from 'react';
+import { resolveBlockRoleTag } from './blockCapabilities';
+import { useFocusPaletteControl } from './useFocusPaletteControl';
+import { PaletteToggleButton } from './PaletteToggleButton';
+import { useSolutionLogStore } from '../../../core/state/useSolutionLogStore';
+import { formatWrongAttemptLabel } from '../../../engines/shared/roundLogBuilder';
+import type { ReflectionSummarySpec } from '../../../core/contracts/canvasGame.contract';
 
 interface BossChallengeBlockProps {
   step: StoryBlock;
@@ -51,22 +54,58 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
     ctx.subjectId || s.subjectId,
     Boolean(EngineComp)
   );
-  const [bossPaletteMode, setBossPaletteMode] = useState<EnginePaletteMode>(
-    s.sandboxPalette === 'game_native' ? 'native_game' : 'combine_theme'
+  const isExternalGame = !EngineComp && Boolean(externalGame);
+  const roleTag = resolveBlockRoleTag(step);
+  const supportsBuiltInFocusToggle = Boolean(
+    engineAdapter?.meta?.supportsFocusPaletteToggle ||
+      engineAdapter?.meta?.role === 'sandbox_game' ||
+      roleTag === 'sandbox_game'
   );
-  const effectiveBossPalette = resolveEffectivePaletteMode(
-    externalGame?.themePolicy,
-    bossPaletteMode
-  );
+  const {
+    effectivePaletteMode: effectiveBossPalette,
+    canTogglePalette: canToggleBossPalette,
+    togglePalette: toggleBossPalette,
+  } = useFocusPaletteControl({
+    isExternalGame,
+    supportsBuiltInFocusToggle,
+    yamlSandboxPalette: s.sandboxPalette,
+    externalSandboxPalette: externalGame?.sandboxPalette,
+    externalThemePolicy: externalGame?.themePolicy,
+  });
+  const bossPaletteToggleButton = canToggleBossPalette ? (
+    <PaletteToggleButton
+      paletteMode={effectiveBossPalette}
+      isExternalGame={isExternalGame}
+      onToggle={toggleBossPalette}
+    />
+  ) : null;
   const numericTarget = Number(bossTargetAns);
-  const rawEngineConfig = {
-    ...(s.engineConfig || {}),
-    ...(s.reactionZones ? { reactionZones: s.reactionZones } : {}),
-    ...(Number.isFinite(numericTarget) && bossTargetAns !== ''
-      ? { targetValue: numericTarget, targetNumber: numericTarget, targetSum: numericTarget }
-      : {}),
-  };
-  const engineConfig = resolveTypedVarsValue(rawEngineConfig, ctx.resolvedVars);
+  const engineConfig = useMemo(() => {
+    const rawEngineConfig = {
+      ...(s.engineConfig || {}),
+      ...(s.config || {}),
+      ...(Array.isArray(s.tasks) ? { tasks: s.tasks } : {}),
+      depthMode: ctx.depthMode,
+      ...(s.difficultyTier ? { difficultyTier: s.difficultyTier } : {}),
+      ...(s.reactionZones ? { reactionZones: s.reactionZones } : {}),
+      ...(Number.isFinite(numericTarget) && bossTargetAns !== ''
+        ? { targetValue: numericTarget, targetNumber: numericTarget, targetSum: numericTarget }
+        : {}),
+    };
+    return resolveTypedVarsValue(rawEngineConfig, ctx.resolvedVars);
+  }, [
+    ctx.blockId,
+    ctx.variantNonce,
+    ctx.depthMode,
+    ctx.resolvedVars,
+    s.engineConfig,
+    s.config,
+    s.tasks,
+    s.difficultyTier,
+    s.reactionZones,
+    numericTarget,
+    bossTargetAns,
+  ]);
 
   const topicPayload: EngineTopicPayload = useMemo(
     () => ({
@@ -79,42 +118,70 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
     [ctx.gradeId, ctx.subjectId, ctx.questId, ctx.questTitle, s.subjectId, s.title, s.conceptId]
   );
 
+  const handleEngineWrongAttempt = (details: EngineWrongAttemptDetails) => {
+    if (ctx.previewMode) return;
+    ctx.onPlayError();
+    if (details.actual !== undefined) {
+      const actualLabel = formatWrongAttemptLabel(details.actual);
+      if (actualLabel) {
+        const draftKey = `${ctx.questId}::${ctx.blockId}::v${ctx.variantNonce}`;
+        useSolutionLogStore.getState().recordWrongInput(draftKey, actualLabel);
+      }
+    }
+    if (details.misconceptionHint) {
+      ctx.onSetStepFeedback({
+        stepIndex: ctx.stepIndex,
+        isError: true,
+        text: details.misconceptionHint,
+      });
+    }
+    ctx.onWrongAttempt(
+      ctx.blockId,
+      activeBossHintStep,
+      ctx.nearestTheoryStepIndex,
+      details.signature || 'boss_engine_wrong'
+    );
+  };
+
   return (
     <div className="p-4 sm:p-5 bg-[var(--color-boss-bg)] border-2 border-[var(--color-boss-border)] rounded-[var(--radius-md)] shadow-card space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[var(--color-primary-dark)]">
           <span aria-hidden="true">🎯</span> Самостійна робота
         </span>
-        {!ctx.previewMode && (
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
-            <ReadAloudBar
-              sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
-              text={[
-                s.title,
-                s.contextStory,
-                s.notebookPrompt || s.instruction,
-                bossBpState.activeCalcStep
-                  ? `Крок (${bossBpState.activeCalcStep.label}): ${bossBpState.activeCalcStep.prompt}`
-                  : '',
-              ]
-                .filter(Boolean)
-                .join('. ')}
-            />
-            {ctx.nearestTheoryStepIndex !== null && (
-              <Button type="button" variant="outline" size="sm" onClick={() => ctx.onStepJumpTheory()}>
-                📖 Теорія (0 ₴)
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+          {EngineComp && bossPaletteToggleButton}
+          {!ctx.previewMode && (
+            <>
+              <ReadAloudBar
+                sourceId={`${ctx.questId}_step_${ctx.stepIndex}_${ctx.blockId}`}
+                text={[
+                  s.title,
+                  s.contextStory,
+                  s.notebookPrompt || s.instruction,
+                  bossBpState.activeCalcStep
+                    ? `Крок (${bossBpState.activeCalcStep.label}): ${bossBpState.activeCalcStep.prompt}`
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join('. ')}
+              />
+              {ctx.nearestTheoryStepIndex !== null && (
+                <Button type="button" variant="outline" size="sm" onClick={() => ctx.onStepJumpTheory()}>
+                  📖 Теорія (0 ₴)
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => ctx.onOpenHint(ctx.blockId, activeBossHintStep, ctx.nearestTheoryStepIndex)}
+              >
+                💡 Підказка
               </Button>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => ctx.onOpenHint(ctx.blockId, activeBossHintStep, ctx.nearestTheoryStepIndex)}
-            >
-              💡 Підказка
-            </Button>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </div>
 
       <div className="space-y-1">
@@ -161,43 +228,11 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
           paletteMode={effectiveBossPalette}
           isReadOnly={ctx.previewMode}
           resetSignal={ctx.resetSignal}
-          headerActions={
-            !externalGame.themePolicy || externalGame.themePolicy === 'user_toggle' ? (
-              <button
-                type="button"
-                onClick={() =>
-                  setBossPaletteMode((prev) =>
-                    prev === 'combine_theme' ? 'native_game' : 'combine_theme'
-                  )
-                }
-                className="px-2 py-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] text-[11px] font-bold cursor-pointer whitespace-nowrap"
-              >
-                {effectiveBossPalette === 'combine_theme'
-                  ? '🎨 Палітра комбайна'
-                  : '🎮 Палітра гри'}
-              </button>
-            ) : undefined
-          }
+          headerActions={bossPaletteToggleButton ?? undefined}
           onHintRequest={() =>
             ctx.onOpenHint(ctx.blockId, activeBossHintStep, ctx.nearestTheoryStepIndex)
           }
-          onWrongAttempt={(details: EngineWrongAttemptDetails) => {
-            if (ctx.previewMode) return;
-            ctx.onPlayError();
-            if (details.misconceptionHint) {
-              ctx.onSetStepFeedback({
-                stepIndex: ctx.stepIndex,
-                isError: true,
-                text: details.misconceptionHint,
-              });
-            }
-            ctx.onWrongAttempt(
-              ctx.blockId,
-              activeBossHintStep,
-              ctx.nearestTheoryStepIndex,
-              details.signature || 'boss_engine_wrong'
-            );
-          }}
+          onWrongAttempt={handleEngineWrongAttempt}
           onSubmitAnswer={(res) => {
             if (ctx.previewMode) return;
             ctx.onPlaySuccess();
@@ -241,27 +276,16 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
             engineRole={engineAdapter?.meta?.role || 'practice_verify'}
             resolvedVars={ctx.resolvedVars}
             topicPayload={topicPayload}
-            paletteMode={s.sandboxPalette === 'game_native' ? 'native_game' : 'combine_theme'}
+            paletteMode={effectiveBossPalette}
             onHintRequest={() => ctx.onOpenHint(ctx.blockId, activeBossHintStep, ctx.nearestTheoryStepIndex)}
-            onWrongAttempt={(details: EngineWrongAttemptDetails) => {
-              if (ctx.previewMode) return;
-              ctx.onPlayError();
-              if (details.misconceptionHint) {
-                ctx.onSetStepFeedback({
-                  stepIndex: ctx.stepIndex,
-                  isError: true,
-                  text: details.misconceptionHint,
-                });
-              }
-              ctx.onWrongAttempt(
-                ctx.blockId,
-                activeBossHintStep,
-                ctx.nearestTheoryStepIndex,
-                details.signature || 'boss_engine_wrong'
-              );
-            }}
+            onWrongAttempt={handleEngineWrongAttempt}
             onSubmitAnswer={(res) => {
               if (ctx.previewMode) return;
+              const isResObj = Boolean(res && typeof res === 'object' && !Array.isArray(res));
+              const resObj = isResObj ? (res as Record<string, any>) : undefined;
+              const resolvedReflection =
+                (resObj?.reflectionSummary as ReflectionSummarySpec | undefined) ||
+                (s.reflectionSummary as ReflectionSummarySpec | undefined);
               ctx.onPlaySuccess();
               ctx.onCorrectAttempt(ctx.blockId);
               ctx.onAddResilienceXp(35);
@@ -275,8 +299,14 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
                 {
                   sourceKind: 'mini_game_round',
                   promptText: s.notebookPrompt || s.instruction || s.title,
-                  score: res?.score,
-                  missedItems: res?.missedItems,
+                  score: typeof resObj?.score === 'number' ? resObj.score : undefined,
+                  missedItems: Array.isArray(resObj?.missedItems) ? resObj.missedItems : undefined,
+                  roundsLog: Array.isArray(resObj?.roundsLog) ? resObj.roundsLog : undefined,
+                  practicalTotals:
+                    resObj?.practicalTotals && typeof resObj.practicalTotals === 'object'
+                      ? resObj.practicalTotals
+                      : undefined,
+                  reflectionSummary: resolvedReflection,
                   storyContext: {
                     location: ctx.questTitle,
                     roleLine: s.contextStory,

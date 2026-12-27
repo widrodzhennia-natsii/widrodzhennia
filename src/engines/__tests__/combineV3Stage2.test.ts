@@ -19,6 +19,13 @@ import { DialoguePhraseBuilderEngine } from '../dialogue-phrase/DialoguePhraseBu
 import { StoryArcComposerEngine } from '../story-arc/StoryArcComposerEngine';
 import { ENGINE_CONFIG_PRESETS } from '../../features/author-studio/presets/engineConfigPresets';
 import { getSimulatorCatalog } from '../../features/simulator-lab/simulatorPresetsCatalog';
+import { useComfortStore } from '../../core/state/useComfortStore';
+import { SandboxFocusPolicyControl } from '../../components/comfort/SandboxFocusPolicyControl';
+import { resolveFocusPaletteState } from '../../features/story-player/blocks/useFocusPaletteControl';
+import { InteractiveSandboxBlock } from '../../features/story-player/blocks/InteractiveSandboxBlock';
+import { BossChallengeBlock } from '../../features/story-player/blocks/BossChallengeBlock';
+import type { ResolvedBlockContext } from '../../features/story-player/blocks/blockProps';
+import type { StoryBlock } from '../../core/contracts/campaign.contract';
 
 const GRADE5_CANONICAL_SUBJECTS = [
   'math',
@@ -188,6 +195,9 @@ describe('Combine Engine v3 — Stage 2 Engine Contract v2 & Grade 5 Base Matrix
     );
     expect(htmlSandboxTheme).toContain('Космічний тест');
     expect(htmlSandboxTheme).toContain('data-palette-mode="combine_theme"');
+    expect(htmlSandboxTheme).toContain('sandbox-bridge-shell');
+    expect(htmlSandboxTheme).not.toContain('sandbox-bridge-shell--focus');
+    expect(htmlSandboxTheme).not.toMatch(/\b(slate|indigo)-\d+/);
 
     const htmlSandboxNative = renderToStaticMarkup(
       React.createElement(SandboxGameBridgeEngine, {
@@ -199,6 +209,11 @@ describe('Combine Engine v3 — Stage 2 Engine Contract v2 & Grade 5 Base Matrix
       })
     );
     expect(htmlSandboxNative).toContain('data-palette-mode="native_game"');
+    expect(htmlSandboxNative).toContain('sandbox-bridge-shell--focus');
+    expect(htmlSandboxNative).toContain('sandbox-bridge-prompt--focus');
+    expect(htmlSandboxNative).toContain('sandbox-bridge-option--focus');
+    expect(htmlSandboxNative).toContain('· Фокус');
+    expect(htmlSandboxNative).not.toMatch(/\b(slate|indigo)-\d+/);
 
     const htmlCuboid = renderToStaticMarkup(
       React.createElement(PolyhedronNet3DEngine, {
@@ -287,5 +302,185 @@ describe('Combine Engine v3 — Stage 2 Engine Contract v2 & Grade 5 Base Matrix
       const src = fs.readFileSync(fullPath, 'utf8');
       expect(src.includes('onWrongAttempt?.('), `${rel} must invoke onWrongAttempt`).toBe(true);
     }
+  });
+
+  it('removes all hardcoded slate/indigo classes from SandboxGameBridgeEngine and declares supportsFocusPaletteToggle', () => {
+    const rootDir = path.resolve(import.meta.dirname, '..');
+    const sandboxSrc = fs.readFileSync(
+      path.join(rootDir, 'sandbox-bridge/SandboxGameBridgeEngine.tsx'),
+      'utf8'
+    );
+    expect(sandboxSrc).not.toMatch(/\b(?:bg|text|border|hover:bg)-(?:slate|indigo)-/);
+    expect(sandboxSrc).not.toContain('text-white');
+
+    const adapter = EngineRegistry.getEngine('sandbox-game-bridge');
+    expect(adapter?.meta?.supportsFocusPaletteToggle).toBe(true);
+
+    const storyCss = fs.readFileSync(
+      path.resolve(rootDir, '../styles/components/story-player.css'),
+      'utf8'
+    );
+    expect(storyCss).toContain('.sandbox-bridge-shell--focus');
+    expect(storyCss).toContain('color-mix(in srgb');
+  });
+
+  it('renders unified focus palette toggle in InteractiveSandboxBlock and BossChallengeBlock respecting global policy', () => {
+    const buildCtx = (): ResolvedBlockContext => ({
+      questId: 'q_palette_test',
+      subjectId: 'math',
+      gradeId: 'grade_5',
+      questTitle: 'Тестова тема',
+      blockId: 'b_1',
+      stepIndex: 0,
+      isLast: false,
+      isCurrent: true,
+      isStacked: false,
+      hideInlineNextCta: false,
+      effectiveDensity: 'slides',
+      bookPageMode: false,
+      autoPlayDialoguesInDoc: false,
+      activeLens: 'all',
+      nearestTheoryStepIndex: null,
+      inputValue: '',
+      isCompleted: false,
+      unlockedKeysRaw: '',
+      verdictDraft: '',
+      sandboxState: {},
+      localFeedback: null,
+      resolvedVars: {},
+      hasBlockVars: false,
+      variantNonce: 0,
+      recommendedTier: 'core',
+      depthMode: 'standard',
+      needsFreshRetest: false,
+      isFreshRetestActive: false,
+      resetSignal: 'q_palette_test_0_0',
+      previewMode: false,
+      onSetInputDraft: () => {},
+      onUpdateSandboxState: () => {},
+      onSetStepFeedback: () => {},
+      onBumpVariantNonce: () => {},
+      onTriggerFreshRetest: () => {},
+      onFocusStep: () => {},
+      onStepAdvance: () => {},
+      onBranchAdvance: () => {},
+      onStepJumpTheory: () => {},
+      onJumpToTheoryById: () => {},
+      onOpenHint: () => {},
+      onStepHint: () => {},
+      onWrongAttempt: () => {},
+      onStepWrong: () => {},
+      onCorrectAttempt: () => {},
+      onAddResilienceXp: () => {},
+      onAddTraitPoints: () => {},
+      onCompleteTask: () => {},
+      onPlaySuccess: () => {},
+      onPlayError: () => {},
+    });
+
+    const sandboxStep: StoryBlock = {
+      id: 'b_sandbox',
+      type: 'block_interactive_sandbox',
+      engineId: 'sandbox-game-bridge',
+      instruction: 'Обери точну відповідь.',
+    } as StoryBlock;
+
+    const bossStep: StoryBlock = {
+      id: 'b_boss',
+      type: 'block_boss_challenge',
+      engineId: 'sandbox-game-bridge',
+      title: 'Підсумковий міні-блок',
+      notebookPrompt: 'Розв’яжи завдання.',
+      sandboxPalette: 'game_native',
+    } as StoryBlock;
+
+    const plainPracticeStep: StoryBlock = {
+      id: 'b_plain',
+      type: 'block_interactive_sandbox',
+      engineId: 'fraction-slicer',
+      instruction: 'Поділи фігуру.',
+    } as StoryBlock;
+
+    // Default policy ('user_toggle'): built-in sandbox block starts in combine_theme,
+    // YAML sandboxPalette: 'game_native' starts in native_game (soft focus tint),
+    // and plain practice_verify engines without supportsFocusPaletteToggle render no toggle.
+    const sandboxHtml = renderToStaticMarkup(
+      React.createElement(InteractiveSandboxBlock, { step: sandboxStep, ctx: buildCtx() })
+    );
+    expect(sandboxHtml).toContain('🎨 Системна тема');
+
+    const bossNativeHtml = renderToStaticMarkup(
+      React.createElement(BossChallengeBlock, { step: bossStep, ctx: buildCtx() })
+    );
+    expect(bossNativeHtml).toContain('🎯 Фокус-підсвітка');
+
+    const plainHtml = renderToStaticMarkup(
+      React.createElement(InteractiveSandboxBlock, { step: plainPracticeStep, ctx: buildCtx() })
+    );
+    expect(plainHtml).not.toContain('🎨 Системна тема');
+    expect(plainHtml).not.toContain('🎯 Фокус-підсвітка');
+
+    // Settings control renders all 3 focus palette policy options
+    const policyControlHtml = renderToStaticMarkup(React.createElement(SandboxFocusPolicyControl));
+    expect(policyControlHtml).toContain('Перемикач у блоці');
+    expect(policyControlHtml).toContain('Лише системна тема');
+    expect(policyControlHtml).toContain('М’який фокус одразу');
+
+    // Store updates policy and clears any session override when policy changes
+    useComfortStore.getState().setSessionFocusPaletteMode('native_game');
+    expect(useComfortStore.getState().sessionFocusPaletteMode).toBe('native_game');
+    useComfortStore.getState().setSandboxFocusTintPolicy('system_only');
+    expect(useComfortStore.getState().sandboxFocusTintPolicy).toBe('system_only');
+    expect(useComfortStore.getState().sessionFocusPaletteMode).toBeNull();
+
+    // Pure resolver assertions for all policies & session override propagation
+    expect(
+      resolveFocusPaletteState({
+        isExternalGame: false,
+        supportsBuiltInFocusToggle: true,
+        yamlSandboxPalette: undefined,
+        sandboxFocusTintPolicy: 'user_toggle',
+        sessionBuiltInPaletteMode: 'native_game',
+        sessionExternalPaletteMode: null,
+      })
+    ).toEqual({ effectivePaletteMode: 'native_game', canTogglePalette: true });
+
+    expect(
+      resolveFocusPaletteState({
+        isExternalGame: false,
+        supportsBuiltInFocusToggle: true,
+        yamlSandboxPalette: 'game_native',
+        sandboxFocusTintPolicy: 'system_only',
+        sessionBuiltInPaletteMode: 'native_game',
+        sessionExternalPaletteMode: null,
+      })
+    ).toEqual({ effectivePaletteMode: 'combine_theme', canTogglePalette: false });
+
+    expect(
+      resolveFocusPaletteState({
+        isExternalGame: false,
+        supportsBuiltInFocusToggle: true,
+        yamlSandboxPalette: undefined,
+        sandboxFocusTintPolicy: 'focus_tint_default',
+        sessionBuiltInPaletteMode: null,
+        sessionExternalPaletteMode: null,
+      })
+    ).toEqual({ effectivePaletteMode: 'native_game', canTogglePalette: true });
+
+    expect(
+      resolveFocusPaletteState({
+        isExternalGame: true,
+        supportsBuiltInFocusToggle: false,
+        yamlSandboxPalette: undefined,
+        externalSandboxPalette: 'game_native',
+        externalThemePolicy: 'user_toggle',
+        sandboxFocusTintPolicy: 'user_toggle',
+        sessionBuiltInPaletteMode: null,
+        sessionExternalPaletteMode: null,
+      })
+    ).toEqual({ effectivePaletteMode: 'native_game', canTogglePalette: true });
+
+    // Restore default store state
+    useComfortStore.getState().setSandboxFocusTintPolicy('user_toggle');
   });
 });

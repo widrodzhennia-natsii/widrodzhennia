@@ -102,6 +102,8 @@ interface ZpdFastTrackAndCareBarProps {
   onAcceptFastTrack: (targetIndex: number) => void;
   onDismissFastTrack: () => void;
   showCareBreakOffer: boolean;
+  carePromptText?: string;
+  careActionLabel?: string;
   onOpenCareBreak: () => void;
   copilotText?: string;
   activeStepVars: VarMap;
@@ -113,6 +115,8 @@ export const ZpdFastTrackAndCareBar: React.FC<ZpdFastTrackAndCareBarProps> = ({
   onAcceptFastTrack,
   onDismissFastTrack,
   showCareBreakOffer,
+  carePromptText,
+  careActionLabel,
   onOpenCareBreak,
   copilotText,
   activeStepVars,
@@ -146,10 +150,11 @@ export const ZpdFastTrackAndCareBar: React.FC<ZpdFastTrackAndCareBarProps> = ({
     {showCareBreakOffer && (
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-xs">
         <span className="flex-prose-safe text-[var(--text-muted)] font-semibold">
-          🌿 Режим турботи: зробіть коротку перерву для очей або голосу, щоб зберегти ясність уваги
+          {carePromptText ||
+            '🌿 Режим турботи: зробіть коротку перерву для очей або голосу, щоб зберегти ясність уваги'}
         </span>
         <Button type="button" variant="outline" size="sm" onClick={onOpenCareBreak}>
-          🌿 25-сек ігрова пауза
+          {careActionLabel || '🌿 25-сек ігрова пауза'}
         </Button>
       </div>
     )}

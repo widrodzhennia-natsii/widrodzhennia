@@ -526,7 +526,7 @@ const ENGINE_META: Record<string, EngineMetaOverride> = {
         config: {
           word: 'книга',
           targetSyllables: 'кни-га',
-          targetStressedIndex: 1,
+          targetStressedIndex: 2,
           targetTranscription: '[книга]',
         },
       },

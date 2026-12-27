@@ -103,8 +103,22 @@ export const GenericSchematicSvg: React.FC<BlueprintSceneSvgProps> = ({
     toFiniteNumber(geo.heightCm) ??
     toFiniteNumber(geo.archHeightCm) ??
     60;
-  const hasMm = geo.widthMm !== undefined || geo.heightMm !== undefined || geo.lengthMm !== undefined;
-  const hasCm = geo.totalWidthCm !== undefined || geo.archHeightCm !== undefined || geo.widthCm !== undefined || geo.heightCm !== undefined;
+  const depth =
+    toFiniteNumber(dims?.depth) ??
+    toFiniteNumber(geo.depthMm) ??
+    toFiniteNumber(geo.depthCm) ??
+    toFiniteNumber(geo.depth);
+  const hasMm =
+    geo.widthMm !== undefined ||
+    geo.heightMm !== undefined ||
+    geo.lengthMm !== undefined ||
+    geo.depthMm !== undefined;
+  const hasCm =
+    geo.totalWidthCm !== undefined ||
+    geo.archHeightCm !== undefined ||
+    geo.widthCm !== undefined ||
+    geo.heightCm !== undefined ||
+    geo.depthCm !== undefined;
   const unitLabel = hasMm ? 'мм' : hasCm ? 'см' : blueprint?.totalSpanMeters ? 'м' : 'од.';
   const wKey =
     geo.widthMm !== undefined
@@ -122,12 +136,24 @@ export const GenericSchematicSvg: React.FC<BlueprintSceneSvgProps> = ({
       : geo.heightCm !== undefined
       ? 'heightCm'
       : 'height';
+  const dKey =
+    geo.depthMm !== undefined
+      ? 'depthMm'
+      : geo.depthCm !== undefined
+      ? 'depthCm'
+      : 'depth';
+  const dUnitLabel =
+    geo.depthMm !== undefined ? 'мм' : geo.depthCm !== undefined ? 'см' : unitLabel;
   const wColors = resolveBlueprintBoxColors(isMasked, isUnlocked, wKey);
   const hColors = resolveBlueprintBoxColors(isMasked, isUnlocked, hKey);
+  const dColors = resolveBlueprintBoxColors(isMasked, isUnlocked, dKey);
+  const svgH = depth !== null ? 252 : 230;
+  const outerH = svgH - 2;
+  const gridH = svgH - 22;
 
   return (
     <svg
-      viewBox="0 0 640 230"
+      viewBox={`0 0 640 ${svgH}`}
       className="w-full h-auto block select-none"
       role="img"
       aria-label={`Схема конструкції: ${blueprint?.title || 'Об’єкт'}`}
@@ -140,8 +166,8 @@ export const GenericSchematicSvg: React.FC<BlueprintSceneSvgProps> = ({
         hatchStrokeOpacity={0.4}
       />
 
-      <rect x="1" y="1" width="638" height="228" rx="8" fill="var(--surface)" stroke="var(--border)" strokeWidth="1.2" />
-      <rect x="10" y="10" width="620" height="208" rx="4" fill={`url(#${gridPatternId})`} />
+      <rect x="1" y="1" width="638" height={outerH} rx="8" fill="var(--surface)" stroke="var(--border)" strokeWidth="1.2" />
+      <rect x="10" y="10" width="620" height={gridH} rx="4" fill={`url(#${gridPatternId})`} />
 
       <line x1="90" y1="36" x2="490" y2="36" stroke="var(--text)" strokeWidth="1.8" markerStart={`url(#${arrowStartId})`} markerEnd={`url(#${arrowEndId})`} />
       <rect x="215" y="24" width="150" height="22" rx="4" fill="var(--surface)" />
@@ -149,6 +175,27 @@ export const GenericSchematicSvg: React.FC<BlueprintSceneSvgProps> = ({
       <text x="290" y="39" textAnchor="middle" fontSize="11.5" fontWeight="800" fill={wColors.textFill} fontFamily="var(--font-family-mono)">
         {isMasked(wKey) ? `Ширина: ? ${unitLabel}` : `Ширина: ${w} ${unitLabel}`}
       </text>
+
+      {depth !== null && (
+        <g>
+          <polygon
+            points="90,64 114,48 514,48 490,64"
+            fill="var(--surface-alt)"
+            stroke="var(--text)"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+            opacity="0.85"
+          />
+          <polygon
+            points="490,64 514,48 514,176 490,192"
+            fill={`url(#${hatchPatternId})`}
+            stroke="var(--text)"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+            opacity="0.85"
+          />
+        </g>
+      )}
 
       <rect x="90" y="64" width="400" height="128" fill="var(--surface-alt)" stroke="var(--text)" strokeWidth="2" />
       <rect x="106" y="80" width="368" height="96" fill={`url(#${hatchPatternId})`} stroke="var(--border-hover)" strokeWidth="1.2" strokeDasharray="5 3" />
@@ -158,13 +205,24 @@ export const GenericSchematicSvg: React.FC<BlueprintSceneSvgProps> = ({
         {blueprint?.title || 'Схема об’єкта'}
       </text>
 
-      <line x1="540" y1="64" x2="540" y2="192" stroke="var(--text)" strokeWidth="1.8" markerStart={`url(#${arrowStartId})`} markerEnd={`url(#${arrowEndId})`} />
-      <rect x="498" y="110" width="98" height="36" rx="4" fill="var(--surface)" />
-      <rect x="498" y="110" width="98" height="36" rx="4" fill={hColors.fill} stroke={hColors.stroke} strokeWidth="1.2" />
-      <text x="547" y="124" textAnchor="middle" fontSize="9.5" fontWeight="700" fill={hColors.subFill}>Висота</text>
-      <text x="547" y="139" textAnchor="middle" fontSize="11.5" fontWeight="800" fill={hColors.textFill} fontFamily="var(--font-family-mono)">
+      <line x1={depth !== null ? 556 : 540} y1="64" x2={depth !== null ? 556 : 540} y2="192" stroke="var(--text)" strokeWidth="1.8" markerStart={`url(#${arrowStartId})`} markerEnd={`url(#${arrowEndId})`} />
+      <rect x={depth !== null ? 514 : 498} y="110" width="98" height="36" rx="4" fill="var(--surface)" />
+      <rect x={depth !== null ? 514 : 498} y="110" width="98" height="36" rx="4" fill={hColors.fill} stroke={hColors.stroke} strokeWidth="1.2" />
+      <text x={depth !== null ? 563 : 547} y="124" textAnchor="middle" fontSize="9.5" fontWeight="700" fill={hColors.subFill}>Висота</text>
+      <text x={depth !== null ? 563 : 547} y="139" textAnchor="middle" fontSize="11.5" fontWeight="800" fill={hColors.textFill} fontFamily="var(--font-family-mono)">
         {isMasked(hKey) ? `? ${unitLabel}` : `${h} ${unitLabel}`}
       </text>
+
+      {depth !== null && (
+        <g>
+          <line x1="490" y1="201" x2="514" y2="185" stroke="var(--text)" strokeWidth="1.5" markerStart={`url(#${arrowStartId})`} markerEnd={`url(#${arrowEndId})`} />
+          <rect x="206" y="208" width="168" height="24" rx="4" fill="var(--surface)" />
+          <rect x="206" y="208" width="168" height="24" rx="4" fill={dColors.fill} stroke={dColors.stroke} strokeWidth="1.2" />
+          <text x="290" y="224" textAnchor="middle" fontSize="11.5" fontWeight="800" fill={dColors.textFill} fontFamily="var(--font-family-mono)">
+            {isMasked(dKey) ? `Глибина: ? ${dUnitLabel}` : `Глибина: ${depth} ${dUnitLabel}`}
+          </text>
+        </g>
+      )}
     </svg>
   );
 };

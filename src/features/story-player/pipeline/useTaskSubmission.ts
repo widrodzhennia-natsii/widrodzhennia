@@ -19,8 +19,7 @@ import { autoEnrollFsrsFromTaskErrors } from '../../../core/pedagogy/autoFsrsSer
 import type { VarMap } from '../../../core/vars/var-engine';
 import { useFeedbackStore } from '../../../core/state/useFeedbackStore';
 import { StepFeedbackState, TaskCompletionLogMeta } from '../blocks/blockProps';
-import { DevelopmentalContentService } from '../../../services/developmentalContentService';
-import { extractGradeNumber } from '../../../services/content/contentPathRouter';
+import { resolveHintCareMeta, triggerMistakeCareBridge } from '../../care-rhythm/questCareHelpers';
 import { useQuestNavigation } from './useQuestNavigation';
 import { recordCompletedTaskAndComputeReward } from './recordTaskCompletion';
 
@@ -86,26 +85,27 @@ export function useTaskSubmission({
     session.bumpVariantNonce();
   };
 
-  const buildHintActionCallbacks = (blockId: string, step: StoryBlock) => ({
-    step,
-    theoryStep:
-      activeNearestTheoryIndex !== null ? activePipelineSteps[activeNearestTheoryIndex] : undefined,
-    questId,
-    profileSeed,
-    variantNonce: session.variantNonce,
-    onRetryFreshVariant: () => handleTriggerFreshRetest(blockId),
-    onRequestWarmupScaffold: () => {
-      setForcedTierOverrides((prev) => ({ ...prev, [blockId]: 'scaffold' as DifficultyTier }));
-      session.setInputDraft(blockId, '');
-      setStepFeedback(null);
-      session.bumpVariantNonce();
-    },
-    onRequestCareBreak: () => {
-      const gNum = extractGradeNumber(String(profile.currentGrade || 'grade_5'));
-      const nextSc = DevelopmentalContentService.pickNextScenario('somatic_pause', gNum);
-      if (nextSc) onOpenCareScenario(nextSc);
-    },
-  });
+  const buildHintActionCallbacks = (blockId: string, step: StoryBlock) => {
+    const care = resolveHintCareMeta(profile.currentGrade);
+    return {
+      step,
+      theoryStep:
+        activeNearestTheoryIndex !== null ? activePipelineSteps[activeNearestTheoryIndex] : undefined,
+      questId,
+      profileSeed,
+      variantNonce: session.variantNonce,
+      careExerciseTitle: care.careExerciseTitle,
+      careExerciseDurationSec: care.careExerciseDurationSec,
+      onRetryFreshVariant: () => handleTriggerFreshRetest(blockId),
+      onRequestWarmupScaffold: () => {
+        setForcedTierOverrides((prev) => ({ ...prev, [blockId]: 'scaffold' as DifficultyTier }));
+        session.setInputDraft(blockId, '');
+        setStepFeedback(null);
+        session.bumpVariantNonce();
+      },
+      onRequestCareBreak: () => onOpenCareScenario(care.resolveScenario()),
+    };
+  };
 
   const handleOpenHint = (
     blockId: string,
@@ -233,7 +233,9 @@ export function useTaskSubmission({
       });
     }
 
-    if (outcome.action === 'captcha' || outcome.action === 'alternatives' || outcome.shouldRefresh) {
+    const isOpeningHintGate =
+      outcome.action === 'captcha' || outcome.action === 'alternatives' || outcome.shouldRefresh;
+    if (isOpeningHintGate) {
       openGate({
         blockId,
         hintText: view.hint || view.hints?.[0]?.explanation,
@@ -245,6 +247,12 @@ export function useTaskSubmission({
         bruteForceReason: outcome.bruteForceReason,
         ...buildHintActionCallbacks(blockId, step),
       });
+    } else {
+      triggerMistakeCareBridge(
+        profile.currentGrade,
+        outcome.bruteForceReason,
+        outcome.stats.consecutiveErrors
+      );
     }
   };
 

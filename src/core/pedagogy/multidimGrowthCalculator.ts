@@ -62,6 +62,10 @@ export interface MultidimGrowthInput {
   gradeLabel?: string;
   subjectQuestIds?: string[];
   subjectConceptIds?: string[];
+  careSummary?: {
+    completedPausesCount?: number;
+    arenaSeriesCompleted?: number;
+  };
 }
 
 function clampPct(value: number): number {
@@ -271,6 +275,10 @@ function buildScopeReport(params: {
   scopedCompletedCount?: number;
   scopedDeferredResolvedCount?: number;
   includeGlobalProfileBoost: boolean;
+  careSummary?: {
+    completedPausesCount?: number;
+    arenaSeriesCompleted?: number;
+  };
 }): ScopeSummaryReport {
   const {
     scopeId,
@@ -283,6 +291,7 @@ function buildScopeReport(params: {
     scopedCompletedCount = 0,
     scopedDeferredResolvedCount = 0,
     includeGlobalProfileBoost,
+    careSummary,
   } = params;
 
   const traits = (profile?.traits && typeof profile.traits === 'object' ? profile.traits : {}) as Record<
@@ -306,9 +315,18 @@ function buildScopeReport(params: {
     (e) => e.sourceKind === 'generated_variant'
   ).length;
 
+  const arenaRoundsCount = entries.filter((e) => e.sourceKind === 'arena_round').length;
+  const completedPausesCount = includeGlobalProfileBoost
+    ? Math.max(0, safeNum(careSummary?.completedPausesCount))
+    : 0;
+  const arenaSeriesCount = includeGlobalProfileBoost
+    ? Math.max(0, safeNum(careSummary?.arenaSeriesCompleted))
+    : 0;
+
   const lifeSkillEntries = entries.filter((e) =>
     Boolean(
-      e.reflectionSummary?.thinkPrompt?.linkedLifeSkill ||
+      e.sourceKind === 'arena_round' ||
+        e.reflectionSummary?.thinkPrompt?.linkedLifeSkill ||
         e.reflectionSummary?.needVsWantComparison ||
         e.reflectionSummary?.summaryTable ||
         e.practicalOutcome ||
@@ -379,7 +397,10 @@ function buildScopeReport(params: {
     correctedAfterErrorCount === 0 &&
     deferredResolvedCount === 0 &&
     resilienceBoost === 0 &&
-    solvedCount === 0
+    solvedCount === 0 &&
+    arenaRoundsCount === 0 &&
+    completedPausesCount === 0 &&
+    arenaSeriesCount === 0
       ? 0
       : clampPct(
           Math.min(
@@ -388,7 +409,9 @@ function buildScopeReport(params: {
               deferredResolvedCount * 22 +
               Math.min(20, hintsUsedTotal * 6) +
               Math.min(35, resilienceBoost * 0.8) +
-              Math.min(20, solvedCount * 3)
+              Math.min(20, solvedCount * 3) +
+              Math.min(18, arenaRoundsCount * 4 + arenaSeriesCount * 6) +
+              Math.min(14, completedPausesCount * 2)
           )
         );
 
@@ -442,10 +465,12 @@ function buildScopeReport(params: {
       icon: '🛡️',
       scorePct: resilienceScore,
       countLabel:
-        deferredResolvedCount > 0
+        completedPausesCount > 0 || arenaRoundsCount > 0
+          ? `${correctedAfterErrorCount} виправлено · ${arenaRoundsCount} Арени · ${completedPausesCount} пауз`
+          : deferredResolvedCount > 0
           ? `${correctedAfterErrorCount} виправлено · ${deferredResolvedCount} повернень`
           : `${correctedAfterErrorCount} доведено після помилок`,
-      subtitle: 'Робота з підказкою та повернення до складних задач',
+      subtitle: 'Робота з підказкою, паузами турботи й раундами Арени',
     },
     {
       id: 'autonomy_thoughts',
@@ -630,6 +655,7 @@ export function calculateMultidimGrowth(input: MultidimGrowthInput): MultidimGro
     notes: allNotes,
     profile: input.profile,
     includeGlobalProfileBoost: includeGlobalForGrade,
+    careSummary: input.careSummary,
   });
 
   return { byTopic, bySubject, byGrade };

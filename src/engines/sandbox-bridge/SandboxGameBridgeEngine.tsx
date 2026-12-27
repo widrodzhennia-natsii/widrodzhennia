@@ -1,6 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
+import {
+  type ErrorPolicyConfigLike,
+  resolveErrorResetPolicy,
+  stableConfigSignature,
+} from '../shared/errorProgressPolicy';
+import {
+  createRoundLogAccumulator,
+  type RoundLogAccumulator,
+} from '../shared/roundLogBuilder';
+import type { GameRoundLogItem } from '../../core/contracts/solutionLog.contract';
 
 export interface SandboxGameRound {
   id: string;
@@ -10,7 +20,7 @@ export interface SandboxGameRound {
   hint?: string;
 }
 
-export interface SandboxGameBridgeConfig {
+export interface SandboxGameBridgeConfig extends ErrorPolicyConfigLike {
   gameTitle?: string;
   instruction?: string;
   rounds?: SandboxGameRound[];
@@ -105,6 +115,147 @@ function buildFallbackRounds(chapterTitle: string, subjectKey: string): SandboxG
   ];
 }
 
+export interface SandboxPlayState {
+  roundIdx: number;
+  score: number;
+  streak: number;
+  missedIds: string[];
+  isFinished: boolean;
+}
+
+export interface SandboxChoiceResult {
+  nextState: SandboxPlayState;
+  isCorrect: boolean;
+  isCompleted: boolean;
+  feedback: string;
+  hintText?: string;
+  roundsLog?: GameRoundLogItem[];
+  practicalTotals?: Record<string, string | number>;
+}
+
+export function evaluateSandboxRoundChoice(
+  state: SandboxPlayState,
+  rounds: SandboxGameRound[],
+  optIdx: number,
+  errorPolicy: ReturnType<typeof resolveErrorResetPolicy>,
+  topicLabel: string,
+  accumulator?: RoundLogAccumulator
+): SandboxChoiceResult {
+  const activeRound = rounds[state.roundIdx];
+  if (!activeRound || state.isFinished) {
+    return { nextState: state, isCorrect: false, isCompleted: state.isFinished, feedback: '' };
+  }
+
+  const expectedLabel = activeRound.options[activeRound.correctIndex] || '—';
+  const chosenLabel = activeRound.options[optIdx] || String(optIdx);
+
+  if (optIdx === activeRound.correctIndex) {
+    const nextStreak = state.streak + 1;
+    const points = 10 + (nextStreak > 1 ? 5 : 0);
+    const nextScore = state.score + points;
+
+    accumulator?.recordCorrect({
+      roundId: activeRound.id,
+      roundIndex: state.roundIdx,
+      promptText: activeRound.prompt,
+      expectedAnswer: expectedLabel,
+      chosenAnswer: chosenLabel,
+    });
+
+    if (state.roundIdx + 1 >= rounds.length) {
+      const roundsLog = accumulator?.buildRoundsLog(
+        rounds.map((r, idx) => ({
+          roundId: r.id,
+          roundIndex: idx,
+          promptText: r.prompt,
+          expectedAnswer: r.options[r.correctIndex] || '—',
+          fallbackUserAnswer: idx === state.roundIdx ? chosenLabel : r.options[r.correctIndex],
+        }))
+      );
+      const firstTryCount = roundsLog ? roundsLog.filter((r) => r.firstTry).length : rounds.length;
+      const practicalTotals: Record<string, string | number> = {
+        'Питань у серії': rounds.length,
+        'З першої спроби': `${firstTryCount}/${rounds.length}`,
+        'Набрано очок': nextScore,
+      };
+
+      return {
+        nextState: {
+          roundIdx: state.roundIdx,
+          score: nextScore,
+          streak: nextStreak,
+          missedIds: state.missedIds,
+          isFinished: true,
+        },
+        isCorrect: true,
+        isCompleted: true,
+        feedback: `🏆 Рейд завершено! Рахунок: ${nextScore} очок (серія ×${nextStreak}). Тему «${topicLabel}» закріплено!`,
+        roundsLog,
+        practicalTotals,
+      };
+    }
+
+    return {
+      nextState: {
+        roundIdx: state.roundIdx + 1,
+        score: nextScore,
+        streak: nextStreak,
+        missedIds: state.missedIds,
+        isFinished: false,
+      },
+      isCorrect: true,
+      isCompleted: false,
+      feedback: `✅ Влучно! +${points} очок · Серія ×${nextStreak}. Наступний раунд →`,
+    };
+  }
+
+  accumulator?.recordWrong({
+    roundId: activeRound.id,
+    roundIndex: state.roundIdx,
+    promptText: activeRound.prompt,
+    expectedAnswer: expectedLabel,
+    wrongAnswer: chosenLabel,
+  });
+
+  const nextMissedIds = state.missedIds.includes(activeRound.id)
+    ? state.missedIds
+    : [...state.missedIds, activeRound.id];
+  const hintText = activeRound.hint || 'Перевірте ключове правило теми й спробуйте ще раз.';
+
+  if (errorPolicy === 'restart_sequence_on_error') {
+    accumulator?.markSeriesRestarted();
+    const failedStep = state.roundIdx + 1;
+    const resetMessage = `Помилка на кроці ${failedStep} — у поглибленому режимі проходимо серію без збоїв із початку. ${hintText}`;
+    return {
+      nextState: {
+        roundIdx: 0,
+        score: 0,
+        streak: 0,
+        missedIds: nextMissedIds,
+        isFinished: false,
+      },
+      isCorrect: false,
+      isCompleted: false,
+      feedback: `⚠️ ${resetMessage}`,
+      hintText: resetMessage,
+    };
+  }
+
+  return {
+    nextState: {
+      roundIdx: state.roundIdx,
+      score: state.score,
+      streak: errorPolicy === 'keep_progress_reset_streak' ? 0 : state.streak,
+      missedIds: nextMissedIds,
+      isFinished: false,
+    },
+    isCorrect: false,
+    isCompleted: false,
+    feedback: `⚠️ Майже! ${hintText}`,
+    hintText,
+  };
+}
+
 export const SandboxGameBridgeEngine: React.FC<EngineProps<SandboxGameBridgeConfig>> = ({
   config,
   topicPayload,
@@ -114,6 +265,30 @@ export const SandboxGameBridgeEngine: React.FC<EngineProps<SandboxGameBridgeConf
   onStateChange,
   isReadOnly = false,
 }) => {
+  const configSignature = useMemo(
+    () =>
+      stableConfigSignature({
+        gameTitle: config.gameTitle,
+        instruction: config.instruction,
+        rounds: config.rounds,
+        items: config.items,
+        targetScorePct: config.targetScorePct,
+        chapterId: topicPayload?.chapterId,
+        subjectKey: topicPayload?.subjectKey,
+      }),
+    [
+      config.gameTitle,
+      config.instruction,
+      config.rounds,
+      config.items,
+      config.targetScorePct,
+      topicPayload?.chapterId,
+      topicPayload?.subjectKey,
+    ]
+  );
+
+  const errorPolicy = resolveErrorResetPolicy(config);
+
   const rounds = useMemo<SandboxGameRound[]>(() => {
     if (Array.isArray(config.rounds) && config.rounds.length > 0) {
       return config.rounds.map((r, idx) => ({
@@ -126,9 +301,10 @@ export const SandboxGameBridgeEngine: React.FC<EngineProps<SandboxGameBridgeConf
     }
     if (Array.isArray(config.items) && config.items.length > 0) {
       return config.items.map((it, idx) => {
-        const opts = Array.isArray(it.options) && it.options.length >= 2
-          ? it.options
-          : [String(it.answer || 'Правильно'), 'Помилкове твердження'];
+        const opts =
+          Array.isArray(it.options) && it.options.length >= 2
+            ? it.options
+            : [String(it.answer || 'Правильно'), 'Помилкове твердження'];
         return {
           id: it.id || `it_${idx}`,
           prompt: it.prompt || it.question || `Раунд ${idx + 1}`,
@@ -142,7 +318,8 @@ export const SandboxGameBridgeEngine: React.FC<EngineProps<SandboxGameBridgeConf
       topicPayload?.chapterTitle || 'Тематичний бліц',
       topicPayload?.subjectKey || 'general'
     );
-  }, [config.rounds, config.items, topicPayload?.chapterTitle, topicPayload?.subjectKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configSignature, topicPayload?.chapterTitle, topicPayload?.subjectKey]);
 
   const [roundIdx, setRoundIdx] = useState(0);
   const [score, setScore] = useState(0);
@@ -150,15 +327,17 @@ export const SandboxGameBridgeEngine: React.FC<EngineProps<SandboxGameBridgeConf
   const [missedIds, setMissedIds] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isFinished, setIsFinished] = useState(false);
+  const attemptHistoryRef = useRef<RoundLogAccumulator>(createRoundLogAccumulator());
 
   useEffect(() => {
+    attemptHistoryRef.current = createRoundLogAccumulator();
     setRoundIdx(0);
     setScore(0);
     setStreak(0);
     setMissedIds([]);
     setFeedback(null);
     setIsFinished(false);
-  }, [config, topicPayload?.chapterId]);
+  }, [configSignature]);
 
   useEffect(() => {
     onStateChange?.({ roundIdx, totalRounds: rounds.length, score, streak, isFinished });
@@ -169,44 +348,43 @@ export const SandboxGameBridgeEngine: React.FC<EngineProps<SandboxGameBridgeConf
 
   const handleChooseOption = (optIdx: number) => {
     if (isReadOnly || isFinished || !activeRound) return;
-    if (optIdx === activeRound.correctIndex) {
-      const nextStreak = streak + 1;
-      const points = 10 + (nextStreak > 1 ? 5 : 0);
-      const nextScore = score + points;
-      setScore(nextScore);
-      setStreak(nextStreak);
+    const result = evaluateSandboxRoundChoice(
+      { roundIdx, score, streak, missedIds, isFinished },
+      rounds,
+      optIdx,
+      errorPolicy,
+      topicPayload?.chapterTitle || config.gameTitle || 'уроку',
+      attemptHistoryRef.current
+    );
+    setRoundIdx(result.nextState.roundIdx);
+    setScore(result.nextState.score);
+    setStreak(result.nextState.streak);
+    setMissedIds(result.nextState.missedIds);
+    setIsFinished(result.nextState.isFinished);
+    setFeedback(result.feedback);
 
-      if (roundIdx + 1 >= rounds.length) {
-        setIsFinished(true);
-        setFeedback(
-          `🏆 Рейд завершено! Рахунок: ${nextScore} очок (серія ×${nextStreak}). Тему «${
-            topicPayload?.chapterTitle || config.gameTitle || 'уроку'
-          }» закріплено!`
-        );
+    if (result.isCorrect) {
+      if (result.isCompleted) {
         onSubmitAnswer?.({
-          score: nextScore,
+          score: result.nextState.score,
           completed: true,
-          missedItems: missedIds,
+          missedItems: result.nextState.missedIds,
+          roundsLog: result.roundsLog,
+          practicalTotals: result.practicalTotals,
         });
-      } else {
-        setRoundIdx((i) => i + 1);
-        setFeedback(`✅ Влучно! +${points} очок · Серія ×${nextStreak}. Наступний раунд →`);
       }
     } else {
-      setStreak(0);
-      setMissedIds((prev) => (prev.includes(activeRound.id) ? prev : [...prev, activeRound.id]));
-      const hintText = activeRound.hint || 'Перевірте ключове правило теми й спробуйте ще раз.';
-      setFeedback(`⚠️ Майже! ${hintText}`);
       onWrongAttempt?.({
         signature: `sandbox_${activeRound.id}_opt_${optIdx}`,
         expected: activeRound.options[activeRound.correctIndex],
         actual: activeRound.options[optIdx],
-        misconceptionHint: hintText,
+        misconceptionHint: result.hintText,
       });
     }
   };
 
   const handleRestart = () => {
+    attemptHistoryRef.current = createRoundLogAccumulator();
     setRoundIdx(0);
     setScore(0);
     setStreak(0);
@@ -217,20 +395,21 @@ export const SandboxGameBridgeEngine: React.FC<EngineProps<SandboxGameBridgeConf
 
   return (
     <div
-      className={`p-3 sm:p-4 rounded-[var(--radius-md)] border-2 space-y-3 transition-colors ${
-        useNativePalette
-          ? 'bg-slate-900 text-slate-100 border-indigo-400'
-          : 'bg-[var(--surface)] text-[var(--text)] border-[var(--border)]'
+      className={`sandbox-bridge-shell p-3 sm:p-4 rounded-[var(--radius-md)] border-2 space-y-3 transition-colors ${
+        useNativePalette ? 'sandbox-bridge-shell--focus' : ''
       }`}
       data-palette-mode={paletteMode}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-current/15">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
         <div className="space-y-0.5 min-w-0">
-          <div className="text-xs font-extrabold uppercase tracking-wide flex items-center gap-1.5">
-            <span aria-hidden="true">🕹️</span>
+          <div className="text-xs font-extrabold uppercase tracking-wide flex flex-wrap items-center gap-1.5">
+            <span aria-hidden="true">{useNativePalette ? '🎯' : '🕹️'}</span>
             <span>{config.gameTitle || topicPayload?.chapterTitle || 'Тематична міні-гра'}</span>
+            {useNativePalette && (
+              <span className="text-[11px] font-bold normal-case opacity-85">· Фокус</span>
+            )}
           </div>
-          <p className="text-[11px] opacity-80">
+          <p className="text-[11px] text-[var(--text-muted)]">
             {config.instruction ||
               'Швидкий ігровий тренажер за поточною темою. Обирайте точні відповіді для комбо-бонусів.'}
           </p>
@@ -249,10 +428,8 @@ export const SandboxGameBridgeEngine: React.FC<EngineProps<SandboxGameBridgeConf
       {!isFinished && activeRound ? (
         <div className="space-y-2.5">
           <div
-            className={`p-3 rounded-[var(--radius-sm)] border text-sm font-bold leading-snug ${
-              useNativePalette
-                ? 'bg-slate-800 border-indigo-500/50 text-white'
-                : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)]'
+            className={`sandbox-bridge-prompt p-3 rounded-[var(--radius-sm)] border text-sm font-bold leading-snug ${
+              useNativePalette ? 'sandbox-bridge-prompt--focus' : ''
             }`}
           >
             {activeRound.prompt}
@@ -265,10 +442,8 @@ export const SandboxGameBridgeEngine: React.FC<EngineProps<SandboxGameBridgeConf
                 type="button"
                 disabled={isReadOnly}
                 onClick={() => handleChooseOption(idx)}
-                className={`px-3 py-2.5 rounded-[var(--radius-sm)] border-2 text-left text-xs font-bold transition-colors cursor-pointer ${
-                  useNativePalette
-                    ? 'bg-slate-800 hover:bg-indigo-600 border-indigo-400/40 text-slate-100'
-                    : 'bg-[var(--surface-alt)] hover:bg-[var(--hl-bg)] border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)]'
+                className={`sandbox-bridge-option px-3 py-2.5 rounded-[var(--radius-sm)] border-2 text-left text-xs font-bold cursor-pointer ${
+                  useNativePalette ? 'sandbox-bridge-option--focus' : ''
                 }`}
               >
                 <span className="font-mono opacity-75 mr-1.5">{idx + 1}.</span>
@@ -278,7 +453,7 @@ export const SandboxGameBridgeEngine: React.FC<EngineProps<SandboxGameBridgeConf
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-[var(--radius-sm)] border border-current/20">
+        <div className="sandbox-bridge-summary flex flex-wrap items-center justify-between gap-2 p-3 rounded-[var(--radius-sm)] border">
           <span className="text-xs font-bold">
             Зібрано {score} очок · Помилок у спробі: {missedIds.length}
           </span>

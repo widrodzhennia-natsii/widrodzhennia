@@ -9,6 +9,7 @@ export interface LessonContextKeyPair {
   right: string;
   sourceType: 'theory' | 'fact' | 'ortho' | 'morpheme' | 'thesis' | 'matching';
   hint?: string;
+  conceptId?: string;
 }
 
 export interface LessonMisconceptionTarget {
@@ -18,6 +19,16 @@ export interface LessonMisconceptionTarget {
   formulaText?: string;
   traps: Array<{ tag: string; feedback: string }>;
   distractors: string[];
+  conceptId?: string;
+}
+
+export function truncateAtWordBoundary(raw: string, maxLen: number): string {
+  const clean = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  const slice = clean.slice(0, maxLen);
+  const lastSpace = slice.lastIndexOf(' ');
+  const cut = lastSpace >= Math.floor(maxLen * 0.55) ? slice.slice(0, lastSpace) : slice;
+  return `${cut.replace(/[,;:—–-]+$/, '').trim()}…`;
 }
 
 export function normalizeSubjectCategory(subjectId?: string): string {
@@ -107,26 +118,29 @@ export class CurriculumContextBridge {
       const bId = String(blk?.id || `blk_${idx}`);
       const t = String(blk?.type || '');
 
+      const blkConceptId = typeof blk?.conceptId === 'string' ? blk.conceptId : undefined;
+
       if (t === 'block_matching_pairs' && Array.isArray(blk.pairs)) {
         blk.pairs.forEach((p: unknown, pIdx: number) => {
           const pRec = p && typeof p === 'object' ? (p as BlockRecord) : null;
-          const left = stripInlineMarkup(String(pRec?.left || '')).slice(0, 60);
-          const right = stripInlineMarkup(String(pRec?.right || '')).slice(0, 80);
+          const left = truncateAtWordBoundary(stripInlineMarkup(String(pRec?.left || '')), 80);
+          const right = truncateAtWordBoundary(stripInlineMarkup(String(pRec?.right || '')), 110);
           if (left && right) {
             pushPair({
               id: `${bId}_mp_${pIdx}`,
               left,
               right,
               sourceType: 'matching',
+              conceptId: blkConceptId,
             });
           }
         });
       }
 
       if (t === 'block_theory_rule' || t === 'theory') {
-        const left = stripInlineMarkup(String(blk.title || '')).slice(0, 60);
+        const left = truncateAtWordBoundary(stripInlineMarkup(String(blk.title || '')), 80);
         const formula = typeof blk.formulaText === 'string' ? blk.formulaText.trim() : '';
-        const summary = stripInlineMarkup(String(blk.ruleSummary || '')).slice(0, 85);
+        const summary = truncateAtWordBoundary(stripInlineMarkup(String(blk.ruleSummary || '')), 120);
         const right = formula || summary;
         if (left && right) {
           pushPair({
@@ -135,18 +149,19 @@ export class CurriculumContextBridge {
             right,
             sourceType: 'theory',
             hint: summary || undefined,
+            conceptId: blkConceptId,
           });
         }
       }
 
       if (t === 'block_anchor_fact') {
-        const headline = stripInlineMarkup(String(blk.headline || '')).slice(0, 60);
+        const headline = truncateAtWordBoundary(stripInlineMarkup(String(blk.headline || '')), 80);
         const yearOrFormula = blk.year
           ? String(blk.year)
           : typeof blk.formulaText === 'string'
           ? blk.formulaText.trim()
           : '';
-        const summary = stripInlineMarkup(String(blk.contentSummary || '')).slice(0, 85);
+        const summary = truncateAtWordBoundary(stripInlineMarkup(String(blk.contentSummary || '')), 120);
         if (headline && (yearOrFormula || summary)) {
           pushPair({
             id: `${bId}_fact`,
@@ -154,6 +169,7 @@ export class CurriculumContextBridge {
             right: yearOrFormula || summary,
             sourceType: 'fact',
             hint: summary || undefined,
+            conceptId: blkConceptId,
           });
         }
       }
@@ -250,7 +266,7 @@ export class CurriculumContextBridge {
             ? optRec.isCorrect === true || blk.correctIndex === oIdx
             : blk.correctIndex === oIdx;
           if (!isCorr && text) {
-            distractors.push(stripInlineMarkup(String(text)).slice(0, 85));
+            distractors.push(truncateAtWordBoundary(stripInlineMarkup(String(text)), 110));
           }
         });
       }
@@ -261,16 +277,19 @@ export class CurriculumContextBridge {
         traps.length > 0 ||
         typeof blk.formulaText === 'string'
       ) {
-        const title = stripInlineMarkup(
-          String(blk.title || blk.headline || blk.question || 'Правило уроку')
-        ).slice(0, 75);
-        const ruleSummary = stripInlineMarkup(
-          String(blk.ruleSummary || blk.contentSummary || blk.explanation || '')
-        ).slice(0, 120);
+        const title = truncateAtWordBoundary(
+          stripInlineMarkup(String(blk.title || blk.headline || blk.question || 'Правило уроку')),
+          90
+        );
+        const ruleSummary = truncateAtWordBoundary(
+          stripInlineMarkup(String(blk.ruleSummary || blk.contentSummary || blk.explanation || '')),
+          145
+        );
         const formulaText =
           typeof blk.formulaText === 'string' && blk.formulaText.trim()
             ? blk.formulaText.trim()
             : undefined;
+        const conceptId = typeof blk.conceptId === 'string' ? blk.conceptId : undefined;
 
         if (ruleSummary || formulaText) {
           targets.push({
@@ -280,6 +299,7 @@ export class CurriculumContextBridge {
             formulaText,
             traps,
             distractors,
+            conceptId,
           });
         }
       }

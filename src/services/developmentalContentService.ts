@@ -167,6 +167,10 @@ export class DevelopmentalContentService {
     return scenarios.find((sc) => sc.id.toLowerCase() === target);
   }
 
+  public static getRecentScenarioIds(): string[] {
+    return readRecentScenarioIds();
+  }
+
   public static recordRecentScenarioId(id: string): void {
     if (!id) return;
     const prev = readRecentScenarioIds().filter((x) => x !== id);

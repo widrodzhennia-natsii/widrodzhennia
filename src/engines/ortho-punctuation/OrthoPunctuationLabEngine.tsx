@@ -1,6 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { Button } from '../../components/ui/Button';
+import { findPrimaryVowelIndex } from '../curriculum-1-12/ukrainianPhonetics';
+import { stableConfigSignature } from '../shared/errorProgressPolicy';
+import {
+  createRoundLogAccumulator,
+  type RoundLogAccumulator,
+} from '../shared/roundLogBuilder';
 
 export type OrthoPunctMode = 'orthogram' | 'stress' | 'punctuation';
 
@@ -84,23 +90,43 @@ const DEFAULT_PUNCT_ITEM: PunctuationSlotSpec = {
 
 export const OrthoPunctuationLabEngine: React.FC<EngineProps<OrthoPunctuationConfig>> = ({
   config,
+  topicPayload,
   onStateChange,
   onSubmitAnswer,
   onWrongAttempt,
   isReadOnly = false,
 }) => {
+  const configSignature = useMemo(
+    () =>
+      stableConfigSignature({
+        mode: config.mode,
+        orthoItems: config.orthoItems,
+        stressItems: config.stressItems,
+        punctuationItem: config.punctuationItem,
+        instruction: config.instruction,
+        chapterId: topicPayload?.chapterId,
+      }),
+    [config.mode, config.orthoItems, config.stressItems, config.punctuationItem, config.instruction, topicPayload?.chapterId]
+  );
+
   const lockedMode = config.mode && config.mode !== 'all' ? config.mode : null;
   const [activeMode, setActiveMode] = useState<OrthoPunctMode>(lockedMode || 'orthogram');
 
   const orthoItems = useMemo(
     () => (Array.isArray(config.orthoItems) && config.orthoItems.length > 0 ? config.orthoItems : DEFAULT_ORTHO_ITEMS),
-    [config.orthoItems]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [configSignature]
   );
   const stressItems = useMemo(
     () => (Array.isArray(config.stressItems) && config.stressItems.length > 0 ? config.stressItems : DEFAULT_STRESS_ITEMS),
-    [config.stressItems]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [configSignature]
   );
-  const punctItem = config.punctuationItem || DEFAULT_PUNCT_ITEM;
+  const punctItem = useMemo(
+    () => config.punctuationItem || DEFAULT_PUNCT_ITEM,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [configSignature]
+  );
 
   const [orthoChoices, setOrthoChoices] = useState<Record<string, string>>({});
   const [stressChoices, setStressChoices] = useState<Record<string, number>>({});
@@ -110,8 +136,10 @@ export const OrthoPunctuationLabEngine: React.FC<EngineProps<OrthoPunctuationCon
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState<boolean>(false);
+  const attemptHistoryRef = useRef<RoundLogAccumulator>(createRoundLogAccumulator());
 
   useEffect(() => {
+    attemptHistoryRef.current = createRoundLogAccumulator();
     const nextLocked = config.mode && config.mode !== 'all' ? config.mode : null;
     if (nextLocked) setActiveMode(nextLocked);
     setOrthoChoices({});
@@ -119,7 +147,8 @@ export const OrthoPunctuationLabEngine: React.FC<EngineProps<OrthoPunctuationCon
     setPunctChoices(Array.from({ length: Math.max(0, punctItem.segments.length - 1) }, () => '∅'));
     setFeedback(null);
     setIsSuccess(false);
-  }, [config, punctItem.segments.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configSignature]);
 
   useEffect(() => {
     onStateChange?.({
@@ -140,10 +169,38 @@ export const OrthoPunctuationLabEngine: React.FC<EngineProps<OrthoPunctuationCon
       }
       const wrong = orthoItems.filter((it) => orthoChoices[it.id] !== it.correctLetter);
       if (wrong.length === 0) {
+        orthoItems.forEach((it, idx) => {
+          attemptHistoryRef.current.recordCorrect({
+            roundId: it.id,
+            roundIndex: idx,
+            promptText: `${it.prefix}..${it.suffix}`,
+            expectedAnswer: it.correctLetter,
+            chosenAnswer: orthoChoices[it.id],
+          });
+        });
+        const roundsLog = attemptHistoryRef.current.buildRoundsLog(
+          orthoItems.map((it, idx) => ({
+            roundId: it.id,
+            roundIndex: idx,
+            promptText: `${it.prefix}..${it.suffix}`,
+            expectedAnswer: it.correctLetter,
+            fallbackUserAnswer: orthoChoices[it.id],
+          }))
+        );
         setIsSuccess(true);
         setFeedback(`✅ Усі орфограми (${orthoItems.length}) вставлено бездоганно!`);
-        onSubmitAnswer?.({ mode: 'orthogram', orthoChoices });
+        onSubmitAnswer?.({ mode: 'orthogram', orthoChoices, roundsLog });
       } else {
+        wrong.forEach((w) => {
+          const idx = orthoItems.findIndex((it) => it.id === w.id);
+          attemptHistoryRef.current.recordWrong({
+            roundId: w.id,
+            roundIndex: Math.max(0, idx),
+            promptText: `${w.prefix}..${w.suffix}`,
+            expectedAnswer: w.correctLetter,
+            wrongAnswer: orthoChoices[w.id],
+          });
+        });
         setIsSuccess(false);
         const firstWrong = wrong[0];
         const hint = `${firstWrong.prefix}..${firstWrong.suffix}: ${firstWrong.ruleHint}`;
@@ -167,10 +224,38 @@ export const OrthoPunctuationLabEngine: React.FC<EngineProps<OrthoPunctuationCon
       }
       const wrong = stressItems.filter((it) => stressChoices[it.id] !== it.stressedIndex);
       if (wrong.length === 0) {
+        stressItems.forEach((it, idx) => {
+          attemptHistoryRef.current.recordCorrect({
+            roundId: it.id,
+            roundIndex: idx,
+            promptText: it.syllables.join('-'),
+            expectedAnswer: it.syllables[it.stressedIndex] || String(it.stressedIndex + 1),
+            chosenAnswer: it.syllables[stressChoices[it.id]] || String(stressChoices[it.id] + 1),
+          });
+        });
+        const roundsLog = attemptHistoryRef.current.buildRoundsLog(
+          stressItems.map((it, idx) => ({
+            roundId: it.id,
+            roundIndex: idx,
+            promptText: it.syllables.join('-'),
+            expectedAnswer: it.syllables[it.stressedIndex] || String(it.stressedIndex + 1),
+            fallbackUserAnswer: it.syllables[stressChoices[it.id]] || String(stressChoices[it.id] + 1),
+          }))
+        );
         setIsSuccess(true);
         setFeedback('✅ Наголоси у всіх словах визначено безпомилково!');
-        onSubmitAnswer?.({ mode: 'stress', stressChoices });
+        onSubmitAnswer?.({ mode: 'stress', stressChoices, roundsLog });
       } else {
+        wrong.forEach((w) => {
+          const idx = stressItems.findIndex((it) => it.id === w.id);
+          attemptHistoryRef.current.recordWrong({
+            roundId: w.id,
+            roundIndex: Math.max(0, idx),
+            promptText: w.syllables.join('-'),
+            expectedAnswer: w.syllables[w.stressedIndex] || String(w.stressedIndex + 1),
+            wrongAnswer: w.syllables[stressChoices[w.id]] || String(stressChoices[w.id] + 1),
+          });
+        });
         setIsSuccess(false);
         const first = wrong[0];
         setFeedback(`🔊 Перевірте слово «${first.syllables.join('')}». ${first.note}`);
@@ -313,6 +398,7 @@ export const OrthoPunctuationLabEngine: React.FC<EngineProps<OrthoPunctuationCon
                 <div className="flex flex-wrap gap-1.5">
                   {word.syllables.map((syl, idx) => {
                     const active = chosen === idx;
+                    const vowelIdx = findPrimaryVowelIndex(syl);
                     return (
                       <button
                         key={idx}
@@ -323,14 +409,29 @@ export const OrthoPunctuationLabEngine: React.FC<EngineProps<OrthoPunctuationCon
                           setFeedback(null);
                           setIsSuccess(false);
                         }}
-                        className={`px-3 py-1.5 rounded-[var(--radius-sm)] border-2 text-sm font-extrabold cursor-pointer transition-colors ${
+                        className={`px-3 py-2 pt-2.5 rounded-[var(--radius-sm)] border-2 text-sm font-extrabold cursor-pointer transition-colors ${
                           active
                             ? 'bg-[var(--hl-bg)] border-[var(--accent)] text-[var(--hl-text)]'
                             : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)]'
                         }`}
                       >
-                        {syl}
-                        {active && <span className="ml-1 text-[11px]">́</span>}
+                        {active && vowelIdx >= 0 ? (
+                          <span>
+                            {syl.slice(0, vowelIdx)}
+                            <span className="relative inline-block leading-none">
+                              {syl[vowelIdx]}
+                              <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 text-xs font-black text-[var(--accent)] leading-none"
+                              >
+                                ´
+                              </span>
+                            </span>
+                            {syl.slice(vowelIdx + 1)}
+                          </span>
+                        ) : (
+                          syl
+                        )}
                       </button>
                     );
                   })}

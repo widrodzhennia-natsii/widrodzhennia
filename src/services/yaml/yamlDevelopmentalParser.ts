@@ -136,12 +136,21 @@ export class YamlDevelopmentalParser {
     caseCandidates.forEach((rawCaseInput: unknown, idx: number) => {
       const rawCase = asRecord(rawCaseInput);
       if (!rawCase) return;
+      const hasOptions = Array.isArray(rawCase.options) && rawCase.options.length > 0;
       const normalized = {
         ...rawCase,
         id: String(rawCase.id || `${fallbackDomain}_${idx + 1}`),
         domain: rawCase.domain || fallbackDomain,
         prompt: rawCase.prompt || rawCase.task || '',
-        explanation: rawCase.explanation || rawCase.clue || '',
+        explanation:
+          rawCase.explanation ||
+          rawCase.clue ||
+          'Спробуйте спокійно розкласти умову на окремі кроки.',
+        options: hasOptions ? rawCase.options : [],
+        correctIdx:
+          typeof rawCase.correctIdx === 'number' && Number.isFinite(rawCase.correctIdx)
+            ? rawCase.correctIdx
+            : 0,
       };
       const parsed = LifeCaseItemSchema.safeParse(normalized);
       if (parsed.success) {

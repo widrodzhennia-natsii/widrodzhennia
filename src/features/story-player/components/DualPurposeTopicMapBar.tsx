@@ -223,8 +223,8 @@ export const DualPurposeTopicMapBar: React.FC<DualPurposeTopicMapBarProps> = ({
                         : 'bg-[var(--surface-alt)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)] font-semibold'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-bold">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="break-words font-bold leading-snug">
                         {isNodeDone ? '✓ ' : isNodeDeferred ? '⏳ ' : ''}
                         {idx + 1}. {node.title}
                       </span>
@@ -237,7 +237,7 @@ export const DualPurposeTopicMapBar: React.FC<DualPurposeTopicMapBarProps> = ({
                       </span>
                     </div>
                     {cleanHook && (
-                      <p className="text-[11px] font-normal text-[var(--text-muted)] line-clamp-2 mt-0.5 leading-snug">
+                      <p className="text-[11px] font-normal text-[var(--text-muted)] break-words mt-0.5 leading-snug">
                         {cleanHook}
                       </p>
                     )}
@@ -308,9 +308,9 @@ export const DualPurposeTopicMapBar: React.FC<DualPurposeTopicMapBarProps> = ({
                     onJumpToStep(node.stepIndex);
                   }
                 }}
-                className="text-left min-w-0 max-w-full"
+                className="text-left min-w-0 max-w-full h-auto py-1.5"
               >
-                <span className="truncate max-w-[240px] sm:max-w-[300px]">
+                <span className="whitespace-normal break-words leading-snug text-left">
                   {isNodeDone ? '✓ ' : isNodeDeferred ? '⏳ ' : ''}
                   {idx + 1}. {node.title}
                   {node.stepIndex !== null ? ` · кр. ${node.stepIndex + 1}` : ''}

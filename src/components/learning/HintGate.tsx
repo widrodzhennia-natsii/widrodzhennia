@@ -47,6 +47,8 @@ interface HintGateProps {
   onRetryFreshVariant?: () => void;
   onRequestWarmupScaffold?: () => void;
   onRequestCareBreak?: () => void;
+  careExerciseTitle?: string;
+  careExerciseDurationSec?: number;
   playHintUnlockedSound?: () => void;
   captchaDurationSec: number;
   captchaCyclesCompleted: number;
@@ -86,6 +88,8 @@ export const HintGate: React.FC<HintGateProps> = ({
   onRetryFreshVariant,
   onRequestWarmupScaffold,
   onRequestCareBreak,
+  careExerciseTitle,
+  careExerciseDurationSec,
   playHintUnlockedSound,
   captchaDurationSec,
   captchaCyclesCompleted,
@@ -197,6 +201,7 @@ export const HintGate: React.FC<HintGateProps> = ({
           variant="outline"
           size="sm"
           onClick={() => setShowAltPerspective((v) => !v)}
+          className="h-auto py-2 whitespace-normal break-words leading-snug text-center"
         >
           🔍 Інший погляд
         </Button>
@@ -209,6 +214,7 @@ export const HintGate: React.FC<HintGateProps> = ({
             if (onRequestWarmupScaffold) onRequestWarmupScaffold();
             else onRetryFreshVariant?.();
           }}
+          className="h-auto py-2 whitespace-normal break-words leading-snug text-center"
         >
           🧩 Розігрів (легші числа)
         </Button>
@@ -220,8 +226,11 @@ export const HintGate: React.FC<HintGateProps> = ({
             onClose();
             onRequestCareBreak?.();
           }}
+          className="h-auto py-2 whitespace-normal break-words leading-snug text-center"
         >
-          🌿 Пауза 20 с (без штрафу)
+          {careExerciseTitle
+            ? `🌿 ${careExerciseTitle} (${careExerciseDurationSec ?? 20} с)`
+            : '🌿 Пауза 20 с (без штрафу)'}
         </Button>
       </div>
       {showAltPerspective && (
@@ -243,7 +252,7 @@ export const HintGate: React.FC<HintGateProps> = ({
           ? 'Коротка пауза осмислення'
           : 'Підказки та безкоштовний конспект'
       }
-      maxWidthClass="max-w-lg"
+      maxWidthClass="max-w-2xl"
     >
       <div className="space-y-4">
         {/* Always-free return to nearest theory rule */}
@@ -280,7 +289,7 @@ export const HintGate: React.FC<HintGateProps> = ({
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setStepLevel(ls.level)}
-                    className={`px-2 py-1.5 rounded-[var(--radius-sm)] border text-[11px] font-bold transition-colors cursor-pointer ${
+                    className={`px-2 py-1.5 rounded-[var(--radius-sm)] border text-[11px] font-bold leading-tight text-center break-words transition-colors cursor-pointer ${
                       isActive
                         ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-text)]'
                         : isRevealed
@@ -326,7 +335,7 @@ export const HintGate: React.FC<HintGateProps> = ({
                   variant="primary"
                   size="sm"
                   onClick={() => setStepLevel((ladderLevel + 1) as 1 | 2 | 3 | 4)}
-                  className="flex-1"
+                  className="flex-1 h-auto py-2 whitespace-normal break-words leading-snug text-center"
                 >
                   {ladderLevel === 1
                     ? '🧩 Показати перший хід / формулу →'
@@ -343,12 +352,18 @@ export const HintGate: React.FC<HintGateProps> = ({
                     onClose();
                     onRetryFreshVariant?.();
                   }}
-                  className="flex-1"
+                  className="flex-1 h-auto py-2 whitespace-normal break-words leading-snug text-center"
                 >
                   ✨ Зрозумів(ла) принцип — спробую новий варіант
                 </Button>
               )}
-              <Button type="button" variant="outline" size="sm" onClick={onClose}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onClose}
+                className="h-auto py-2 whitespace-normal break-words leading-snug text-center"
+              >
                 До завдання
               </Button>
             </div>
@@ -359,6 +374,7 @@ export const HintGate: React.FC<HintGateProps> = ({
           <div className="space-y-3">
             <VisualAssociativeCaptcha
               blockId={blockId || question.id || 'hint_captcha'}
+              conceptId={(step as { conceptId?: string } | undefined)?.conceptId}
               subjectId={subjectId}
               questId={questId}
               durationSec={captchaDurationSec}
@@ -374,8 +390,25 @@ export const HintGate: React.FC<HintGateProps> = ({
           <div className="space-y-3">
             {refreshSupportPanel}
             {mode === 'alternatives' && !showRefreshEvent && (
-              <div className="status-panel status-panel--warning text-xs">
-                Ви вже доклали чимало зусиль! Оберіть спосіб відкрити підказку: спокійну міні-гру без витрат, контрольне запитання або оплату з операційного рахунку.
+              <div className="status-panel status-panel--warning text-xs space-y-2">
+                <div>
+                  Ви вже доклали чимало зусиль! Оберіть спосіб відкрити підказку: спокійну міні-гру без витрат, контрольне запитання або оплату з операційного рахунку.
+                </div>
+                {onRequestCareBreak && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      onClose();
+                      onRequestCareBreak();
+                    }}
+                  >
+                    {careExerciseTitle
+                      ? `🌿 Перемкнутись: ${careExerciseTitle} (${careExerciseDurationSec ?? 20} с)`
+                      : '🌿 Коротка пауза 20 с (без штрафу)'}
+                  </Button>
+                )}
               </div>
             )}
 
@@ -384,7 +417,7 @@ export const HintGate: React.FC<HintGateProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('resources')}
-                className={`flex-1 py-1.5 px-2 rounded transition-colors cursor-pointer whitespace-nowrap ${
+                className={`flex-1 min-w-[110px] py-1.5 px-2 rounded transition-colors cursor-pointer text-center leading-tight break-words ${
                   activeTab === 'resources'
                     ? 'bg-[var(--accent)] text-[var(--accent-text)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text)]'
@@ -395,7 +428,7 @@ export const HintGate: React.FC<HintGateProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('minigame')}
-                className={`flex-1 py-1.5 px-2 rounded transition-colors cursor-pointer whitespace-nowrap ${
+                className={`flex-1 min-w-[96px] py-1.5 px-2 rounded transition-colors cursor-pointer text-center leading-tight break-words ${
                   activeTab === 'minigame'
                     ? 'bg-[var(--accent)] text-[var(--accent-text)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text)]'
@@ -406,7 +439,7 @@ export const HintGate: React.FC<HintGateProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('question')}
-                className={`flex-1 py-1.5 px-2 rounded transition-colors cursor-pointer whitespace-nowrap ${
+                className={`flex-1 min-w-[88px] py-1.5 px-2 rounded transition-colors cursor-pointer text-center leading-tight break-words ${
                   activeTab === 'question'
                     ? 'bg-[var(--accent)] text-[var(--accent-text)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text)]'
@@ -435,13 +468,13 @@ export const HintGate: React.FC<HintGateProps> = ({
                   size="sm"
                   disabled={accounts.operating < DEFAULT_HINT_OPERATING_COST}
                   onClick={handleOperatingUnlock}
-                  className="w-full"
+                  className="w-full h-auto py-2 whitespace-normal break-words leading-snug text-center"
                 >
                   🪙 Відкрити пряму підказку за {DEFAULT_HINT_OPERATING_COST} балів операційного бюджету
                 </Button>
 
                 <div className="pt-2 border-t border-[var(--border)] space-y-2">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-[var(--text-muted)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[var(--text-muted)]">
                     <span>Або обміняти базові ресурси:</span>
                     <span className="font-mono tabular-nums">
                       🪵 {resources.wood} · ⚡ {resources.energy}
@@ -454,6 +487,7 @@ export const HintGate: React.FC<HintGateProps> = ({
                       size="sm"
                       disabled={resources.energy < 15}
                       onClick={() => handleResourceUnlock({ energy: 15 }, '15⚡')}
+                      className="h-auto py-2 whitespace-normal break-words leading-snug text-center"
                     >
                       ⚡ Обміняти 15 енергії
                     </Button>
@@ -463,6 +497,7 @@ export const HintGate: React.FC<HintGateProps> = ({
                       size="sm"
                       disabled={resources.wood < 20}
                       onClick={() => handleResourceUnlock({ wood: 20 }, '20🪵')}
+                      className="h-auto py-2 whitespace-normal break-words leading-snug text-center"
                     >
                       🪵 Обміняти 20 деревини
                     </Button>
@@ -477,12 +512,13 @@ export const HintGate: React.FC<HintGateProps> = ({
 
             {activeTab === 'minigame' && (
               <div className="space-y-2.5">
-                <div className="flex flex-wrap gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   <Button
                     type="button"
                     variant={miniGameKind === 'pairs' ? 'primary' : 'outline'}
                     size="sm"
                     onClick={() => setMiniGameKind('pairs')}
+                    className="h-auto py-1.5 px-2 whitespace-normal break-words leading-snug text-center"
                   >
                     🔗 Сенсові пари
                   </Button>
@@ -491,6 +527,7 @@ export const HintGate: React.FC<HintGateProps> = ({
                     variant={miniGameKind === 'pattern' ? 'primary' : 'outline'}
                     size="sm"
                     onClick={() => setMiniGameKind('pattern')}
+                    className="h-auto py-1.5 px-2 whitespace-normal break-words leading-snug text-center"
                   >
                     🔢 Логічний патерн
                   </Button>
@@ -499,6 +536,7 @@ export const HintGate: React.FC<HintGateProps> = ({
                     variant={miniGameKind === 'sort' ? 'primary' : 'outline'}
                     size="sm"
                     onClick={() => setMiniGameKind('sort')}
+                    className="h-auto py-1.5 px-2 whitespace-normal break-words leading-snug text-center"
                   >
                     ⚖️ Баланс уваги
                   </Button>
@@ -507,6 +545,7 @@ export const HintGate: React.FC<HintGateProps> = ({
                     variant={miniGameKind === 'algorithm' ? 'primary' : 'outline'}
                     size="sm"
                     onClick={() => setMiniGameKind('algorithm')}
+                    className="h-auto py-1.5 px-2 whitespace-normal break-words leading-snug text-center"
                   >
                     🧩 Алгоритм
                   </Button>

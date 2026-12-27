@@ -17,6 +17,7 @@ export const BlueprintSchema = z.object({
     width: z.number().optional(),
     height: z.number().optional(),
     length: z.number().optional(),
+    depth: z.number().optional(),
   }).optional(),
   components: z.array(z.object({
     id: z.string(),

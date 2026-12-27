@@ -366,6 +366,22 @@ pipeline:
     expect(extRes.promptText).toContain('Мікро-аркада під слайд');
     expect(extRes.estimatedTokens).toBeLessThanOrEqual(1200);
 
+    const bridgePrompt = composeTieredPrompt({
+      gradeBand: '5-6',
+      subject: 'math',
+      outputFormat: 'json',
+      selectedEngineIds: ['sandbox-game-bridge'],
+      includeVarsAndProfiles: false,
+      includeAntiGuessing: false,
+      includePedagogicalBridge: false,
+      developmentalMode: 'none',
+      includeFewShot: false,
+    });
+    expect(bridgePrompt.promptText).toContain('sandboxPalette');
+    expect(bridgePrompt.promptText).toContain('preserveProgressOnError');
+    expect(bridgePrompt.promptText).toContain('rounds[');
+    expect(bridgePrompt.estimatedTokens).toBeLessThanOrEqual(1500);
+
     const featuredRes = composeTieredPrompt({
       gradeBand: '5-6',
       subject: 'math',

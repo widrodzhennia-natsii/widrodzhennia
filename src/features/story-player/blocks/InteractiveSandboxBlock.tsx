@@ -2,7 +2,6 @@ import React, { Suspense, useMemo, useState } from 'react';
 import { StoryBlock } from '../../../core/contracts/campaign.contract';
 import type { ReflectionSummarySpec } from '../../../core/contracts/canvasGame.contract';
 import {
-  EnginePaletteMode,
   EngineRole,
   EngineTopicPayload,
   EngineWrongAttemptDetails,
@@ -19,7 +18,10 @@ import { ResolvedBlockContext } from './blockProps';
 import { PracticalReflectionCard } from '../components/PracticalReflectionCard';
 import { ExternalCanvasGameHost } from '../../../engines/external-canvas/ExternalCanvasGameHost';
 import { useResolvedCanvasGame } from '../../../engines/external-canvas/useResolvedCanvasGame';
-import { resolveEffectivePaletteMode } from '../../../engines/external-canvas/themeBridge';
+import { useFocusPaletteControl } from './useFocusPaletteControl';
+import { PaletteToggleButton } from './PaletteToggleButton';
+import { useSolutionLogStore } from '../../../core/state/useSolutionLogStore';
+import { formatWrongAttemptLabel } from '../../../engines/shared/roundLogBuilder';
 
 interface InteractiveSandboxBlockProps {
   step: StoryBlock;
@@ -43,33 +45,51 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
       ? 'sandbox_game'
       : EngineAdapter?.meta?.role || externalGame?.passport.engineRole || 'practice_verify';
 
-  const initialSandboxPalette =
-    s.sandboxPalette || externalGame?.sandboxPalette || 'combine_theme';
-  const [paletteMode, setPaletteMode] = useState<EnginePaletteMode>(
-    initialSandboxPalette === 'game_native' ? 'native_game' : 'combine_theme'
+  const isExternalGame = !EngineComp && Boolean(externalGame);
+  const supportsBuiltInFocusToggle = Boolean(
+    EngineAdapter?.meta?.supportsFocusPaletteToggle || engineRole === 'sandbox_game'
   );
-  const effectiveThemePolicy = externalGame?.themePolicy || 'user_toggle';
-  const effectivePaletteMode = resolveEffectivePaletteMode(effectiveThemePolicy, paletteMode);
-  const canTogglePalette =
-    (engineRole === 'sandbox_game' || Boolean(externalGame)) &&
-    effectiveThemePolicy === 'user_toggle';
+  const { effectivePaletteMode, canTogglePalette, togglePalette } = useFocusPaletteControl({
+    isExternalGame,
+    supportsBuiltInFocusToggle,
+    yamlSandboxPalette: s.sandboxPalette,
+    externalSandboxPalette: externalGame?.sandboxPalette,
+    externalThemePolicy: externalGame?.themePolicy,
+  });
 
   const depthBehavior = resolveDepthBehavior(ctx.depthMode);
-  const rawMergedConfig = {
-    ...(s.engineConfig || {}),
-    ...(s.config || {}),
-    ...(s.storyContext ? { storyContext: s.storyContext } : {}),
-    ...(Array.isArray(s.tasks) ? { tasks: s.tasks } : {}),
-    depthMode: ctx.depthMode,
-    completionMode:
-      s.completionMode ||
-      s.config?.completionMode ||
-      s.engineConfig?.completionMode ||
-      depthBehavior.sandboxCompletionMode,
-    ...(ctx.gradeId ? { gradeBand: ctx.gradeId } : {}),
-    ...(s.reactionZones ? { reactionZones: s.reactionZones } : {}),
-  };
-  const mergedConfig = resolveTypedVarsValue(rawMergedConfig, ctx.resolvedVars);
+  const mergedConfig = useMemo(() => {
+    const rawMergedConfig = {
+      ...(s.engineConfig || {}),
+      ...(s.config || {}),
+      ...(s.storyContext ? { storyContext: s.storyContext } : {}),
+      ...(Array.isArray(s.tasks) ? { tasks: s.tasks } : {}),
+      depthMode: ctx.depthMode,
+      ...(s.difficultyTier ? { difficultyTier: s.difficultyTier } : {}),
+      completionMode:
+        s.completionMode ||
+        s.config?.completionMode ||
+        s.engineConfig?.completionMode ||
+        depthBehavior.sandboxCompletionMode,
+      ...(ctx.gradeId ? { gradeBand: ctx.gradeId } : {}),
+      ...(s.reactionZones ? { reactionZones: s.reactionZones } : {}),
+    };
+    return resolveTypedVarsValue(rawMergedConfig, ctx.resolvedVars);
+  }, [
+    ctx.blockId,
+    ctx.variantNonce,
+    ctx.depthMode,
+    ctx.resolvedVars,
+    ctx.gradeId,
+    s.engineConfig,
+    s.config,
+    s.storyContext,
+    s.tasks,
+    s.difficultyTier,
+    s.completionMode,
+    s.reactionZones,
+    depthBehavior.sandboxCompletionMode,
+  ]);
 
   const topicPayload: EngineTopicPayload = useMemo(
     () => ({
@@ -86,6 +106,13 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
   const handleEngineWrongAttempt = (details: EngineWrongAttemptDetails) => {
     if (ctx.previewMode) return;
     ctx.onPlayError();
+    if (details.actual !== undefined) {
+      const actualLabel = formatWrongAttemptLabel(details.actual);
+      if (actualLabel) {
+        const draftKey = `${ctx.questId}::${ctx.blockId}::v${ctx.variantNonce}`;
+        useSolutionLogStore.getState().recordWrongInput(draftKey, actualLabel);
+      }
+    }
     if (details.misconceptionHint) {
       ctx.onSetStepFeedback({
         stepIndex: ctx.stepIndex,
@@ -107,20 +134,11 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
     submittedReflection || storedReflection || (s.reflectionSummary as ReflectionSummarySpec | undefined);
 
   const paletteToggleButton = canTogglePalette ? (
-    <button
-      type="button"
-      onClick={() =>
-        setPaletteMode((prev) =>
-          prev === 'combine_theme' ? 'native_game' : 'combine_theme'
-        )
-      }
-      className="px-2 py-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] text-[11px] font-bold cursor-pointer whitespace-nowrap"
-      title="Перемкнути кольорову гаму гри між палітрою комбайна та власною палітрою гри"
-    >
-      {effectivePaletteMode === 'combine_theme'
-        ? '🎨 Палітра комбайна'
-        : '🎮 Палітра гри'}
-    </button>
+    <PaletteToggleButton
+      paletteMode={effectivePaletteMode}
+      isExternalGame={isExternalGame}
+      onToggle={togglePalette}
+    />
   ) : null;
 
   return (
@@ -233,7 +251,15 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
             onWrongAttempt={handleEngineWrongAttempt}
             onSubmitAnswer={(res) => {
               if (ctx.previewMode) return;
-              const resolvedReflection = s.reflectionSummary as ReflectionSummarySpec | undefined;
+              const isResObj = Boolean(res && typeof res === 'object' && !Array.isArray(res));
+              const resObj = isResObj ? (res as Record<string, any>) : undefined;
+              const resolvedReflection =
+                (resObj?.reflectionSummary as ReflectionSummarySpec | undefined) ||
+                (s.reflectionSummary as ReflectionSummarySpec | undefined);
+              if (resObj?.reflectionSummary) {
+                setSubmittedReflection(resObj.reflectionSummary as ReflectionSummarySpec);
+                ctx.onUpdateSandboxState(`reflection_${ctx.blockId}`, resObj.reflectionSummary);
+              }
               ctx.onPlaySuccess();
               ctx.onCorrectAttempt(ctx.blockId);
               ctx.onAddResilienceXp(15);
@@ -247,8 +273,13 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
                 {
                   sourceKind: 'mini_game_round',
                   promptText: s.instruction || s.title,
-                  score: res?.score,
-                  missedItems: res?.missedItems,
+                  score: typeof resObj?.score === 'number' ? resObj.score : undefined,
+                  missedItems: Array.isArray(resObj?.missedItems) ? resObj.missedItems : undefined,
+                  roundsLog: Array.isArray(resObj?.roundsLog) ? resObj.roundsLog : undefined,
+                  practicalTotals:
+                    resObj?.practicalTotals && typeof resObj.practicalTotals === 'object'
+                      ? resObj.practicalTotals
+                      : undefined,
                   reflectionSummary: resolvedReflection,
                   storyContext: mergedConfig.storyContext,
                 }

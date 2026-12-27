@@ -238,6 +238,7 @@ export const CURRICULUM_AND_MODERN_METADATA: EngineMetadataEntry[] = [
       subjects: ['*'],
       grades: GRADES_1_12,
       requiredConfigKeys: [],
+      supportsFocusPaletteToggle: true,
     },
   },
   {

@@ -3,6 +3,13 @@ import {
   formatLatexToPlainText,
   normalizeEscapedNewlines,
 } from '../../../core/utils/formatMathAndNewlines';
+import {
+  findMatchingDoubleBracketClose,
+  isLikelyMathMatrix,
+  isTechnicalBracketTag,
+} from '../../../core/utils/doubleBracketMarkup';
+
+export { findMatchingDoubleBracketClose };
 
 export type InlineToken =
   | { kind: 'text'; value: string }
@@ -57,33 +64,6 @@ export function findMatchingDoubleBraceClose(line: string, openIdx: number): num
   return -1;
 }
 
-/**
- * Finds closing `]]` for `[[...]]`, handling inner single `[...]` like `[[ortho:з[е/и]лений]]`.
- */
-export function findMatchingDoubleBracketClose(line: string, openIdx: number): number {
-  let i = openIdx + 2;
-  let singleDepth = 0;
-
-  while (i < line.length - 1) {
-    const ch = line[i];
-    if (ch === ']' && line[i + 1] === ']') {
-      if (singleDepth > 0 && line[i + 2] === ']') {
-        // e.g. `[[ortho:word [e]]]` -> consume inner `]` first, then `]]` closes outer tag
-        singleDepth--;
-        i++;
-        continue;
-      }
-      return i;
-    }
-    if (ch === '[') {
-      singleDepth++;
-    } else if (ch === ']' && singleDepth > 0) {
-      singleDepth--;
-    }
-    i++;
-  }
-  return -1;
-}
 
 export function sanitizeProseSegment(rawProse: string): string {
   // 0. Shield inline backtick code spans BEFORE normalizing `\n`/`/n` so code examples keep literal escapes
@@ -158,7 +138,7 @@ export function sanitizeProseSegment(rawProse: string): string {
 /**
  * Single-pass balanced scanner that never re-scans already matched spans.
  */
-export function scanInlineTokens(line: string): InlineToken[] {
+export function scanInlineTokens(line: string, depth = 0): InlineToken[] {
   const tokens: InlineToken[] = [];
   let i = 0;
   let plainStart = 0;
@@ -265,10 +245,28 @@ export function scanInlineTokens(line: string): InlineToken[] {
       const close = findMatchingDoubleBracketClose(line, i);
       if (close > i + 2) {
         const inner = line.slice(i + 2, close);
+
+        // Preserve mathematical matrices/arrays such as `det([[3, 2], [4, 5]])`
+        if (isLikelyMathMatrix(inner)) {
+          flushPlain(i);
+          tokens.push({ kind: 'text', value: `[[${inner}]]` });
+          i = close + 2;
+          plainStart = i;
+          continue;
+        }
+
         const colonIdx = inner.indexOf(':');
         if (colonIdx > 0) {
           const tag = inner.slice(0, colonIdx).trim().toLowerCase();
           const body = inner.slice(colonIdx + 1);
+
+          // Drop internal/technical metadata tags completely so they never reach the lesson UI
+          if (isTechnicalBracketTag(tag)) {
+            flushPlain(i);
+            i = close + 2;
+            plainStart = i;
+            continue;
+          }
 
           if (tag === 'subj' || tag === 'pred' || tag === 'attr' || tag === 'obj' || tag === 'adv') {
             flushPlain(i);
@@ -337,23 +335,51 @@ export function scanInlineTokens(line: string): InlineToken[] {
             continue;
           }
 
-          // Unknown [[tag:body]] -> unwrap body cleanly so raw [[...]] syntax never leaks
+          // Unknown [[tag:body]] -> unwrap body cleanly (recursively if nested `[[...]]` exist)
+          const trimmedBody = body.trim();
+          const isTagLike =
+            /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(tag) ||
+            /^(підказка|увага|теза|правило|порада|цитата|факт|нотатка|приклад|примітка)$/i.test(tag);
+          const payload = isTagLike ? trimmedBody : inner.trim();
           flushPlain(i);
-          tokens.push({ kind: 'text', value: body.trim() });
+          if (payload) {
+            if (depth < 3 && (payload.includes('[[') || payload.includes('{{'))) {
+              tokens.push(...scanInlineTokens(payload, depth + 1));
+            } else {
+              tokens.push({ kind: 'text', value: payload });
+            }
+          }
           i = close + 2;
           plainStart = i;
           continue;
         }
 
-        // Unknown [[plain]] -> unwrap brackets cleanly
+        // Unknown [[plain]] -> unwrap brackets cleanly (recursively if nested `[[...]]` exist)
+        const trimmedInner = inner.trim();
         flushPlain(i);
-        tokens.push({ kind: 'text', value: inner.trim() });
+        if (trimmedInner) {
+          if (depth < 3 && (trimmedInner.includes('[[') || trimmedInner.includes('{{'))) {
+            tokens.push(...scanInlineTokens(trimmedInner, depth + 1));
+          } else {
+            tokens.push({ kind: 'text', value: trimmedInner });
+          }
+        }
         i = close + 2;
         plainStart = i;
         continue;
       }
 
       // Recover gracefully from truncated/unclosed `[[tag:body` at end of line
+      const unclosedTechMatch = line
+        .slice(i + 2)
+        .match(/^(meta|metadata|internal|debug|ai_note|ai|author_note|system_note|system|prompt_note|dev_note|todo|fixme|comment|hidden|raw_note|internal_note|editorial_note|tech_note|службове|технічне|примітка_автора|нотатка_ші):/i);
+      if (unclosedTechMatch) {
+        flushPlain(i);
+        i = line.length;
+        plainStart = i;
+        continue;
+      }
+
       const unclosedMatch = line
         .slice(i + 2)
         .match(
@@ -377,6 +403,15 @@ export function scanInlineTokens(line: string): InlineToken[] {
           tokens.push({ kind: 'callout', role, value: body });
         }
         i = line.length;
+        plainStart = i;
+        continue;
+      }
+
+      // If `[[` is unclosed and immediately precedes prose letters (e.g., `[[Матеріал [[ortho:слово]]`),
+      // strip the orphaned opening `[[` so it never leaks into rendered text.
+      if (/^[\p{L}]/u.test(line.slice(i + 2))) {
+        flushPlain(i);
+        i += 2;
         plainStart = i;
         continue;
       }

@@ -9,25 +9,29 @@ import { DevelopmentalContentService } from '../../services/developmentalContent
 import {
   CurriculumContextBridge,
   normalizeSubjectCategory,
+  truncateAtWordBoundary,
 } from '../../services/pedagogy/curriculumContextBridge';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { stripInlineMarkup } from '../../core/utils/stripInlineMarkup';
+
+export type CaptchaVisualKind =
+  | 'rect_area'
+  | 'triangle_angle'
+  | 'sentence_subject'
+  | 'sentence_modifier'
+  | 'history_anchor'
+  | 'physics_circuit'
+  | 'logic_and_gate'
+  | 'music_rhythm'
+  | 'general_scale';
 
 export interface VisualAssociativePuzzle {
   id: string;
   subjectId: string;
   prompt: string;
-  visualKind:
-    | 'rect_area'
-    | 'triangle_angle'
-    | 'sentence_subject'
-    | 'sentence_modifier'
-    | 'history_anchor'
-    | 'physics_circuit'
-    | 'logic_and_gate'
-    | 'music_rhythm'
-    | 'general_scale';
+  visualKind?: CaptchaVisualKind;
   caption: string;
+  anchorLabel?: string;
   options: Array<{ id: string; label: string; hint?: string }>;
   correctOptionId: string;
 }
@@ -66,60 +70,122 @@ function seededShuffle<T>(items: T[], seedStr: string): T[] {
   return arr;
 }
 
-function resolveVisualKindForSubject(subjectId: string): VisualAssociativePuzzle['visualKind'] {
+/**
+ * Returns an SVG visual ONLY when the contextual question text genuinely matches
+ * that diagram. Prevents misleading unrelated drawings (e.g. a rectangle on fractions).
+ */
+export function resolveMatchingVisualKind(
+  subjectId: string,
+  contextText: string
+): CaptchaVisualKind | undefined {
   const cat = normalizeSubjectCategory(subjectId);
-  if (cat.includes('math') || cat.includes('alg') || cat.includes('geom')) return 'rect_area';
-  if (cat.includes('ukrain') || cat.includes('mova') || cat.includes('lit') || cat.includes('lang')) {
+  const text = (contextText || '').toLowerCase();
+  if (!text.trim()) return undefined;
+
+  if (
+    (cat.includes('math') || cat.includes('alg') || cat.includes('geom')) &&
+    /прямокут|площ[аіу]|периметр|сторо[наи]\s+[abаб]|a\s*[·*×x]\s*b/.test(text)
+  ) {
+    return 'rect_area';
+  }
+  if (
+    (cat.includes('math') || cat.includes('alg') || cat.includes('geom')) &&
+    /прямий\s+кут|прямокутн\w*\s+трикут|90\s*°/.test(text)
+  ) {
+    return 'triangle_angle';
+  }
+  if (
+    (cat.includes('ukrain') || cat.includes('mova') || cat.includes('lit') || cat.includes('lang')) &&
+    /підмет|головн\w*\s+член\w*\s+речен/.test(text)
+  ) {
     return 'sentence_subject';
   }
-  if (cat.includes('history') || cat.includes('civic')) return 'history_anchor';
-  if (cat.includes('physics') || cat.includes('chem') || cat.includes('science')) return 'physics_circuit';
-  if (cat.includes('info') || cat.includes('cyber') || cat.includes('tech')) return 'logic_and_gate';
-  if (cat.includes('music') || cat.includes('art')) return 'music_rhythm';
-  return 'general_scale';
+  if (
+    (cat.includes('ukrain') || cat.includes('mova') || cat.includes('lit') || cat.includes('lang')) &&
+    /означенн|хвиляст/.test(text)
+  ) {
+    return 'sentence_modifier';
+  }
+  if (
+    (cat.includes('history') || cat.includes('civic')) &&
+    /хронолог|стрічк\w*\s+часу|стріл\w*\s+часу|столітт|епох/.test(text)
+  ) {
+    return 'history_anchor';
+  }
+  if (
+    (cat.includes('physics') || cat.includes('chem') || cat.includes('science')) &&
+    /електричн\w*\s+кол|вимикач|сил[аи]\s+струм|замикан|розмикан|закон\s+ома/.test(text)
+  ) {
+    return 'physics_circuit';
+  }
+  if (
+    (cat.includes('info') || cat.includes('cyber') || cat.includes('tech')) &&
+    /логічн\w*\s+(елемент|вентиль|операц)|кон['’]юнкц|\band\b/.test(text)
+  ) {
+    return 'logic_and_gate';
+  }
+  if (
+    (cat.includes('music') || cat.includes('art')) &&
+    /ритм|такт|четвертн|розмір\s+\d+\/\d+|дол[яіею]/.test(text)
+  ) {
+    return 'music_rhythm';
+  }
+  if (/терез|рівноваг|важіл/.test(text)) {
+    return 'general_scale';
+  }
+  return undefined;
 }
 
 export function buildContextualCaptchaPuzzle(params: {
   subjectId: string;
   blockId: string;
   questId?: string | null;
+  conceptId?: string;
+  cycleIndex?: number;
 }): VisualAssociativePuzzle | null {
-  const { subjectId, blockId, questId } = params;
+  const { subjectId, blockId, questId, conceptId, cycleIndex = 0 } = params;
   if (!questId) return null;
 
-  const targets = CurriculumContextBridge.extractLessonMisconceptionTargets(questId, subjectId);
-  const keyPairs = CurriculumContextBridge.extractLessonKeyPairs(questId, subjectId);
-  const visualKind = resolveVisualKindForSubject(subjectId);
-  const seed = `${questId}::${blockId}`;
+  const allTargets = CurriculumContextBridge.extractLessonMisconceptionTargets(questId, subjectId);
+  const allPairs = CurriculumContextBridge.extractLessonKeyPairs(questId, subjectId);
+  const seed = `${questId}::${blockId}::${cycleIndex}`;
 
-  if (targets.length > 0) {
-    const chosen = targets[hashSeed(seed) % targets.length];
+  // Prioritize targets matching the active block or conceptId so hints stay on-topic
+  const scopedTargets = conceptId
+    ? allTargets.filter((t) => t.conceptId === conceptId || t.id === blockId)
+    : allTargets.filter((t) => t.id === blockId);
+  const targetPool = scopedTargets.length > 0 ? scopedTargets : allTargets;
+
+  if (targetPool.length > 0) {
+    const chosen = targetPool[(hashSeed(`${questId}::${blockId}`) + cycleIndex) % targetPool.length];
     const cleanFormula = chosen.formulaText ? stripInlineMarkup(chosen.formulaText) : '';
     const cleanRule = stripInlineMarkup(chosen.ruleSummary);
     const cleanTitle = stripInlineMarkup(chosen.title);
     const correctLabel = cleanFormula
-      ? `${cleanFormula} (${cleanRule.slice(0, 62)})`
-      : cleanRule.slice(0, 95);
+      ? `${cleanFormula} (${truncateAtWordBoundary(cleanRule, 80)})`
+      : truncateAtWordBoundary(cleanRule, 125);
 
+    const visualKind = resolveMatchingVisualKind(
+      subjectId,
+      `${cleanTitle} ${cleanFormula} ${cleanRule}`
+    );
+
+    // Only use genuine distractors / concise sibling rules & key pairs — never raw diagnosticFeedback prose
     const distractorPool: string[] = [];
-    chosen.traps.forEach((tr) => {
-      const fb = stripInlineMarkup(tr.feedback || '');
-      if (fb) distractorPool.push(fb.slice(0, 95));
-    });
     chosen.distractors.forEach((d) => {
-      const cd = stripInlineMarkup(d || '');
+      const cd = truncateAtWordBoundary(stripInlineMarkup(d || ''), 115);
       if (cd) distractorPool.push(cd);
     });
-    targets.forEach((other) => {
+    allTargets.forEach((other) => {
       if (other.id !== chosen.id) {
         const text = stripInlineMarkup(other.formulaText || other.ruleSummary);
-        if (text) distractorPool.push(text.slice(0, 95));
+        if (text) distractorPool.push(truncateAtWordBoundary(text, 115));
       }
     });
-    keyPairs.forEach((kp) => {
+    allPairs.forEach((kp) => {
       const right = stripInlineMarkup(kp.right || '');
-      if (right && !correctLabel.includes(right.slice(0, 18))) {
-        distractorPool.push(right.slice(0, 95));
+      if (right && !correctLabel.toLowerCase().includes(right.slice(0, 18).toLowerCase())) {
+        distractorPool.push(truncateAtWordBoundary(right, 115));
       }
     });
 
@@ -133,7 +199,7 @@ export function buildContextualCaptchaPuzzle(params: {
 
     const fallbackDistractors = [
       'Дія виконується навмання без перевірки правила уроку',
-      'Показники різних величин складаються без урахування одиниць',
+      'Показники різних величин поєднуються без урахування одиниць',
       'Головне правило теми не впливає на розв’язок цього завдання',
     ];
     for (const fb of fallbackDistractors) {
@@ -150,32 +216,43 @@ export function buildContextualCaptchaPuzzle(params: {
     ];
 
     return {
-      id: `ctx_${questId}_${chosen.id}`,
+      id: `ctx_${questId}_${chosen.id}_${cycleIndex}`,
       subjectId: normalizeSubjectCategory(subjectId) || 'general',
       prompt: `Згадайте правило уроку для «${cleanTitle}»:`,
       visualKind,
-      caption: `Контекст теми: ${cleanTitle}`,
+      caption: visualKind ? `Контекст теми: ${cleanTitle}` : 'Опорне правило поточного уроку',
+      anchorLabel: visualKind ? undefined : cleanTitle,
       options: seededShuffle(rawOptions, seed),
       correctOptionId: 'ctx_correct',
     };
   }
 
-  if (keyPairs.length >= 3) {
-    const chosenIdx = hashSeed(seed) % keyPairs.length;
-    const chosenPair = keyPairs[chosenIdx];
+  const scopedPairs = conceptId
+    ? allPairs.filter((p) => p.conceptId === conceptId)
+    : [];
+  const pairPool = scopedPairs.length >= 2 ? scopedPairs : allPairs;
+
+  if (pairPool.length >= 3) {
+    const chosenIdx = (hashSeed(`${questId}::${blockId}`) + cycleIndex) % pairPool.length;
+    const chosenPair = pairPool[chosenIdx];
     const cleanLeft = stripInlineMarkup(chosenPair.left);
     const cleanRight = stripInlineMarkup(chosenPair.right);
-    const distractors = keyPairs
+    const visualKind = resolveMatchingVisualKind(subjectId, `${cleanLeft} ${cleanRight}`);
+    const distractors = pairPool
       .filter((_, i) => i !== chosenIdx)
       .slice(0, 3)
-      .map((kp, idx) => ({ id: `ctx_pair_d_${idx}`, label: stripInlineMarkup(kp.right) }));
+      .map((kp, idx) => ({
+        id: `ctx_pair_d_${idx}`,
+        label: truncateAtWordBoundary(stripInlineMarkup(kp.right), 115),
+      }));
 
     return {
-      id: `ctx_pair_${questId}_${chosenPair.id}`,
+      id: `ctx_pair_${questId}_${chosenPair.id}_${cycleIndex}`,
       subjectId: normalizeSubjectCategory(subjectId) || 'general',
       prompt: `Що відповідає поняттю з уроку «${cleanLeft}»?`,
       visualKind,
-      caption: `Ключова пара: ${cleanLeft}`,
+      caption: visualKind ? `Ключова пара: ${cleanLeft}` : 'Ключове поняття поточного уроку',
+      anchorLabel: visualKind ? undefined : cleanLeft,
       options: seededShuffle([{ id: 'ctx_correct', label: cleanRight }, ...distractors], seed),
       correctOptionId: 'ctx_correct',
     };
@@ -188,13 +265,18 @@ const pickSubjectPuzzle = (
   subjectId: string,
   blockId: string,
   questId?: string | null,
-  cycleIndex = 0
+  cycleIndex = 0,
+  conceptId?: string
 ): VisualAssociativePuzzle => {
-  // Rotate between contextual lesson puzzle and subject visual bank on subsequent cycles
-  if (cycleIndex % 2 === 0) {
-    const contextual = buildContextualCaptchaPuzzle({ subjectId, blockId, questId });
-    if (contextual) return contextual;
-  }
+  // Always prefer contextual lesson puzzles first (rotating through targets per cycle)
+  const contextual = buildContextualCaptchaPuzzle({
+    subjectId,
+    blockId,
+    questId,
+    conceptId,
+    cycleIndex,
+  });
+  if (contextual) return contextual;
 
   const loaded = DevelopmentalContentService.getVisualCaptchaPuzzles();
   const bank: VisualAssociativePuzzle[] = loaded.length > 0 ? loaded : [FALLBACK_PUZZLE];
@@ -223,7 +305,7 @@ const pickSubjectPuzzle = (
   };
 };
 
-const PuzzleSvgArt: React.FC<{ kind: VisualAssociativePuzzle['visualKind'] }> = ({ kind }) => {
+const PuzzleSvgArt: React.FC<{ kind: CaptchaVisualKind }> = ({ kind }) => {
   const strokeMain = 'var(--primary-dark)';
   const accent = 'var(--accent)';
   const muted = 'var(--text-muted)';
@@ -344,6 +426,7 @@ interface VisualAssociativeCaptchaProps {
   blockId: string;
   subjectId?: string;
   questId?: string | null;
+  conceptId?: string;
   durationSec: number;
   bruteForceReason: BruteForceReason;
   captchaCyclesCompleted: number;
@@ -356,6 +439,7 @@ export const VisualAssociativeCaptcha: React.FC<VisualAssociativeCaptchaProps> =
   blockId,
   subjectId = '',
   questId,
+  conceptId,
   durationSec,
   bruteForceReason,
   captchaCyclesCompleted,
@@ -366,8 +450,8 @@ export const VisualAssociativeCaptcha: React.FC<VisualAssociativeCaptchaProps> =
   const sessionQuestId = useSessionStore((s) => s.currentQuestId);
   const resolvedQuestId = questId ?? sessionQuestId;
   const puzzle = useMemo(
-    () => pickSubjectPuzzle(subjectId, blockId, resolvedQuestId, captchaCyclesCompleted),
-    [subjectId, blockId, resolvedQuestId, captchaCyclesCompleted]
+    () => pickSubjectPuzzle(subjectId, blockId, resolvedQuestId, captchaCyclesCompleted, conceptId),
+    [subjectId, blockId, resolvedQuestId, captchaCyclesCompleted, conceptId]
   );
   const [secondsLeft, setSecondsLeft] = useState(() => Math.max(5, durationSec));
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -453,17 +537,25 @@ export const VisualAssociativeCaptcha: React.FC<VisualAssociativeCaptchaProps> =
       {/* Subject-adaptive visual association card */}
       <div className="p-3.5 bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-sm)] space-y-3">
         <div className="space-y-1">
-          <span className="text-xs font-extrabold text-[var(--text)] block">
-            🔍 Візуальне зіставлення: {puzzle.prompt}
+          <span className="text-xs sm:text-sm font-extrabold text-[var(--text)] block break-words leading-snug">
+            🔍 {puzzle.visualKind ? 'Візуальне зіставлення' : 'Ключове правило теми'}: {stripInlineMarkup(puzzle.prompt)}
           </span>
         </div>
 
-        <div className="p-2.5 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-sm)] text-center space-y-1">
-          <PuzzleSvgArt kind={puzzle.visualKind} />
-          <div className="text-[11px] font-semibold text-[var(--text-muted)]">{puzzle.caption}</div>
+        <div className="p-3 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-sm)] text-center space-y-1.5">
+          {puzzle.visualKind ? (
+            <PuzzleSvgArt kind={puzzle.visualKind} />
+          ) : (
+            <div className="px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--hl-bg)] border border-[var(--hl-border)] text-xs sm:text-sm font-extrabold text-[var(--hl-text)] break-words leading-snug">
+              📌 {stripInlineMarkup(puzzle.anchorLabel || puzzle.caption)}
+            </div>
+          )}
+          <div className="text-[11px] font-semibold text-[var(--text-muted)] break-words leading-snug">
+            {stripInlineMarkup(puzzle.caption)}
+          </div>
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           {puzzle.options.map((opt) => {
             const selected = pickedId === opt.id;
             const correct = opt.id === puzzle.correctOptionId;
@@ -474,20 +566,22 @@ export const VisualAssociativeCaptcha: React.FC<VisualAssociativeCaptchaProps> =
                 variant={selected ? (correct ? 'primary' : 'outline') : 'outline'}
                 size="sm"
                 onClick={() => handleSelectOption(opt.id)}
-                className="w-full justify-start text-left"
+                className="w-full !flex-nowrap !items-start justify-start text-left h-auto py-2.5 px-3 gap-2"
               >
-                <span>{selected ? (correct ? '✓' : '✕') : '○'}</span>
-                <RichBlockText inline text={opt.label} />
+                <span className="shrink-0 mt-0.5 leading-none">{selected ? (correct ? '✓' : '✕') : '○'}</span>
+                <span className="min-w-0 flex-1 text-left break-words leading-snug">
+                  <RichBlockText inline text={opt.label} />
+                </span>
               </Button>
             );
           })}
         </div>
 
         {wrongNotice && (
-          <div className="status-panel status-panel--warning text-xs">{wrongNotice}</div>
+          <div className="status-panel status-panel--warning text-xs break-words leading-snug">{wrongNotice}</div>
         )}
         {isSolved && (
-          <div className="status-panel status-panel--success text-xs">
+          <div className="status-panel status-panel--success text-xs break-words leading-snug">
             ✓ Асоціацію знайдено точно! {timerReady ? 'Можна повертатися до завдання.' : 'Хвильку — відкриваємо повернення...'}
           </div>
         )}

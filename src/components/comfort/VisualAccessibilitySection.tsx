@@ -7,6 +7,7 @@ import {
   resolveEffectiveDualCoding,
   useComfortStore,
 } from '../../core/state/useComfortStore';
+import { SandboxFocusPolicyControl } from './SandboxFocusPolicyControl';
 
 const CVD_OPTIONS: Array<{ value: CvdMode; label: string }> = [
   { value: 'none', label: 'Стандартна' },
@@ -273,6 +274,9 @@ export const VisualAccessibilitySection: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* 4. Політика фокус-палітри міні-блоків */}
+      <SandboxFocusPolicyControl />
     </div>
   );
 };

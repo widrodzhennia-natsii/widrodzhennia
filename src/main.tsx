@@ -21,6 +21,17 @@ const handleRecoverHome = () => {
   }
 };
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('unhandledrejection', (event) => {
+    console.warn('[App] Unhandled promise rejection:', event.reason);
+  });
+  window.addEventListener('error', (event) => {
+    if (event.error) {
+      console.warn('[App] Runtime error:', event.error);
+    }
+  });
+}
+
 createRoot(document.getElementById('root')!).render(
   <RouteFallbackBoundary
     title="Не вдалося відобразити застосунок"

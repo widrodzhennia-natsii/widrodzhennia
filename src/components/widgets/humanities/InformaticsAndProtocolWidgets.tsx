@@ -1,5 +1,6 @@
 import React from 'react';
 import { WidgetDefinition, numArg, strArg } from '../widget.types';
+import { stripInlineMarkup } from '../../../core/utils/stripInlineMarkup';
 
 export const AlgorithmTraceTable: React.FC<{ stepsRaw: string; initVars: string }> = ({ stepsRaw, initVars }) => {
   const rows = stepsRaw
@@ -8,13 +9,18 @@ export const AlgorithmTraceTable: React.FC<{ stepsRaw: string; initVars: string 
     .filter(Boolean)
     .map((r) => {
       const idx = r.indexOf(':');
-      return idx > 0 ? { op: r.slice(0, idx).trim(), state: r.slice(idx + 1).trim() } : { op: r, state: '' };
+      return idx > 0
+        ? {
+            op: stripInlineMarkup(r.slice(0, idx).trim()),
+            state: stripInlineMarkup(r.slice(idx + 1).trim()),
+          }
+        : { op: stripInlineMarkup(r), state: '' };
     });
 
   return (
     <div className="surface-subtle rounded-[var(--radius-sm)] border border-[var(--border)] overflow-x-auto my-1.5">
       <div className="px-3 py-1.5 border-b border-[var(--border)] text-[11px] font-extrabold text-[var(--primary-dark)]">
-        💻 Трасування алгоритму {initVars ? `· Старт: ${initVars}` : ''}
+        💻 Трасування алгоритму {initVars ? `· Старт: ${stripInlineMarkup(initVars)}` : ''}
       </div>
       <table className="w-full text-xs font-mono">
         <thead>
@@ -94,14 +100,15 @@ export const BinaryBitsWidget: React.FC<{
 export const ProtocolStepsCard: React.FC<{ title: string; stepsRaw: string }> = ({ title, stepsRaw }) => {
   const steps = stepsRaw
     .split('|')
-    .map((s) => s.trim())
+    .map((s) => stripInlineMarkup(s.trim()))
     .filter(Boolean);
+  const cleanTitle = stripInlineMarkup(title);
 
   return (
     <div className="surface-subtle rounded-[var(--radius-sm)] border border-[var(--border)] p-3 my-1.5 space-y-2 w-full">
       <div className="text-xs font-extrabold text-[var(--primary-dark)] flex items-center gap-1.5">
         <span aria-hidden="true">🛡️</span>
-        <span>{title}</span>
+        <span>{cleanTitle}</span>
       </div>
       <ol className="space-y-1.5">
         {steps.map((step, idx) => (

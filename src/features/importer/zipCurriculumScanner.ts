@@ -11,6 +11,7 @@ import { StoryBlockZod } from '../../core/contracts/blocks.schema';
 import { db } from '../../core/storage/db';
 import {
   extractOrSynthesizeGamePassport,
+  inspectCanvasGameTelemetry,
   looksLikeCanvasGameHtml,
 } from '../../core/ingestion/canvasGamePassportParser';
 
@@ -148,7 +149,7 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
           });
         } else {
           const parsedBook = YamlCurriculumParser.parseBookLessonsYaml(text, file.name);
-          const jsonConv = isJsonFile ? YamlCurriculumParser.convertJsonToYaml(text) : null;
+          const isSingleLesson = parsedBook.lessons.length === 1;
           if (parsedBook.courseMeta?.name) {
             collected.push({
               fileName: file.name,
@@ -160,9 +161,7 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
               authorLabel: parsedBook.courseMeta.authorLabel,
               attribution: parsedBook.courseMeta.attribution,
               manifestData: parsedBook.courseMeta as Record<string, any>,
-              textContent: text,
               sourceFormat: isJsonFile ? 'json' : 'yaml',
-              convertedYaml: jsonConv?.yaml,
             });
           }
           parsedBook.lessons.forEach((parsed, idx) => {
@@ -181,9 +180,8 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
               authorLabel: parsed.authorLabel,
               attribution: parsed.attribution,
               mapData: parsed.mapTopology,
-              textContent: text,
+              textContent: isSingleLesson && parsed.pipeline.length === 0 ? text : undefined,
               sourceFormat: isJsonFile ? 'json' : 'yaml',
-              convertedYaml: parsedBook.lessons.length === 1 ? jsonConv?.yaml : undefined,
             });
           });
         }
@@ -220,7 +218,7 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
           });
         } else if (looksStructuredYaml) {
           const parsedBook = YamlCurriculumParser.parseBookLessonsYaml(text, file.name);
-          const jsonConv = isJsonText ? YamlCurriculumParser.convertJsonToYaml(text) : null;
+          const isSingleLesson = parsedBook.lessons.length === 1;
           parsedBook.lessons.forEach((parsed, idx) => {
             collected.push({
               fileName: file.name,
@@ -237,9 +235,8 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
               authorLabel: parsed.authorLabel,
               attribution: parsed.attribution,
               mapData: parsed.mapTopology,
-              textContent: text,
+              textContent: isSingleLesson && parsed.pipeline.length === 0 ? text : undefined,
               sourceFormat: isJsonText ? 'json' : 'yaml',
-              convertedYaml: parsedBook.lessons.length === 1 ? jsonConv?.yaml : undefined,
             });
           });
         } else {
@@ -253,7 +250,7 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
               islandStageName: parsed.islandStageName,
               fileType: parsed.fileType,
               pipeline: parsed.blocks,
-              textContent: text,
+              textContent: parsed.blocks.length === 0 ? text : undefined,
             });
           });
         }
@@ -261,6 +258,7 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
         const htmlText = await file.text();
         if (looksLikeCanvasGameHtml(htmlText, file.name)) {
           const passport = extractOrSynthesizeGamePassport(htmlText, file.name);
+          const telemetry = inspectCanvasGameTelemetry(htmlText);
           collected.push({
             fileName: file.name,
             relativePath: `games/${passport.engineId}.html`,
@@ -272,6 +270,7 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
             fileType: 'canvas_game',
             pipeline: [],
             canvasGameMeta: passport,
+            telemetryWarning: telemetry.warning,
             mediaBlob: file,
             mediaMimeType: 'text/html',
             textContent: htmlText,
@@ -286,6 +285,7 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
             pipeline: [],
             mediaBlob: file,
             mediaMimeType: 'text/html',
+            mediaPersisted: true,
           });
         }
       } else if (MEDIA_EXTENSIONS.has(ext)) {
@@ -298,6 +298,7 @@ export async function scanUploadedFiles(files: File[]): Promise<ScanFilesResult>
           pipeline: [],
           mediaBlob: file,
           mediaMimeType: file.type,
+          mediaPersisted: true,
         });
       } else {
         errors.push(`Формат файлу ${file.name} (.${ext}) не підтримується.`);

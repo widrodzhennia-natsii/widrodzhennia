@@ -319,7 +319,7 @@ export const InlineWidgetRenderer: React.FC<InlineWidgetRendererProps> = ({
         )}
       </div>
 
-      <div className="pt-1.5 flex flex-col items-center w-full min-w-0 overflow-hidden">
+      <div className="pt-1.5 flex flex-col items-center w-full min-w-0 overflow-x-auto">
         {def.render(parsedArgs, overrides, {
           interactive: isDirectTouchActive,
           onToggleOverride: updateOverride,

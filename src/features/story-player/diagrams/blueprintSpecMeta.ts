@@ -57,6 +57,46 @@ const TOKEN_TRANSLATIONS: Record<string, string> = {
   plywood: 'Фанера',
   steel: 'Сталь',
   required: 'потрібно',
+  count: 'кількість',
+  step: 'крок',
+  pitch: 'крок',
+  spacing: 'інтервал',
+  margin: 'відступ',
+  offset: 'зсув',
+  border: 'рамка',
+  frame: 'каркас',
+  panel: 'панель',
+  side: 'бік',
+  base: 'основа',
+  slot: 'паз',
+  hole: 'отвір',
+  wall: 'стіна',
+  door: 'двері',
+  window: 'вікно',
+  floor: 'підлога',
+  roof: 'дах',
+  load: 'навантаження',
+  force: 'сила',
+  speed: 'швидкість',
+  power: 'потужність',
+  capacity: 'місткість',
+  ratio: 'співвідношення',
+  scale: 'масштаб',
+  outer: 'зовнішній',
+  inner: 'внутрішній',
+  layer: 'шар',
+  section: 'переріз',
+  segment: 'сегмент',
+  edge: 'край',
+  corner: 'кут',
+  tolerance: 'допуск',
+  cut: 'різ',
+  material: 'матеріал',
+  part: 'деталь',
+  detail: 'деталь',
+  front: 'передня',
+  back: 'задня',
+  size: 'розмір',
 };
 
 export const KEY_TRANSLATIONS: Record<string, { label: string; unit?: string }> = {
@@ -130,6 +170,15 @@ export function formatBlueprintSpec(
   } else if (/Deg$/i.test(cleanKey)) {
     unit = '°';
     cleanKey = cleanKey.replace(/Deg$/i, '');
+  } else if (/Kg$/i.test(cleanKey)) {
+    unit = 'кг';
+    cleanKey = cleanKey.replace(/Kg$/i, '');
+  } else if (/(?:Pct|Percent)$/i.test(cleanKey)) {
+    unit = '%';
+    cleanKey = cleanKey.replace(/(?:Pct|Percent)$/i, '');
+  } else if (/Sec$/i.test(cleanKey)) {
+    unit = 'с';
+    cleanKey = cleanKey.replace(/Sec$/i, '');
   }
 
   const tokens = cleanKey
@@ -139,11 +188,13 @@ export function formatBlueprintSpec(
     .split(/\s+/)
     .filter(Boolean);
 
-  const translatedTokens = tokens.map((tok) => {
-    const lower = tok.toLowerCase();
-    if (TOKEN_TRANSLATIONS[lower]) return TOKEN_TRANSLATIONS[lower];
-    return /[а-яА-ЯіІїЇєЄґҐ]/.test(tok) ? tok : '';
-  }).filter(Boolean);
+  const translatedTokens = tokens
+    .map((tok) => {
+      const lower = tok.toLowerCase();
+      if (TOKEN_TRANSLATIONS[lower]) return TOKEN_TRANSLATIONS[lower];
+      return /[а-яА-ЯіІїЇєЄґҐ]/.test(tok) ? tok : '';
+    })
+    .filter(Boolean);
 
   const joinedLabel = translatedTokens
     .map((word, idx) => (idx === 0 ? word : word.toLowerCase()))

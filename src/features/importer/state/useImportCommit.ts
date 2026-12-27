@@ -103,80 +103,91 @@ export function useImportCommit(params: UseImportCommitParams) {
       return;
     }
 
-    const result = await commitImportedQueue({
-      itemsToProcess,
-      selectedGrade,
-      selectedSubjectCategory,
-      subjectDomain,
-      bookTitle,
-      authorLabel,
-      attribution,
-      importMode,
-      targetSubjectId,
-      targetChapterId,
-    });
+    setIsProcessing(true);
+    setErrorMessage(null);
+    try {
+      const result = await commitImportedQueue({
+        itemsToProcess,
+        selectedGrade,
+        selectedSubjectCategory,
+        subjectDomain,
+        bookTitle,
+        authorLabel,
+        attribution,
+        importMode,
+        targetSubjectId,
+        targetChapterId,
+      });
 
-    const gamesCount = result.canvasGameCount || 0;
-    const gameSuffix = gamesCount > 0 ? ` Canvas-ігор додано: ${gamesCount}.` : '';
+      const gamesCount = result.canvasGameCount || 0;
+      const gameSuffix = gamesCount > 0 ? ` Canvas-ігор додано: ${gamesCount}.` : '';
 
-    if ((result.developmentalCount > 0 || gamesCount > 0) && !result.volumeId) {
-      if (result.developmentalCount > 0) setDevPacksTick((t) => t + 1);
-      if (singleItem) setFileQueue((prev) => prev.filter((item) => item !== singleItem));
-      else clearQueueDraftAfterCommit();
-      if (result.developmentalCount > 0) {
+      if ((result.developmentalCount > 0 || gamesCount > 0) && !result.volumeId) {
+        if (result.developmentalCount > 0) setDevPacksTick((t) => t + 1);
+        if (singleItem) setFileQueue((prev) => prev.filter((item) => item !== singleItem));
+        else clearQueueDraftAfterCommit();
+        if (result.developmentalCount > 0) {
+          notify(
+            `Розвивальні пакети (${result.developmentalCount}) збережено у контур пауз, мовлення та картриджів (поза предметами).${gameSuffix}`,
+            'success'
+          );
+        } else {
+          notify(`Імпортовано Canvas-ігор: ${gamesCount}. Вони готові до запуску в уроках.`, 'success');
+        }
+        if (!singleItem) onClose();
+        return;
+      }
+
+      if (!result.volumeId) return;
+      setSelectedGradeId(selectedGrade);
+      setSelectedSubjectId(result.volumeId);
+
+      const devSuffix =
+        result.developmentalCount > 0
+          ? ` Також додано розвивальних пакетів: ${result.developmentalCount}.`
+          : '';
+
+      if (result.lessonCount === 0) {
         notify(
-          `Розвивальні пакети (${result.developmentalCount}) збережено у контур пауз, мовлення та картриджів (поза предметами).${gameSuffix}`,
+          `Матеріали пакета (${itemsToProcess.length} файлів) успішно додано до предмета.${devSuffix}${gameSuffix}`,
           'success'
         );
       } else {
-        notify(`Імпортовано Canvas-ігор: ${gamesCount}. Вони готові до запуску в уроках.`, 'success');
+        if (importMode === 'create_new_book') {
+          useProfileStore.getState().setSubjectChapterIndex(result.volumeId, 0, 0);
+        }
+        if (result.firstQuestId) setQuest(result.firstQuestId, result.firstBlocks as unknown as QuestStep[]);
+        notify(`Імпортовано уроків: ${result.lessonCount}.${devSuffix}${gameSuffix}`, 'success');
       }
-      if (!singleItem) onClose();
-      return;
-    }
 
-    if (!result.volumeId) return;
-    setSelectedGradeId(selectedGrade);
-    setSelectedSubjectId(result.volumeId);
-
-    const devSuffix =
-      result.developmentalCount > 0
-        ? ` Також додано розвивальних пакетів: ${result.developmentalCount}.`
-        : '';
-
-    if (result.lessonCount === 0) {
-      notify(
-        `Матеріали пакета (${itemsToProcess.length} файлів) успішно додано до предмета.${devSuffix}${gameSuffix}`,
-        'success'
-      );
-    } else {
-      if (importMode === 'create_new_book') {
-        useProfileStore.getState().setSubjectChapterIndex(result.volumeId, 0, 0);
+      if (singleItem) {
+        const nextQueue = latestDraftSnapshotRef.current.fileQueue.filter((item) => item !== singleItem);
+        const nextSnap = {
+          ...latestDraftSnapshotRef.current,
+          fileQueue: nextQueue,
+          targetSubjectId: result.volumeId,
+          importMode: 'append' as const,
+        };
+        latestDraftSnapshotRef.current = nextSnap;
+        setFileQueue(nextQueue);
+        setTargetSubjectId(result.volumeId);
+        setImportMode('append');
+        if (nextQueue.length > 0 || nextSnap.rawPasteText.trim()) saveImporterDraft(nextSnap);
+        else clearImporterDraft();
+        return;
       }
-      if (result.firstQuestId) setQuest(result.firstQuestId, result.firstBlocks as unknown as QuestStep[]);
-      notify(`Імпортовано уроків: ${result.lessonCount}.${devSuffix}${gameSuffix}`, 'success');
-    }
 
-    if (singleItem) {
-      const nextQueue = latestDraftSnapshotRef.current.fileQueue.filter((item) => item !== singleItem);
-      const nextSnap = {
-        ...latestDraftSnapshotRef.current,
-        fileQueue: nextQueue,
-        targetSubjectId: result.volumeId,
-        importMode: 'append' as const,
-      };
-      latestDraftSnapshotRef.current = nextSnap;
-      setFileQueue(nextQueue);
-      setTargetSubjectId(result.volumeId);
-      setImportMode('append');
-      if (nextQueue.length > 0 || nextSnap.rawPasteText.trim()) saveImporterDraft(nextSnap);
-      else clearImporterDraft();
-      return;
+      clearQueueDraftAfterCommit();
+      setActiveView('subject_hub');
+      onClose();
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Сталася непередбачена помилка під час імпорту.';
+      setErrorMessage(`Помилка імпорту: ${msg}`);
+      notify(`Не вдалося завершити імпорт: ${msg}`, 'error');
+    } finally {
+      setIsProcessing(false);
     }
-
-    clearQueueDraftAfterCommit();
-    setActiveView('subject_hub');
-    onClose();
   };
 
   const registerFromRawText = (
@@ -264,29 +275,40 @@ export function useImportCommit(params: UseImportCommitParams) {
       courseMeta?.authorLabel?.trim() ||
       mergedBookAttribution?.authorLabel ||
       '';
-    const result = await commitImportedQueue({
-      itemsToProcess: queueItems,
-      selectedGrade,
-      selectedSubjectCategory,
-      subjectDomain,
-      bookTitle: bookTitle.trim() || bookCourseTitle || '',
-      authorLabel: resolvedBookAuthor,
-      attribution: mergedBookAttribution,
-      importMode,
-      targetSubjectId,
-      targetChapterId,
-    });
-    if (!result.volumeId) return;
-    setSelectedGradeId(selectedGrade);
-    setSelectedSubjectId(result.volumeId);
-    if (importMode === 'create_new_book') {
-      useProfileStore.getState().setSubjectChapterIndex(result.volumeId, 0, 0);
+    setIsProcessing(true);
+    setErrorMessage(null);
+    try {
+      const result = await commitImportedQueue({
+        itemsToProcess: queueItems,
+        selectedGrade,
+        selectedSubjectCategory,
+        subjectDomain,
+        bookTitle: bookTitle.trim() || bookCourseTitle || '',
+        authorLabel: resolvedBookAuthor,
+        attribution: mergedBookAttribution,
+        importMode,
+        targetSubjectId,
+        targetChapterId,
+      });
+      if (!result.volumeId) return;
+      setSelectedGradeId(selectedGrade);
+      setSelectedSubjectId(result.volumeId);
+      if (importMode === 'create_new_book') {
+        useProfileStore.getState().setSubjectChapterIndex(result.volumeId, 0, 0);
+      }
+      if (result.firstQuestId) setQuest(result.firstQuestId, result.firstBlocks as unknown as QuestStep[]);
+      clearPasteDraftAfterCommit();
+      notify(`Книгу / серію з ${result.lessonCount} уроків інтегровано!`, 'success');
+      setActiveView('subject_hub');
+      onClose();
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Сталася непередбачена помилка під час збереження книги.';
+      setErrorMessage(`Помилка імпорту книги: ${msg}`);
+      notify(`Не вдалося імпортувати книгу: ${msg}`, 'error');
+    } finally {
+      setIsProcessing(false);
     }
-    if (result.firstQuestId) setQuest(result.firstQuestId, result.firstBlocks as unknown as QuestStep[]);
-    clearPasteDraftAfterCommit();
-    notify(`Книгу / серію з ${result.lessonCount} уроків інтегровано!`, 'success');
-    setActiveView('subject_hub');
-    onClose();
   };
 
   const handleRegisterCustomDevPack = (rawText: string, title: string, itemCount: number) => {

@@ -1,8 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EngineProps } from '../adapter';
 import { CanvasStageShell } from '../../components/canvas/CanvasStageShell';
 import { Button } from '../../components/ui/Button';
 import { drawDualCodedMarker, LiveThemePalette } from '../../utils/themeColors';
+import { stableConfigSignature } from '../shared/errorProgressPolicy';
+import {
+  createRoundLogAccumulator,
+  type RoundLogAccumulator,
+} from '../shared/roundLogBuilder';
 
 export type HistoricalSourcesMode = 'sources_classify' | 'fact_vs_judgment' | 'century_timeline';
 export type HistoricalSourceKind = 'material' | 'written' | 'oral' | 'visual';
@@ -137,28 +142,45 @@ function toRoman(num: number): string {
 
 export const HistoricalSourcesLabEngine: React.FC<EngineProps<HistoricalSourcesConfig>> = ({
   config,
+  topicPayload,
   onStateChange,
   onSubmitAnswer,
   onWrongAttempt,
   onHintRequest,
   isReadOnly = false,
 }) => {
+  const configSignature = useMemo(
+    () =>
+      stableConfigSignature({
+        mode: config.mode,
+        sources: config.sources,
+        statements: config.statements,
+        yearChallenge: config.yearChallenge,
+        instruction: config.instruction,
+        chapterId: topicPayload?.chapterId,
+      }),
+    [config.mode, config.sources, config.statements, config.yearChallenge, config.instruction, topicPayload?.chapterId]
+  );
+
   const lockedMode = config.mode && config.mode !== 'all' ? config.mode : null;
   const [activeMode, setActiveMode] = useState<HistoricalSourcesMode>(lockedMode || 'sources_classify');
 
   const sources = useMemo(
     () => (Array.isArray(config.sources) && config.sources.length > 0 ? config.sources : DEFAULT_SOURCES),
-    [config.sources]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [configSignature]
   );
   const statements = useMemo(
     () => (Array.isArray(config.statements) && config.statements.length > 0 ? config.statements : DEFAULT_STATEMENTS),
-    [config.statements]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [configSignature]
   );
 
   const [challengeIdx, setChallengeIdx] = useState(0);
   const yearChallenge = useMemo(
     () => config.yearChallenge || DEFAULT_YEAR_CHALLENGES[challengeIdx % DEFAULT_YEAR_CHALLENGES.length],
-    [config.yearChallenge, challengeIdx]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [configSignature, challengeIdx]
   );
 
   const [sourceChoices, setSourceChoices] = useState<Record<string, HistoricalSourceKind>>({});
@@ -169,8 +191,10 @@ export const HistoricalSourcesLabEngine: React.FC<EngineProps<HistoricalSourcesC
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
+  const attemptHistoryRef = useRef<RoundLogAccumulator>(createRoundLogAccumulator());
 
   useEffect(() => {
+    attemptHistoryRef.current = createRoundLogAccumulator();
     const nextLocked = config.mode && config.mode !== 'all' ? config.mode : null;
     if (nextLocked) setActiveMode(nextLocked);
     setSourceChoices({});
@@ -180,7 +204,8 @@ export const HistoricalSourcesLabEngine: React.FC<EngineProps<HistoricalSourcesC
     setSelectedEra('ad');
     setFeedback(null);
     setIsSuccess(false);
-  }, [config]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configSignature]);
 
   useEffect(() => {
     onStateChange?.({
@@ -314,10 +339,42 @@ export const HistoricalSourcesLabEngine: React.FC<EngineProps<HistoricalSourcesC
 
       const wrong = sources.filter((s) => sourceChoices[s.id] !== s.expectedKind);
       if (wrong.length === 0) {
+        const labelKind = (k: HistoricalSourceKind) =>
+          SOURCE_KINDS.find((sk) => sk.id === k)?.label || k;
+        sources.forEach((s, idx) => {
+          attemptHistoryRef.current.recordCorrect({
+            roundId: s.id,
+            roundIndex: idx,
+            promptText: s.title,
+            expectedAnswer: labelKind(s.expectedKind),
+            chosenAnswer: labelKind(sourceChoices[s.id]),
+          });
+        });
+        const roundsLog = attemptHistoryRef.current.buildRoundsLog(
+          sources.map((s, idx) => ({
+            roundId: s.id,
+            roundIndex: idx,
+            promptText: s.title,
+            expectedAnswer: labelKind(s.expectedKind),
+            fallbackUserAnswer: labelKind(sourceChoices[s.id]),
+          }))
+        );
         setIsSuccess(true);
         setFeedback('✅ Усі історичні джерела класифіковано безпомилково!');
-        onSubmitAnswer?.({ mode: activeMode, sourceChoices });
+        onSubmitAnswer?.({ mode: activeMode, sourceChoices, roundsLog });
       } else {
+        const labelKind = (k: HistoricalSourceKind) =>
+          SOURCE_KINDS.find((sk) => sk.id === k)?.label || k;
+        wrong.forEach((w) => {
+          const idx = sources.findIndex((s) => s.id === w.id);
+          attemptHistoryRef.current.recordWrong({
+            roundId: w.id,
+            roundIndex: Math.max(0, idx),
+            promptText: w.title,
+            expectedAnswer: labelKind(w.expectedKind),
+            wrongAnswer: labelKind(sourceChoices[w.id]),
+          });
+        });
         setIsSuccess(false);
         const firstWrong = wrong[0];
         setFeedback(`🔍 Перевірте «${firstWrong.title}»: ${firstWrong.hint || 'зверніть увагу на спосіб фіксації інформації'}.`);
@@ -345,12 +402,41 @@ export const HistoricalSourcesLabEngine: React.FC<EngineProps<HistoricalSourcesC
         return;
       }
 
+      const labelFj = (t: 'fact' | 'judgment') => (t === 'fact' ? 'Факт' : 'Судження');
       const wrong = statements.filter((s) => fjChoices[s.id] !== s.expectedType);
       if (wrong.length === 0) {
+        statements.forEach((s, idx) => {
+          attemptHistoryRef.current.recordCorrect({
+            roundId: s.id,
+            roundIndex: idx,
+            promptText: s.statement,
+            expectedAnswer: labelFj(s.expectedType),
+            chosenAnswer: labelFj(fjChoices[s.id]),
+          });
+        });
+        const roundsLog = attemptHistoryRef.current.buildRoundsLog(
+          statements.map((s, idx) => ({
+            roundId: s.id,
+            roundIndex: idx,
+            promptText: s.statement,
+            expectedAnswer: labelFj(s.expectedType),
+            fallbackUserAnswer: labelFj(fjChoices[s.id]),
+          }))
+        );
         setIsSuccess(true);
         setFeedback('✅ Ви впевнено відрізняєте історичні факти від оцінкових суджень!');
-        onSubmitAnswer?.({ mode: activeMode, fjChoices });
+        onSubmitAnswer?.({ mode: activeMode, fjChoices, roundsLog });
       } else {
+        wrong.forEach((w) => {
+          const idx = statements.findIndex((s) => s.id === w.id);
+          attemptHistoryRef.current.recordWrong({
+            roundId: w.id,
+            roundIndex: Math.max(0, idx),
+            promptText: w.statement,
+            expectedAnswer: labelFj(w.expectedType),
+            wrongAnswer: labelFj(fjChoices[w.id]),
+          });
+        });
         setIsSuccess(false);
         const first = wrong[0];
         setFeedback(`🔎 Уточніть твердження «${first.statement.slice(0, 48)}…»: ${first.reason || ''}`);

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { parseIndentedDiagram } from './indentedDiagramParser';
 
 interface IndentedDiagramSvgProps {
@@ -12,6 +12,8 @@ export const IndentedDiagramSvg: React.FC<IndentedDiagramSvgProps> = ({
   title,
   ariaSummary,
 }) => {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const markerId = `diagArrow_${uid}`;
   const graph = useMemo(() => parseIndentedDiagram(sourceText), [sourceText]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -26,13 +28,14 @@ export const IndentedDiagramSvg: React.FC<IndentedDiagramSvgProps> = ({
   const nodeMap = new Map(graph.nodes.map((n) => [n.id, n]));
   const selectedNode = graph.nodes.find((n) => n.id === selectedId) || graph.nodes.find((n) => n.note);
 
-  const boxW = 134;
-  const boxH = 44;
   const resolvedAriaSummary =
     ariaSummary ||
     `${title || 'Структурна схема'}. Вузли: ${graph.nodes
       .map((n) => (n.note ? `${n.label} (${n.note})` : n.label))
       .join(' → ')}`;
+
+  // Keep SVG text legible: allow scrolling only when a branching graph is genuinely very wide
+  const readableMinWidth = graph.width > 620 ? Math.round(graph.width * 0.78) : Math.min(graph.width, 300);
 
   return (
     <div className="w-full space-y-2">
@@ -44,15 +47,18 @@ export const IndentedDiagramSvg: React.FC<IndentedDiagramSvgProps> = ({
       <div className="w-full overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] p-2">
         <svg
           viewBox={`0 0 ${graph.width} ${graph.height}`}
-          className="w-full max-w-full h-auto block mx-auto"
-          style={{ minWidth: `${Math.min(graph.width, 320)}px` }}
+          className="w-full h-auto block mx-auto"
+          style={{
+            minWidth: `${readableMinWidth}px`,
+            maxWidth: `${Math.max(graph.width, 520)}px`,
+          }}
           role="img"
           aria-label={title || 'Структурна схема'}
         >
           <desc>{resolvedAriaSummary}</desc>
           <defs>
             <marker
-              id="diagArrow"
+              id={markerId}
               viewBox="0 0 10 10"
               refX="8"
               refY="5"
@@ -69,16 +75,28 @@ export const IndentedDiagramSvg: React.FC<IndentedDiagramSvgProps> = ({
             const to = nodeMap.get(edge.to);
             if (!from || !to) return null;
 
-            const startX = from.x + boxW / 2;
-            const startY = from.y;
-            const endX = to.x - boxW / 2 - 4;
-            const endY = to.y;
-            const midX = (startX + endX) / 2;
+            let d: string;
+            const sameRow = Math.abs(from.y - to.y) < 16;
+            const sameCol = Math.abs(from.x - to.x) < 16;
 
-            const d =
-              endX > startX
-                ? `M ${startX} ${startY} C ${midX} ${startY}, ${midX} ${endY}, ${endX} ${endY}`
-                : `M ${from.x} ${from.y + boxH / 2} L ${to.x} ${to.y - boxH / 2 - 4}`;
+            if (sameRow && to.x > from.x) {
+              const startX = from.x + from.boxW / 2;
+              const endX = to.x - to.boxW / 2 - 4;
+              d = `M ${startX} ${from.y} L ${endX} ${to.y}`;
+            } else if (sameRow && to.x < from.x) {
+              const startX = from.x - from.boxW / 2;
+              const endX = to.x + to.boxW / 2 + 4;
+              d = `M ${startX} ${from.y} L ${endX} ${to.y}`;
+            } else if (sameCol && to.y > from.y) {
+              d = `M ${from.x} ${from.y + from.boxH / 2} L ${to.x} ${to.y - to.boxH / 2 - 4}`;
+            } else if (to.x > from.x) {
+              const startX = from.x + from.boxW / 2;
+              const endX = to.x - to.boxW / 2 - 4;
+              const midX = (startX + endX) / 2;
+              d = `M ${startX} ${from.y} C ${midX} ${from.y}, ${midX} ${to.y}, ${endX} ${to.y}`;
+            } else {
+              d = `M ${from.x} ${from.y + from.boxH / 2} L ${to.x} ${to.y - to.boxH / 2 - 4}`;
+            }
 
             return (
               <path
@@ -87,7 +105,7 @@ export const IndentedDiagramSvg: React.FC<IndentedDiagramSvgProps> = ({
                 fill="none"
                 stroke="var(--primary-dark)"
                 strokeWidth="2"
-                markerEnd="url(#diagArrow)"
+                markerEnd={`url(#${markerId})`}
               />
             );
           })}
@@ -95,8 +113,14 @@ export const IndentedDiagramSvg: React.FC<IndentedDiagramSvgProps> = ({
           {graph.nodes.map((node) => {
             const isSelected = selectedNode?.id === node.id;
             const isRoot = node.depth === 0;
-            const displayLabel =
-              node.label.length > 17 ? `${node.label.slice(0, 16)}…` : node.label;
+            const labelLines = node.labelLines.length > 0 ? node.labelLines : [node.label];
+            const noteLines = node.noteLines;
+            const labelLineH = 14.5;
+            const noteLineH = 12;
+            const totalContentH =
+              labelLines.length * labelLineH +
+              (noteLines.length > 0 ? 4 + noteLines.length * noteLineH : 0);
+            const firstBaselineY = node.y - totalContentH / 2 + 11.5;
 
             return (
               <g
@@ -115,37 +139,41 @@ export const IndentedDiagramSvg: React.FC<IndentedDiagramSvgProps> = ({
                 className="cursor-pointer"
               >
                 <rect
-                  x={node.x - boxW / 2}
-                  y={node.y - boxH / 2}
-                  width={boxW}
-                  height={boxH}
+                  x={node.x - node.boxW / 2}
+                  y={node.y - node.boxH / 2}
+                  width={node.boxW}
+                  height={node.boxH}
                   rx="8"
                   fill={isSelected ? 'var(--hl-bg)' : isRoot ? 'var(--accent)' : 'var(--surface)'}
                   stroke={isSelected ? 'var(--accent)' : 'var(--border)'}
                   strokeWidth={isSelected ? '2.5' : '1.5'}
                 />
-                <text
-                  x={node.x}
-                  y={node.note ? node.y - 3 : node.y + 4}
-                  textAnchor="middle"
-                  fontSize="11.5"
-                  fontWeight="800"
-                  fill={
-                    isSelected
-                      ? 'var(--hl-text)'
-                      : isRoot
-                      ? 'var(--accent-text)'
-                      : 'var(--text)'
-                  }
-                >
-                  {displayLabel}
-                </text>
-                {node.note && (
+                {labelLines.map((line, lIdx) => (
                   <text
+                    key={`lbl_${lIdx}`}
                     x={node.x}
-                    y={node.y + 12}
+                    y={firstBaselineY + lIdx * labelLineH}
                     textAnchor="middle"
-                    fontSize="9.5"
+                    fontSize="12"
+                    fontWeight="800"
+                    fill={
+                      isSelected
+                        ? 'var(--hl-text)'
+                        : isRoot
+                        ? 'var(--accent-text)'
+                        : 'var(--text)'
+                    }
+                  >
+                    {line}
+                  </text>
+                ))}
+                {noteLines.map((line, nIdx) => (
+                  <text
+                    key={`note_${nIdx}`}
+                    x={node.x}
+                    y={firstBaselineY + labelLines.length * labelLineH + 3 + nIdx * noteLineH}
+                    textAnchor="middle"
+                    fontSize="10"
                     fontWeight="600"
                     fill={
                       isSelected
@@ -155,9 +183,9 @@ export const IndentedDiagramSvg: React.FC<IndentedDiagramSvgProps> = ({
                         : 'var(--text-muted)'
                     }
                   >
-                    {node.note.length > 19 ? `${node.note.slice(0, 18)}…` : node.note}
+                    {line}
                   </text>
-                )}
+                ))}
               </g>
             );
           })}

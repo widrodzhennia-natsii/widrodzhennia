@@ -64,7 +64,15 @@ export function useDiaryModalState(params: {
     );
   const { misconceptions, hydrated: masteryHydrated, hydrateMastery } = useMasteryStore();
   const { notify } = useFeedbackStore();
-  const guided = useGuidedScheduleStore();
+  const guided = useGuidedScheduleStore(
+    useShallow((s) => ({
+      phase: s.phase,
+      options: s.options,
+      updateDefaultOptions: s.updateDefaultOptions,
+      startGuidedDay: s.startGuidedDay,
+      setPaused: s.setPaused,
+    }))
+  );
   const notesState = useDiaryNotesState({
     entries: diary.entries,
     scheduleBlocks: diary.scheduleBlocks,

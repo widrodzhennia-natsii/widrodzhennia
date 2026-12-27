@@ -3,14 +3,24 @@ import { StoredStudyScheduleBlock } from '../../core/storage/db';
 import { useDiaryStore } from './useDiaryStore';
 import { readJson, removeStorageKey, writeJson } from '../../core/storage/safeLocalStorage';
 import { STORAGE_KEYS } from '../../core/storage/storageRegistry';
+import { DEFAULT_BREAK_END_PHRASE, GuidedSoundMode } from './guidedScheduleAudio';
 
 export type GuidedPhase = 'idle' | 'warmup' | 'lesson' | 'break' | 'map_hop' | 'day_summary';
 export type GuidedBreakMode = 'auto' | 'somatic' | 'minigame' | 'none';
+export type GuidedHudPosition = 'bottom' | 'top';
 
 export interface GuidedSessionOptions {
   enableWarmup: boolean;
   breakMode: GuidedBreakMode;
   enableMapHop: boolean;
+  soundMode?: GuidedSoundMode;
+  soundVolume?: number;
+  breakEndPhrase?: string;
+  customSoundFileName?: string;
+  hudCollapsed?: boolean;
+  hudPosition?: GuidedHudPosition;
+  skipLastBreak?: boolean;
+  fullBreakTimer?: boolean;
 }
 
 export interface GuidedSlotSnapshot {
@@ -42,18 +52,44 @@ export interface GuidedScheduleSessionState {
   lessonExtraMinutes: number;
   softTimeoutDismissed: boolean;
   totalStudySeconds: number;
+  totalBreakSeconds: number;
   totalBreaksTaken: number;
   completedSlotsCount: number;
   startedAtMs: number;
+  lessonTickAnchorMs: number;
 }
 
 export const GUIDED_SESSION_STORAGE_KEY = STORAGE_KEYS.GUIDED_SCHEDULE_SESSION;
+const GUIDED_OPTIONS_STORAGE_KEY = STORAGE_KEYS.GUIDED_SCHEDULE_OPTIONS;
 
 export const DEFAULT_GUIDED_OPTIONS: GuidedSessionOptions = {
   enableWarmup: true,
   breakMode: 'auto',
   enableMapHop: true,
+  soundMode: 'synth',
+  soundVolume: 0.7,
+  breakEndPhrase: DEFAULT_BREAK_END_PHRASE,
+  hudCollapsed: false,
+  hudPosition: 'bottom',
+  skipLastBreak: false,
+  fullBreakTimer: true,
 };
+
+function loadPersistedOptions(): GuidedSessionOptions {
+  const saved = readJson<Partial<GuidedSessionOptions> | null>(
+    GUIDED_OPTIONS_STORAGE_KEY,
+    null,
+    (v): v is Partial<GuidedSessionOptions> => Boolean(v && typeof v === 'object')
+  );
+  return {
+    ...DEFAULT_GUIDED_OPTIONS,
+    ...(saved || {}),
+  };
+}
+
+function savePersistedOptions(options: GuidedSessionOptions): void {
+  writeJson(GUIDED_OPTIONS_STORAGE_KEY, options);
+}
 
 export function createGuidedQueue(blocks: StoredStudyScheduleBlock[]): GuidedSlotSnapshot[] {
   const ordered = [...blocks].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
@@ -98,7 +134,8 @@ export function computeNextPhaseAfterLesson(state: Pick<GuidedScheduleSessionSta
 } {
   const hasMoreSlots = state.currentSlotIndex + 1 < state.slots.length;
   const breakKind = resolveBreakKindForSlot(state.options.breakMode, state.currentSlotIndex);
-  if (breakKind !== 'none' && (hasMoreSlots || state.slots[state.currentSlotIndex]?.breakAfterMin > 0)) {
+  const allowLastBreak = !state.options.skipLastBreak && state.slots[state.currentSlotIndex]?.breakAfterMin > 0;
+  if (breakKind !== 'none' && (hasMoreSlots || allowLastBreak)) {
     return { phase: 'break', nextSlotIndex: state.currentSlotIndex };
   }
   if (hasMoreSlots) {
@@ -151,29 +188,36 @@ const INITIAL_SESSION_STATE: GuidedScheduleSessionState = {
   lessonExtraMinutes: 0,
   softTimeoutDismissed: false,
   totalStudySeconds: 0,
+  totalBreakSeconds: 0,
   totalBreaksTaken: 0,
   completedSlotsCount: 0,
   startedAtMs: 0,
+  lessonTickAnchorMs: 0,
 };
 
 function loadPersistedGuidedSession(): GuidedScheduleSessionState {
+  const persistedOptions = loadPersistedOptions();
   const parsed = readJson<Partial<GuidedScheduleSessionState> | null>(
     GUIDED_SESSION_STORAGE_KEY,
     null,
     (v): v is Partial<GuidedScheduleSessionState> => Boolean(v && typeof v === 'object')
   );
   if (!parsed || parsed.phase === 'idle' || !Array.isArray(parsed.slots) || parsed.slots.length === 0) {
-    return INITIAL_SESSION_STATE;
+    return {
+      ...INITIAL_SESSION_STATE,
+      options: persistedOptions,
+    };
   }
   return {
     ...INITIAL_SESSION_STATE,
     ...parsed,
     options: {
-      ...DEFAULT_GUIDED_OPTIONS,
+      ...persistedOptions,
       ...(parsed.options || {}),
     },
     // Always resume paused after a page reload so user stays in control
     isPaused: parsed.phase === 'lesson' ? true : false,
+    lessonTickAnchorMs: 0,
   };
 }
 
@@ -196,7 +240,7 @@ interface GuidedScheduleActions {
   completeCurrentLesson: (markBlockDone?: boolean) => void;
   extendSlotTime: (extraMin?: number) => void;
   dismissTimeoutBanner: () => void;
-  completeBreak: (skipped?: boolean) => void;
+  completeBreak: (skipped?: boolean, elapsedBreakSec?: number) => void;
   completeMapHop: () => void;
   togglePause: () => void;
   setPaused: (paused: boolean) => void;
@@ -219,9 +263,11 @@ function extractSessionData(s: GuidedScheduleStore): GuidedScheduleSessionState 
     lessonExtraMinutes: s.lessonExtraMinutes,
     softTimeoutDismissed: s.softTimeoutDismissed,
     totalStudySeconds: s.totalStudySeconds,
+    totalBreakSeconds: s.totalBreakSeconds,
     totalBreaksTaken: s.totalBreaksTaken,
     completedSlotsCount: s.completedSlotsCount,
     startedAtMs: s.startedAtMs,
+    lessonTickAnchorMs: s.lessonTickAnchorMs,
   };
 }
 
@@ -230,9 +276,14 @@ export const useGuidedScheduleStore = create<GuidedScheduleStore>((set, get) => 
 
   updateDefaultOptions: (patch) => {
     set((s) => {
+      const nextOptions: GuidedSessionOptions = { ...s.options, ...patch };
+      savePersistedOptions(nextOptions);
+      if (s.phase === 'idle') {
+        return { options: nextOptions };
+      }
       const next = {
         ...extractSessionData(s),
-        options: { ...s.options, ...patch },
+        options: nextOptions,
       };
       saveGuidedSession(next);
       return next;
@@ -246,8 +297,11 @@ export const useGuidedScheduleStore = create<GuidedScheduleStore>((set, get) => 
       ...get().options,
       ...(options || {}),
     };
+    savePersistedOptions(resolvedOptions);
+    const now = Date.now();
+    const initialPhase = resolveInitialPhase(resolvedOptions);
     const next: GuidedScheduleSessionState = {
-      phase: resolveInitialPhase(resolvedOptions),
+      phase: initialPhase,
       dayOfWeek,
       slots: queue,
       currentSlotIndex: 0,
@@ -257,9 +311,11 @@ export const useGuidedScheduleStore = create<GuidedScheduleStore>((set, get) => 
       lessonExtraMinutes: 0,
       softTimeoutDismissed: false,
       totalStudySeconds: 0,
+      totalBreakSeconds: 0,
       totalBreaksTaken: 0,
       completedSlotsCount: 0,
-      startedAtMs: Date.now(),
+      startedAtMs: now,
+      lessonTickAnchorMs: initialPhase === 'lesson' ? now : 0,
     };
     saveGuidedSession(next);
     set(next);
@@ -276,6 +332,7 @@ export const useGuidedScheduleStore = create<GuidedScheduleStore>((set, get) => 
         lessonElapsedSec: 0,
         lessonExtraMinutes: 0,
         softTimeoutDismissed: false,
+        lessonTickAnchorMs: Date.now(),
       };
       saveGuidedSession(next);
       return next;
@@ -309,6 +366,7 @@ export const useGuidedScheduleStore = create<GuidedScheduleStore>((set, get) => 
       lessonElapsedSec: 0,
       lessonExtraMinutes: 0,
       softTimeoutDismissed: false,
+      lessonTickAnchorMs: phase === 'lesson' ? Date.now() : 0,
     };
     saveGuidedSession(next);
     set(next);
@@ -321,6 +379,7 @@ export const useGuidedScheduleStore = create<GuidedScheduleStore>((set, get) => 
         lessonExtraMinutes: s.lessonExtraMinutes + Math.max(1, extraMin),
         softTimeoutDismissed: true,
         isPaused: false,
+        lessonTickAnchorMs: Date.now(),
       };
       saveGuidedSession(next);
       return next;
@@ -338,7 +397,7 @@ export const useGuidedScheduleStore = create<GuidedScheduleStore>((set, get) => 
     });
   },
 
-  completeBreak: (skipped = false) => {
+  completeBreak: (skipped = false, elapsedBreakSec = 0) => {
     set((s) => {
       if (s.phase !== 'break') return s;
       const { phase, nextSlotIndex } = computeNextPhaseAfterBreak({
@@ -346,6 +405,7 @@ export const useGuidedScheduleStore = create<GuidedScheduleStore>((set, get) => 
         currentSlotIndex: s.currentSlotIndex,
         options: s.options,
       });
+      const safeBreakSec = skipped ? 0 : Math.max(0, Math.floor(elapsedBreakSec));
       const next: GuidedScheduleSessionState = {
         ...extractSessionData(s),
         phase,
@@ -354,7 +414,9 @@ export const useGuidedScheduleStore = create<GuidedScheduleStore>((set, get) => 
         lessonElapsedSec: 0,
         lessonExtraMinutes: 0,
         softTimeoutDismissed: false,
+        totalBreakSeconds: s.totalBreakSeconds + safeBreakSec,
         totalBreaksTaken: s.totalBreaksTaken + (skipped ? 0 : 1),
+        lessonTickAnchorMs: phase === 'lesson' ? Date.now() : 0,
       };
       saveGuidedSession(next);
       return next;
@@ -377,6 +439,7 @@ export const useGuidedScheduleStore = create<GuidedScheduleStore>((set, get) => 
         lessonElapsedSec: 0,
         lessonExtraMinutes: 0,
         softTimeoutDismissed: false,
+        lessonTickAnchorMs: phase === 'lesson' ? Date.now() : 0,
       };
       saveGuidedSession(next);
       return next;
@@ -385,9 +448,11 @@ export const useGuidedScheduleStore = create<GuidedScheduleStore>((set, get) => 
 
   togglePause: () => {
     set((s) => {
+      const nextPaused = !s.isPaused;
       const next: GuidedScheduleSessionState = {
         ...extractSessionData(s),
-        isPaused: !s.isPaused,
+        isPaused: nextPaused,
+        lessonTickAnchorMs: nextPaused ? 0 : Date.now(),
       };
       saveGuidedSession(next);
       return next;
@@ -399,6 +464,7 @@ export const useGuidedScheduleStore = create<GuidedScheduleStore>((set, get) => 
       const next: GuidedScheduleSessionState = {
         ...extractSessionData(s),
         isPaused: paused,
+        lessonTickAnchorMs: paused ? 0 : Date.now(),
       };
       saveGuidedSession(next);
       return next;
@@ -408,28 +474,47 @@ export const useGuidedScheduleStore = create<GuidedScheduleStore>((set, get) => 
   tickLessonSecond: () => {
     set((s) => {
       if (s.phase !== 'lesson' || s.isPaused) return s;
-      const nextSec = s.lessonElapsedSec + 1;
-      const nextTotal = s.totalStudySeconds + 1;
-      // Persist every 15s to avoid excessive localStorage writes
-      const next: GuidedScheduleSessionState = {
-        ...extractSessionData(s),
+      const now = Date.now();
+      const rawDeltaSec =
+        s.lessonTickAnchorMs > 0
+          ? Math.floor((now - s.lessonTickAnchorMs) / 1000)
+          : 1;
+      if (rawDeltaSec <= 0) return s;
+      // Clamp extreme jump (e.g. laptop slept for hours) to avoid distorted focus stats
+      const deltaSec = Math.min(rawDeltaSec, 120);
+      const nextSec = s.lessonElapsedSec + deltaSec;
+      const nextTotal = s.totalStudySeconds + deltaSec;
+      const nextAnchor = s.lessonTickAnchorMs > 0 ? s.lessonTickAnchorMs + rawDeltaSec * 1000 : now;
+      const nextPatch = {
         lessonElapsedSec: nextSec,
         totalStudySeconds: nextTotal,
+        lessonTickAnchorMs: nextAnchor,
       };
-      if (nextSec % 15 === 0) {
-        saveGuidedSession(next);
+      // Persist only every ~30s to keep localStorage writes minimal
+      if (Math.floor(nextSec / 30) !== Math.floor(s.lessonElapsedSec / 30)) {
+        saveGuidedSession({ ...extractSessionData(s), ...nextPatch });
       }
-      return next;
+      return nextPatch;
     });
   },
 
   stopGuidedDay: () => {
-    saveGuidedSession(INITIAL_SESSION_STATE);
-    set(INITIAL_SESSION_STATE);
+    const keepOptions = get().options;
+    const resetState: GuidedScheduleSessionState = {
+      ...INITIAL_SESSION_STATE,
+      options: keepOptions,
+    };
+    saveGuidedSession(resetState);
+    set(resetState);
   },
 
   finishDaySummary: () => {
-    saveGuidedSession(INITIAL_SESSION_STATE);
-    set(INITIAL_SESSION_STATE);
+    const keepOptions = get().options;
+    const resetState: GuidedScheduleSessionState = {
+      ...INITIAL_SESSION_STATE,
+      options: keepOptions,
+    };
+    saveGuidedSession(resetState);
+    set(resetState);
   },
 }));

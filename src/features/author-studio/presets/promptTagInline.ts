@@ -110,7 +110,7 @@ export const INLINE_TEXT_TAG_SPECS: InlineTextTagSpec[] = [
     gradeBands: ['5-6', '7-9', '10-12'],
     subjects: 'all',
     snippet: '[[thesis:Ключове положення уроку]]',
-    hint: 'Новий абзац-теза (НЕ вживай посеред речення).',
+    hint: 'Новий абзац-теза (НЕ посеред речення; без вкладених [[...]] усередині).',
   },
   {
     id: 'law_warn',
@@ -120,7 +120,7 @@ export const INLINE_TEXT_TAG_SPECS: InlineTextTagSpec[] = [
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: 'all',
     snippet: '[[law_warn:Важливий виняток із правила]]',
-    hint: 'Новий абзац-виняток (НЕ посеред речення).',
+    hint: 'Новий абзац-виняток (НЕ посеред речення; без вкладених [[...]] усередині).',
   },
   {
     id: 'evidence',

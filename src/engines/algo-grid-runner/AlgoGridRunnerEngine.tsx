@@ -3,6 +3,7 @@ import { EngineProps } from '../adapter';
 import { CanvasStageShell } from '../../components/canvas/CanvasStageShell';
 import { Button } from '../../components/ui/Button';
 import { drawDualCodedMarker, LiveThemePalette } from '../../utils/themeColors';
+import { stableConfigSignature } from '../shared/errorProgressPolicy';
 
 export type AlgoCommandId = 'forward' | 'turn_left' | 'turn_right' | 'repeat2_forward' | 'if_wall_turn_right';
 export type AlgoDirection = 0 | 1 | 2 | 3; // 0: right(E), 1: down(S), 2: left(W), 3: up(N)
@@ -117,20 +118,48 @@ export function simulateAlgoProgram(
 
 export const AlgoGridRunnerEngine: React.FC<EngineProps<AlgoGridRunnerConfig>> = ({
   config,
+  topicPayload,
   onStateChange,
   onSubmitAnswer,
   onWrongAttempt,
   onHintRequest,
   isReadOnly = false,
 }) => {
+  const configSignature = useMemo(
+    () =>
+      stableConfigSignature({
+        cols: config.cols,
+        rows: config.rows,
+        start: config.start,
+        target: config.target,
+        walls: config.walls,
+        maxCommands: config.maxCommands,
+        instruction: config.instruction,
+        chapterId: topicPayload?.chapterId,
+      }),
+    [
+      config.cols,
+      config.rows,
+      config.start,
+      config.target,
+      config.walls,
+      config.maxCommands,
+      config.instruction,
+      topicPayload?.chapterId,
+    ]
+  );
+
   const cols = Math.max(4, Math.min(8, config.cols ?? 6));
   const rows = Math.max(3, Math.min(6, config.rows ?? 5));
   const start = useMemo(
     () => ({ x: config.start?.x ?? 0, y: config.start?.y ?? 2, dir: (config.start?.dir ?? 0) as AlgoDirection }),
-    [config.start]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [configSignature]
   );
-  const target = useMemo(() => config.target || { x: 4, y: 1 }, [config.target]);
-  const walls = useMemo(() => (Array.isArray(config.walls) ? config.walls : DEFAULT_WALLS), [config.walls]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const target = useMemo(() => config.target || { x: 4, y: 1 }, [configSignature]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const walls = useMemo(() => (Array.isArray(config.walls) ? config.walls : DEFAULT_WALLS), [configSignature]);
   const maxCommands = Math.max(4, Math.min(18, config.maxCommands ?? 12));
 
   const [program, setProgram] = useState<AlgoCommandId[]>([]);
@@ -149,7 +178,8 @@ export const AlgoGridRunnerEngine: React.FC<EngineProps<AlgoGridRunnerConfig>> =
     setIsRunning(false);
     setFeedback(null);
     setIsSuccess(false);
-  }, [config, start]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configSignature]);
 
   useEffect(() => {
     onStateChange?.({

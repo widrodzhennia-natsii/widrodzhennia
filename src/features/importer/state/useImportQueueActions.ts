@@ -49,6 +49,10 @@ export function useImportQueueActions({
       const { collected, errors } = await scanUploadedFiles(files);
       if (collected.length > 0) setFileQueue((prev) => [...prev, ...collected]);
       if (errors.length > 0) setErrorMessage(errors.join(' '));
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Не вдалося обробити вибрані файли.'
+      );
     } finally {
       setIsProcessing(false);
     }
@@ -68,7 +72,6 @@ export function useImportQueueActions({
     latestDraftSnapshotRef.current = nextSnap;
     setFileQueue(nextQueue);
     setRawPasteText('');
-    saveImporterDraft(nextSnap);
     const lessonsAdded = items.filter((i) => i.fileType === 'lesson').length;
     const totalLessons = nextQueue.filter((i) => i.fileType === 'lesson').length;
     if (lessonsAdded > 0) {

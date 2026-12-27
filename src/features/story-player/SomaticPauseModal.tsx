@@ -8,6 +8,21 @@ import type {
   DevelopmentalVisualMode,
 } from '../../core/contracts/developmental.schema';
 import { DevelopmentalContentService } from '../../services/developmentalContentService';
+import { useCareRhythmStore } from '../../core/state/useCareRhythmStore';
+import { useComfortStore } from '../../core/state/useComfortStore';
+import { soundEngine } from '../../services/soundEngineService';
+import { inferSlotKindFromScenario } from '../care-rhythm/careQueueResolver';
+import { MIN_CARE_COMPLETION_SECONDS } from '../care-rhythm/careRhythm.types';
+
+export function computeCalmAmplitude(
+  rawValue: number,
+  neutralValue: number,
+  calmMode: boolean,
+  factor = 0.35
+): number {
+  if (!calmMode) return rawValue;
+  return neutralValue + (rawValue - neutralValue) * factor;
+}
 
 export type SomaticActivityId =
   | 'vocal_humming'
@@ -15,6 +30,11 @@ export type SomaticActivityId =
   | 'muscle_squeeze'
   | 'eye_eight'
   | 'vowel_sound_flow';
+
+export interface SomaticPauseCompletionMeta {
+  elapsedSec: number;
+  isEarlyClose: boolean;
+}
 
 interface SomaticPauseModalProps {
   isOpen: boolean;
@@ -27,7 +47,7 @@ interface SomaticPauseModalProps {
   exhaleSec?: number;
   restSec?: number;
   cues?: string[];
-  onComplete: () => void;
+  onComplete: (meta?: SomaticPauseCompletionMeta) => void;
   onClose?: () => void;
   inlinePreview?: boolean;
 }
@@ -219,7 +239,11 @@ export const SomaticPauseModal: React.FC<SomaticPauseModalProps> = ({
   onClose,
   inlinePreview = false,
 }) => {
+  const calmMode = useComfortStore((s) => s.calmMode);
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [paceMultiplier, setPaceMultiplier] = useState<0.75 | 1>(1);
+  const [manualCueIdx, setManualCueIdx] = useState<number | null>(null);
+  const [selfCheckAnswer, setSelfCheckAnswer] = useState<'better' | 'more' | null>(null);
 
   const resolvedScenario = useMemo(() => {
     if (scenario) return scenario;
@@ -234,12 +258,38 @@ export const SomaticPauseModal: React.FC<SomaticPauseModalProps> = ({
   const effectiveVisualMode: DevelopmentalVisualMode =
     resolvedScenario?.visualMode || (effectiveActivityId === 'eye_eight' ? 'eye_eight' : 'breathing_circle');
   const effectiveBpm = resolvedScenario?.speechPlay?.bpm ?? 72;
+  const adjustedBpm = Math.max(36, Math.round(effectiveBpm * paceMultiplier));
+  const isVoiceExercise =
+    effectiveVisualMode === 'metronome_beats' ||
+    (resolvedScenario ? inferSlotKindFromScenario(resolvedScenario) === 'voice_speech' : false);
+
+  useEffect(() => {
+    if (!isOpen || inlinePreview) return;
+    const prevFocused =
+      typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const care = useCareRhythmStore.getState();
+    care.pushSomaticModalActive();
+    return () => {
+      care.popSomaticModalActive();
+      if (prevFocused && typeof prevFocused.focus === 'function' && prevFocused.isConnected) {
+        try {
+          prevFocused.focus({ preventScroll: true });
+        } catch {
+          // ignore focus restoration failures
+        }
+      }
+    };
+  }, [isOpen, inlinePreview]);
 
   useEffect(() => {
     if (!isOpen) return;
     setElapsedMs(0);
+    setManualCueIdx(null);
+    setSelfCheckAnswer(null);
 
-    if (effectiveGuideText && !inlinePreview) {
+    if (effectiveGuideText && !inlinePreview && !calmMode && !soundEngine.getIsMuted()) {
       speechAudio.playSpeechBuffer(effectiveGuideText, 'Наставник').catch(() => {});
     }
 
@@ -256,7 +306,7 @@ export const SomaticPauseModal: React.FC<SomaticPauseModalProps> = ({
       cancelAnimationFrame(rafId);
       speechAudio.stop();
     };
-  }, [effectiveDurationSec, isOpen, effectiveGuideText, inlinePreview]);
+  }, [effectiveDurationSec, isOpen, effectiveGuideText, inlinePreview, calmMode]);
 
   const plan = useMemo(
     () =>
@@ -315,11 +365,14 @@ export const SomaticPauseModal: React.FC<SomaticPauseModalProps> = ({
   }
 
   const eased = easeInOutSine(phaseProgress);
-  const circleScale = activePhase.fromScale + (activePhase.toScale - activePhase.fromScale) * eased;
+  const rawCircleScale = activePhase.fromScale + (activePhase.toScale - activePhase.fromScale) * eased;
+  const circleScale = computeCalmAmplitude(rawCircleScale, 1, calmMode, 0.35);
 
   const activeCueIdx =
     soundSequence.length === 0
       ? -1
+      : manualCueIdx !== null
+      ? manualCueIdx % soundSequence.length
       : soundSequence.length <= cycleCount
       ? currentCycleIndex % soundSequence.length
       : Math.min(
@@ -328,20 +381,41 @@ export const SomaticPauseModal: React.FC<SomaticPauseModalProps> = ({
         );
 
   const eightAngle = (cycleTimeSec / Math.max(1, cycleDurationSec)) * Math.PI * 2;
-  const eyeX = 110 + 62 * Math.sin(eightAngle);
-  const eyeY = 44 + 22 * Math.sin(eightAngle * 2);
+  const eyeAmplitudeX = computeCalmAmplitude(62, 0, calmMode, 0.65);
+  const eyeAmplitudeY = computeCalmAmplitude(22, 0, calmMode, 0.65);
+  const eyeX = 110 + eyeAmplitudeX * Math.sin(eightAngle);
+  const eyeY = 44 + eyeAmplitudeY * Math.sin(eightAngle * 2);
 
-  const beatMs = (60 / Math.max(36, effectiveBpm)) * 1000;
+  const beatMs = (60 / adjustedBpm) * 1000;
   const activeBeat = Math.floor(clampedElapsedMs / beatMs) % 4;
-  const wavePhase = (clampedElapsedMs / 1000) * 2.6;
+  const wavePhase = (clampedElapsedMs / 1000) * (calmMode ? 1.5 : 2.6);
+  const waveAmp = computeCalmAmplitude(22, 0, calmMode, 0.38);
+  const waveDotAmp = computeCalmAmplitude(14, 0, calmMode, 0.38);
+  const beatScaleActive = calmMode ? 1.08 : 1.28;
+
+  const rawElapsedSec = Math.floor(elapsedMs / 1000);
+  const isEarlyClose = !inlinePreview && rawElapsedSec < MIN_CARE_COMPLETION_SECONDS;
+
+  const phaseIconForKind = (kind: BreathPhase['kind']): string => {
+    if (kind === 'inhale') return '🙆';
+    if (kind === 'topup') return '🌬️';
+    if (kind === 'hold') return '✋';
+    if (kind === 'exhale') return '🌊';
+    return '✨';
+  };
 
   const handleCloseOrSkip = () => {
     speechAudio.stop();
     if (onClose) {
       onClose();
     } else {
-      onComplete();
+      onComplete({ elapsedSec: rawElapsedSec, isEarlyClose });
     }
+  };
+
+  const handleAdvanceCue = () => {
+    if (soundSequence.length <= 1) return;
+    setManualCueIdx((prev) => ((prev ?? Math.max(0, activeCueIdx)) + 1) % soundSequence.length);
   };
 
   const titleText =
@@ -383,7 +457,23 @@ export const SomaticPauseModal: React.FC<SomaticPauseModalProps> = ({
         ) : effectiveVisualMode === 'metronome_beats' ? (
           <div className="w-full space-y-3 py-2">
             <div className="text-[11px] font-mono font-bold text-[var(--text-muted)]">
-              Темп метронома: {effectiveBpm} уд/хв · {activePhase.label} ({phaseRemainingSec} с)
+              Темп метронома: {adjustedBpm} уд/хв · {activePhase.label} ({phaseRemainingSec} с)
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Темп вправи">
+              <button
+                type="button"
+                className={`density-seg-btn ${paceMultiplier === 0.75 ? 'density-seg-btn--active' : ''}`}
+                onClick={() => setPaceMultiplier(0.75)}
+              >
+                Повільно
+              </button>
+              <button
+                type="button"
+                className={`density-seg-btn ${paceMultiplier === 1 ? 'density-seg-btn--active' : ''}`}
+                onClick={() => setPaceMultiplier(1)}
+              >
+                Середньо
+              </button>
             </div>
             <div className="flex items-center justify-center gap-3" aria-label="Візуальний ритм метронома">
               {[0, 1, 2, 3].map((dot) => {
@@ -395,7 +485,7 @@ export const SomaticPauseModal: React.FC<SomaticPauseModalProps> = ({
                     style={{
                       borderColor: active ? 'var(--primary-dark)' : 'var(--border)',
                       backgroundColor: active ? 'var(--accent)' : 'var(--surface)',
-                      transform: active ? 'scale(1.28)' : 'scale(1)',
+                      transform: active ? `scale(${beatScaleActive})` : 'scale(1)',
                     }}
                   />
                 );
@@ -406,12 +496,17 @@ export const SomaticPauseModal: React.FC<SomaticPauseModalProps> = ({
                 {soundSequence[activeCueIdx]}
               </div>
             )}
+            {soundSequence.length > 1 && (
+              <Button type="button" variant="outline" size="sm" onClick={handleAdvanceCue}>
+                Наступний крок →
+              </Button>
+            )}
           </div>
         ) : effectiveVisualMode === 'rhythm_wave' ? (
           <div className="w-full space-y-2 py-2">
             <svg viewBox="0 0 260 68" className="w-full max-w-[280px] h-auto mx-auto" aria-label="Хвиля голосу">
               <path
-                d={`M 10 34 Q 45 ${34 - 22 * Math.sin(wavePhase)}, 80 34 T 150 34 T 220 34 T 250 34`}
+                d={`M 10 34 Q 45 ${34 - waveAmp * Math.sin(wavePhase)}, 80 34 T 150 34 T 220 34 T 250 34`}
                 fill="none"
                 stroke="var(--accent)"
                 strokeWidth="3.5"
@@ -419,7 +514,7 @@ export const SomaticPauseModal: React.FC<SomaticPauseModalProps> = ({
               />
               <circle
                 cx={130}
-                cy={34 + 14 * Math.sin(wavePhase + 1)}
+                cy={34 + waveDotAmp * Math.sin(wavePhase + 1)}
                 r="6"
                 fill="var(--primary-dark)"
               />
@@ -432,10 +527,11 @@ export const SomaticPauseModal: React.FC<SomaticPauseModalProps> = ({
           <div className="w-full grid grid-cols-1 gap-2 py-1">
             {phases.map((ph, idx) => {
               const isCurrentPhase = ph.label === activePhase.label && ph.kind === activePhase.kind;
+              const progressPct = isCurrentPhase ? Math.round(phaseProgress * 100) : 0;
               return (
                 <div
                   key={`${ph.kind}_${idx}`}
-                  className="p-2.5 rounded-[var(--radius-sm)] border text-left transition-colors"
+                  className="p-2.5 rounded-[var(--radius-sm)] border text-left transition-colors space-y-1.5"
                   style={{
                     borderColor: isCurrentPhase ? 'var(--accent)' : 'var(--border)',
                     backgroundColor: isCurrentPhase ? 'var(--hl-bg)' : 'var(--surface)',
@@ -443,10 +539,23 @@ export const SomaticPauseModal: React.FC<SomaticPauseModalProps> = ({
                   }}
                 >
                   <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
-                    <span>{ph.label}</span>
+                    <span>
+                      {phaseIconForKind(ph.kind)} {ph.label}
+                    </span>
                     {isCurrentPhase && <span className="font-mono">{phaseRemainingSec} с</span>}
                   </div>
-                  {ph.hint && <div className="text-[11px] mt-0.5">{ph.hint}</div>}
+                  {ph.hint && <div className="text-[11px]">{ph.hint}</div>}
+                  {isCurrentPhase && (
+                    <div
+                      className="w-full h-1.5 rounded-full bg-[var(--border)] overflow-hidden"
+                      aria-label="Прогрес поточного кроку"
+                    >
+                      <div
+                        className="h-full bg-[var(--accent)] rounded-full transition-all"
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -493,10 +602,28 @@ export const SomaticPauseModal: React.FC<SomaticPauseModalProps> = ({
         </div>
 
         {soundSequence.length > 0 && effectiveVisualMode !== 'metronome_beats' && (
-          <>
-            <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)] pt-1">
+          <div className="w-full space-y-2 pt-1">
+            <span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
               Звуковий та мовленнєвий трек
             </span>
+            {isVoiceExercise && (
+              <div className="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Темп вправи">
+                <button
+                  type="button"
+                  className={`density-seg-btn ${paceMultiplier === 0.75 ? 'density-seg-btn--active' : ''}`}
+                  onClick={() => setPaceMultiplier(0.75)}
+                >
+                  Повільно
+                </button>
+                <button
+                  type="button"
+                  className={`density-seg-btn ${paceMultiplier === 1 ? 'density-seg-btn--active' : ''}`}
+                  onClick={() => setPaceMultiplier(1)}
+                >
+                  Середньо
+                </button>
+              </div>
+            )}
             <div className="flex flex-wrap justify-center items-center gap-2">
               {soundSequence.map((v, i) => (
                 <span
@@ -511,7 +638,12 @@ export const SomaticPauseModal: React.FC<SomaticPauseModalProps> = ({
                 </span>
               ))}
             </div>
-          </>
+            {soundSequence.length > 1 && isVoiceExercise && (
+              <Button type="button" variant="outline" size="sm" onClick={handleAdvanceCue}>
+                Наступний крок →
+              </Button>
+            )}
+          </div>
         )}
 
         {resolvedScenario?.speechPlay?.playPrompt && (
@@ -520,9 +652,34 @@ export const SomaticPauseModal: React.FC<SomaticPauseModalProps> = ({
           </p>
         )}
         {resolvedScenario?.speechPlay?.selfCheckPrompt && (
-          <p className="text-[11px] font-bold text-[var(--primary-dark)] max-w-md">
-            ✓ Самоперевірка: {resolvedScenario.speechPlay.selfCheckPrompt}
-          </p>
+          <div className="w-full max-w-md space-y-2 pt-1">
+            <p className="text-[11px] font-bold text-[var(--primary-dark)]">
+              ✓ Самоперевірка: {resolvedScenario.speechPlay.selfCheckPrompt}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                className={`density-seg-btn ${selfCheckAnswer === 'better' ? 'density-seg-btn--active' : ''}`}
+                onClick={() => setSelfCheckAnswer('better')}
+              >
+                Так, стало легше
+              </button>
+              <button
+                type="button"
+                className={`density-seg-btn ${selfCheckAnswer === 'more' ? 'density-seg-btn--active' : ''}`}
+                onClick={() => setSelfCheckAnswer('more')}
+              >
+                Ще трохи потрібно
+              </button>
+            </div>
+            {selfCheckAnswer && (
+              <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                {selfCheckAnswer === 'better'
+                  ? 'Чудово — повертаймося до уроку у спокійному ритмі.'
+                  : 'Не поспішайте: можна зробити ще один спокійний видих або повернутися пізніше.'}
+              </p>
+            )}
+          </div>
         )}
       </div>
 
@@ -536,12 +693,18 @@ export const SomaticPauseModal: React.FC<SomaticPauseModalProps> = ({
           variant="primary"
           onClick={() => {
             speechAudio.stop();
-            onComplete();
+            onComplete({ elapsedSec: rawElapsedSec, isEarlyClose });
           }}
           className="w-full"
         >
           {timeLeft > 0 ? '👍 Завершити розминку зараз' : '👍 Чудово! Продовжити урок'}
         </Button>
+
+        {timeLeft > 0 && isEarlyClose && (
+          <p className="text-[11px] font-medium text-[var(--text-muted)]">
+            Для зарахування побудьте у вправі хоча б {MIN_CARE_COMPLETION_SECONDS} секунд
+          </p>
+        )}
 
         {timeLeft > 0 && (
           <Button type="button" variant="outline" size="sm" onClick={handleCloseOrSkip}>

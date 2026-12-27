@@ -8,6 +8,7 @@ import { useMasteryStore } from '../../core/state/useMasteryStore';
 import { useSolutionLogStore } from '../../core/state/useSolutionLogStore';
 import { useNotebookStore } from '../../features/notebook/useNotebookStore';
 import { useComfortStore } from '../../core/state/useComfortStore';
+import { summarizeCareStats, useCareRhythmStore } from '../../core/state/useCareRhythmStore';
 import { DEPTH_MODE_OPTIONS } from '../../core/pedagogy/depthModeHelper';
 import { ContentLoaderService } from '../../services/contentLoaderService';
 
@@ -53,6 +54,7 @@ export const MultidimGrowthCard: React.FC<MultidimGrowthCardProps> = ({
   const loadNotes = useNotebookStore((s) => s.loadNotes);
   const depthMode = useComfortStore((s) => s.depthMode);
   const setDepthMode = useComfortStore((s) => s.setDepthMode);
+  const careDailyStats = useCareRhythmStore((s) => s.dailyStats);
 
   const [activeScope, setActiveScope] = useState<GrowthScopeId>(defaultScope);
 
@@ -88,6 +90,14 @@ export const MultidimGrowthCard: React.FC<MultidimGrowthCardProps> = ({
     };
   }, [subjectId, subjectCategory, subjectTitle, gradeId, subjectQuestIds]);
 
+  const careSummary = useMemo(() => {
+    const agg = summarizeCareStats(careDailyStats, 30);
+    return {
+      completedPausesCount: agg.completedCount,
+      arenaSeriesCompleted: agg.arenaSeriesCompleted,
+    };
+  }, [careDailyStats]);
+
   const growthReport = useMemo(
     () =>
       calculateMultidimGrowth({
@@ -104,6 +114,7 @@ export const MultidimGrowthCard: React.FC<MultidimGrowthCardProps> = ({
         gradeLabel,
         subjectQuestIds: resolvedMeta.questIds,
         subjectConceptIds,
+        careSummary,
       }),
     [
       profile,
@@ -119,6 +130,7 @@ export const MultidimGrowthCard: React.FC<MultidimGrowthCardProps> = ({
       questTitle,
       gradeLabel,
       subjectConceptIds,
+      careSummary,
     ]
   );
 

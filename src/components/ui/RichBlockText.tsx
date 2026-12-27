@@ -12,6 +12,7 @@ import {
 } from './richtext/inlineTokenScanner';
 import { renderTextWithLens } from './richtext/textLensHighlighter';
 import { MathFormulaRenderer } from './richtext/MathFormulaRenderer';
+import { unwrapDoubleBracketMarkup } from '../../core/utils/doubleBracketMarkup';
 
 interface RichBlockTextProps {
   text?: string;
@@ -124,10 +125,15 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
         case 'syntax':
           return (
             <span key={key} className={`sem-${tok.role}`}>
-              {tok.value}
+              {depth < 2 && tok.value.includes('[[')
+                ? renderLineTokens(tok.value, `${key}_s`, depth + 1)
+                : tok.value}
             </span>
           );
-        case 'ortho':
+        case 'ortho': {
+          const cleanOrtho = tok.value.includes('[[') || tok.value.includes(']]')
+            ? unwrapDoubleBracketMarkup(tok.value)
+            : tok.value;
           return (
             <span
               key={key}
@@ -135,12 +141,13 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
               title="Двічі натисніть, щоб відкрити слово у довіднику"
               onDoubleClick={(e) => {
                 e.stopPropagation();
-                openGlossary(extractBracketOrthoVariants(tok.value).cleaned);
+                openGlossary(extractBracketOrthoVariants(cleanOrtho).cleaned);
               }}
             >
-              {tok.value}
+              {cleanOrtho}
             </span>
           );
+        }
         case 'morpheme':
           return (
             <span

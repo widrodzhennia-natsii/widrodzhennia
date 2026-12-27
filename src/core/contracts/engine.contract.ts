@@ -29,6 +29,7 @@ export interface EngineCapabilityMeta {
   grades: number[];
   requiredConfigKeys?: string[];
   sampleConfig?: Record<string, unknown>;
+  supportsFocusPaletteToggle?: boolean;
 }
 
 export interface EngineProps<TConfig = Record<string, any>, TState = any> {

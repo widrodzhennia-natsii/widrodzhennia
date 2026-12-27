@@ -3,6 +3,7 @@ import { unzipSync, zipSync, strToU8, strFromU8 } from 'fflate';
 import {
   extractOrSynthesizeGamePassport,
   extractPassportFromHtml,
+  inspectCanvasGameTelemetry,
   looksLikeCanvasGameHtml,
   parsePassportDescriptor,
 } from '../canvasGamePassportParser';
@@ -237,5 +238,56 @@ describe('Bundled Canvas games index', () => {
       expect(baseEntry?.subjectId).toBe('math');
       expect(baseEntry?.assetPath).toContain('/math/games/');
     }
+  });
+
+  it('detects missing GAME_SUBMIT/roundsLog/GAME_WRONG softly and validates sandbox-game-bridge rounds[] bounds', () => {
+    const legacyHtml = `<script>window.parent.postMessage({ type: 'GAME_SUBMIT', score: 90 }, '*');</script>`;
+    const legacyCheck = inspectCanvasGameTelemetry(legacyHtml);
+    expect(legacyCheck.hasGameSubmit).toBe(true);
+    expect(legacyCheck.hasRoundsLog).toBe(false);
+    expect(legacyCheck.warning).toContain('roundsLog');
+
+    const fullHtml = `<script>
+      parent.postMessage({ type: 'GAME_WRONG', expected: '5', actual: '4' }, '*');
+      parent.postMessage({ type: 'GAME_SUBMIT', roundsLog: [] }, '*');
+    </script>`;
+    expect(inspectCanvasGameTelemetry(fullHtml).warning).toBeUndefined();
+
+    const invalidRoundRes = ScenarioContractValidator.validateLessonContract({
+      title: 'Тест раундів',
+      blocks: [
+        {
+          id: 'sb1',
+          type: 'block_interactive_sandbox',
+          engineId: 'sandbox-game-bridge',
+          instruction: 'Обери відповідь',
+          engineConfig: {
+            rounds: [
+              { id: 'r1', prompt: '2 + 2 = ?', options: ['3', '4'], correctIndex: 5 },
+            ],
+          },
+        },
+      ],
+    });
+    expect(invalidRoundRes.isValid).toBe(false);
+    expect(invalidRoundRes.errors.some((e) => e.code === 'INVALID_SANDBOX_BRIDGE_ROUND')).toBe(true);
+
+    const validRoundRes = ScenarioContractValidator.validateLessonContract({
+      title: 'Тест раундів OK',
+      blocks: [
+        {
+          id: 'sb2',
+          type: 'block_interactive_sandbox',
+          engineId: 'sandbox-game-bridge',
+          instruction: 'Обери відповідь',
+          engineConfig: {
+            rounds: [
+              { id: 'r1', prompt: '2 + 2 = ?', options: ['3', '4'], correctIndex: 1 },
+            ],
+          },
+        },
+      ],
+    });
+    expect(validRoundRes.errors.some((e) => e.code === 'INVALID_SANDBOX_BRIDGE_ROUND')).toBe(false);
   });
 });

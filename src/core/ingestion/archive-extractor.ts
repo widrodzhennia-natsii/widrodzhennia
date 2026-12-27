@@ -12,6 +12,7 @@ import { normalizeAttribution } from '../curriculum/attributionHelper';
 import type { CanvasGamePassport } from '../contracts/canvasGame.contract';
 import {
   extractOrSynthesizeGamePassport,
+  inspectCanvasGameTelemetry,
   looksLikeCanvasGameHtml,
   parsePassportDescriptor,
 } from './canvasGamePassportParser';
@@ -26,6 +27,10 @@ const ALLOWED_EXTENSIONS = new Set([
 const EXECUTABLE_EXTENSIONS = new Set([
   'exe', 'bat', 'cmd', 'sh', 'bin', 'msi', 'com', 'scr', 'vbs',
 ]);
+
+const MAX_ZIP_FILE_BYTES = 50 * 1024 * 1024;
+const MAX_ZIP_ENTRIES = 500;
+const MAX_ZIP_UNCOMPRESSED_BYTES = 120 * 1024 * 1024;
 
 export interface ExtractedLessonItem {
   fileName: string;
@@ -49,8 +54,10 @@ export interface ExtractedLessonItem {
     itemCount: number;
   };
   canvasGameMeta?: CanvasGamePassport;
+  telemetryWarning?: string;
   mediaBlob?: Blob;
   mediaMimeType?: string;
+  mediaPersisted?: boolean;
   textContent?: string;
   sourceFormat?: 'json' | 'yaml' | 'shorthand';
   convertedYaml?: string;
@@ -68,9 +75,46 @@ export class ArchiveExtractor {
    * In-memory extraction of .zip or .edupack package with automatic type recognition
    */
   public static async extract(file: File): Promise<ExtractedArchiveResult> {
+    if (file.size > MAX_ZIP_FILE_BYTES) {
+      throw new Error(
+        `Архів занадто великий (${Math.round(file.size / (1024 * 1024))} МБ). Максимум — 50 МБ.`
+      );
+    }
     const arrayBuffer = await file.arrayBuffer();
     const bytes = new Uint8Array(arrayBuffer);
-    const unzipped = unzipSync(bytes);
+    let acceptedEntries = 0;
+    let totalUncompressed = 0;
+    let limitError: string | null = null;
+
+    const unzipped = unzipSync(bytes, {
+      filter: (entry) => {
+        if (limitError) return false;
+        const name = entry.name || '';
+        if (name.endsWith('/') || name.startsWith('__MACOSX')) return false;
+        const parts = name.split('.');
+        const ext = parts.length > 1 ? parts[parts.length - 1].toLowerCase() : '';
+        if (EXECUTABLE_EXTENSIONS.has(ext) || !ALLOWED_EXTENSIONS.has(ext)) {
+          return true; // keep path check in loop only if tiny; actually skip large disallowed files
+        }
+        acceptedEntries += 1;
+        if (acceptedEntries > MAX_ZIP_ENTRIES) {
+          limitError = `Архів містить забагато файлів (ліміт: ${MAX_ZIP_ENTRIES}).`;
+          return false;
+        }
+        const rawSize = Number(entry.originalSize || 0);
+        if (Number.isFinite(rawSize) && rawSize > 0) {
+          totalUncompressed += rawSize;
+          if (totalUncompressed > MAX_ZIP_UNCOMPRESSED_BYTES) {
+            limitError = 'Розпакований розмір архіву перевищує безпечний ліміт (120 МБ).';
+            return false;
+          }
+        }
+        return true;
+      },
+    });
+    if (limitError) {
+      throw new Error(limitError);
+    }
 
     let manifest: CampaignManifest | undefined = undefined;
     const lessons: ExtractedLessonItem[] = [];
@@ -332,9 +376,11 @@ export class ArchiveExtractor {
                 authorLabel: parsedQuest.authorLabel,
                 attribution: parsedQuest.attribution,
                 mapData: parsedQuest.mapTopology,
-                textContent,
+                textContent:
+                  parsedBook.lessons.length === 1 && parsedQuest.pipeline.length === 0
+                    ? textContent
+                    : undefined,
                 sourceFormat: isJsonExt ? 'json' : 'yaml',
-                convertedYaml: parsedBook.lessons.length === 1 ? jsonConv?.yaml : undefined,
               });
             });
           } else if (ext === 'txt' || ext === 'md') {
@@ -369,6 +415,7 @@ export class ArchiveExtractor {
           const sanitizedHtmlText = sanitizeOfflineHtmlGame(rawHtmlText);
           if (looksLikeCanvasGameHtml(sanitizedHtmlText, relativePath)) {
             const passport = extractOrSynthesizeGamePassport(sanitizedHtmlText, relativePath);
+            const telemetry = inspectCanvasGameTelemetry(sanitizedHtmlText);
             const sanitizedBlob = new Blob([sanitizedHtmlText], { type: 'text/html' });
             lessons.push({
               fileName: fileNameOnly,
@@ -381,6 +428,7 @@ export class ArchiveExtractor {
               fileType: 'canvas_game',
               pipeline: [],
               canvasGameMeta: passport,
+              telemetryWarning: telemetry.warning,
               mediaBlob: sanitizedBlob,
               mediaMimeType: 'text/html',
               textContent: sanitizedHtmlText,
@@ -401,6 +449,7 @@ export class ArchiveExtractor {
           pipeline: [],
           mediaBlob: blob,
           mediaMimeType: mimeType,
+          mediaPersisted: true,
         });
         assetsCount++;
       }

@@ -429,8 +429,8 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
                   wrongAttempts: Array.isArray(r.wrongAttempts)
                     ? r.wrongAttempts
                         .filter((w): w is string => typeof w === 'string')
-                        .map((w) => w.slice(0, 80))
-                        .slice(0, 6)
+                        .map((w) => w.slice(0, 120))
+                        .slice(0, 10)
                     : [],
                   attempts:
                     typeof r.attempts === 'number' && Number.isFinite(r.attempts)

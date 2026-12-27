@@ -4,6 +4,7 @@ import { CanvasStageShell } from '../../components/canvas/CanvasStageShell';
 import { Button } from '../../components/ui/Button';
 import { PrecisionRangeControl } from '../../components/ui/PrecisionRangeControl';
 import { LiveThemePalette } from '../../utils/themeColors';
+import { stableConfigSignature } from '../shared/errorProgressPolicy';
 
 export type NaturePhenomenaMode = 'aggregate_states' | 'water_cycle' | 'mixture_separation';
 export type AggregateStateId = 'solid' | 'liquid' | 'gas';
@@ -87,12 +88,37 @@ const DEFAULT_MIXTURES: MixtureChallengeItem[] = [
 
 export const NaturePhenomenaLabEngine: React.FC<EngineProps<NaturePhenomenaConfig>> = ({
   config,
+  topicPayload,
   onStateChange,
   onSubmitAnswer,
   onWrongAttempt,
   onHintRequest,
   isReadOnly = false,
 }) => {
+  const configSignature = useMemo(
+    () =>
+      stableConfigSignature({
+        mode: config.mode,
+        initialTempC: config.initialTempC,
+        targetState: config.targetState,
+        targetTempMinC: config.targetTempMinC,
+        targetTempMaxC: config.targetTempMaxC,
+        mixtures: config.mixtures,
+        instruction: config.instruction,
+        chapterId: topicPayload?.chapterId,
+      }),
+    [
+      config.mode,
+      config.initialTempC,
+      config.targetState,
+      config.targetTempMinC,
+      config.targetTempMaxC,
+      config.mixtures,
+      config.instruction,
+      topicPayload?.chapterId,
+    ]
+  );
+
   const lockedMode = config.mode && config.mode !== 'all' ? config.mode : null;
   const [activeMode, setActiveMode] = useState<NaturePhenomenaMode>(lockedMode || 'aggregate_states');
 
@@ -108,7 +134,8 @@ export const NaturePhenomenaLabEngine: React.FC<EngineProps<NaturePhenomenaConfi
 
   const mixtures = useMemo(
     () => (Array.isArray(config.mixtures) && config.mixtures.length > 0 ? config.mixtures : DEFAULT_MIXTURES),
-    [config.mixtures]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [configSignature]
   );
 
   const currentState: AggregateStateId = tempC < 0 ? 'solid' : tempC >= 100 ? 'gas' : 'liquid';
@@ -121,7 +148,8 @@ export const NaturePhenomenaLabEngine: React.FC<EngineProps<NaturePhenomenaConfi
     setMixtureChoices({});
     setFeedback(null);
     setIsSuccess(false);
-  }, [config]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configSignature]);
 
   useEffect(() => {
     onStateChange?.({

@@ -19,6 +19,7 @@ import { useDocumentScrollTracker } from '../hooks/useDocumentScrollTracker';
 import { usePracticeTaskFilter } from '../hooks/usePracticeTaskFilter';
 import type { EarnedKeepsakeRecord } from '../../../core/contracts/keepsake.contract';
 import { runFinalizeQuestCompletion } from './finalizeQuestCompletion';
+import { getStepTitle, triggerCareBoundaryIfIdle } from '../../care-rhythm/questCareHelpers';
 import {
   buildDeferredSummaryItems,
   computeVisibleStepIndices,
@@ -34,13 +35,7 @@ interface UseQuestNavigationParams {
   steps: StoryBlock[];
 }
 
-export function useQuestNavigation({
-  questId,
-  questTitle,
-  subjectId,
-  gradeId,
-  steps,
-}: UseQuestNavigationParams) {
+export function useQuestNavigation({ questId, questTitle, subjectId, gradeId, steps }: UseQuestNavigationParams) {
   const session = useSessionStore(
     useShallow((s) => ({
       currentStepIndex: s.currentStepIndex,
@@ -95,10 +90,10 @@ export function useQuestNavigation({
   const { conceptMastery, hydrateMastery } = useMasteryStore();
 
   const [stepFeedback, setStepFeedback] = useState<StepFeedbackState | null>(null);
-  const [cleanFirstTryStreakInLesson, setCleanFirstTryStreakInLesson] = useState<number>(0);
-  const [dismissedFastTrack, setDismissedFastTrack] = useState<boolean>(false);
-  const [fastTrackCooldownUntilStep, setFastTrackCooldownUntilStep] = useState<number>(0);
-  const [scaffoldExpanded, setScaffoldExpanded] = useState<boolean>(false);
+  const [cleanFirstTryStreakInLesson, setCleanFirstTryStreakInLesson] = useState(0);
+  const [dismissedFastTrack, setDismissedFastTrack] = useState(false);
+  const [fastTrackCooldownUntilStep, setFastTrackCooldownUntilStep] = useState(0);
+  const [scaffoldExpanded, setScaffoldExpanded] = useState(false);
   const [freshRetestBlocks, setFreshRetestBlocks] = useState<Record<string, boolean>>({});
   const [freshCleanEligible, setFreshCleanEligible] = useState<Record<string, boolean>>({});
   const [forcedTierOverrides, setForcedTierOverrides] = useState<Record<string, DifficultyTier>>({});
@@ -110,9 +105,7 @@ export function useQuestNavigation({
   const graphTransitionCountsRef = useRef<Record<string, number>>({});
   const justSolvedDeferredRef = useRef<string | null>(null);
   const docContainerRef = useRef<HTMLDivElement | null>(null);
-  const [viewportWidth, setViewportWidth] = useState<number>(() =>
-    typeof window !== 'undefined' ? window.innerWidth : 1024
-  );
+  const [viewportWidth, setViewportWidth] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1024));
 
   useEffect(() => {
     const handleResize = () => setViewportWidth(window.innerWidth);
@@ -196,11 +189,19 @@ export function useQuestNavigation({
       setSuggestedKeepsakeNotes,
     });
 
+  const triggerCareTransition = (fromIdx: number, toIdx: number) =>
+    triggerCareBoundaryIfIdle(profile.currentGrade, {
+      fromTitle: getStepTitle(activePipelineSteps[fromIdx]),
+      toTitle: getStepTitle(activePipelineSteps[toIdx]),
+    });
+
   const handleSkipStep = (stepIndex: number) => {
     setStepFeedback(null);
-    if (stepIndex >= totalSteps - 1) finalizeQuestCompletion();
-    else if (stepIndex !== safeIndex) session.goToStep(stepIndex + 1);
+    if (stepIndex >= totalSteps - 1) return finalizeQuestCompletion();
+    const targetIdx = stepIndex !== safeIndex ? stepIndex + 1 : safeIndex + 1;
+    if (stepIndex !== safeIndex) session.goToStep(targetIdx);
     else session.nextStep();
+    triggerCareTransition(stepIndex, targetIdx);
   };
 
   const handleDeferStep = (stepIndex: number, blockId: string) => {
@@ -239,6 +240,7 @@ export function useQuestNavigation({
         graphTransitionCountsRef.current[hop.edgeKey] =
           (graphTransitionCountsRef.current[hop.edgeKey] || 0) + 1;
         session.goToStep(hop.targetIdx);
+        triggerCareTransition(stepIndex, hop.targetIdx);
         return;
       }
       if (hop.action === 'loop_exhausted') {
@@ -264,6 +266,7 @@ export function useQuestNavigation({
       if (stepIndex >= totalSteps - 1 || isNextAlreadyDone) {
         if (remainingDeferredIdx !== -1) {
           session.goToStep(remainingDeferredIdx);
+          triggerCareTransition(stepIndex, remainingDeferredIdx);
           return;
         }
         finalizeQuestCompletion();
@@ -271,9 +274,11 @@ export function useQuestNavigation({
       }
     }
 
-    if (stepIndex >= totalSteps - 1) finalizeQuestCompletion();
-    else if (stepIndex !== safeIndex) session.goToStep(stepIndex + 1);
+    if (stepIndex >= totalSteps - 1) return finalizeQuestCompletion();
+    const targetIdx = stepIndex !== safeIndex ? stepIndex + 1 : safeIndex + 1;
+    if (stepIndex !== safeIndex) session.goToStep(targetIdx);
     else session.nextStep();
+    triggerCareTransition(stepIndex, targetIdx);
   };
 
   const handleJumpToTheory = (fromIndex: number, theoryRefId?: string) => {

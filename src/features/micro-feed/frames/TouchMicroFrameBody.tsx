@@ -645,9 +645,9 @@ export const TouchMicroFrameBody: React.FC<TouchMicroFrameBodyProps> = ({
                         setCheckedResult(null);
                         setActiveLeftPairIdx(lIdx);
                       }}
-                      className="min-h-[42px] justify-start text-left text-xs sm:text-sm font-bold px-2.5"
+                      className="min-h-[42px] h-auto py-1.5 justify-start text-left text-xs sm:text-sm font-bold px-2.5"
                     >
-                      <span className="truncate">{p.left}</span>
+                      <span className="whitespace-normal break-words leading-snug text-left">{p.left}</span>
                     </Button>
                   );
                 })}
@@ -702,9 +702,9 @@ export const TouchMicroFrameBody: React.FC<TouchMicroFrameBodyProps> = ({
                         setActiveLeftPairIdx(null);
                         setCheckedResult(null);
                       }}
-                      className="min-h-[42px] justify-start text-left text-xs sm:text-sm font-semibold px-2.5"
+                      className="min-h-[42px] h-auto py-1.5 justify-start text-left text-xs sm:text-sm font-semibold px-2.5"
                     >
-                      <span className="truncate">{p.right}</span>
+                      <span className="whitespace-normal break-words leading-snug text-left">{p.right}</span>
                     </Button>
                   );
                 })}

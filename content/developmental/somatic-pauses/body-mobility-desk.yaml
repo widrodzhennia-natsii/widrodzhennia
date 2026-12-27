@@ -1,0 +1,111 @@
+scenarios:
+  - id: "body-windmill-wings"
+    category: "somatic_pause"
+    subkind: "body_mobility"
+    activityId: "muscle_squeeze"
+    gradeRange: [1, 12]
+    tags: ["плечі", "шия", "постава", "рух"]
+    title: "🌀 Крила вітряка (шия та плечі)"
+    subtitle: "М’яка розминка плечового поясу за партою або стоячи"
+    instruction: "Зробіть 4 повільні кола плечима назад, розкрийте грудну клітку й м’яко потягніть маківку догори."
+    durationSec: 24
+    visualMode: "step_cards"
+    guideVoiceText: "Розкрийте плечі назад і вниз, відчуйте легкість у шиї та вільний вдих."
+    breathPhases:
+      - kind: "inhale"
+        label: "Плечі вгору й назад"
+        hint: "Повільне широке коло плечима"
+        durationSec: 4.0
+      - kind: "exhale"
+        label: "Вільна шия"
+        hint: "Плавний нахил голови вправо та вліво без різких рухів"
+        durationSec: 4.0
+      - kind: "rest"
+        label: "Опустіть плечі"
+        hint: "Стопи на підлозі, спина рівна й легка"
+        durationSec: 4.0
+    speechPlay:
+      cues:
+        - "1. 4 повільні кола плечима назад"
+        - "2. М’який нахил голови до правого й лівого плеча"
+        - "3. Розкрийте долоні вперед і опустіть плечі вниз"
+      playPrompt: "Рухайтеся у комфортному темпі без дискомфорту в шиї."
+      selfCheckPrompt: "Чи зменшилося відчуття скутості у верхній частині спини?"
+    reward:
+      resilienceXp: 15
+      trait: "selfRegulation"
+      traitPoints: 12
+
+  - id: "body-spine-wave-hands"
+    category: "somatic_pause"
+    subkind: "body_mobility"
+    activityId: "muscle_squeeze"
+    gradeRange: [1, 12]
+    tags: ["спина", "кисті", "долоні", "постава", "рух"]
+    title: "🌊 Хвиля хребта і струшування рук"
+    subtitle: "Потягування спини та зняття напруги з кистей після письма"
+    instruction: "Потягніться руками вгору, злегка округліть і розпряміть спину хвилею, потім легко струсіть кисті рук."
+    durationSec: 26
+    visualMode: "step_cards"
+    guideVoiceText: "Витягніться руками вгору, зробіть плавну хвилю спиною і легко струсіть втомлені долоні."
+    breathPhases:
+      - kind: "inhale"
+        label: "Потягніться вгору"
+        hint: "Замок із пальців вгору, легке витягнення спини"
+        durationSec: 4.0
+      - kind: "exhale"
+        label: "Хвиля спиною"
+        hint: "Плавне округлення вперед і м’яке розкриття грудей"
+        durationSec: 5.0
+      - kind: "rest"
+        label: "Струсіть кисті"
+        hint: "Розслаблені зап’ястя, легкі помахи перед собою"
+        durationSec: 4.0
+    speechPlay:
+      cues:
+        - "1. Потягнення руками вгору (4 с)"
+        - "2. М’яка хвиля вперед і назад уздовж спини"
+        - "3. 8 легких струшувань кистями та пальцями"
+      playPrompt: "Уявіть, що струшуєте краплинки води з кінчиків пальців."
+      selfCheckPrompt: "Чи відчувається тепло й легкість у пальцях та спині?"
+    reward:
+      resilienceXp: 15
+      trait: "selfRegulation"
+      traitPoints: 12
+
+  - id: "body-desk-balance-step"
+    category: "somatic_pause"
+    subkind: "body_mobility"
+    activityId: "muscle_squeeze"
+    gradeRange: [1, 12]
+    tags: ["баланс", "рух", "постава", "спина"]
+    title: "🦩 Баланс на одній нозі та крок на місці"
+    subtitle: "Міні-руханка стоячи біля столу для відновлення бадьорості"
+    instruction: "Встаньте біля столу, зробіть 6 легких кроків на місці й потримайте рівновагу на кожній нозі по 5 секунд."
+    durationSec: 28
+    visualMode: "step_cards"
+    guideVoiceText: "Підведіться, зробіть кілька бадьорих кроків на місці й утримайте спокійний баланс на одній нозі."
+    breathPhases:
+      - kind: "inhale"
+        label: "Крок на місці"
+        hint: "Вільні кроки й легкий рух руками вздовж тіла"
+        durationSec: 4.5
+      - kind: "hold"
+        label: "Баланс на правій"
+        hint: "За потреби злегка торкніться спинки стільця або столу"
+        durationSec: 5.0
+      - kind: "exhale"
+        label: "Баланс на лівій"
+        hint: "Погляд у нерухому точку перед собою, спокійний видих"
+        durationSec: 5.0
+    speechPlay:
+      cues:
+        - "1. 6 легких кроків на місці біля столу"
+        - "2. 5 с рівноваги на правій нозі"
+        - "3. 5 с рівноваги на лівій нозі"
+      playPrompt: "Можна притримуватися однією рукою за стіл чи спинку стільця."
+      selfCheckPrompt: "Чи повернулася бадьорість і ясність уваги?"
+    reward:
+      resilienceXp: 16
+      trait: "selfRegulation"
+      traitPoints: 14

@@ -28,6 +28,7 @@ interface DensityToolbarProps {
   onBackToSubject?: () => void;
   breadcrumbPath?: string;
   topicMapSlot?: React.ReactNode;
+  careIndicatorSlot?: React.ReactNode;
   onOpenNotebook?: () => void;
   onOpenSolutionLog?: () => void;
   onOpenAudiobook?: () => void;
@@ -63,6 +64,7 @@ export const DensityToolbar: React.FC<DensityToolbarProps> = ({
   onBackToSubject,
   breadcrumbPath,
   topicMapSlot,
+  careIndicatorSlot,
   onOpenNotebook,
   onOpenSolutionLog,
   onOpenAudiobook,
@@ -135,6 +137,8 @@ export const DensityToolbar: React.FC<DensityToolbarProps> = ({
               ↺ Скинути
             </button>
           )}
+
+          {careIndicatorSlot}
 
           <button
             type="button"

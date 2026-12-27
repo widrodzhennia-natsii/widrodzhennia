@@ -56,6 +56,26 @@ export const ENGINE_SCHEMAS_HUMANITIES: Record<string, EngineSchemaDefinition> =
         visibleWhenModes: ['protocol'],
         defaultValue: [],
       },
+      {
+        key: 'sandboxPalette',
+        label: 'Палітра блоку',
+        hint: 'Системна тема комбайна або стримана фокус-палітра.',
+        role: 'visual_labels',
+        controlType: 'select',
+        defaultValue: 'combine_theme',
+        options: [
+          { value: 'combine_theme', label: 'Тема комбайна (за замовч.)' },
+          { value: 'game_native', label: 'Стримана фокус-палітра' },
+        ],
+      },
+      {
+        key: 'preserveProgressOnError',
+        label: 'Зберігати прогрес при помилці',
+        hint: 'Не скидати серію навіть у поглибленому режимі.',
+        role: 'mode_behavior',
+        controlType: 'boolean',
+        defaultValue: false,
+      },
     ],
   },
 
@@ -229,8 +249,9 @@ export const ENGINE_SCHEMAS_HUMANITIES: Record<string, EngineSchemaDefinition> =
       { key: 'word', label: 'Слово для розбору', hint: 'Яке слово бачить учень.', role: 'initial_state', controlType: 'text', defaultValue: 'місто' },
       { key: 'targetSyllables', label: 'Поділ на склади через дефіс', hint: 'Наприклад: міс-то або у-кра-ї-на.', role: 'target_goal', controlType: 'text', defaultValue: 'міс-то' },
       { key: 'targetStressedIndex', label: 'Індекс наголошеної літери (з 0)', hint: 'Порядковий номер літери (0 — перша, 1 — друга тощо).', role: 'target_goal', controlType: 'number', min: 0, max: 20, defaultValue: 1 },
-      { key: 'targetTranscription', label: 'Еталонна транскрипція', hint: 'У квадратних дужках, напр. [місто].', role: 'target_goal', controlType: 'text', defaultValue: '[місто]' },
-      { key: 'phonemeBank', label: 'Набір звуків у банку (через кому)', hint: 'З яких фішок учень складає транскрипцію.', role: 'initial_state', controlType: 'string_array', defaultValue: ['м', "м'", 'і', 'с', 'т', 'о', 'а', 'у'] },
+      { key: 'targetTranscription', label: 'Еталонна транскрипція', hint: "У квадратних дужках, напр. [м'і́сто] або [місто].", role: 'target_goal', controlType: 'text', defaultValue: '[місто]' },
+      { key: 'phonemeBank', label: 'Додаткові нестандартні символи (необов’язково)', hint: 'Повний набір українських голосних, приголосних і знаків уже вбудовано автоматично.', role: 'initial_state', controlType: 'string_array', defaultValue: [] },
+      { key: 'hideHelperNotes', label: 'Приховати пояснення знаків (для арени / самостійної)', hint: 'Якщо увімкнено, учні не бачать підказок про значення \', ’, :, наголосу.', role: 'mode_behavior', controlType: 'boolean', defaultValue: false },
     ],
   },
 
@@ -359,6 +380,26 @@ export const ENGINE_SCHEMAS_HUMANITIES: Record<string, EngineSchemaDefinition> =
     params: [
       { key: 'gameTitle', label: 'Назва міні-гри', hint: 'Заголовок на стартовій картці.', role: 'visual_labels', controlType: 'text', defaultValue: 'Тематичний бліц-міст' },
       { key: 'targetScorePct', label: 'Поріг проходження (%)', hint: 'Скільки відсотків правильних відповідей треба набрати.', role: 'target_goal', controlType: 'number', min: 30, max: 100, step: 5, unit: '%', defaultValue: 60 },
+      {
+        key: 'sandboxPalette',
+        label: 'Палітра міні-гри',
+        hint: 'combine_theme гармонує з темою, game_native — спокійна фокус-палітра.',
+        role: 'visual_labels',
+        controlType: 'select',
+        defaultValue: 'combine_theme',
+        options: [
+          { value: 'combine_theme', label: 'Тема комбайна (за замовч.)' },
+          { value: 'game_native', label: 'Стримана фокус-палітра' },
+        ],
+      },
+      {
+        key: 'preserveProgressOnError',
+        label: 'Зберігати прогрес при помилці',
+        hint: 'Для довгих сюжетних квізів без обнулення серії в challenge.',
+        role: 'mode_behavior',
+        controlType: 'boolean',
+        defaultValue: false,
+      },
     ],
   },
 
