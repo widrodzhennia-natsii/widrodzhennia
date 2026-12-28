@@ -8,6 +8,7 @@ import { ContentLoaderService } from '../../../services/contentLoaderService';
 import { useDiaryStore } from '../../diary/useDiaryStore';
 import { useGuidedScheduleStore } from '../../diary/useGuidedScheduleStore';
 import { useNotebookStore } from '../../notebook/useNotebookStore';
+import { recordSkippedExternalGamesForQuest } from '../../../core/ingestion/externalGameDiscoveryTracker';
 
 interface FinalizeQuestCompletionParams {
   questId: string;
@@ -29,6 +30,7 @@ interface FinalizeQuestCompletionParams {
 }
 
 export function runFinalizeQuestCompletion(p: FinalizeQuestCompletionParams): void {
+  recordSkippedExternalGamesForQuest(p.questId, p.subjectId, p.steps);
   p.completeQuest(p.questId, p.questTitle);
   p.setQuestCompletedSummaryVisible(true);
 

@@ -63,12 +63,14 @@ export const ImportQueuePanel: React.FC<ImportQueuePanelProps> = ({
     return map;
   }, [fileQueue, queuedGameEngineIds]);
 
-  const totalCriticalErrors = useMemo(() => {
-    let sum = 0;
+  const { totalCriticalErrors, pendingExternalGamesCount } = useMemo(() => {
+    let errorsSum = 0;
+    let pendingSum = 0;
     lessonValidations.forEach((v) => {
-      sum += v.errors.length;
+      errorsSum += v.errors.length;
+      pendingSum += v.warnings.filter((w) => w.code === 'PENDING_EXTERNAL_GAME').length;
     });
-    return sum;
+    return { totalCriticalErrors: errorsSum, pendingExternalGamesCount: pendingSum };
   }, [lessonValidations]);
 
   if (fileQueue.length === 0) return null;
@@ -284,11 +286,28 @@ export const ImportQueuePanel: React.FC<ImportQueuePanelProps> = ({
                             ✓ Контракт валідний
                           </span>
                         )}
-                        {contractRes && contractRes.warnings.length > 0 && (
-                          <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--color-warning-bg)] border border-[var(--color-warning-border)] text-[var(--color-warning-text)]">
-                            💡 Порад якості: {contractRes.warnings.length} (не блокують)
-                          </span>
-                        )}
+                        {(() => {
+                          if (!contractRes || contractRes.warnings.length === 0) return null;
+                          const pendingGameWarnings = contractRes.warnings.filter(
+                            (w) => w.code === 'PENDING_EXTERNAL_GAME'
+                          );
+                          const qualityWarningsCount =
+                            contractRes.warnings.length - pendingGameWarnings.length;
+                          return (
+                            <>
+                              {pendingGameWarnings.length > 0 && (
+                                <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--hl-bg)] border border-[var(--hl-border)] text-[var(--hl-text)]">
+                                  🎮 Очікує файлів ігор: {pendingGameWarnings.length} (тихий пропуск)
+                                </span>
+                              )}
+                              {qualityWarningsCount > 0 && (
+                                <span className="px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--color-warning-bg)] border border-[var(--color-warning-border)] text-[var(--color-warning-text)]">
+                                  💡 Порад якості: {qualityWarningsCount} (не блокують)
+                                </span>
+                              )}
+                            </>
+                          );
+                        })()}
                       </div>
 
                       {contractRes &&
@@ -297,7 +316,7 @@ export const ImportQueuePanel: React.FC<ImportQueuePanelProps> = ({
                           (contractRes.formulaTraces && contractRes.formulaTraces.length > 0)) && (
                           <details className="font-sans text-[11px]">
                             <summary className="cursor-pointer font-bold text-[var(--primary-dark)] select-none">
-                              Переглянути деталі перевірки ({contractRes.errors.length} критич. · {contractRes.warnings.length} порад
+                              Переглянути деталі перевірки ({contractRes.errors.length} критич. · {contractRes.warnings.length} зауважень
                               {contractRes.formulaTraces && contractRes.formulaTraces.length > 0
                                 ? ` · ${contractRes.formulaTraces.length} формул`
                                 : ''}
@@ -310,8 +329,16 @@ export const ImportQueuePanel: React.FC<ImportQueuePanelProps> = ({
                                 </div>
                               ))}
                               {contractRes.warnings.map((w, wIdx) => (
-                                <div key={`w-${wIdx}`} className="text-[var(--color-warning-text)]">
-                                  💡 <strong>{w.path}:</strong> {w.message}
+                                <div
+                                  key={`w-${wIdx}`}
+                                  className={
+                                    w.code === 'PENDING_EXTERNAL_GAME'
+                                      ? 'text-[var(--hl-text)]'
+                                      : 'text-[var(--color-warning-text)]'
+                                  }
+                                >
+                                  {w.code === 'PENDING_EXTERNAL_GAME' ? '🎮' : '💡'}{' '}
+                                  <strong>{w.path}:</strong> {w.message}
                                 </div>
                               ))}
                               {contractRes.formulaTraces && contractRes.formulaTraces.length > 0 && (
@@ -345,6 +372,12 @@ export const ImportQueuePanel: React.FC<ImportQueuePanelProps> = ({
           </div>
         ))}
       </div>
+
+      {pendingExternalGamesCount > 0 && totalCriticalErrors === 0 && (
+        <div className="status-panel status-panel--info text-xs">
+          🎮 У сценаріях згадано зовнішні ігри ({pendingExternalGamesCount}), файли яких ще відсутні в <code className="font-mono">games/</code>. Імпорт дозволено: під час навчання ці етапи тихо пропускатимуться, а після додавання файлів активуються автоматично.
+        </div>
+      )}
 
       {totalCriticalErrors > 0 && (
         <div className="status-panel status-panel--danger text-xs">

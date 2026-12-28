@@ -8,6 +8,10 @@ import type {
 } from '../contracts/microFeed.contract';
 import { canonicalizeSubjectRef } from '../pedagogy/subjectIdentity';
 import type { StoredCanvasGame } from '../contracts/canvasGame.contract';
+import {
+  registerImportedCanvasGame,
+  unregisterImportedCanvasGames,
+} from '../ingestion/canvasGameAvailabilityStore';
 export type { MicroCardPack, StoredCanvasGame, StoredDictionaryEntry, StoredMicroFeedProgress };
 
 export interface StoredCampaign {
@@ -303,6 +307,11 @@ export class EduCombineDatabase extends Dexie {
   public async saveCanvasGame(game: StoredCanvasGame): Promise<void> {
     const cleanId = String(game.engineId || '').trim().toLowerCase();
     await this.canvasGames.put({ ...game, engineId: cleanId, updatedAt: Date.now() });
+    registerImportedCanvasGame({
+      engineId: cleanId,
+      title: game.title,
+      subjectId: game.subjectId,
+    });
   }
 
   public async getCanvasGame(engineId: string): Promise<StoredCanvasGame | null> {
@@ -317,7 +326,11 @@ export class EduCombineDatabase extends Dexie {
   }
 
   public async deleteCanvasGamesByCampaign(campaignId: string): Promise<void> {
+    const existing = await this.canvasGames.where('campaignId').equals(campaignId).toArray();
     await this.canvasGames.where('campaignId').equals(campaignId).delete();
+    if (existing.length > 0) {
+      unregisterImportedCanvasGames(existing.map((g) => g.engineId));
+    }
   }
 
   public async saveAssetBlob(path: string, blob: Blob, mimeType: string, campaignId?: string): Promise<string> {

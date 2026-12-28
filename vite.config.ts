@@ -68,7 +68,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: [
             '**/*.{js,css,html,woff2,svg}',
             'apple-touch-icon.png',

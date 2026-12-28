@@ -104,5 +104,5 @@ blocks:
   - id: "sci2-05-pause"
     type: "block_somatic_pause"
     activityId: "double_sigh"
-    durationSec: 20
+    durationSec: 28
     guideVoiceText: "Зробіть подвійний фізіологічний вдих носом і повільний спокійний видих ротом."

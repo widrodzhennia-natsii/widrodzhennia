@@ -97,6 +97,10 @@ export const ImportFileUploadArea: React.FC<ImportFileUploadAreaProps> = ({
         </div>
       </div>
 
+      <p className="text-[11px] text-[var(--color-muted)] px-1 leading-relaxed">
+        📦 {IMPORT_PIPELINE_COPY.wholeSubjectZipHint}
+      </p>
+
       {isProcessing && (
         <div className="p-3 bg-[var(--color-guidance-bg)] border border-[var(--color-guidance-border)] rounded-[var(--radius-sm)] flex items-center gap-2 font-bold text-[var(--color-guidance-text)]">
           <span className="animate-spin text-lg">⏳</span>

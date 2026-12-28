@@ -152,6 +152,16 @@ export class ArchiveExtractor {
         const lowerName = fileNameOnly.toLowerCase();
         const isGameDir = lowerPath.includes('/games/') || lowerPath.startsWith('games/');
 
+        // -1.5 Ignore documentation README files in subject packages or game folders
+        if (
+          lowerName === 'readme.txt' ||
+          lowerName === 'readme.md' ||
+          (isGameDir && (ext === 'md' || ext === 'txt'))
+        ) {
+          ignoredFiles.push(relativePath);
+          continue;
+        }
+
         // -1. Detect game passport descriptor (games/**/game.json|game.yaml|game.yml)
         if (
           isGameDir &&

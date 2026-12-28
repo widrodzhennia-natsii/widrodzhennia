@@ -417,6 +417,7 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
           currentChapterIndex={currentChapterIndex}
           startedQuestIds={profile.startedQuestIds}
           completedQuestIds={profile.completedQuestIds}
+          completedTaskIds={profile.completedTaskIds}
           questProgressMap={profile.questProgressMap}
           chapterRecommendations={chapterRecommendations}
           onSelectChapter={onSelectChapter}

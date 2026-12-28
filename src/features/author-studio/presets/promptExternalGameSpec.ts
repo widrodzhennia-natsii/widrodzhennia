@@ -96,6 +96,7 @@ export function composeExternalGamePrompt(
     '- `<script type="application/json" id="game-passport">` (`<head>`): `engineId`,`title`,`subject`,`gradeBands`,`engineRole:"sandbox_game"`,`sandboxPalette:"combine_theme"|"game_native"`,`themePolicy:"user_toggle"`,`supportsCompactCard`,`accessTier`,`unlockCostInvestment`,`defaultConfig`,`attribution:{originKind,aiModel,aiSharePercent,humanSharePercent,humanRoles,reviewStatus:"unverified",licenseId}`.',
     '- Вихід: `GAME_READY`, `GAME_WRONG` (`{signature,expected,actual,misconceptionHint}`), `GAME_REQUEST_INPUT` (`int`|`decimal`|`signed`|`fraction`|`pair`), `GAME_SUBMIT` (`{completed:true,score,missedItems[],roundsLog:[{roundIndex,promptText,userAnswer,expectedAnswer,wrongAttempts[],attempts,firstTry,hintUsed?,practicalOutcome?,storyNote?}],practicalTotals?,reflectionSummary?}`). При рестарті в `challenge` `wrongAttempts[]` у `roundsLog[]` накопичується.',
     '- Вхід: `COMBINE_INIT`,`COMBINE_THEME`,`COMBINE_INPUT_VALUE`,`COMBINE_RESET`. Dev-бар (`window.parent===window`). `reflectionSummary`: таблиця+`thinkPrompt`.',
+    '- Урок: `block_interactive_sandbox` (`engineId:"<id>"`,`blockRoleTag:"sandbox_game"`,`optional:true`) — тихий пропуск без `games/<id>/index.html`.',
     '',
     '## 4. `Freeze & Confirm`, кнопки і матриця',
     '- БЕЗ 2-кнопкового вгадування: 3–4 опції або ввід/Canvas (`.`,`,`,`б`/`ю`).',

@@ -6,6 +6,26 @@ import {
   parsePassportDescriptor,
 } from './canvasGamePassportParser';
 
+import {
+  getCanvasGamesAvailabilityRevision,
+  getImportedCanvasGameEntry,
+  hasImportedCanvasGame,
+  isImportedCanvasGamesHydrated,
+  listImportedCanvasGameEntries,
+  registerImportedCanvasGame,
+  resetImportedCanvasGamesRegistryForTests,
+  setImportedCanvasGamesSnapshot,
+  subscribeCanvasGamesAvailability,
+} from './canvasGameAvailabilityStore';
+
+export {
+  getCanvasGamesAvailabilityRevision,
+  isImportedCanvasGamesHydrated,
+  registerImportedCanvasGame,
+  resetImportedCanvasGamesRegistryForTests,
+  subscribeCanvasGamesAvailability,
+};
+
 export interface BundledCanvasGameEntry {
   engineId: string;
   title: string;
@@ -107,12 +127,43 @@ function buildBundledIndex(): BundledCanvasGameEntry[] {
 }
 
 let cachedEntries: BundledCanvasGameEntry[] | null = null;
+let hydrationPromise: Promise<void> | null = null;
 
 function getEntries(): BundledCanvasGameEntry[] {
   if (!cachedEntries) {
     cachedEntries = buildBundledIndex();
   }
   return cachedEntries;
+}
+
+export async function hydrateImportedCanvasGamesRegistry(): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  if (isImportedCanvasGamesHydrated()) return;
+  if (hydrationPromise) return hydrationPromise;
+
+  hydrationPromise = (async () => {
+    try {
+      const { db } = await import('../storage/db');
+      const rows = await db.listCanvasGames();
+      setImportedCanvasGamesSnapshot(
+        rows.map((r) => ({
+          engineId: r.engineId,
+          title: r.title,
+          subjectId: r.subjectId,
+        }))
+      );
+    } catch {
+      // Ignore IndexedDB hydration failures in restricted environments
+    } finally {
+      hydrationPromise = null;
+    }
+  })();
+
+  return hydrationPromise;
+}
+
+if (typeof indexedDB !== 'undefined') {
+  void hydrateImportedCanvasGamesRegistry();
 }
 
 export function listBundledCanvasGames(subjectId?: string): BundledCanvasGameEntry[] {
@@ -140,4 +191,52 @@ export function findBundledCanvasGame(
 
 export function hasBundledCanvasGame(engineId: string): boolean {
   return Boolean(findBundledCanvasGame(engineId));
+}
+
+export function isExternalCanvasGameAvailable(
+  engineId: string | undefined,
+  subjectId?: string
+): boolean {
+  const cleanId = String(engineId || '').trim().toLowerCase();
+  if (!cleanId) return false;
+  if (hasImportedCanvasGame(cleanId)) return true;
+  return Boolean(findBundledCanvasGame(cleanId, subjectId));
+}
+
+export function getExternalCanvasGameMeta(
+  engineId: string | undefined,
+  subjectId?: string
+): {
+  engineId: string;
+  title: string;
+  subjectId?: string;
+  sourceKind: 'imported' | 'bundled';
+} | null {
+  const cleanId = String(engineId || '').trim().toLowerCase();
+  if (!cleanId) return null;
+  const imported = getImportedCanvasGameEntry(cleanId);
+  if (imported) {
+    return {
+      engineId: imported.engineId,
+      title: imported.title,
+      subjectId: imported.subjectId,
+      sourceKind: 'imported',
+    };
+  }
+  const bundled = findBundledCanvasGame(cleanId, subjectId);
+  if (bundled) {
+    return {
+      engineId: bundled.engineId,
+      title: bundled.title,
+      subjectId: bundled.subjectId,
+      sourceKind: 'bundled',
+    };
+  }
+  return null;
+}
+
+export function listAvailableExternalCanvasGameIds(subjectId?: string): string[] {
+  const bundled = listBundledCanvasGames(subjectId).map((e) => e.engineId);
+  const imported = listImportedCanvasGameEntries(subjectId).map((e) => e.engineId);
+  return Array.from(new Set([...bundled, ...imported]));
 }

@@ -118,10 +118,21 @@ function buildSvgVariants(svgSource) {
 }
 
 function runTauriIcon(args) {
-  const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+  const localTauriCli = path.join(rootDir, 'node_modules', '@tauri-apps', 'cli', 'tauri.js');
+  if (fs.existsSync(localTauriCli)) {
+    execFileSync(process.execPath, [localTauriCli, 'icon', ...args], {
+      cwd: rootDir,
+      stdio: 'inherit',
+    });
+    return;
+  }
+
+  const isWin = process.platform === 'win32';
+  const npxCmd = isWin ? 'npx.cmd' : 'npx';
   execFileSync(npxCmd, ['tauri', 'icon', ...args], {
     cwd: rootDir,
     stdio: 'inherit',
+    shell: isWin,
   });
 }
 

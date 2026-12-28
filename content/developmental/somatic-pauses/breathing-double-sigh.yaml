@@ -7,14 +7,14 @@ scenarios:
     title: "🫁 Подвійний фізіологічний видих"
     subtitle: "Швидке скидання напруги між складними кроками"
     instruction: "Зробіть глибокий вдих носом, короткий довдих догори, а потім довгий повільний видих ротом."
-    durationSec: 25
+    durationSec: 30
     visualMode: "breathing_circle"
     guideVoiceText: "Спокійний вдих носом, м’який довдих догори і довгий теплий видих."
     breathPhases:
       - kind: "inhale"
         label: "Глибокий вдих"
         hint: "Повільний перший вдих носом"
-        durationSec: 2.8
+        durationSec: 3.5
       - kind: "topup"
         label: "Довдих носом"
         hint: "Короткий повний довдих догори"
@@ -22,11 +22,11 @@ scenarios:
       - kind: "exhale"
         label: "Глибокий видих"
         hint: "Довгий, спокійний видих ротом"
-        durationSec: 5.7
+        durationSec: 6.5
       - kind: "rest"
         label: "Пауза"
         hint: "Тихий перепочинок перед наступним вдихом"
-        durationSec: 1.2
+        durationSec: 2.0
     reward:
       resilienceXp: 15
       trait: "selfRegulation"
@@ -40,7 +40,7 @@ scenarios:
     title: "🌬️ Квадратне відновлення перед викликом (4–4–4)"
     subtitle: "Рівний ритм для відновлення ясності думки"
     instruction: "Рівномірний вдих, коротка спокійна затримка та плавний видих без поспіху."
-    durationSec: 24
+    durationSec: 36
     visualMode: "breathing_circle"
     guideVoiceText: "Вирівняйте спину, вдихайте на чотири лічби і плавно видихайте."
     breathPhases:

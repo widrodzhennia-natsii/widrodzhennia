@@ -98,5 +98,5 @@ blocks:
   - id: "mus-06-pause"
     type: "block_somatic_pause"
     activityId: "vocal_humming"
-    durationSec: 20
+    durationSec: 28
     guideVoiceText: "Зробіть спокійний вдих і м’яко проспівайте на видиху рівний звук «м-м-м», відчуваючи легку вібрацію в грудях."

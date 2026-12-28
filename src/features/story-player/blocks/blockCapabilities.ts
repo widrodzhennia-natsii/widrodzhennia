@@ -1,4 +1,6 @@
 import { BlockRoleTag, StoryBlock } from '../../../core/contracts/campaign.contract';
+import { EngineRegistry } from '../../../engines/registry';
+import { isExternalCanvasGameAvailable } from '../../../core/ingestion/bundledCanvasGamesIndex';
 
 export const BLOCK_ROLE_LABELS: Record<BlockRoleTag, string> = {
   theory: 'Чиста теорія',
@@ -98,13 +100,67 @@ export function resolveBlockRoleTag(
     (bType === 'block_boss_challenge' && engineId)
   ) {
     const looksExternalGame =
-      Boolean(cfg.isExternalGame || cfg.externalGameUrl || rec.sandboxPalette) ||
+      Boolean(rec.isExternalGame || cfg.isExternalGame || cfg.externalGameUrl || rec.sandboxPalette) ||
       engineId.includes('game') ||
       engineId.includes('arcade');
     return looksExternalGame ? 'sandbox_game' : 'engine_module';
   }
 
   return 'practice_task';
+}
+
+export function isExternalGameIntent(
+  block: Partial<StoryBlock> | UnknownBlockRecord | null | undefined
+): boolean {
+  if (!block) return false;
+  const rec = asBlockRecord(block);
+  const cfg = asBlockRecord(rec.engineConfig ?? rec.config);
+  const engineId = typeof rec.engineId === 'string' ? rec.engineId.trim() : '';
+
+  if (rec.optional === true) return true;
+  if (rec.isExternalGame === true || cfg.isExternalGame === true) return true;
+  if (typeof cfg.externalGameUrl === 'string' && cfg.externalGameUrl.trim().length > 0) return true;
+  if (rec.blockRoleTag === 'sandbox_game') {
+    return !engineId || !EngineRegistry.hasEngine(engineId);
+  }
+  return false;
+}
+
+function hasBossChallengeFallbackCriteria(rec: UnknownBlockRecord): boolean {
+  const hasAnswer =
+    (rec.correctAnswer !== undefined && String(rec.correctAnswer).trim() !== '') ||
+    (rec.expected !== undefined && String(rec.expected).trim() !== '') ||
+    (Array.isArray(rec.answerFields) && rec.answerFields.length > 0) ||
+    Boolean(rec.validation) ||
+    Boolean(rec.vars && typeof rec.vars === 'object' && Object.keys(rec.vars as object).length > 0) ||
+    (Array.isArray(rec.calculationSteps) && rec.calculationSteps.length > 0);
+  return hasAnswer;
+}
+
+/**
+ * Returns true if a lesson step targets an external (non-EngineRegistry) game
+ * whose physical file does not currently exist, so the player can silently skip it.
+ */
+export function isUnresolvedExternalGameStep(
+  step: Partial<StoryBlock> | UnknownBlockRecord | null | undefined,
+  subjectId?: string
+): boolean {
+  if (!step) return false;
+  const rec = asBlockRecord(step);
+  const engineId = typeof rec.engineId === 'string' ? rec.engineId.trim() : '';
+  if (!engineId) return false;
+
+  if (EngineRegistry.hasEngine(engineId)) return false;
+  if (isExternalCanvasGameAvailable(engineId, subjectId)) return false;
+
+  const bType = String(rec.type || '');
+  if (bType === 'block_interactive_sandbox' || bType === 'sandbox') {
+    return true;
+  }
+  if (bType === 'block_boss_challenge') {
+    return !hasBossChallengeFallbackCriteria(rec);
+  }
+  return isExternalGameIntent(rec);
 }
 
 export function isInteractiveTaskBlockType(blockType?: string): boolean {

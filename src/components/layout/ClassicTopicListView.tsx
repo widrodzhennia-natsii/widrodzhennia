@@ -7,6 +7,12 @@ import { ChapterMasteryRecommendation } from '../../core/pedagogy/chapterMastery
 import type { QuestResumeRecord } from '../../core/contracts/profile.contract';
 import { resolveChapterVerificationMarker } from '../../core/curriculum/attributionHelper';
 import { useScrollPositionMemory } from '../../core/storage/viewDraftPersistence';
+import { getNewlyAvailableExternalGamesForQuest } from '../../core/ingestion/externalGameDiscoveryTracker';
+import { ContentLoaderService } from '../../services/contentLoaderService';
+import {
+  getCanvasGamesAvailabilityRevision,
+  subscribeCanvasGamesAvailability,
+} from '../../core/ingestion/bundledCanvasGamesIndex';
 
 interface ClassicTopicListViewProps {
   subjectName?: string;
@@ -15,6 +21,7 @@ interface ClassicTopicListViewProps {
   currentChapterIndex: number;
   startedQuestIds: string[];
   completedQuestIds: string[];
+  completedTaskIds?: string[];
   questProgressMap?: Record<string, QuestResumeRecord>;
   chapterRecommendations?: Record<string, ChapterMasteryRecommendation>;
   onSelectChapter: (index: number) => void;
@@ -28,6 +35,7 @@ export const ClassicTopicListView: React.FC<ClassicTopicListViewProps> = ({
   currentChapterIndex,
   startedQuestIds,
   completedQuestIds,
+  completedTaskIds = [],
   questProgressMap,
   chapterRecommendations,
   onSelectChapter,
@@ -35,6 +43,12 @@ export const ClassicTopicListView: React.FC<ClassicTopicListViewProps> = ({
 }) => {
   const scrollKey = `nush_topic_list_scroll_v1_${subject?.id || subjectName || 'default'}`;
   useScrollPositionMemory(scrollKey);
+  const availabilityRevision = React.useSyncExternalStore(
+    subscribeCanvasGamesAvailability,
+    getCanvasGamesAvailabilityRevision,
+    getCanvasGamesAvailabilityRevision
+  );
+  void availabilityRevision;
 
   return (
     <Card title={`📋 Список Тем: ${subjectName || 'Навчальний предмет'}`}>
@@ -58,6 +72,16 @@ export const ClassicTopicListView: React.FC<ClassicTopicListViewProps> = ({
             const resumeRec = questProgressMap?.[chapter.id];
             const resumeStepNum = resumeRec ? resumeRec.lastStepIndex + 1 : 0;
             const deferredCount = resumeRec?.deferredBlockIds?.length || 0;
+            const newlyAvailableGames = isCompleted
+              ? getNewlyAvailableExternalGamesForQuest({
+                  questId: chapter.id,
+                  subjectId: subject?.subjectCategory || subject?.id,
+                  steps:
+                    ContentLoaderService.getPipelineForChapter(chapter.id, subject?.id) || [],
+                  completedQuestIds,
+                  completedTaskIds,
+                })
+              : [];
 
             return (
               <div
@@ -111,6 +135,19 @@ export const ClassicTopicListView: React.FC<ClassicTopicListViewProps> = ({
                         }}
                       >
                         Доступно
+                      </span>
+                    )}
+
+                    {newlyAvailableGames.length > 0 && (
+                      <span
+                        className="text-[11px] font-bold px-2 py-0.5 rounded-[var(--radius-sm)] border"
+                        style={{
+                          color: 'var(--hl-text)',
+                          backgroundColor: 'var(--hl-bg)',
+                          borderColor: 'var(--hl-border)',
+                        }}
+                      >
+                        🎮 Нова міні-гра: {newlyAvailableGames[0].title}
                       </span>
                     )}
 

@@ -326,7 +326,9 @@ export const BossChallengeBlock: React.FC<BossChallengeBlockProps> = ({ step, ct
       )}
 
       {!ctx.previewMode &&
-        !s.engineId &&
+        !EngineComp &&
+        !externalGame &&
+        !isLoadingExternalGame &&
         (bossBpState.calcSteps.length > 0 ? (
           bossBpState.activeCalcStep ? (
             (() => {

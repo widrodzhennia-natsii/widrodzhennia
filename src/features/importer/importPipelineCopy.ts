@@ -47,7 +47,10 @@ export const IMPORT_PIPELINE_COPY = {
   zipReadmeLines: [
     '- Усі уроки в пакеті та в системі зберігаються у форматі .yaml (зручно читати й редагувати).',
     '- Якщо генеруєте уроки через ШІ — просіть строгий JSON (так менше помилок розмітки) і вставляйте через імпортер комбайна: він автоматично конвертує JSON у YAML.',
+    '- Зовнішні міні-ігри кладіть у games/<engine-id>/index.html; у сценарії позначайте blockRoleTag: "sandbox_game", optional: true, engineId: "<engine-id>". Якщо гри ще немає, імпортер попередить, а учень пройде урок без помилок і з тихим пропуском кроку.',
   ],
+  wholeSubjectZipHint:
+    'Цілий предмет у .zip: покладіть разом subject.yaml (паспорт), chapters/*.yaml|json (уроки), blueprints/, assets/ та games/<id>/index.html. Відсутні зовнішні ігри з позначкою sandbox_game / optional не блокують імпорт.',
   promptFormatLabels: {
     json: 'Строгий JSON (рекомендовано — автоконвертація в YAML)',
     yaml: 'Готовий файл уроку (YAML)',

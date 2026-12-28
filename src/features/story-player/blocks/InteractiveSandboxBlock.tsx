@@ -230,9 +230,15 @@ export const InteractiveSandboxBlock: React.FC<InteractiveSandboxBlockProps> = (
           }}
         />
       ) : !EngineComp ? (
-        <div className="p-4 bg-[var(--color-guidance-bg)] text-[var(--color-guidance-text)] rounded text-xs font-bold border border-[var(--color-guidance-border)]">
-          Інтерактивний рушій для цього етапу не знайдено у реєстрі або папці ігор предмета.
-        </div>
+        ctx.previewMode ? (
+          <div className="p-3 bg-[var(--hl-bg)] text-[var(--hl-text)] rounded text-xs font-semibold border border-[var(--hl-border)]">
+            🎮 Зовнішня гра «{s.engineId}» ще не додана в папку <code className="font-mono">games/</code> — у навчанні цей етап пропускатиметься автоматично.
+          </div>
+        ) : (
+          <div className="p-3 bg-[var(--color-surface-subtle)] text-[var(--color-muted)] rounded text-xs border border-[var(--color-border)]">
+            Переходимо до наступного етапу теми.
+          </div>
+        )
       ) : (
         <Suspense
           fallback={

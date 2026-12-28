@@ -69,6 +69,6 @@ blocks:
   - id: "sci-04-somatic"
     type: "block_somatic_pause"
     activityId: "vowel_sound_flow"
-    durationSec: 15
+    durationSec: 28
     guideVoiceText: "Уявіть тихий потік води. Зробіть глибокий вдих і спокійно видихніть зі звуками У — О — А."
     copilotHint: "Коротка дихальна пауза допомагає краще запам'ятати новий матеріал."

@@ -1,14 +1,37 @@
-import { useMemo, useCallback } from 'react';
+import { useMemo, useCallback, useEffect, useSyncExternalStore } from 'react';
 import { StoryBlock } from '../../../core/contracts/campaign.contract';
 import { YamlCurriculumParser } from '../../../services/yamlCurriculumParser';
+import {
+  getCanvasGamesAvailabilityRevision,
+  hydrateImportedCanvasGamesRegistry,
+  subscribeCanvasGamesAvailability,
+} from '../../../core/ingestion/bundledCanvasGamesIndex';
 import {
   CANONICAL_BLOCK_TYPES,
   isInteractiveTaskBlockType,
   isTheoryOrFactBlockType,
+  isUnresolvedExternalGameStep,
 } from '../blocks/blockCapabilities';
 
-export function usePracticeTaskFilter(steps: StoryBlock[], isPracticeModeOnly: boolean) {
+export function usePracticeTaskFilter(
+  steps: StoryBlock[],
+  isPracticeModeOnly: boolean,
+  subjectId?: string
+) {
+  const availabilityRevision = useSyncExternalStore(
+    subscribeCanvasGamesAvailability,
+    getCanvasGamesAvailabilityRevision,
+    getCanvasGamesAvailabilityRevision
+  );
+
+  useEffect(() => {
+    if (typeof indexedDB !== 'undefined') {
+      void hydrateImportedCanvasGamesRegistry();
+    }
+  }, []);
+
   const activePipelineSteps = useMemo(() => {
+    void availabilityRevision;
     const rawList = steps || [];
     const normalizedSteps: StoryBlock[] = [];
     rawList.forEach((step, idx) => {
@@ -25,10 +48,14 @@ export function usePracticeTaskFilter(steps: StoryBlock[], isPracticeModeOnly: b
       }
     });
 
-    if (!isPracticeModeOnly) return normalizedSteps;
-    const practiceOnly = normalizedSteps.filter((s) => isInteractiveTaskBlockType(s.type));
-    return practiceOnly.length > 0 ? practiceOnly : normalizedSteps;
-  }, [steps, isPracticeModeOnly]);
+    const availableSteps = normalizedSteps.filter(
+      (s) => !isUnresolvedExternalGameStep(s, subjectId)
+    );
+
+    if (!isPracticeModeOnly) return availableSteps;
+    const practiceOnly = availableSteps.filter((s) => isInteractiveTaskBlockType(s.type));
+    return practiceOnly.length > 0 ? practiceOnly : availableSteps;
+  }, [steps, isPracticeModeOnly, subjectId, availabilityRevision]);
 
   const findNearestTheoryIndex = useCallback(
     (fromIndex: number): number | null => {

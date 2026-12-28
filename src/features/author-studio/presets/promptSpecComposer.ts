@@ -333,7 +333,7 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
     options.includeAnswerFormatRules
       ? '- Відповіді: у notebookPrompt формат (`correctAnswer`, альт.`|`; ділення з остачею=2 кр.; ANSWER-FORMATS).'
       : '- Відповіді: у notebookPrompt вказуй формат (`correctAnswer`, альт.`|`; ділення з остачею=2 кр.); `answerFields[]`({id,expected}),answerOrder,answerFormatHint,inputPlaceholder(без відп.),answerUnit,storyContext,depthMode,`reflectionSummary.thinkPrompt`.',
-    '- formulaText — ЛИШЕ формула; [[thesis]]/[[law_warn]] — ЛИШЕ з нового рядка; blockRoleTag("theory"|"practice_task"|"engine_module"|"sandbox_game"),$...,nextBlockId; без `//`/`/* */`/`#`.'
+    '- formulaText — ЛИШЕ формула; [[thesis]]/[[law_warn]] — ЛИШЕ з нового рядка; blockRoleTag("theory"|"practice_task"|"engine_module"|"sandbox_game"),optional:true(без файлу — пропуск),$...,nextBlockId; без `//`/`/* */`/`#`.'
   );
   if (wellbeingMode === 'system_auto') {
     layer1Lines.push('- Паузи: НЕ додавай (авто).');
@@ -460,7 +460,7 @@ export function composeTieredPrompt(options: PromptComposeOptions): ComposedProm
     }
     if (selectedEngines.some((e) => e.engineId === 'sandbox-game-bridge')) {
       layer3Lines.push(
-        '- sandbox_game: sandboxPalette ("combine_theme"|"game_native"), preserveProgressOnError?, storyContext, rounds[...]/tasks[] (games/<id>/index.html: tasks[]+storyContext).'
+        '- sandbox_game (`games/<id>/index.html`, `blockRoleTag:"sandbox_game"`, `optional:true`): sandboxPalette ("combine_theme"|"game_native"), preserveProgressOnError?, storyContext, rounds[...]/tasks[].'
       );
     }
     sections.push(layer3Lines.join('\n'));

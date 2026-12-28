@@ -148,6 +148,8 @@ export const GraphMetaSchemaFields = {
   graphPosition: GraphPositionSchema.optional(),
   blockRoleTag: BlockRoleTagSchema.optional(),
   sandboxPalette: SandboxPaletteModeSchema.optional(),
+  optional: z.boolean().optional(),
+  isExternalGame: z.boolean().optional(),
   difficultyProfiles: DifficultyProfileSchema.optional(),
   generatorSpecs: GeneratorSpecSchema.optional(),
   inverseVariants: z.array(InverseVariantSpecSchema).optional(),

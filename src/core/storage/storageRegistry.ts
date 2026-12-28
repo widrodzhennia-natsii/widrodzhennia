@@ -33,6 +33,7 @@ export const STORAGE_KEYS = {
   UNLOCKED_LAB_PRESETS: 'nush_unlocked_lab_presets_v1',
   GUIDED_SCHEDULE_SESSION: 'nush_guided_schedule_session_v1',
   CARE_RHYTHM_STATE: 'nush_care_rhythm_state_v1',
+  EXTERNAL_GAME_DISCOVERY: 'nush_external_game_discovery_v1',
 
   // Preferences (durable settings)
   THEME: 'nush_theme_v1',
@@ -152,6 +153,12 @@ export const STORAGE_REGISTRY: Record<StorageKeyValue, StorageKeyMeta> = {
     includeInBackup: true,
     schemaVersion: 1,
     description: 'Поточний індекс та останній канал циклічної черги турботи.',
+  },
+  [STORAGE_KEYS.EXTERNAL_GAME_DISCOVERY]: {
+    category: 'user-data',
+    includeInBackup: true,
+    schemaVersion: 1,
+    description: 'Заплановані й нововиявлені міні-ігри для вже пройдених уроків.',
   },
 
   [STORAGE_KEYS.THEME]: {

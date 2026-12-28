@@ -95,5 +95,5 @@ blocks:
   - id: "cyber-05-pause"
     type: "block_somatic_pause"
     activityId: "eye_eight"
-    durationSec: 20
-    guideVoiceText: "Після роботи з екраном плавно окресліть очима горизонтальну вісімку 3–4 рази, щоб зняти напругу."
+    durationSec: 32
+    guideVoiceText: "Після роботи з екраном плавно окресліть очима горизонтальну вісімку 2–3 рази або переведіть погляд у далечінь, щоб зняти напругу."

@@ -8,6 +8,7 @@ import { db } from '../../core/storage/db';
 import type { ContentAttribution } from '../../core/contracts/attribution.contract';
 import { mergeContentAttributions } from '../../core/curriculum/attributionHelper';
 import { extractOrSynthesizeGamePassport } from '../../core/ingestion/canvasGamePassportParser';
+import { markExternalGamesRecentlyAdded } from '../../core/ingestion/externalGameDiscoveryTracker';
 
 export async function commitImportedQueue(params: {
   itemsToProcess: ExtractedLessonItem[];
@@ -127,6 +128,7 @@ export async function commitImportedQueue(params: {
 
   const persistCanvasGames = async (campaignId?: string): Promise<number> => {
     let saved = 0;
+    const savedEngineIds: string[] = [];
     for (const g of canvasGameItems) {
       const htmlText =
         typeof g.textContent === 'string' && g.textContent.length > 0
@@ -163,7 +165,11 @@ export async function commitImportedQueue(params: {
         passport,
         updatedAt: Date.now(),
       });
+      savedEngineIds.push(engineId);
       saved++;
+    }
+    if (savedEngineIds.length > 0) {
+      markExternalGamesRecentlyAdded(savedEngineIds);
     }
     return saved;
   };

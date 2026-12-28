@@ -1,10 +1,13 @@
 import { EngineRegistry } from '../../engines/registry';
-import { isInteractiveTaskBlockType } from '../../features/story-player/blocks/blockCapabilities';
+import {
+  isExternalGameIntent,
+  isInteractiveTaskBlockType,
+} from '../../features/story-player/blocks/blockCapabilities';
 import { isBlockOverloadedForAutoMicro } from '../pedagogy/microFeedExtractor';
 import { ContentValidator, ValidationIssue } from './content-validator';
 import { StoryBlock } from '../contracts/campaign.contract';
 import { verifyGenerativeBlock } from '../vars/generativeVerifier';
-import { hasBundledCanvasGame } from './bundledCanvasGamesIndex';
+import { isExternalCanvasGameAvailable } from './bundledCanvasGamesIndex';
 
 export type ContractIssueSeverity = 'error' | 'warning';
 
@@ -180,16 +183,30 @@ export class ScenarioContractValidator {
         const engIdLower = engId.toLowerCase();
         const adapter = EngineRegistry.getEngine(engId);
         const isKnownExternalGame =
-          extraEngineIdSet.has(engIdLower) || hasBundledCanvasGame(engIdLower);
+          extraEngineIdSet.has(engIdLower) ||
+          isExternalCanvasGameAvailable(engIdLower, input.subjectId);
+        const isDeclaredExternalOrOptional = isExternalGameIntent(blk);
         if (!adapter && !isKnownExternalGame) {
-          errors.push({
-            severity: 'error',
-            code: 'UNKNOWN_ENGINE_ID',
-            blockIndex: idx,
-            path: `${blockPathPrefix}: engineId`,
-            message: `Невідомий інтерактивний рушій «${engId}».`,
-            suggestion: 'Оберіть зареєстрований engineId із EngineRegistry або додайте Canvas-гру в games/.',
-          });
+          if (isDeclaredExternalOrOptional) {
+            warnings.push({
+              severity: 'warning',
+              code: 'PENDING_EXTERNAL_GAME',
+              blockIndex: idx,
+              path: `${blockPathPrefix}: engineId`,
+              message: `Зовнішня гра «${engId}» ще не додана в папку games/ (очікується games/${engId}/index.html). У навчанні крок тихо пропускатиметься без помилок.`,
+              suggestion: `Імпорт дозволено: коли додасте файл гри у games/${engId}/index.html (або окремим .zip), вона активується автоматично.`,
+            });
+          } else {
+            errors.push({
+              severity: 'error',
+              code: 'UNKNOWN_ENGINE_ID',
+              blockIndex: idx,
+              path: `${blockPathPrefix}: engineId`,
+              message: `Невідомий інтерактивний рушій «${engId}».`,
+              suggestion:
+                'Оберіть зареєстрований engineId із EngineRegistry, додайте гру в games/ або позначте блок як зовнішню гру (blockRoleTag: "sandbox_game", optional: true).',
+            });
+          }
         } else if (adapter?.meta?.requiredConfigKeys && adapter.meta.requiredConfigKeys.length > 0) {
           const cfg = getEffectiveEngineConfig(blk);
           const missingKeys = adapter.meta.requiredConfigKeys.filter(

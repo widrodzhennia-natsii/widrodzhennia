@@ -101,7 +101,7 @@ export const CANONICAL_BLOCK_SPECS: CanonicalBlockSpec[] = [
     complexityTier: 'intermediate',
     gradeBands: ['1-4', '5-6', '7-9', '10-12'],
     subjects: 'all',
-    requiredFieldsSummary: 'id,type,engineId,instruction,engineConfig,reactionZones?',
+    requiredFieldsSummary: 'id,type,engineId,instruction,engineConfig,blockRoleTag?,optional?,reactionZones?',
     compactYamlExample: `- id: "sim-1"
   type: "block_interactive_sandbox"
   engineId: "fraction-slicer"

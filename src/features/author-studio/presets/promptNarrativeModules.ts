@@ -113,7 +113,7 @@ export function buildMinigameBibleModule(options: PromptComposeOptions): string 
   const lines: string[] = [
     '=== MODULE: MINIGAME-BIBLE ===',
     'ВІДОКРЕМЛЕНА біблія міні-ігор (без тексту уроків):',
-    '- Обери: **вбудований системний рушій** (`engineId` + `engineConfig`) або **окрема гра** `games/<id>/` (`index.html`+`README.md`, черга в `games/README.md`).',
+    '- Обери: **вбудований системний рушій** (`engineId` + `engineConfig`) або **окрема гра** `games/<id>/` (`index.html`+`README.md`; у сценарії: `blockRoleTag:"sandbox_game"`, `optional:true` — тихий пропуск до появи файлу).',
     '- `README.md`: `engineId`, навичка, `COMBINE_INIT.config`, `loggingKeys` (`roundsLog[]`, `practicalTotals`, `reflectionSummary`), клавіатура (`int`|`decimal`|`signed`|`fraction`|`pair`), `sandboxPalette`, `characterId`.',
     '- `tasks[]` (діапазони, дистрактори, підказки), `Freeze & Confirm`, сітка `1`/`2×2`/`4`, `Підтвердити`/`Підказка`.',
   ];

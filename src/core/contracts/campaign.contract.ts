@@ -228,6 +228,10 @@ export type StoryBlockRaw =
       }>;
       completionMode?: 'freeze_confirm' | 'auto_advance';
       instruction: string;
+      blockRoleTag?: BlockRoleTag;
+      sandboxPalette?: SandboxPaletteMode;
+      optional?: boolean;
+      isExternalGame?: boolean;
       hints?: BlockHintItem[];
       copilotAdvice?: string;
     }
@@ -326,6 +330,10 @@ export type StoryBlockRaw =
       answerFields?: AnswerFieldSpec[];
       answerOrder?: AnswerOrderMode;
       expressionCheck?: ExpressionCheckSpec;
+      blockRoleTag?: BlockRoleTag;
+      sandboxPalette?: SandboxPaletteMode;
+      optional?: boolean;
+      isExternalGame?: boolean;
       reward?: { wood: number; stone: number; energy: number };
     }
 

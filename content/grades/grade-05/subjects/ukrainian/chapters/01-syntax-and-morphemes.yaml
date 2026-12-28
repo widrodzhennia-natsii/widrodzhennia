@@ -111,6 +111,6 @@ blocks:
   - id: "ukr-05-somatic"
     type: "block_somatic_pause"
     activityId: "vowel_sound_flow"
-    durationSec: 20
+    durationSec: 28
     guideVoiceText: "Розслабте плечі, зробіть спокійний вдих і плавно протягніть чисті голосні: А — О — У — Е — И — І."
     copilotHint: "Плавне звучання голосних допомагає зняти напругу голосу та повернути концентрацію."
