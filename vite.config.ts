@@ -22,19 +22,31 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+        includeAssets: [
+          'icon.svg',
+          'apple-touch-icon.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'pwa-maskable-512x512.png',
+        ],
         manifest: {
           id: './',
           name: 'Навчальний Простір (1–12+ класи)',
           short_name: 'Навчальний Простір',
           description:
             'Офлайн-перша інтерактивна освітня платформа: сюжетні уроки, STEM-симулятори, формули KaTeX та портфоліо компетентностей.',
-          theme_color: '#1e40af',
+          theme_color: '#182440',
           background_color: '#f8fafc',
           display: 'standalone',
           start_url: './',
           scope: './',
           icons: [
+            {
+              src: 'icon.svg',
+              sizes: 'any',
+              type: 'image/svg+xml',
+              purpose: 'any',
+            },
             {
               src: 'pwa-192x192.png',
               sizes: '192x192',

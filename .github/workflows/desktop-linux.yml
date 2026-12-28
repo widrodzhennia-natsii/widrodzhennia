@@ -40,16 +40,20 @@ jobs:
       - name: "Quick Tauri Check"
         run: |
           npx tauri info
-          ICON_PATH="app-icon.png"
-          if [ -f "src-tauri/app-icon.png" ]; then
-            ICON_PATH="src-tauri/app-icon.png"
-          elif [ -f "app-icon.png" ]; then
+          if [ -f "Відродження.svg" ] && [ -f "scripts/generate-icons.mjs" ]; then
+            npm run icon
+          else
             ICON_PATH="app-icon.png"
-          elif [ -f "src-tauri/icons/icon.png" ]; then
-            ICON_PATH="src-tauri/icons/icon.png"
-          fi
-          if [ -f "$ICON_PATH" ]; then
-            npx tauri icon "$ICON_PATH"
+            if [ -f "src-tauri/app-icon.png" ]; then
+              ICON_PATH="src-tauri/app-icon.png"
+            elif [ -f "app-icon.png" ]; then
+              ICON_PATH="app-icon.png"
+            elif [ -f "src-tauri/icons/icon.png" ]; then
+              ICON_PATH="src-tauri/icons/icon.png"
+            fi
+            if [ -f "$ICON_PATH" ]; then
+              npx tauri icon "$ICON_PATH"
+            fi
           fi
 
       - name: "Quick Build Check"
@@ -81,16 +85,20 @@ jobs:
 
       - name: Generate Icons
         run: |
-          ICON_PATH="app-icon.png"
-          if [ -f "src-tauri/app-icon.png" ]; then
-            ICON_PATH="src-tauri/app-icon.png"
-          elif [ -f "app-icon.png" ]; then
+          if [ -f "Відродження.svg" ] && [ -f "scripts/generate-icons.mjs" ]; then
+            npm run icon
+          else
             ICON_PATH="app-icon.png"
-          elif [ -f "src-tauri/icons/icon.png" ]; then
-            ICON_PATH="src-tauri/icons/icon.png"
-          fi
-          if [ -f "$ICON_PATH" ]; then
-            npx tauri icon "$ICON_PATH"
+            if [ -f "src-tauri/app-icon.png" ]; then
+              ICON_PATH="src-tauri/app-icon.png"
+            elif [ -f "app-icon.png" ]; then
+              ICON_PATH="app-icon.png"
+            elif [ -f "src-tauri/icons/icon.png" ]; then
+              ICON_PATH="src-tauri/icons/icon.png"
+            fi
+            if [ -f "$ICON_PATH" ]; then
+              npx tauri icon "$ICON_PATH"
+            fi
           fi
 
       - name: Build Web

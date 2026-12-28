@@ -24,7 +24,7 @@
     "tauri:build": "tauri build",
     "tauri:android:init": "tauri android init",
     "tauri:android:build": "tauri android build --apk --split-per-abi",
-    "icon": "npx tauri icon app-icon.png",
+    "icon": "node scripts/generate-icons.mjs",
     "build:neu": "node scripts/build-neu.js"
   },
   "dependencies": {

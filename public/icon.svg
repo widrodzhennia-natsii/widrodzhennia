@@ -1,13 +1,1032 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#1e40af" />
-      <stop offset="100%" stop-color="#0f766e" />
+<svg
+   viewBox="0 0 600 600"
+   width="600"
+   height="600"
+   role="img"
+   aria-label="Синій меч вістрям донизу на фоні теплого золотистого сонця з відкритою книгою"
+   version="1.1"
+   id="svg74"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs31">
+    <radialGradient
+       id="bgGrad"
+       cx="293.5"
+       cy="297.8"
+       r="420"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0.08"
+         stop-color="#2c3857"
+         id="stop1" />
+      <stop
+         offset="0.45"
+         stop-color="#182440"
+         id="stop2" />
+      <stop
+         offset="1"
+         stop-color="#0b1224"
+         id="stop3" />
+    </radialGradient>
+    <radialGradient
+       id="sunHalo"
+       cx="300"
+       cy="210"
+       r="245"
+       fx="300"
+       fy="210"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0%"
+         stop-color="#ffebb0"
+         stop-opacity="0.92"
+         id="stop4" />
+      <stop
+         offset="38%"
+         stop-color="#ffba33"
+         stop-opacity="0.52"
+         id="stop5" />
+      <stop
+         offset="70%"
+         stop-color="#f08518"
+         stop-opacity="0.18"
+         id="stop6" />
+      <stop
+         offset="100%"
+         stop-color="#f07814"
+         stop-opacity="0"
+         id="stop7" />
+    </radialGradient>
+    <radialGradient
+       xlink:href="#sunHalo"
+       id="radialGradient139"
+       gradientUnits="userSpaceOnUse"
+       gradientTransform="matrix(1.2820454,0,0,1.2820454,-94.673355,68.170385)"
+       cx="300"
+       cy="210"
+       fx="300"
+       fy="210"
+       r="245" />
+    <radialGradient
+       xlink:href="#sunHalo"
+       id="radialGradient140"
+       gradientUnits="userSpaceOnUse"
+       gradientTransform="matrix(1.6906464,0,0,1.6906464,-213.92523,-62.007434)"
+       cx="300"
+       cy="210"
+       fx="300"
+       fy="210"
+       r="245" />
+    <radialGradient
+       id="sunDisc"
+       cx="293.5"
+       cy="297.8"
+       r="142"
+       fx="293.5"
+       fy="297.8"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0%"
+         stop-color="#fff6d1"
+         id="stop8" />
+      <stop
+         offset="35%"
+         stop-color="#ffd966"
+         id="stop9" />
+      <stop
+         offset="74%"
+         stop-color="#ffb624"
+         id="stop10" />
+      <stop
+         offset="100%"
+         stop-color="#e37c0e"
+         id="stop11" />
+    </radialGradient>
+    <radialGradient
+       id="rayGradLong"
+       cx="293.5"
+       cy="297.8"
+       r="350"
+       fx="293.5"
+       fy="297.8"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0%"
+         stop-color="#ffe082"
+         stop-opacity="0.85"
+         id="rayLongStop1" />
+      <stop
+         offset="40%"
+         stop-color="#ffc947"
+         stop-opacity="0.78"
+         id="rayLongStop2" />
+      <stop
+         offset="68%"
+         stop-color="#ffa524"
+         stop-opacity="0.42"
+         id="rayLongStop3" />
+      <stop
+         offset="88%"
+         stop-color="#ff881a"
+         stop-opacity="0.14"
+         id="rayLongStop4" />
+      <stop
+         offset="100%"
+         stop-color="#f57614"
+         stop-opacity="0"
+         id="rayLongStop5" />
+    </radialGradient>
+    <radialGradient
+       id="rayGradShort"
+       cx="293.5"
+       cy="297.8"
+       r="290"
+       fx="293.5"
+       fy="297.8"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0%"
+         stop-color="#ffe082"
+         stop-opacity="0.66"
+         id="rayShortStop1" />
+      <stop
+         offset="48%"
+         stop-color="#ffc640"
+         stop-opacity="0.58"
+         id="rayShortStop2" />
+      <stop
+         offset="76%"
+         stop-color="#ff9e24"
+         stop-opacity="0.28"
+         id="rayShortStop3" />
+      <stop
+         offset="100%"
+         stop-color="#f57614"
+         stop-opacity="0"
+         id="rayShortStop4" />
+    </radialGradient>
+    <filter
+       id="raySoftBlur"
+       filterUnits="userSpaceOnUse"
+       x="-120"
+       y="-120"
+       width="840"
+       height="840">
+      <feGaussianBlur
+         stdDeviation="2.2"
+         id="feBlurRays" />
+    </filter>
+    <radialGradient
+       id="bookMeetGlow"
+       cx="50%"
+       cy="50%"
+       r="50%">
+      <stop
+         offset="0%"
+         stop-color="#fff8d6"
+         stop-opacity="0.72"
+         id="meetStop1" />
+      <stop
+         offset="45%"
+         stop-color="#ffd266"
+         stop-opacity="0.34"
+         id="meetStop2" />
+      <stop
+         offset="100%"
+         stop-color="#ff9e24"
+         stop-opacity="0"
+         id="meetStop3" />
+    </radialGradient>
+    <linearGradient
+       id="eyeIrisGrad"
+       x1="0"
+       y1="0"
+       x2="0"
+       y2="1">
+      <stop
+         offset="0%"
+         stop-color="#1e5cb3"
+         id="eyeStop1" />
+      <stop
+         offset="55%"
+         stop-color="#3c92f0"
+         id="eyeStop2" />
+      <stop
+         offset="100%"
+         stop-color="#87cbff"
+         id="eyeStop3" />
     </linearGradient>
+    <linearGradient
+       id="bladeLight"
+       x1="961.83159"
+       y1="93.155602"
+       x2="1030.5338"
+       y2="148.11741"
+       gradientTransform="scale(0.29111125,3.4351128)"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0%"
+         stop-color="#9be0ff"
+         id="stop15" />
+      <stop
+         offset="38%"
+         stop-color="#3da1ff"
+         id="stop16" />
+      <stop
+         offset="100%"
+         stop-color="#1f63d6"
+         id="stop17" />
+    </linearGradient>
+    <linearGradient
+       id="bladeDark"
+       x1="1030.5338"
+       y1="93.155602"
+       x2="1099.2361"
+       y2="134.37696"
+       gradientTransform="scale(0.29111125,3.4351128)"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0%"
+         stop-color="#1e5cc9"
+         id="stop18" />
+      <stop
+         offset="55%"
+         stop-color="#133d91"
+         id="stop19" />
+      <stop
+         offset="100%"
+         stop-color="#0b245e"
+         id="stop20" />
+    </linearGradient>
+    <linearGradient
+       id="gripGrad"
+       x1="487.16323"
+       y1="142.79975"
+       x2="522.92257"
+       y2="142.79975"
+       gradientTransform="scale(0.59400895,1.6834763)"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0%"
+         stop-color="#2b6fd9"
+         id="stop21" />
+      <stop
+         offset="35%"
+         stop-color="#143a85"
+         id="stop22" />
+      <stop
+         offset="100%"
+         stop-color="#091d4a"
+         id="stop23" />
+    </linearGradient>
+    <linearGradient
+       id="guardTopGrad"
+       x1="0"
+       y1="0"
+       x2="1"
+       y2="0">
+      <stop
+         offset="0%"
+         stop-color="#7ec8ff"
+         id="stop24" />
+      <stop
+         offset="50%"
+         stop-color="#3b8bf7"
+         id="stop25" />
+      <stop
+         offset="100%"
+         stop-color="#1d59c4"
+         id="stop26" />
+    </linearGradient>
+    <linearGradient
+       id="guardBottomGrad"
+       x1="95.154683"
+       y1="732.9536"
+       x2="151.57309"
+       y2="732.9536"
+       gradientTransform="scale(2.43183,0.41121296)"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0%"
+         stop-color="#2462cc"
+         id="stop27" />
+      <stop
+         offset="50%"
+         stop-color="#123a8a"
+         id="stop28" />
+      <stop
+         offset="100%"
+         stop-color="#082054"
+         id="stop29" />
+    </linearGradient>
+    <radialGradient
+       id="gemGlow"
+       cx="300"
+       cy="311"
+       r="14"
+       fx="300"
+       fy="311"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0%"
+         stop-color="#bff4ff"
+         stop-opacity="0.8"
+         id="stop30" />
+      <stop
+         offset="100%"
+         stop-color="#36a8ff"
+         stop-opacity="0"
+         id="stop31" />
+    </radialGradient>
+    <linearGradient
+       xlink:href="#guardTopGrad"
+       id="linearGradient76"
+       x1="141.71923"
+       y1="474.05817"
+       x2="156.21889"
+       y2="474.05817"
+       gradientTransform="scale(2.013841,0.49656353)"
+       gradientUnits="userSpaceOnUse" />
+    <linearGradient
+       xlink:href="#guardTopGrad"
+       id="linearGradient77"
+       x1="88.644412"
+       y1="715.31898"
+       x2="151.58418"
+       y2="715.31898"
+       gradientTransform="scale(2.4976211,0.40038098)"
+       gradientUnits="userSpaceOnUse" />
+    <linearGradient
+       id="pagesLeftGrad"
+       x1="108.4126"
+       y1="719.67316"
+       x2="143.91986"
+       y2="790.68768"
+       gradientTransform="scale(1.8193458,0.54964812)"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0%"
+         stop-color="#fff8de"
+         id="stop41" />
+      <stop
+         offset="55%"
+         stop-color="#f0dfba"
+         id="stop42" />
+      <stop
+         offset="100%"
+         stop-color="#cfb282"
+         id="stop43" />
+    </linearGradient>
+    <linearGradient
+       id="pagesRightGrad"
+       x1="221.37628"
+       y1="719.67316"
+       x2="185.869"
+       y2="790.68768"
+       gradientTransform="scale(1.8193458,0.54964812)"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0%"
+         stop-color="#fff8de"
+         id="stop44" />
+      <stop
+         offset="55%"
+         stop-color="#eddab2"
+         id="stop45" />
+      <stop
+         offset="100%"
+         stop-color="#c9ab7a"
+         id="stop46" />
+    </linearGradient>
+    <linearGradient
+       id="goldTrim"
+       x1="0"
+       y1="0"
+       x2="1"
+       y2="1">
+      <stop
+         offset="0%"
+         stop-color="#ffe799"
+         id="stop47" />
+      <stop
+         offset="50%"
+         stop-color="#e3b142"
+         id="stop48" />
+      <stop
+         offset="100%"
+         stop-color="#a87919"
+         id="stop49" />
+    </linearGradient>
+    <linearGradient
+       xlink:href="#goldTrim"
+       id="linearGradient134"
+       x1="163.53796"
+       y1="446.58875"
+       x2="258.616"
+       y2="541.66681"
+       gradientTransform="scale(1.0706994,0.93396898)"
+       gradientUnits="userSpaceOnUse" />
+    <linearGradient
+       xlink:href="#goldTrim"
+       id="linearGradient135"
+       x1="164.98192"
+       y1="463.51718"
+       x2="248.04399"
+       y2="546.57922"
+       gradientTransform="scale(1.0943623,0.91377413)"
+       gradientUnits="userSpaceOnUse" />
+    <linearGradient
+       xlink:href="#goldTrim"
+       id="linearGradient141"
+       x1="301.76538"
+       y1="446.58875"
+       x2="396.84341"
+       y2="541.66681"
+       gradientTransform="scale(1.0706994,0.93396898)"
+       gradientUnits="userSpaceOnUse" />
+    <linearGradient
+       xlink:href="#goldTrim"
+       id="linearGradient142"
+       x1="300.22049"
+       y1="463.51718"
+       x2="383.28256"
+       y2="546.57922"
+       gradientTransform="scale(1.0943623,0.91377413)"
+       gradientUnits="userSpaceOnUse" />
+    <linearGradient
+       xlink:href="#goldTrim"
+       id="linearGradient153"
+       x1="111.28979"
+       y1="1114.6426"
+       x2="121.57729"
+       y2="1124.9301"
+       gradientTransform="scale(2.5765772,0.38811179)"
+       gradientUnits="userSpaceOnUse" />
+    <linearGradient
+       xlink:href="#goldTrim"
+       id="linearGradient154"
+       x1="111.28979"
+       y1="1326.6832"
+       x2="121.57729"
+       y2="1336.9706"
+       gradientTransform="scale(2.5765772,0.38811179)"
+       gradientUnits="userSpaceOnUse" />
+    <clipPath id="badgeClip">
+      <rect width="600" height="600" rx="124" ry="124" />
+    </clipPath>
+    <style>
+      #badgeFrame { stroke: #182440; stroke-opacity: 0.30; }
+      @media (prefers-color-scheme: dark) {
+        #badgeFrame { stroke: #ffd966; stroke-opacity: 0.38; }
+      }
+    </style>
   </defs>
-  <rect width="512" height="512" rx="108" fill="url(#bg)" />
-  <rect x="76" y="76" width="360" height="360" rx="64" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="10" />
-  <path d="M136 168 C176 144, 224 148, 256 172 C288 148, 336 144, 376 168 L376 344 C336 322, 288 326, 256 350 C224 326, 176 322, 136 344 Z" fill="#ffffff" fill-opacity="0.96" />
-  <line x1="256" y1="172" x2="256" y2="350" stroke="#1e40af" stroke-width="10" stroke-linecap="round" />
-  <circle cx="256" cy="116" r="20" fill="#fbbf24" />
+  <g clip-path="url(#badgeClip)">
+    <rect width="600" height="600" fill="url(#bgGrad)" />
+    <circle
+     cx="293.26871"
+     cy="293.02826"
+     r="414.20837"
+     fill="url(#radialGradient140)"
+     id="circle139"
+     style="display:inline;stroke-width:1.69064" />
+  <g
+     id="g47"
+     filter="url(#raySoftBlur)">
+    <g
+       id="g38"
+       fill="url(#rayGradLong)">
+      <path
+         id="ray-long-0"
+         d="M 285.8,197.8 L 258.8,-152.2 L 328.2,-152.2 L 301.2,197.8 Z" />
+      <path
+         id="ray-long-45"
+         d="M 358.8,221.7 L 587.2,-44.9  L 636.2,4.1    L 369.6,232.5 Z" />
+      <path
+         id="ray-long-90"
+         d="M 393.5,290.1 L 743.5,263.1  L 743.5,332.5  L 393.5,305.5 Z" />
+      <path
+         id="ray-long-135"
+         d="M 369.6,363.1 L 636.2,591.5  L 587.2,640.5  L 358.8,373.9 Z" />
+      <path
+         id="ray-long-180"
+         d="M 301.2,397.8 L 328.2,747.8  L 258.8,747.8  L 285.8,397.8 Z" />
+      <path
+         id="ray-long-225"
+         d="M 228.2,373.9 L -0.2,640.5   L -49.2,591.5  L 217.4,363.1 Z" />
+      <path
+         id="ray-long-270"
+         d="M 193.5,305.5 L -156.5,332.5 L -156.5,263.1 L 193.5,290.1 Z" />
+      <path
+         id="ray-long-315"
+         d="M 217.4,232.5 L -49.2,4.1    L -0.2,-44.9   L 228.2,221.7 Z" />
+    </g>
+    <g
+       id="g46"
+       fill="url(#rayGradShort)">
+      <path
+         id="ray-short-22"
+         d="M 326.6,203.3 L 419.2,-61.5 L 458.6,-45.1 L 337.0,207.5 Z" />
+      <path
+         id="ray-short-67"
+         d="M 383.8,254.3 L 636.4,132.7 L 652.8,172.1 L 388.0,264.7 Z" />
+      <path
+         id="ray-short-112"
+         d="M 388.0,330.9 L 652.8,423.5 L 636.4,462.9 L 383.8,341.3 Z" />
+      <path
+         id="ray-short-157"
+         d="M 337.0,388.1 L 458.6,640.7 L 419.2,657.1 L 326.6,392.3 Z" />
+      <path
+         id="ray-short-202"
+         d="M 260.4,392.3 L 167.8,657.1 L 128.4,640.7 L 250.0,388.1 Z" />
+      <path
+         id="ray-short-247"
+         d="M 203.2,341.3 L -49.4,462.9 L -65.8,423.5 L 199.0,330.9 Z" />
+      <path
+         id="ray-short-292"
+         d="M 199.0,264.7 L -65.8,172.1 L -49.4,132.7 L 203.2,254.3 Z" />
+      <path
+         id="ray-short-337"
+         d="M 250.0,207.5 L 128.4,-45.1 L 167.8,-61.5 L 260.4,203.3 Z" />
+    </g>
+  </g>
+  <circle
+     cx="293.5"
+     cy="297.8"
+     r="142"
+     fill="url(#sunDisc)"
+     id="circle47" />
+  <g
+     id="g76"
+     transform="matrix(0.7602312,0,0,0.7602312,65.180941,182.21892)">
+    <circle
+       cx="300"
+       cy="311"
+       r="14"
+       fill="url(#gemGlow)"
+       id="circle73" />
+    <g
+       id="g75"
+       transform="translate(0,-103.50477)">
+      <g
+         id="g73">
+        <polygon
+           points="300,556 300,320 280,320 287,490 "
+           fill="url(#bladeLight)"
+           id="polygon49" />
+        <polygon
+           points="320,320 313,490 300,556 300,320 "
+           fill="url(#bladeDark)"
+           id="polygon50" />
+        <polygon
+           points="295.5,436 300,452 300,334 292.5,334 "
+           fill="#1749a6"
+           opacity="0.65"
+           id="polygon51"
+           transform="matrix(1,0,0,1.0056046,0,-2.5332659)" />
+        <polygon
+           points="300,452 300,334 307.5,334 304.5,436 "
+           fill="#3283ed"
+           opacity="0.55"
+           id="polygon52"
+           transform="matrix(1,0,0,1.0060197,0,-2.7209153)" />
+        <polyline
+           points="300,556 287,490 280,320"
+           fill="none"
+           stroke="#cceeff"
+           stroke-width="1.4"
+           stroke-linejoin="round"
+           id="polyline52" />
+        <polyline
+           points="300,556 313,490 320,320"
+           fill="none"
+           stroke="#081a45"
+           stroke-width="1.4"
+           stroke-linejoin="round"
+           id="polyline53" />
+        <line
+           x1="300"
+           y1="320"
+           x2="300"
+           y2="554"
+           stroke="#d9f4ff"
+           stroke-width="1.8"
+           stroke-linecap="round"
+           id="line53" />
+        <polygon
+           points="310,241 308,300 292,300 290,241 "
+           fill="url(#gripGrad)"
+           stroke="#07183d"
+           stroke-width="1.2"
+           id="polygon53" />
+        <rect
+           x="286"
+           y="236"
+           width="28"
+           height="6"
+           rx="2.5"
+           fill="url(#linearGradient76)"
+           stroke="#082054"
+           stroke-width="1.2"
+           id="rect61" />
+        <g
+           id="g66">
+          <polygon
+             points="284,223 300,210 316,223 310,237 290,237 "
+             fill="#133d91"
+             stroke="#081d4d"
+             stroke-width="1.3"
+             stroke-linejoin="round"
+             id="polygon61" />
+          <polygon
+             points="300,210 284,223 300,225 "
+             fill="#7ec8ff"
+             id="polygon62" />
+          <polygon
+             points="300,210 316,223 300,225 "
+             fill="#2e7ef0"
+             id="polygon63" />
+          <polygon
+             points="284,223 290,237 300,225 "
+             fill="#276ad9"
+             id="polygon64" />
+          <polygon
+             points="316,223 310,237 300,225 "
+             fill="#0d2b6e"
+             id="polygon65" />
+          <polygon
+             points="290,237 310,237 300,225 "
+             fill="#1749a6"
+             id="polygon66" />
+          <circle
+             cx="299.70609"
+             cy="225.02875"
+             r="2.2"
+             fill="#adcffb"
+             id="circle66"
+             style="opacity:0.95" />
+        </g>
+        <g
+           id="g72">
+          <path
+             d="m 300,301 30,-2 c 18.66667,-1.33333 34.86262,-13.95524 48.19595,-20.62191 L 366,302 c -12,4.66667 -34,7.66667 -66,9 -32,-1.33333 -54,-4.33333 -66,-9 L 222.09798,277.88821 C 235.43131,284.55488 251.33333,297.66667 270,299 Z"
+             fill="url(#linearGradient77)"
+             stroke="#082054"
+             stroke-width="1.2"
+             stroke-linejoin="round"
+             id="path66" />
+          <path
+             d="m 300,311 q 48,-2 66,-9 l 2,6 q -14,8 -38,10 l -30,6 -30,-6 q -24,-2 -38,-10 l 2,-6 q 18,7 66,9 z"
+             fill="url(#guardBottomGrad)"
+             stroke="#06183d"
+             stroke-width="1.2"
+             stroke-linejoin="round"
+             id="path67" />
+          <path
+             d="m 228,291 q 18,8 42,10 l 30,2 30,-2 q 24,-2 42,-10"
+             fill="none"
+             stroke="#c2e9ff"
+             stroke-width="1.3"
+             stroke-linecap="round"
+             opacity="0.8"
+             id="path68" />
+          <polygon
+             points="315,311 300,327 285,311 300,295 "
+             fill="#0d2b6e"
+             stroke="#6ec2ff"
+             stroke-width="1.3"
+             stroke-linejoin="round"
+             id="polygon68" />
+          <polygon
+             points="310,311 300,323 290,311 300,299 "
+             fill="#299eff"
+             id="polygon69" />
+          <polygon
+             points="300,299 290,311 300,311 "
+             fill="#a8f0ff"
+             id="polygon70" />
+          <polygon
+             points="300,299 310,311 300,311 "
+             fill="#4cb5ff"
+             id="polygon71" />
+          <polygon
+             points="300,323 310,311 300,311 "
+             fill="#144eb8"
+             id="polygon72" />
+        </g>
+      </g>
+      <g
+         fill="#ffffff"
+         id="g74">
+        <path
+           d="m 300,202 1.8,6.2 6.2,1.8 -6.2,1.8 -1.8,6.2 -1.8,-6.2 -6.2,-1.8 6.2,-1.8 z"
+           opacity="0.9"
+           id="path73" />
+        <path
+           d="m 300,548 1.5,6.5 6.5,1.5 -6.5,1.5 -1.5,6.5 -1.5,-6.5 -6.5,-1.5 6.5,-1.5 z"
+           opacity="0.75"
+           id="path74" />
+      </g>
+    </g>
+  </g>
+  <g
+     id="g131"
+     transform="matrix(0.83563124,0,0,1.4910623,43.203276,-252.45622)"
+     style="mix-blend-mode:normal;fill-rule:nonzero;stroke-width:0.99979041;stroke-dasharray:none">
+    <path
+       d="M 300,425 C 280,400 222,390 172,400 v 10 l 114,24 14,-4 z"
+       stroke-width="1.2"
+       stroke-linejoin="round"
+       id="path95-1"
+       style="fill:url(#pagesLeftGrad);stroke:#b39360" />
+    <path
+       d="m 300,425 c 20,-25 78,-35 128,-25 v 10 l -114,24 -14,-4 z"
+       stroke-width="1.2"
+       stroke-linejoin="round"
+       id="path96-89"
+       style="fill:url(#pagesRightGrad);stroke:#b39360" />
+    <g
+       stroke-width="1.1"
+       opacity="0.75"
+       id="g100"
+       fill="none"
+       stroke="#c7ab7a">
+      <path
+         d="M 298,427 C 278,405 224,395 173,404"
+         id="path97" />
+      <path
+         d="M 295,430 C 276,411 224,401 174,408"
+         id="path98" />
+      <path
+         d="m 302,427 c 20,-22 74,-32 125,-23"
+         id="path99" />
+      <path
+         d="m 305,430 c 19,-19 71,-29 121,-22"
+         id="path100" />
+    </g>
+    <path
+       d="m 173,400 c 49,-10 107,0 127,25 20,-25 78,-35 127,-25"
+       stroke-width="2"
+       stroke-linecap="round"
+       opacity="0.88"
+       id="path101"
+       fill="none"
+       stroke="#fff6cf" />
+    <path
+       d="m 296,422 4,9 4,-9"
+       stroke-width="1.4"
+       stroke-linecap="round"
+       id="path102"
+       fill="none"
+       stroke="#b8965d" />
+    <g
+       id="g109">
+      <polygon
+         points="166,408 166,478 286,518 286,434 "
+         stroke-width="1.5"
+         stroke-linejoin="round"
+         id="polygon102"
+         fill="#fffaf0"
+         stroke="#bd8c24" />
+      <line
+         x1="286"
+         y1="434"
+         x2="167"
+         y2="408.5"
+         stroke-width="1.8"
+         opacity="0.72"
+         id="line102"
+         stroke="#f5d27a" />
+      <polygon
+         points="176,418 176,472 276,505 276,442 "
+         stroke-width="1.8"
+         stroke-linejoin="round"
+         id="polygon103"
+         fill="#fffdf7"
+         stroke="url(#linearGradient134)" />
+      <polygon
+         points="181,424 181,468 271,499 271,446 "
+         stroke-width="0.9"
+         stroke-linejoin="round"
+         opacity="0.7"
+         id="polygon104"
+         fill="#fffdf7"
+         stroke="url(#linearGradient135)" />
+    </g>
+    <g
+       id="g116">
+      <polygon
+         points="434,408 434,478 314,518 314,434 "
+         stroke-width="1.5"
+         stroke-linejoin="round"
+         id="polygon109"
+         fill="#fffaf0"
+         stroke="#c99628" />
+      <line
+         x1="314"
+         y1="434"
+         x2="433"
+         y2="408.5"
+         stroke-width="1.8"
+         opacity="0.72"
+         id="line109"
+         stroke="#f5d27a" />
+      <polygon
+         points="424,418 424,472 324,505 324,442 "
+         stroke-width="1.8"
+         stroke-linejoin="round"
+         id="polygon110"
+         fill="#fffdf7"
+         stroke="url(#linearGradient141)" />
+      <polygon
+         points="419,424 419,468 329,499 329,446 "
+         stroke-width="0.9"
+         stroke-linejoin="round"
+         opacity="0.7"
+         id="polygon111"
+         fill="#fffdf7"
+         stroke="url(#linearGradient142)" />
+    </g>
+    <g
+       id="g130">
+      <path
+         d="m 287,434 q 13,-9 26,0 z"
+         stroke-width="1"
+         id="path116"
+         fill="#e8b029"
+         stroke="#b39360" />
+      <path
+         d="m 288,517 q 12,9 24,0 z"
+         stroke-width="1"
+         id="path117"
+         fill="#e8b029"
+         stroke="#997a49" />
+      <path
+         d="m 286,434 q 14,-6 28,0 v 84 q -14,6 -28,0 z"
+         stroke-width="1.4"
+         stroke-linejoin="round"
+         id="path118"
+         fill="#e8b029"
+         stroke="#ce9d31" />
+      <line
+         x1="286"
+         y1="435"
+         x2="286"
+         y2="517"
+         stroke-width="2"
+         id="line118"
+         stroke="#ce9f34" />
+      <line
+         x1="314"
+         y1="435"
+         x2="314"
+         y2="517"
+         stroke-width="2"
+         id="line119"
+         stroke="#ce9f34" />
+      <g
+         id="g128"
+         fill="none">
+        <path
+           d="m 286,449 q 14,4 28,0"
+           stroke-width="4.5"
+           id="path121"
+           stroke="#bf912e" />
+        <path
+           d="m 286,447 q 14,4 28,0"
+           stroke-width="1.8"
+           id="path122"
+           stroke="#cc9b31" />
+        <path
+           d="m 286,466 q 14,4 28,0"
+           stroke-width="4.5"
+           id="path123"
+           stroke="#bf912e" />
+        <path
+           d="m 286,464 q 14,4 28,0"
+           stroke-width="1.8"
+           id="path124"
+           stroke="#bf912e" />
+        <path
+           d="m 286,488 q 14,4 28,0"
+           stroke-width="4.5"
+           id="path125"
+           stroke="#bf912e" />
+        <path
+           d="m 286,486 q 14,4 28,0"
+           stroke-width="1.8"
+           id="path126"
+           stroke="#cc9b31" />
+        <path
+           d="m 286,505 q 14,4 28,0"
+           stroke-width="4.5"
+           id="path127"
+           stroke="#bf912e" />
+        <path
+           d="m 286,503 q 14,4 28,0"
+           stroke-width="1.8"
+           id="path128"
+           stroke="#cc9b31" />
+      </g>
+      <polygon
+         points="304.5,477 300,483 295.5,477 300,471 "
+         id="polygon128"
+         fill="#fffdf7" />
+      <path
+         d="m 287,436 q 13,-5.5 26,0"
+         stroke-width="1.3"
+         opacity="0.85"
+         id="path129"
+         fill="none"
+         stroke="url(#linearGradient153)" />
+      <path
+         d="m 287,515.5 q 13,5.5 26,0"
+         stroke-width="1.3"
+         opacity="0.85"
+         id="path130"
+         fill="none"
+         stroke="url(#linearGradient154)" />
+    </g>
+  </g>
+  <circle
+     cx="293.5"
+     cy="376"
+     r="26"
+     fill="url(#bookMeetGlow)"
+     id="meet-glow" />
+  <g
+     id="g139"
+     style="display:inline">
+    <g
+       id="eye-left">
+      <ellipse
+         cx="243"
+         cy="254"
+         rx="18"
+         ry="15"
+         fill="url(#eyeIrisGrad)"
+         id="iris-left" />
+      <ellipse
+         cx="243"
+         cy="253"
+         rx="7.2"
+         ry="7.4"
+         fill="#10326e"
+         id="pupil-left" />
+      <circle
+         cx="238"
+         cy="248"
+         r="4.0"
+         fill="#fffdf2"
+         id="glint-left-1" />
+      <circle
+         cx="248.5"
+         cy="258"
+         r="1.7"
+         fill="#e6f5ff"
+         opacity="0.82"
+         id="glint-left-2" />
+    </g>
+    <g
+       id="eye-right">
+      <ellipse
+         cx="344"
+         cy="254"
+         rx="18"
+         ry="15"
+         fill="url(#eyeIrisGrad)"
+         id="iris-right" />
+      <ellipse
+         cx="344"
+         cy="253"
+         rx="7.2"
+         ry="7.4"
+         fill="#10326e"
+         id="pupil-right" />
+      <circle
+         cx="339"
+         cy="248"
+         r="4.0"
+         fill="#fffdf2"
+         id="glint-right-1" />
+      <circle
+         cx="349.5"
+         cy="258"
+         r="1.7"
+         fill="#e6f5ff"
+         opacity="0.82"
+         id="glint-right-2" />
+    </g>
+  </g>
+  <circle
+     cx="289.94028"
+     cy="337.39987"
+     r="314.10114"
+     fill="url(#radialGradient139)"
+     id="circle31"
+     style="display:inline;stroke-width:1.28204;opacity:0.106" />
+  </g>
+  <rect id="badgeFrame" x="3" y="3" width="594" height="594" rx="121" ry="121" fill="none" stroke="#ffd966" stroke-opacity="0.30" stroke-width="6" />
 </svg>

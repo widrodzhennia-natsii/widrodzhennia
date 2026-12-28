@@ -167,14 +167,19 @@ jobs:
 
       - name: "Regenerate Icons"
         run: |
-          ICON_PATH="app-icon.png"
-          if [ -f "src-tauri/app-icon.png" ]; then
-            ICON_PATH="src-tauri/app-icon.png"
-          elif [ -f "src-tauri/icons/icon.png" ]; then
-            ICON_PATH="src-tauri/icons/icon.png"
+          if [ -f "Відродження.svg" ] && [ -f "scripts/generate-icons.mjs" ]; then
+            echo "Generating icons from Відродження.svg..."
+            npm run icon
+          else
+            ICON_PATH="app-icon.png"
+            if [ -f "src-tauri/app-icon.png" ]; then
+              ICON_PATH="src-tauri/app-icon.png"
+            elif [ -f "src-tauri/icons/icon.png" ]; then
+              ICON_PATH="src-tauri/icons/icon.png"
+            fi
+            echo "Generating icons from $ICON_PATH..."
+            npx tauri icon "$ICON_PATH"
           fi
-          echo "Generating icons from $ICON_PATH..."
-          npx tauri icon "$ICON_PATH"
 
       - name: "Configure Android Manifest Permissions"
         run: |
