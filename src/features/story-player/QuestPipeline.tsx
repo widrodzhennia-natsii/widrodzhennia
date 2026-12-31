@@ -24,6 +24,7 @@ import { ZpdFastTrackAndCareBar, ZpdScaffoldBanner } from './pipeline/ZpdSupport
 import { QuestStepsList } from './pipeline/QuestStepsList';
 import { QuestPipelineModals } from './pipeline/QuestPipelineModals';
 import { CalmLoader } from '../../components/ui/CalmLoader';
+import { useAdjacentBlockPreloader } from './pipeline/useAdjacentBlockPreloader';
 
 interface QuestPipelineProps {
   questId: string;
@@ -65,8 +66,8 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
   const audio = useAudioEngine();
   const [activeCareScenario, setActiveCareScenario] = useState<DevelopmentalScenario | null>(null);
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
-
   const nav = useQuestNavigation({ questId, questTitle, subjectId, gradeId, steps });
+  useAdjacentBlockPreloader(nav.activePipelineSteps, nav.safeIndex);
   const gradeNumForCare = extractGradeNumber(String(nav.profile.currentGrade || 'grade_5'));
   const careOffer = useQuestCareBarOffer(gradeNumForCare);
   const sub = useTaskSubmission({
@@ -86,7 +87,6 @@ export const QuestPipeline: React.FC<QuestPipelineProps> = ({
       </div>
     );
   }
-
   const { session, layout, profile, depthMode, safeIndex, totalSteps, activeRawStep } = nav;
   const resolvedGradeId = gradeId || String(profile.currentGrade || 'grade_5');
 

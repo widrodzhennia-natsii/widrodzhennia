@@ -4,7 +4,7 @@ import { DensityPreference } from './useLayoutPrefsStore';
 export const MAX_COMFORT_PRESETS = 10;
 
 export type TextAiriness = 'normal' | 'relaxed';
-export type FontScale = 1 | 1.15 | 1.3 | 1.5;
+export type FontScale = 0.95 | 1 | 1.15 | 1.3 | 1.5;
 export type PresetDisplayMode = 'numbered_5' | 'named_3';
 export type ComfortToggleStyle = 'switch' | 'button';
 export type LinkedComfortTheme = 'comfort-light' | 'comfort-dark';
@@ -33,7 +33,7 @@ export interface ComfortQuickPreset {
 }
 
 const ALLOWED_THEME_IDS = new Set<ThemeMode>(THEME_OPTIONS.map((t) => t.id));
-const ALLOWED_SCALES: FontScale[] = [1, 1.15, 1.3, 1.5];
+const ALLOWED_SCALES: FontScale[] = [0.95, 1, 1.15, 1.3, 1.5];
 const ALLOWED_DENSITIES = new Set<DensityPreference>(['auto', 'slides', 'cascade', 'document']);
 const ALLOWED_CVD = new Set<CvdMode>(['none', 'deuteranopia-protanopia', 'tritanopia']);
 const ALLOWED_DUAL = new Set<DualCodingMode>(['auto', 'on', 'off']);

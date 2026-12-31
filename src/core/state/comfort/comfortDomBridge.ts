@@ -32,6 +32,7 @@ export const applyComfortToDom = (state: ComfortPersistedState): void => {
   const dualActive = resolveEffectiveDualCoding(state);
 
   document.documentElement.setAttribute('data-font-scale', String(state.fontScale));
+  document.documentElement.style.setProperty('--font-scale-factor', String(state.fontScale));
   document.documentElement.setAttribute('data-cvd', state.cvdMode);
   document.documentElement.setAttribute('data-high-contrast', String(state.highContrast));
   document.documentElement.setAttribute('data-tint', state.tintPreset);

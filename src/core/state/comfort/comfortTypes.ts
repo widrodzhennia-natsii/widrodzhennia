@@ -63,7 +63,7 @@ export interface ComfortPersistedState {
 }
 
 export const COMFORT_STORAGE_KEY = 'nush_comfort_v1';
-export const ALLOWED_SCALES: FontScale[] = [1, 1.15, 1.3, 1.5];
+export const ALLOWED_SCALES: FontScale[] = [0.95, 1, 1.15, 1.3, 1.5];
 export const ALLOWED_KEYPAD_MODES: KeypadMode[] = ['auto', 'always_internal', 'system_only'];
 export const ALLOWED_DEPTH_MODES: DepthMode[] = ['support', 'standard', 'challenge'];
 export const ALLOWED_SANDBOX_FOCUS_TINT_POLICIES: SandboxFocusTintPolicy[] = [

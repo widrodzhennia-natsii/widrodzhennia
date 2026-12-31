@@ -1,4 +1,14 @@
 import React, { useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  BookOpen,
+  Landmark,
+  Music,
+  NotebookPen,
+  Settings,
+  User,
+  Zap,
+} from 'lucide-react';
 import { Button } from '../ui/Button';
 import { RadialThemeMenu } from './RadialThemeMenu';
 import { HeaderSettingsMenu } from './HeaderSettingsMenu';
@@ -70,8 +80,10 @@ export const Header: React.FC<HeaderProps> = ({
           title={getBackTitle()}
           aria-label={getBackTitle()}
         >
-          {activeView !== 'doors' && <span aria-hidden="true">←</span>}
-          <span aria-hidden="true">🏛️</span>
+          {activeView !== 'doors' && (
+            <ArrowLeft size={15} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+          )}
+          <Landmark size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
           <span className="hidden sm:inline truncate">Навчальний Простір</span>
           <span className="sm:hidden">Простір</span>
         </button>
@@ -116,7 +128,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="Запустити мікрострічку (5–60 сек)"
             className="hidden sm:inline-flex"
           >
-            <span>⚡</span>
+            <Zap size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
             <span className="hidden xl:inline header-secondary-label">Мікрострічка</span>
           </Button>
 
@@ -129,7 +141,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="Вільна музична майстерня"
             className="hidden sm:inline-flex"
           >
-            <span>🎼</span>
+            <Music size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
           </Button>
 
           <Button
@@ -144,7 +156,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="Глобальний записничок учня"
             className="hidden sm:inline-flex"
           >
-            <span>📓</span>
+            <NotebookPen size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
             <span className="hidden lg:inline header-secondary-label">Записник</span>
           </Button>
 
@@ -157,7 +169,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="Офлайн-довідник і повторення"
             className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
           >
-            <span>📚</span>
+            <BookOpen size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
             <span className="hidden md:inline header-secondary-label">Довідник</span>
           </Button>
 
@@ -170,7 +182,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="Профіль учня"
             className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
           >
-            <span>👤</span>
+            <User size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
             <span className="hidden sm:inline header-secondary-label">Профіль</span>
           </Button>
 
@@ -183,7 +195,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="Інструменти та налаштування"
             className="btn btn-outline btn-sm min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
           >
-            <span>⚙️</span>
+            <Settings size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
             <span className="hidden md:inline header-secondary-label">Налаштування</span>
           </button>
 

@@ -4,7 +4,7 @@
    ========================================================================== */
 
 :root {
-  --font-family-base: 'e-Ukraine', 'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-family-base: 'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-family-easy: 'Andika', 'Noto Sans', system-ui, -apple-system, sans-serif;
   --font-family-body: var(--font-family-base);
   --comfort-font-scale: 1;
@@ -13,10 +13,20 @@
   --comfort-word-spacing: 0em;
 }
 
-/* Масштабування всього тексту без зламу верстки + незалежний базовий масштаб */
+/* Єдина шкала масштабування тексту (95% / 100% / 115% / 130% / 150%) без конфлікту */
+html {
+  --comfort-font-scale: 1;
+  font-size: calc(16px * var(--font-scale-factor, 1));
+}
+
+html[data-font-scale='0.95'] {
+  --comfort-font-scale: 0.95;
+  font-size: 15.2px;
+}
+
 html[data-font-scale='1'] {
   --comfort-font-scale: 1;
-  font-size: calc(16px * var(--base-font-scale, 1));
+  font-size: 16px;
 }
 
 html[data-font-scale='1.15'] {
@@ -51,19 +61,27 @@ html[data-font-scale='1.5'] {
   }
 }
 
-html[data-font-scale]:not([data-font-scale='1']) .text-\[10\.5px\] {
+html[data-font-scale='1.15'] .text-\[10\.5px\],
+html[data-font-scale='1.3'] .text-\[10\.5px\],
+html[data-font-scale='1.5'] .text-\[10\.5px\] {
   font-size: 0.72rem;
 }
 
-html[data-font-scale]:not([data-font-scale='1']) .text-\[11px\] {
+html[data-font-scale='1.15'] .text-\[11px\],
+html[data-font-scale='1.3'] .text-\[11px\],
+html[data-font-scale='1.5'] .text-\[11px\] {
   font-size: 0.75rem;
 }
 
-html[data-font-scale]:not([data-font-scale='1']) .text-\[13px\] {
+html[data-font-scale='1.15'] .text-\[13px\],
+html[data-font-scale='1.3'] .text-\[13px\],
+html[data-font-scale='1.5'] .text-\[13px\] {
   font-size: 0.875rem;
 }
 
-html[data-font-scale]:not([data-font-scale='1']) .text-\[14px\] {
+html[data-font-scale='1.15'] .text-\[14px\],
+html[data-font-scale='1.3'] .text-\[14px\],
+html[data-font-scale='1.5'] .text-\[14px\] {
   font-size: 0.95rem;
 }
 

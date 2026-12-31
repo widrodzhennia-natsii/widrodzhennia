@@ -40,3 +40,19 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </RouteFallbackBoundary>
 );
+
+if (typeof window !== 'undefined') {
+  const warmKatex = () => {
+    void import('./components/ui/richtext/MathFormulaRenderer')
+      .then((m) => m.preloadKatex())
+      .catch(() => {});
+  };
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+  };
+  if (typeof win.requestIdleCallback === 'function') {
+    win.requestIdleCallback(warmKatex, { timeout: 2000 });
+  } else {
+    window.setTimeout(warmKatex, 1500);
+  }
+}

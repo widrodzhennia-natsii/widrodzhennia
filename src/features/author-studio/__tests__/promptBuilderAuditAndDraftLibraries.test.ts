@@ -201,7 +201,8 @@ describe('Prompt builder audit fixes, wellbeing modes, ProgressBar & separate dr
     );
     expect(html).toContain('⏳');
     expect(html).toContain('aria-current="step"');
-    expect(html).toContain('☰ 15');
+    expect(html).toContain('Показати всі кроки уроку (15)');
+    expect(html).toContain('<svg');
   });
 
   it('renders combinable multi-select learning profiles, 6 human-logical sections, ambients, and merge/replace mode toggle', () => {

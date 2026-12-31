@@ -1,12 +1,30 @@
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas-pro';
-import { saveExportFileAcrossRuntimes } from '../../core/runtime/platformBridge';
+import {
+  detectAppRuntime,
+  saveExportFileAcrossRuntimes,
+} from '../../core/runtime/platformBridge';
 import {
   MeasuredPdfBlock,
+  PdfHtmlSection,
   groupPdfSlicesIntoRenderBatches,
   planSafePdfPageSlices,
+  resolvePdfRenderProfile,
+  splitExportBodyIntoSections,
+  splitOversizedSectionHtml,
 } from './pdfPaginationPlanner';
 import { sanitizeExportCss, sanitizeExportHtml } from '../../utils/sanitizeExportHtml';
+
+export interface PdfExportProgressInfo {
+  currentSection: number;
+  totalSections: number;
+  pagesRendered: number;
+  label?: string;
+}
+
+export interface PdfExportOptions {
+  onProgress?: (info: PdfExportProgressInfo) => void;
+}
 
 function extractStyleAndBodyFromHtml(html: string): {
   css: string;
@@ -23,7 +41,10 @@ function extractStyleAndBodyFromHtml(html: string): {
   };
 }
 
-function parseRgbColorToTuple(rgbString: string, fallback: [number, number, number]): [number, number, number] {
+function parseRgbColorToTuple(
+  rgbString: string,
+  fallback: [number, number, number]
+): [number, number, number] {
   const m = rgbString.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
   if (m) {
     return [Number(m[1]), Number(m[2]), Number(m[3])];
@@ -36,8 +57,23 @@ function parseRgbColorToTuple(rgbString: string, fallback: [number, number, numb
   return fallback;
 }
 
+function releaseCanvasBuffer(canvas: HTMLCanvasElement | null | undefined): void {
+  if (!canvas) return;
+  try {
+    canvas.width = 0;
+    canvas.height = 0;
+  } catch {
+    // Ignore detached canvas cleanup errors
+  }
+}
+
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
 async function waitForEmbeddedImages(container: HTMLElement): Promise<void> {
   const imgs = Array.from(container.querySelectorAll('img'));
+  if (imgs.length === 0) return;
   await Promise.all(
     imgs.map((img) => {
       if (img.complete) return Promise.resolve();
@@ -87,7 +123,8 @@ function measurePdfLayoutGeometry(rootEl: HTMLElement): {
   return { totalHeightPx, forcedBreakYs, blocks };
 }
 
-function renderPdfFooterDataUrl(
+function stampPdfFooter(
+  footerCanvas: HTMLCanvasElement,
   pageNumber: number,
   totalPages: number,
   widthPx: number,
@@ -96,11 +133,13 @@ function renderPdfFooterDataUrl(
   fontFamily: string
 ): string {
   const heightPx = 34;
-  const c = document.createElement('canvas');
-  c.width = widthPx;
-  c.height = heightPx;
-  const ctx = c.getContext('2d');
+  if (footerCanvas.width !== widthPx || footerCanvas.height !== heightPx) {
+    footerCanvas.width = widthPx;
+    footerCanvas.height = heightPx;
+  }
+  const ctx = footerCanvas.getContext('2d');
   if (ctx) {
+    ctx.globalAlpha = 1;
     ctx.fillStyle = bgColor;
     ctx.fillRect(0, 0, widthPx, heightPx);
     ctx.fillStyle = textColor;
@@ -110,16 +149,56 @@ function renderPdfFooterDataUrl(
     ctx.textBaseline = 'middle';
     ctx.fillText(`Сторінка ${pageNumber} з ${totalPages}`, widthPx - 8, heightPx / 2);
   }
-  return c.toDataURL('image/png');
+  return footerCanvas.toDataURL('image/png');
+}
+
+async function captureBatchWithFallback(
+  viewportEl: HTMLElement,
+  containerWidthPx: number,
+  batchHeightCss: number,
+  renderScale: number,
+  pageBgColor: string
+): Promise<HTMLCanvasElement> {
+  try {
+    return await html2canvas(viewportEl, {
+      scale: renderScale,
+      useCORS: false,
+      allowTaint: false,
+      backgroundColor: pageBgColor,
+      logging: false,
+      width: containerWidthPx,
+      height: batchHeightCss,
+      windowWidth: containerWidthPx,
+      imageTimeout: 4000,
+    });
+  } catch (firstErr) {
+    if (renderScale <= 1) {
+      throw firstErr;
+    }
+    await waitMs(40);
+    return html2canvas(viewportEl, {
+      scale: 1,
+      useCORS: false,
+      allowTaint: false,
+      backgroundColor: pageBgColor,
+      logging: false,
+      width: containerWidthPx,
+      height: batchHeightCss,
+      windowWidth: containerWidthPx,
+      imageTimeout: 4000,
+    });
+  }
 }
 
 /**
- * Generates a real downloadable multi-page A4 PDF binary directly in browser / Tauri / Neutralino / Android
- * with DOM-aware non-splitting pagination, active-theme or B&W styling, Ukrainian Cyrillic, SVG diagrams, and snapshots.
+ * Generates a downloadable multi-page A4 PDF directly in Web / Tauri (Linux, Windows, macOS) /
+ * Neutralino / Android. Renders strictly one chapter (or step sub-chunk) at a time and eagerly
+ * releases offscreen Cairo/Canvas backing stores to avoid OOM crashes on large multi-chapter books.
  */
 export async function exportHtmlToPdfDownload(
   standaloneHtml: string,
-  filename: string
+  filename: string,
+  options?: PdfExportOptions
 ): Promise<Uint8Array> {
   if (typeof document === 'undefined') {
     throw new Error('PDF rendering requires a browser DOM environment.');
@@ -128,15 +207,6 @@ export async function exportHtmlToPdfDownload(
   const { css, bodyHtml, isActiveTheme } = extractStyleAndBodyFromHtml(standaloneHtml);
   const containerWidthPx = 794; // A4 width at 96 DPI
 
-  const host = document.createElement('div');
-  host.setAttribute('aria-hidden', 'true');
-  host.style.position = 'fixed';
-  host.style.left = '-12000px';
-  host.style.top = '0';
-  host.style.width = `${containerWidthPx}px`;
-  host.style.zIndex = '-1';
-  host.style.pointerEvents = 'none';
-
   const sanitizedCss = sanitizeExportCss(
     css
       .replace(/:root\s*\{/g, '.pdf-export-root {')
@@ -144,7 +214,33 @@ export async function exportHtmlToPdfDownload(
       .replace(/@page\s*\{[\s\S]*?\}/g, '')
       .replace(/@media print\s*\{[\s\S]*$/g, '')
   );
-  const safeBodyHtml = sanitizeExportHtml(bodyHtml);
+
+  const rawSections = splitExportBodyIntoSections(bodyHtml);
+  const runtime = detectAppRuntime();
+  const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const profile = resolvePdfRenderProfile(runtime, userAgent, rawSections.length);
+
+  // Expand oversized chapters into step-bounded sub-chunks so html2canvas stays lightweight
+  const renderQueue: PdfHtmlSection[] = [];
+  for (const sec of rawSections) {
+    const subChunks = splitOversizedSectionHtml(sec.html, profile.maxStepsPerSubChunk);
+    subChunks.forEach((chunk, idx) => {
+      renderQueue.push({
+        html: chunk.html,
+        forceBreakBefore: idx === 0 && sec.forceBreakBefore,
+        label: sec.label,
+      });
+    });
+  }
+
+  const host = document.createElement('div');
+  host.setAttribute('aria-hidden', 'true');
+  host.style.position = 'fixed';
+  host.style.left = '-9999px';
+  host.style.top = '0';
+  host.style.width = `${containerWidthPx}px`;
+  host.style.zIndex = '-1';
+  host.style.pointerEvents = 'none';
 
   host.innerHTML = `<style>
     ${sanitizedCss}
@@ -157,13 +253,21 @@ export async function exportHtmlToPdfDownload(
       width: ${containerWidthPx}px !important;
       max-width: ${containerWidthPx}px !important;
       margin: 0 !important;
-      padding: 20px 28px 28px !important;
+      padding: 18px 28px 22px !important;
       box-sizing: border-box !important;
     }
+    .pdf-export-root .export-chapter--break {
+      break-before: auto !important;
+      page-break-before: auto !important;
+      margin-top: 0 !important;
+    }
     .pdf-export-root img { max-width: 100%; height: auto; }
-  </style><div class="pdf-export-viewport"><div class="pdf-export-root">${safeBodyHtml}</div></div>`;
+  </style><div class="pdf-export-viewport"><div class="pdf-export-root"></div></div>`;
 
   document.body.appendChild(host);
+
+  const reusablePageCanvas = document.createElement('canvas');
+  const reusableFooterCanvas = document.createElement('canvas');
 
   try {
     if (document.fonts && document.fonts.ready) {
@@ -173,9 +277,6 @@ export async function exportHtmlToPdfDownload(
     const viewportEl = (host.querySelector('.pdf-export-viewport') as HTMLElement) || host;
     const rootEl = (host.querySelector('.pdf-export-root') as HTMLElement) || host;
 
-    await waitForEmbeddedImages(rootEl);
-    await new Promise((resolve) => window.setTimeout(resolve, 60));
-
     const rootComputed = window.getComputedStyle(rootEl);
     const pageBgColor = isActiveTheme
       ? rootComputed.backgroundColor || '#ffffff'
@@ -183,7 +284,6 @@ export async function exportHtmlToPdfDownload(
     const pageTextColor = rootComputed.color || '#0f172a';
     const pageFontFamily = rootComputed.fontFamily || "'Noto Sans', sans-serif";
     const bgTuple = parseRgbColorToTuple(pageBgColor, [255, 255, 255]);
-
     viewportEl.style.background = pageBgColor;
 
     const pdf = new jsPDF({
@@ -201,108 +301,151 @@ export async function exportHtmlToPdfDownload(
     const marginBottomMm = 8 + footerReserveMm;
     const printableWidthMm = pageWidthMm - marginSideMm * 2;
     const printableHeightMm = pageHeightMm - marginTopMm - marginBottomMm;
-
-    // 1 mm in CSS pixels given containerWidthPx mapped to printableWidthMm
     const cssPxPerMm = containerWidthPx / printableWidthMm;
     const pageContentHeightPx = Math.floor(printableHeightMm * cssPxPerMm);
 
-    const { totalHeightPx, forcedBreakYs, blocks } = measurePdfLayoutGeometry(rootEl);
-    const slices = planSafePdfPageSlices({
-      totalHeightPx,
-      pageContentHeightPx,
-      forcedBreakYs,
-      blocks,
-    });
+    let pagesRendered = 0;
 
-    const batches = groupPdfSlicesIntoRenderBatches(slices, 4000);
-    const renderScale = 2;
-    let pageIdx = 0;
-
-    for (const batch of batches) {
-      const batchHeightCss = Math.max(1, Math.ceil(batch.endY - batch.startY));
-      viewportEl.style.height = `${batchHeightCss}px`;
-      rootEl.style.marginTop = `${-batch.startY}px`;
-
-      await new Promise((resolve) => window.setTimeout(resolve, 16));
-
-      const batchCanvas = await html2canvas(viewportEl, {
-        scale: renderScale,
-        useCORS: true,
-        backgroundColor: pageBgColor,
-        logging: false,
-        width: containerWidthPx,
-        height: batchHeightCss,
-        windowWidth: containerWidthPx,
+    for (let sIdx = 0; sIdx < renderQueue.length; sIdx++) {
+      const section = renderQueue[sIdx];
+      options?.onProgress?.({
+        currentSection: sIdx + 1,
+        totalSections: renderQueue.length,
+        pagesRendered,
+        label: section.label,
       });
 
-      const actualScale = batchCanvas.width / containerWidthPx;
+      rootEl.style.marginTop = '0px';
+      viewportEl.style.height = 'auto';
+      rootEl.innerHTML = sanitizeExportHtml(section.html);
 
-      for (const slice of batch.slices) {
-        const localTopPx = Math.max(0, Math.round((slice.startY - batch.startY) * actualScale));
-        const localBottomPx = Math.min(
-          batchCanvas.height,
-          Math.round((slice.endY - batch.startY) * actualScale)
-        );
-        const sliceCanvasH = Math.max(2, localBottomPx - localTopPx);
+      await waitForEmbeddedImages(rootEl);
+      await waitMs(profile.yieldMs);
 
-        const pageCanvas = document.createElement('canvas');
-        pageCanvas.width = batchCanvas.width;
-        pageCanvas.height = sliceCanvasH;
-        const ctx = pageCanvas.getContext('2d');
-        if (ctx) {
-          ctx.fillStyle = pageBgColor;
-          ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
-          ctx.drawImage(
-            batchCanvas,
-            0,
-            localTopPx,
-            batchCanvas.width,
-            sliceCanvasH,
-            0,
-            0,
-            batchCanvas.width,
-            sliceCanvasH
-          );
-        }
-
-        const imgData = pageCanvas.toDataURL('image/jpeg', 0.93);
-        const renderedHeightMm = (sliceCanvasH / pageCanvas.width) * printableWidthMm;
-
-        if (pageIdx > 0) {
-          pdf.addPage();
-        }
-        // Fill full A4 page with active/B&W background so margins look native
-        pdf.setFillColor(bgTuple[0], bgTuple[1], bgTuple[2]);
-        pdf.rect(0, 0, pageWidthMm, pageHeightMm, 'F');
-
-        pdf.addImage(
-          imgData,
-          'JPEG',
-          marginSideMm,
-          marginTopMm,
-          printableWidthMm,
-          Math.min(printableHeightMm, renderedHeightMm)
-        );
-
-        const footerUrl = renderPdfFooterDataUrl(
-          pageIdx + 1,
-          slices.length,
-          batchCanvas.width,
-          pageTextColor,
-          pageBgColor,
-          pageFontFamily
-        );
-        pdf.addImage(
-          footerUrl,
-          'PNG',
-          marginSideMm,
-          pageHeightMm - footerReserveMm - 2.5,
-          printableWidthMm,
-          4.6
-        );
-
-        pageIdx += 1;
+      const { totalHeightPx, forcedBreakYs, blocks } = measurePdfLayoutGeometry(rootEl);
+      if (totalHeightPx <= 2) {
+        rootEl.replaceChildren();
+        continue;
       }
+
+      const slices = planSafePdfPageSlices({
+        totalHeightPx,
+        pageContentHeightPx,
+        forcedBreakYs,
+        blocks,
+      });
+
+      const batches = groupPdfSlicesIntoRenderBatches(slices, profile.maxBatchHeightPx);
+
+      for (const batch of batches) {
+        const batchHeightCss = Math.max(1, Math.ceil(batch.endY - batch.startY));
+        viewportEl.style.height = `${batchHeightCss}px`;
+        rootEl.style.marginTop = `${-batch.startY}px`;
+
+        await waitMs(profile.isConstrainedRuntime ? 16 : 8);
+
+        let batchCanvas: HTMLCanvasElement | null = null;
+        try {
+          batchCanvas = await captureBatchWithFallback(
+            viewportEl,
+            containerWidthPx,
+            batchHeightCss,
+            profile.renderScale,
+            pageBgColor
+          );
+
+          const actualScale = batchCanvas.width / containerWidthPx;
+
+          for (const slice of batch.slices) {
+            const localTopPx = Math.max(0, Math.round((slice.startY - batch.startY) * actualScale));
+            const localBottomPx = Math.min(
+              batchCanvas.height,
+              Math.round((slice.endY - batch.startY) * actualScale)
+            );
+            const sliceCanvasH = Math.max(2, localBottomPx - localTopPx);
+
+            if (
+              reusablePageCanvas.width !== batchCanvas.width ||
+              reusablePageCanvas.height !== sliceCanvasH
+            ) {
+              reusablePageCanvas.width = batchCanvas.width;
+              reusablePageCanvas.height = sliceCanvasH;
+            }
+            const ctx = reusablePageCanvas.getContext('2d');
+            if (ctx) {
+              ctx.fillStyle = pageBgColor;
+              ctx.fillRect(0, 0, reusablePageCanvas.width, sliceCanvasH);
+              ctx.drawImage(
+                batchCanvas,
+                0,
+                localTopPx,
+                batchCanvas.width,
+                sliceCanvasH,
+                0,
+                0,
+                batchCanvas.width,
+                sliceCanvasH
+              );
+            }
+
+            const imgData = reusablePageCanvas.toDataURL('image/jpeg', profile.jpegQuality);
+            const renderedHeightMm = (sliceCanvasH / reusablePageCanvas.width) * printableWidthMm;
+
+            if (pagesRendered > 0) {
+              pdf.addPage();
+            }
+            pdf.setFillColor(bgTuple[0], bgTuple[1], bgTuple[2]);
+            pdf.rect(0, 0, pageWidthMm, pageHeightMm, 'F');
+
+            pdf.addImage(
+              imgData,
+              'JPEG',
+              marginSideMm,
+              marginTopMm,
+              printableWidthMm,
+              Math.min(printableHeightMm, renderedHeightMm),
+              undefined,
+              'FAST'
+            );
+
+            pagesRendered += 1;
+          }
+        } finally {
+          releaseCanvasBuffer(batchCanvas);
+          batchCanvas = null;
+        }
+      }
+
+      // Immediately release section DOM, SVG trees, and decoded images before moving on
+      rootEl.replaceChildren();
+      viewportEl.style.height = '1px';
+      await waitMs(profile.yieldMs);
+    }
+
+    // Stamp page numbers across all rendered pages using a single reused footer canvas
+    const totalPages = Math.max(1, pagesRendered);
+    const footerWidthPx = Math.round(containerWidthPx * Math.min(1.5, profile.renderScale));
+    for (let p = 1; p <= totalPages; p++) {
+      pdf.setPage(p);
+      const footerUrl = stampPdfFooter(
+        reusableFooterCanvas,
+        p,
+        totalPages,
+        footerWidthPx,
+        pageTextColor,
+        pageBgColor,
+        pageFontFamily
+      );
+      pdf.addImage(
+        footerUrl,
+        'PNG',
+        marginSideMm,
+        pageHeightMm - footerReserveMm - 2.5,
+        printableWidthMm,
+        4.6,
+        undefined,
+        'FAST'
+      );
     }
 
     const arrayBuffer = pdf.output('arraybuffer');
@@ -311,6 +454,8 @@ export async function exportHtmlToPdfDownload(
     await saveExportFileAcrossRuntimes(finalName, bytes, 'application/pdf');
     return bytes;
   } finally {
+    releaseCanvasBuffer(reusablePageCanvas);
+    releaseCanvasBuffer(reusableFooterCanvas);
     if (host.parentNode) {
       host.parentNode.removeChild(host);
     }

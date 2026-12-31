@@ -1,6 +1,9 @@
 import { BlockRoleTag, StoryBlock } from '../../../core/contracts/campaign.contract';
+import { CANONICAL_BLOCK_TYPES } from '../../../core/contracts/canonicalBlockTypes';
 import { EngineRegistry } from '../../../engines/registry';
 import { isExternalCanvasGameAvailable } from '../../../core/ingestion/bundledCanvasGamesIndex';
+
+export { CANONICAL_BLOCK_TYPES };
 
 export const BLOCK_ROLE_LABELS: Record<BlockRoleTag, string> = {
   theory: 'Чиста теорія',
@@ -8,24 +11,6 @@ export const BLOCK_ROLE_LABELS: Record<BlockRoleTag, string> = {
   engine_module: 'Рушій комбайна',
   sandbox_game: 'Ігровий модуль',
 };
-
-export const CANONICAL_BLOCK_TYPES = new Set<string>([
-  'block_dialogue',
-  'block_anchor_fact',
-  'block_theory_rule',
-  'block_interactive_sandbox',
-  'block_recognition_quiz',
-  'block_notebook_task',
-  'block_boss_challenge',
-  'block_somatic_pause',
-  'block_text_marking',
-  'block_logic_review',
-  'block_cloze_fill',
-  'block_matching_pairs',
-  'block_ordering_sequence',
-  'block_bias_detector',
-  'block_branching_decision',
-]);
 
 export const SUPPORTED_STEP_BLOCK_TYPES = new Set<string>([
   ...CANONICAL_BLOCK_TYPES,

@@ -85,7 +85,7 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
   const [dismissDiagBanner, setDismissDiagBanner] = useState(false);
   const [isBookExportOpen, setIsBookExportOpen] = useState(false);
   const [isAttributionOpen, setIsAttributionOpen] = useState(false);
-  const [showGrowthCard, setShowGrowthCard] = useState(true);
+  const [showGrowthCard, setShowGrowthCard] = useState(false);
 
   useEffect(() => {
     void hydrateMastery();

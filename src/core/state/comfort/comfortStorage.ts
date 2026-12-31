@@ -20,7 +20,18 @@ import {
   getSystemPrefersMoreContrast,
   getSystemPrefersReducedMotion,
 } from './comfortDomBridge';
-import { readRaw, writeJson } from '../../storage/safeLocalStorage';
+import { readJson, readRaw, writeJson, writeRaw } from '../../storage/safeLocalStorage';
+import { STORAGE_KEYS } from '../../storage/storageRegistry';
+
+const FONT_SCALE_MIGRATED_KEY = 'nush_font_scale_migrated_v1';
+
+export const mapLegacyBaseFontScale = (val: unknown): FontScale | null => {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num === 1) return null;
+  if (num <= 0.97) return 0.95;
+  if (num >= 1.1) return 1.15;
+  return null;
+};
 
 export const clampOpacity = (val: unknown): number => {
   const num = Number(val);
@@ -41,11 +52,37 @@ export const loadComfortState = (): ComfortPersistedState => {
     highContrast: sysContrast,
   });
 
+  const resolveInitialFontScale = (parsedFontScale?: unknown): FontScale => {
+    const scaleNum = Number(parsedFontScale) as FontScale;
+    const validComfortScale = ALLOWED_SCALES.includes(scaleNum) ? scaleNum : 1;
+    const alreadyMigrated = readRaw(FONT_SCALE_MIGRATED_KEY) === '1';
+
+    if (!alreadyMigrated) {
+      writeRaw(FONT_SCALE_MIGRATED_KEY, '1');
+      if (validComfortScale === 1) {
+        const legacyUi = readJson<{ baseFontScale?: unknown } | null>(
+          STORAGE_KEYS.UI_SETTINGS,
+          null
+        );
+        const migrated = mapLegacyBaseFontScale(legacyUi?.baseFontScale);
+        if (migrated !== null) {
+          return migrated;
+        }
+      }
+    }
+    return validComfortScale;
+  };
+
   try {
     const raw = readRaw(COMFORT_STORAGE_KEY);
-    if (!raw) return defaults;
+    if (!raw) {
+      return {
+        ...defaults,
+        fontScale: resolveInitialFontScale(1),
+      };
+    }
     const parsed = JSON.parse(raw);
-    const scaleNum = Number(parsed.fontScale) as FontScale;
+    const resolvedFontScale = resolveInitialFontScale(parsed.fontScale);
     const followSystemContrast =
       parsed.followSystemContrast !== undefined ? Boolean(parsed.followSystemContrast) : true;
     const storedHighContrast =
@@ -65,7 +102,7 @@ export const loadComfortState = (): ComfortPersistedState => {
       presetDisplayMode: parsed.presetDisplayMode === 'numbered_5' ? 'numbered_5' : 'named_3',
       easyReadingFont: Boolean(parsed.easyReadingFont),
       textAiriness: parsed.textAiriness === 'relaxed' ? 'relaxed' : 'normal',
-      fontScale: ALLOWED_SCALES.includes(scaleNum) ? scaleNum : 1,
+      fontScale: resolvedFontScale,
       calmMode: parsed.calmMode !== undefined ? Boolean(parsed.calmMode) : sysReduced,
       readingRuler: Boolean(parsed.readingRuler),
       flowDensity: baseDensity,

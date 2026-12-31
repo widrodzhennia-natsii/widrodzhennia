@@ -195,6 +195,37 @@ export function useAppNavigation() {
     openSimulatorLabAction(fromView);
   };
 
+  const resumeLesson = async (gradeId: string, subjectId: string, chapterIndex: number) => {
+    audio.playClick();
+    const normalizedGrade = ContentLoaderService.normalizeGradeId(gradeId);
+    if (!ContentLoaderService.isGradeContentLoaded(normalizedGrade)) {
+      await ContentLoaderService.loadGradeContent(normalizedGrade);
+    }
+    const parsedNum = Number(normalizedGrade.replace(/\D+/g, ''));
+    const resolvedGradeNum = Number.isFinite(parsedNum) && parsedNum >= 1 && parsedNum <= 12 ? parsedNum : currentGrade.gradeNumber;
+    const subj = ContentLoaderService.getSubjectById(subjectId, normalizedGrade);
+    const resolvedSubjectId = subj ? subj.id : subjectId;
+    const subjChapters = ContentLoaderService.getChaptersForSubject(resolvedSubjectId, normalizedGrade);
+    const clampedIdx = Math.max(0, Math.min(chapterIndex, Math.max(0, subjChapters.length - 1)));
+    const targetChapter = subjChapters[clampedIdx];
+    const existingStep = profile.questProgressMap?.[targetChapter?.id || '']?.lastStepIndex ?? 0;
+
+    setCurrentGrade(resolvedGradeNum);
+    setSelectedGradeId(normalizedGrade);
+    setSelectedSubjectId(resolvedSubjectId);
+    setSelectedSubject(resolvedGradeNum, resolvedSubjectId);
+    setPracticeModeOnly(false);
+
+    if (resolvedSubjectId) {
+      setSubjectChapterIndex(resolvedSubjectId, clampedIdx, existingStep);
+    }
+    if (targetChapter) {
+      markQuestStarted(targetChapter.id);
+      ScenarioBuilderService.loadChapterScenario(targetChapter, resolvedSubjectId);
+    }
+    setActiveView('game');
+  };
+
   return {
     activeView,
     selectedGradeId,
@@ -212,6 +243,7 @@ export function useAppNavigation() {
     openSubject,
     selectChapter,
     selectChapterPractice,
+    resumeLesson,
     goToNextChapter,
     toggleSubjectViewMode,
     toggleMapExpand,

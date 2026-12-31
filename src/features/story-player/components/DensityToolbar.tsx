@@ -1,4 +1,24 @@
 import React, { useState } from 'react';
+import {
+  ArrowLeft,
+  BookOpen,
+  BookText,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  EyeOff,
+  FileText,
+  Headphones,
+  Layers,
+  ListTree,
+  Maximize2,
+  MessageSquare,
+  Minimize2,
+  NotebookPen,
+  RotateCcw,
+  ScrollText,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { DensityPreference, ResolvedDensityMode } from '../../../core/state/useLayoutPrefsStore';
 import type { DepthMode } from '../../../core/state/comfort/comfortTypes';
 import { DEPTH_MODE_OPTIONS } from '../../../core/pedagogy/depthModeHelper';
@@ -91,24 +111,38 @@ export const DensityToolbar: React.FC<DensityToolbarProps> = ({
               className="hidden md:inline-flex items-center gap-1 density-seg-btn font-extrabold text-[var(--primary-dark)]"
               title={breadcrumbPath ? `Повернутися до тем предмета (${breadcrumbPath})` : 'Повернутися до тем предмета'}
             >
-              ← Теми
+              <ArrowLeft size={15} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+              <span>Теми</span>
             </button>
           )}
           <div className="density-seg-group">
-            {DENSITY_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setDensityMode(opt.id)}
-                className={`density-seg-btn ${densityMode === opt.id ? 'density-seg-btn--active' : ''}`}
-                aria-pressed={densityMode === opt.id}
-              >
-                {opt.label}
-                {opt.id === 'auto'
-                  ? ` (${effectiveDensity === 'slides' ? 'сл.' : effectiveDensity === 'cascade' ? 'каск.' : 'консп.'})`
-                  : ''}
-              </button>
-            ))}
+            {DENSITY_OPTIONS.map((opt) => {
+              const OptIcon =
+                opt.id === 'slides'
+                  ? Layers
+                  : opt.id === 'cascade'
+                  ? ListTree
+                  : opt.id === 'document'
+                  ? FileText
+                  : null;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setDensityMode(opt.id)}
+                  className={`density-seg-btn inline-flex items-center gap-1 ${densityMode === opt.id ? 'density-seg-btn--active' : ''}`}
+                  aria-pressed={densityMode === opt.id}
+                >
+                  {OptIcon && <OptIcon size={14} strokeWidth={2} aria-hidden="true" className="shrink-0" />}
+                  <span>
+                    {opt.label}
+                    {opt.id === 'auto'
+                      ? ` (${effectiveDensity === 'slides' ? 'сл.' : effectiveDensity === 'cascade' ? 'каск.' : 'консп.'})`
+                      : ''}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -119,11 +153,16 @@ export const DensityToolbar: React.FC<DensityToolbarProps> = ({
             <button
               type="button"
               onClick={onToggleContextPanel}
-              className={`density-seg-btn ${showContextPanel ? 'density-seg-btn--active' : ''}`}
+              className={`density-seg-btn inline-flex items-center gap-1 ${showContextPanel ? 'density-seg-btn--active' : ''}`}
               aria-pressed={showContextPanel}
               title={showContextPanel ? 'Сховати контекст уроку' : 'Показати контекст та деталі уроку'}
             >
-              {showContextPanel ? '🙈 Контекст' : '📖 Контекст'}
+              {showContextPanel ? (
+                <EyeOff size={15} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+              ) : (
+                <BookOpen size={15} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+              )}
+              <span>Контекст</span>
             </button>
           )}
 
@@ -131,10 +170,11 @@ export const DensityToolbar: React.FC<DensityToolbarProps> = ({
             <button
               type="button"
               onClick={resetLessonScope}
-              className="px-2 py-1 rounded-[var(--radius-sm)] border border-[var(--hl-border)] bg-[var(--hl-bg)] text-[var(--hl-text)] text-[11px] font-extrabold cursor-pointer hover:opacity-90"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-[var(--radius-sm)] border border-[var(--hl-border)] bg-[var(--hl-bg)] text-[var(--hl-text)] text-[11px] font-extrabold cursor-pointer hover:opacity-90"
               title="Повернути числа та формули до початкового зразка"
             >
-              ↺ Скинути
+              <RotateCcw size={14} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+              <span>Скинути</span>
             </button>
           )}
 
@@ -144,10 +184,16 @@ export const DensityToolbar: React.FC<DensityToolbarProps> = ({
             type="button"
             onClick={() => setToolsOpen((v) => !v)}
             aria-expanded={toolsOpen}
-            className={`density-seg-btn ${toolsOpen || hasActiveSecondaryTool ? 'density-seg-btn--active' : ''}`}
+            className={`density-seg-btn inline-flex items-center gap-1 ${toolsOpen || hasActiveSecondaryTool ? 'density-seg-btn--active' : ''}`}
             title="Лінзи тексту, Сторінка книги, Експорт, Записник, Аудіо та Ширина"
           >
-            ⚙ Інструменти{hasActiveSecondaryTool ? ' •' : ''} {toolsOpen ? '▴' : '▾'}
+            <SlidersHorizontal size={15} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+            <span>Інструменти{hasActiveSecondaryTool ? ' •' : ''}</span>
+            {toolsOpen ? (
+              <ChevronUp size={14} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+            ) : (
+              <ChevronDown size={14} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+            )}
           </button>
         </div>
 
@@ -180,18 +226,19 @@ export const DensityToolbar: React.FC<DensityToolbarProps> = ({
               <button
                 type="button"
                 onClick={toggleBookPageMode}
-                className={`density-seg-btn ${bookPageMode ? 'density-seg-btn--active' : ''}`}
+                className={`density-seg-btn inline-flex items-center gap-1 ${bookPageMode ? 'density-seg-btn--active' : ''}`}
                 aria-pressed={bookPageMode}
                 title="Суцільне читання тексту як сторінки підручника із закладками та маркерами"
               >
-                📖 Сторінка книги
+                <BookText size={15} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                <span>Сторінка книги</span>
               </button>
 
               {effectiveDensity === 'document' && (
                 <button
                   type="button"
                   onClick={toggleAutoPlayDialoguesInDoc}
-                  className={`density-seg-btn ${autoPlayDialoguesInDoc ? 'density-seg-btn--active' : ''}`}
+                  className={`density-seg-btn inline-flex items-center gap-1 ${autoPlayDialoguesInDoc ? 'density-seg-btn--active' : ''}`}
                   title={
                     autoPlayDialoguesInDoc
                       ? 'Діалоги друкуються поступово. Натисніть, щоб показувати одразу.'
@@ -199,58 +246,68 @@ export const DensityToolbar: React.FC<DensityToolbarProps> = ({
                   }
                   aria-pressed={autoPlayDialoguesInDoc}
                 >
-                  {autoPlayDialoguesInDoc ? '💬 Друк: Авто' : '💬 Друк: Одразу'}
+                  <MessageSquare size={15} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                  <span>{autoPlayDialoguesInDoc ? 'Друк: Авто' : 'Друк: Одразу'}</span>
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={toggleDocumentExpanded}
-                className={`density-seg-btn ${isDocumentExpanded ? 'density-seg-btn--active' : ''}`}
+                className={`density-seg-btn inline-flex items-center gap-1 ${isDocumentExpanded ? 'density-seg-btn--active' : ''}`}
                 title="Розширити область читання"
                 aria-pressed={isDocumentExpanded}
               >
-                {isDocumentExpanded ? '⤡ Стандарт' : '⤢ Ширше'}
+                {isDocumentExpanded ? (
+                  <Minimize2 size={15} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                ) : (
+                  <Maximize2 size={15} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                )}
+                <span>{isDocumentExpanded ? 'Стандарт' : 'Ширше'}</span>
               </button>
 
               {onOpenNotebook && (
                 <button
                   type="button"
                   onClick={onOpenNotebook}
-                  className="density-seg-btn"
+                  className="density-seg-btn inline-flex items-center gap-1"
                   title="Відкрити записничок учня для думок та усної практики"
                 >
-                  📓 Записник
+                  <NotebookPen size={15} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                  <span>Записник</span>
                 </button>
               )}
               {onOpenSolutionLog && (
                 <button
                   type="button"
                   onClick={onOpenSolutionLog}
-                  className="density-seg-btn"
+                  className="density-seg-btn inline-flex items-center gap-1"
                   title="Відкрити журнал вправ, спроб і міні-ігор теми"
                 >
-                  📜 Журнал вправ
+                  <ScrollText size={15} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                  <span>Журнал вправ</span>
                 </button>
               )}
               {onOpenAudiobook && (
                 <button
                   type="button"
                   onClick={onOpenAudiobook}
-                  className="density-seg-btn"
+                  className="density-seg-btn inline-flex items-center gap-1"
                   title="Офлайн-аудіохрестоматія для читання з голосом та диктантів"
                 >
-                  🎧 Аудіохрестоматія
+                  <Headphones size={15} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                  <span>Аудіохрестоматія</span>
                 </button>
               )}
               {onOpenExport && (
                 <button
                   type="button"
                   onClick={onOpenExport}
-                  className="density-seg-btn"
+                  className="density-seg-btn inline-flex items-center gap-1"
                   title="Експортувати поточний урок або всю книгу предмета у PDF, HTML чи Markdown"
                 >
-                  📥 Експорт
+                  <Download size={15} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                  <span>Експорт</span>
                 </button>
               )}
             </div>

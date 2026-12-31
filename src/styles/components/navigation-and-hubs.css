@@ -262,6 +262,18 @@
   box-shadow: 0 0 0 2px var(--hl-border);
 }
 
+@media (pointer: coarse), (max-width: 767px) {
+  .progress-track {
+    min-height: 32px;
+  }
+
+  .progress-dot::after {
+    content: '';
+    position: absolute;
+    inset: -14px;
+  }
+}
+
 /* Radial Theme Menu */
 .radial-theme-popover {
   background-color: var(--surface);

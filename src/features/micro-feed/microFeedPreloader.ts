@@ -1,6 +1,7 @@
 import { MicroFeedDeckOptions, MicroFrame } from '../../core/contracts/microFeed.contract';
 import { buildMicroFeedDeck } from '../../core/pedagogy/microFeedDeckBuilder';
 import { ContentLoaderService } from '../../services/contentLoaderService';
+import { preloadKatex } from '../../components/ui/richtext/MathFormulaRenderer';
 
 let modalChunkPromise: Promise<{ default: React.ComponentType }> | null = null;
 let idleScheduled = false;
@@ -44,6 +45,7 @@ function buildOptionsSignature(options: MicroFeedDeckOptions): string {
 
 export function prewarmMicroFeedDeck(options: MicroFeedDeckOptions): Promise<MicroFrame[]> {
   void preloadMicroFeedChunk();
+  void preloadKatex().catch(() => {});
   const signature = buildOptionsSignature(options);
   const now = Date.now();
   if (prewarmedDeck && prewarmedDeck.signature === signature && now - prewarmedDeck.createdAt < 30_000) {
@@ -79,6 +81,7 @@ export function scheduleMicroFeedIdlePrefetch(gradeId: string): void {
 
   const runPrefetch = () => {
     void preloadMicroFeedChunk();
+    void preloadKatex().catch(() => {});
     void ContentLoaderService.loadGradeContent(gradeId || 'grade_5');
     void import('../../core/storage/db').then((m) => m.db.getAllSrsCards()).catch(() => []);
   };

@@ -15,6 +15,7 @@ import { buildMicroFeedDeck } from '../../core/pedagogy/microFeedDeckBuilder';
 import { BUILTIN_MICRO_FEED_PRESETS } from '../../core/pedagogy/microFeedPresets';
 import { extractMicroFramesFromChapter } from '../../core/pedagogy/microFeedExtractor';
 import { consumePrewarmedMicroFeedDeck } from './microFeedPreloader';
+import { preloadKatex } from '../../components/ui/richtext/MathFormulaRenderer';
 import { ContentLoaderService } from '../../services/contentLoaderService';
 import {
   jumpFromMicroFrameToLesson,
@@ -91,6 +92,12 @@ export const MicroFeedModal: React.FC = () => {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const frameShownAtRef = useRef<number>(Date.now());
   const [variantNonce, setVariantNonce] = useState(0);
+
+  useEffect(() => {
+    if (isFeedOpen) {
+      void preloadKatex().catch(() => {});
+    }
+  }, [isFeedOpen]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [ratedById, setRatedById] = useState<Record<string, FsrsRating>>({});
   const [toastMsg, setToastMsg] = useState<string | null>(null);

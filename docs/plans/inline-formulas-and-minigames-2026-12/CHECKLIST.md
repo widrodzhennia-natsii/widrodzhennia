@@ -1,0 +1,5 @@
+- [x] [Етап 1: CSP та запуск мініігор](./01-csp-and-minigames-launch.md)
+- [x] [Етап 2: Синхронний кеш і передзавантаження KaTeX](./02-katex-sync-cache-and-preload.md)
+- [x] [Етап 3: Єдиний рендер інлайнів у діалогах](./03-dialogue-inline-typewriter-reveal.md)
+- [x] [Етап 4: Прискорення завантаження ігор та узгодження типів блоків](./04-game-loading-and-pipeline-canonical-types.md)
+- [x] [Етап 5: Регресійні тести та ручна перевірка](./05-regression-tests-and-manual-verification.md)

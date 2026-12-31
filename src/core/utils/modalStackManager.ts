@@ -27,6 +27,10 @@ export function getModalStackDepth(): number {
   return modalStack.length;
 }
 
+export function hasActiveModal(): boolean {
+  return modalStack.length > 0;
+}
+
 export function clearModalStackForTests(): void {
   modalStack.length = 0;
 }

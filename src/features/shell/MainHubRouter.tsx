@@ -67,6 +67,7 @@ export const MainHubRouter: React.FC = () => {
           studentName={studentName}
           onOpenDoor={nav.openDoor}
           onOpenProfile={() => nav.toggleProfile(true)}
+          onResumeLastLesson={nav.resumeLesson}
         />
       );
 

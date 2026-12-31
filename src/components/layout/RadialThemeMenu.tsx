@@ -71,11 +71,11 @@ export const RadialThemeMenu: React.FC = () => {
         preferredMaxHeight={640}
         align="end"
         className="radial-theme-popover"
-        ariaLabel="Радіальне меню вибору палітри та особливого комфорту читання"
+        ariaLabel="Палітра оформлення і комфорт читання"
       >
         <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--border)] min-w-0">
           <span className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--primary-dark)] truncate">
-            🎨 Тема (12 палітр)
+            🎨 Палітра оформлення і комфорт
           </span>
           <button
             type="button"

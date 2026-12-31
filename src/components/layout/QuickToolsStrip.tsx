@@ -1,4 +1,15 @@
 import React from 'react';
+import {
+  CalendarDays,
+  FlaskConical,
+  Handshake,
+  Headphones,
+  Landmark,
+  Lock,
+  Music,
+  Shield,
+  type LucideIcon,
+} from 'lucide-react';
 import { Button } from '../ui/Button';
 import { useShallow } from 'zustand/react/shallow';
 import { useSessionStore } from '../../core/state/useSessionStore';
@@ -14,9 +25,21 @@ const TOOL_PREFETCHERS: Partial<Record<QuickToolDescriptor['id'], () => Promise<
 import {
   DEFAULT_LIFE_SKILLS_TAB,
   QuickToolDescriptor,
+  QuickToolId,
   QuickToolSurface,
   getQuickToolsForSurface,
 } from './quickToolsRegistry';
+
+const QUICK_TOOL_ICONS: Record<QuickToolId, LucideIcon> = {
+  simulator_lab: FlaskConical,
+  diary: CalendarDays,
+  audiobook: Headphones,
+  coop: Handshake,
+  life_skills: Shield,
+  keepsakes: Landmark,
+  music_studio: Music,
+  author_studio: Lock,
+};
 
 export interface QuickToolLaunchContext {
   surface: QuickToolSurface;
@@ -125,6 +148,7 @@ export const QuickToolsStrip: React.FC<QuickToolsStripProps> = ({
         const handlePrefetch = prefetcher
           ? () => prefetchChunkOnce(`tool:${tool.id}`, prefetcher)
           : undefined;
+        const ToolIcon = QUICK_TOOL_ICONS[tool.id];
         return (
           <Button
             key={tool.id}
@@ -141,7 +165,7 @@ export const QuickToolsStrip: React.FC<QuickToolsStripProps> = ({
                 : `${buttonClassName} min-h-[40px] sm:min-h-0`
             }
           >
-            <span aria-hidden="true">{tool.icon}</span>{' '}
+            <ToolIcon size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
             <span>{label}</span>
           </Button>
         );

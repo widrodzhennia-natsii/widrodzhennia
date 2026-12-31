@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DifficultyTier, StoryBlock } from '../../../core/contracts/campaign.contract';
 import { useShallow } from 'zustand/react/shallow';
-import { useSessionStore } from '../../../core/state/useSessionStore';
 import { useProfileStore } from '../../../core/state/useProfileStore';
 import { useComfortStore } from '../../../core/state/useComfortStore';
 import {
@@ -18,15 +17,8 @@ import { StepFeedbackState } from '../blocks/blockProps';
 import { useDocumentScrollTracker } from '../hooks/useDocumentScrollTracker';
 import { usePracticeTaskFilter } from '../hooks/usePracticeTaskFilter';
 import type { EarnedKeepsakeRecord } from '../../../core/contracts/keepsake.contract';
-import {
-  dismissExternalGameDiscovery,
-  getNewlyAvailableExternalGamesForQuest,
-  syncKnownExternalGamesBaseline,
-} from '../../../core/ingestion/externalGameDiscoveryTracker';
-import {
-  getCanvasGamesAvailabilityRevision,
-  subscribeCanvasGamesAvailability,
-} from '../../../core/ingestion/bundledCanvasGamesIndex';
+import { useExternalGameDiscovery } from './useExternalGameDiscovery';
+import { useQuestSessionSlice } from './useQuestSessionSlice';
 import { runFinalizeQuestCompletion } from './finalizeQuestCompletion';
 import { getStepTitle, triggerCareBoundaryIfIdle } from '../../care-rhythm/questCareHelpers';
 import {
@@ -45,40 +37,7 @@ interface UseQuestNavigationParams {
 }
 
 export function useQuestNavigation({ questId, questTitle, subjectId, gradeId, steps }: UseQuestNavigationParams) {
-  const session = useSessionStore(
-    useShallow((s) => ({
-      currentStepIndex: s.currentStepIndex,
-      nextStep: s.nextStep,
-      goToStep: s.goToStep,
-      setQuest: s.setQuest,
-      inputDrafts: s.inputDrafts,
-      completedBlockIds: s.completedBlockIds,
-      deferredBlockIds: s.deferredBlockIds,
-      questLaunchMeta: s.questLaunchMeta,
-      dismissQuestLaunchBanner: s.dismissQuestLaunchBanner,
-      setInputDraft: s.setInputDraft,
-      markBlockCompleted: s.markBlockCompleted,
-      deferBlock: s.deferBlock,
-      isPracticeModeOnly: s.isPracticeModeOnly,
-      setPracticeModeOnly: s.setPracticeModeOnly,
-      isQuestCompletedSummaryVisible: s.isQuestCompletedSummaryVisible,
-      setQuestCompletedSummaryVisible: s.setQuestCompletedSummaryVisible,
-      variantNonce: s.variantNonce,
-      bumpVariantNonce: s.bumpVariantNonce,
-      returnFromTheoryStep: s.returnFromTheoryStep,
-      jumpToTheoryAndRemember: s.jumpToTheoryAndRemember,
-      returnFromTheory: s.returnFromTheory,
-      activeTextLens: s.activeTextLens,
-      setActiveTextLens: s.setActiveTextLens,
-      openRewardGame: s.openRewardGame,
-      openPortfolio: s.openPortfolio,
-      openDiary: s.openDiary,
-      openAudiobook: s.openAudiobook,
-      openKeepsakesHall: s.openKeepsakesHall,
-      sandboxState: s.sandboxState,
-      updateSandboxState: s.updateSandboxState,
-    }))
-  );
+  const session = useQuestSessionSlice();
 
   const initLessonScope = useLessonScopeStore((s) => s.initScope);
   const resetLessonScope = useLessonScopeStore((s) => s.resetScope);
@@ -122,17 +81,6 @@ export function useQuestNavigation({ questId, questTitle, subjectId, gradeId, st
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  const [discoveryDismissTick, setDiscoveryDismissTick] = useState(0);
-  const availabilityRevision = useSyncExternalStore(
-    subscribeCanvasGamesAvailability,
-    getCanvasGamesAvailabilityRevision,
-    getCanvasGamesAvailabilityRevision
-  );
-
-  useEffect(() => {
-    syncKnownExternalGamesBaseline();
-  }, [availabilityRevision]);
-
   const effectiveDensity = resolveEffectiveDensity(layout.densityMode, viewportWidth);
   const { activePipelineSteps, findNearestTheoryIndex } = usePracticeTaskFilter(
     steps,
@@ -140,10 +88,8 @@ export function useQuestNavigation({ questId, questTitle, subjectId, gradeId, st
     subjectId
   );
 
-  const newlyAvailableExternalGames = useMemo(() => {
-    void availabilityRevision;
-    void discoveryDismissTick;
-    return getNewlyAvailableExternalGamesForQuest({
+  const { newlyAvailableExternalGames, handleDismissExternalGameDiscovery } =
+    useExternalGameDiscovery({
       questId,
       subjectId,
       steps,
@@ -151,21 +97,6 @@ export function useQuestNavigation({ questId, questTitle, subjectId, gradeId, st
       completedQuestIds: profile.completedQuestIds,
       completedTaskIds: profile.completedTaskIds,
     });
-  }, [
-    questId,
-    subjectId,
-    steps,
-    activePipelineSteps,
-    profile.completedQuestIds,
-    profile.completedTaskIds,
-    availabilityRevision,
-    discoveryDismissTick,
-  ]);
-
-  const handleDismissExternalGameDiscovery = (engineId: string) => {
-    dismissExternalGameDiscovery(questId, engineId);
-    setDiscoveryDismissTick((t) => t + 1);
-  };
 
   const resetLocalState = () => {
     setCleanFirstTryStreakInLesson(0);

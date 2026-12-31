@@ -2,10 +2,8 @@ import React from 'react';
 import { Button } from '../ui/Button';
 import { ViewportPopover } from '../ui/ViewportPopover';
 import { ComfortToggleControl } from '../comfort/ComfortToggleControl';
-import { ComfortQuickPresetsBar } from '../comfort/ComfortQuickPresetsBar';
-import { THEME_OPTIONS, useThemeStore } from '../../core/state/useThemeStore';
-import { useComfortStore } from '../../core/state/useComfortStore';
-import { BaseFontScale, useSettingsStore } from '../../core/state/useSettingsStore';
+import { FontScale, useComfortStore } from '../../core/state/useComfortStore';
+import { useSettingsStore } from '../../core/state/useSettingsStore';
 import { useLayoutPrefsStore } from '../../core/state/useLayoutPrefsStore';
 import { useAuthorGateStore } from '../../core/state/useAuthorGateStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -36,15 +34,10 @@ export const HeaderSettingsMenu: React.FC<HeaderSettingsMenuProps> = ({
   onToggleMute,
   onToggleAmbient,
 }) => {
-  const { themeMode } = useThemeStore();
   const {
-    comfortPresetActive,
-    highContrast,
-    cvdMode,
-    setTheme,
+    fontScale,
     setPanelOpen,
-    toggleHighContrast,
-    setCvdMode,
+    setFontScale,
   } = useComfortStore();
   const {
     typingSpeedMs,
@@ -52,14 +45,12 @@ export const HeaderSettingsMenu: React.FC<HeaderSettingsMenuProps> = ({
     captchaDurationSec,
     captchaErrorThreshold,
     captchaMaxCycles,
-    baseFontScale,
     typingAudioEnabled,
     setTypingSpeedMs,
     setVolume,
     setCaptchaDurationSec,
     setCaptchaErrorThreshold,
     setCaptchaMaxCycles,
-    setBaseFontScale,
     setTypingAudioEnabled,
   } = useSettingsStore();
   const { prolongedAnimations, toggleProlongedAnimations } = useLayoutPrefsStore();
@@ -178,132 +169,41 @@ export const HeaderSettingsMenu: React.FC<HeaderSettingsMenuProps> = ({
         </div>
       </div>
 
-      {/* 1. Theme Palettes (12 global themes + Special Reading Comfort & Visual Accessibility) */}
-      <div className="settings-section">
-        <div className="settings-section-title">Палітра оформлення і особливий комфорт</div>
-        <div className="space-y-2">
-          <div>
-            <div className="text-[11px] font-bold text-[var(--text-muted)] mb-1">
-              Світлі, комфорт та контраст
-            </div>
-            <div className="theme-choice-grid">
-              {THEME_OPTIONS.filter((t) => t.group === 'light').map((opt) => {
-                const isSelected = themeMode === opt.id;
-                const isComfortSpec = Boolean(opt.isComfortSpecialty);
-                const isContrastSpec = Boolean(opt.isHighContrastSpecialty);
-                const isSpec = isComfortSpec || isContrastSpec;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setTheme(opt.id)}
-                    className={`theme-choice-btn ${isSelected ? 'theme-choice-btn--active' : ''} ${
-                      isSpec && !isSelected ? 'border-dashed border-[var(--hl-border)]' : ''
-                    } ${
-                      ((isComfortSpec && comfortPresetActive) || (isContrastSpec && highContrast)) &&
-                      !isSelected
-                        ? 'border-[var(--accent)]'
-                        : ''
-                    }`}
-                  >
-                    <span className="truncate">
-                      {opt.label}
-                      {isComfortSpec ? ' ✦' : isContrastSpec ? ' ◈' : ''}
-                    </span>
-                    {isSelected && <span>✓</span>}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <div className="text-[11px] font-bold text-[var(--text-muted)] mb-1">
-              Темні, контраст та монохром (0% кольору)
-            </div>
-            <div className="theme-choice-grid">
-              {THEME_OPTIONS.filter((t) => t.group !== 'light').map((opt) => {
-                const isSelected = themeMode === opt.id;
-                const isComfortSpec = Boolean(opt.isComfortSpecialty);
-                const isContrastSpec = Boolean(opt.isHighContrastSpecialty);
-                const isSpec = isComfortSpec || isContrastSpec;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setTheme(opt.id)}
-                    className={`theme-choice-btn ${isSelected ? 'theme-choice-btn--active' : ''} ${
-                      isSpec && !isSelected ? 'border-dashed border-[var(--hl-border)]' : ''
-                    } ${
-                      ((isComfortSpec && comfortPresetActive) || (isContrastSpec && highContrast)) &&
-                      !isSelected
-                        ? 'border-[var(--accent)]'
-                        : ''
-                    }`}
-                  >
-                    <span className="truncate">
-                      {opt.label}
-                      {isComfortSpec ? ' ✦' : isContrastSpec ? ' ◈' : ''}
-                    </span>
-                    {isSelected && <span>✓</span>}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2 pt-1 min-w-0 max-w-full">
-            <ComfortToggleControl
-              compact
-              onOpenSettings={() => {
-                onClose();
-                setPanelOpen(true);
-              }}
-            />
-
-            <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
-              <Button
-                type="button"
-                variant={highContrast ? 'accent' : 'outline'}
-                size="sm"
-                className="flex-1"
-                onClick={toggleHighContrast}
-              >
-                ◈ Контраст{highContrast ? ' ✓' : ''}
-              </Button>
-              <Button
-                type="button"
-                variant={cvdMode !== 'none' ? 'accent' : 'outline'}
-                size="sm"
-                className="flex-1"
-                onClick={() =>
-                  setCvdMode(cvdMode === 'deuteranopia-protanopia' ? 'none' : 'deuteranopia-protanopia')
-                }
-              >
-                🔷 Okabe–Ito{cvdMode !== 'none' ? ' ✓' : ''}
-              </Button>
-            </div>
-
-            <ComfortQuickPresetsBar
-              onOpenManager={() => {
-                onClose();
-                setPanelOpen(true);
-              }}
-            />
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="w-full"
-              onClick={() => {
-                onClose();
-                setPanelOpen(true);
-              }}
-            >
-              ⚙️ Налаштувати особливий комфорт
-            </Button>
-          </div>
+      {/* 1. Compact Reading Comfort Entry (full 12 themes & contrast live in RadialThemeMenu / ComfortSettingsPanel) */}
+      <div className="settings-section space-y-2">
+        <div className="settings-section-title">Вигляд і комфорт</div>
+        <ComfortToggleControl
+          compact
+          onOpenSettings={() => {
+            onClose();
+            setPanelOpen(true);
+          }}
+        />
+        <div className="flex flex-col gap-1.5 min-w-0 max-w-full">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-full sm:hidden min-h-[44px]"
+            onClick={() => {
+              onClose();
+              setPanelOpen(true);
+            }}
+          >
+            🎨 Палітра (12 тем) та контраст
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-full"
+            onClick={() => {
+              onClose();
+              setPanelOpen(true);
+            }}
+          >
+            ⚙️ Детальний комфорт читання
+          </Button>
         </div>
       </div>
 
@@ -317,7 +217,7 @@ export const HeaderSettingsMenu: React.FC<HeaderSettingsMenuProps> = ({
             size="sm"
             onClick={onToggleAmbient}
           >
-            {isAmbientPlaying ? '🎵 Музика: Увімк' : '🔇 Музика: Вимк'}
+            {isAmbientPlaying ? '🎵 Фонова музика: Увімк' : '🔇 Фонова музика: Вимк'}
           </Button>
           <Button
             type="button"
@@ -325,7 +225,7 @@ export const HeaderSettingsMenu: React.FC<HeaderSettingsMenuProps> = ({
             size="sm"
             onClick={onToggleMute}
           >
-            {isMuted ? '🔕 Ефекти: Вимк' : '🔔 Ефекти: Увімк'}
+            {isMuted ? '🔕 Загальний звук: Вимк' : '🔔 Загальний звук: Увімк'}
           </Button>
         </div>
 
@@ -374,18 +274,18 @@ export const HeaderSettingsMenu: React.FC<HeaderSettingsMenuProps> = ({
         <div className="settings-section-title">Читання, шрифт і діалоги</div>
         <div>
           <div className="flex justify-between text-xs font-bold mb-1">
-            <span>Базовий розмір тексту</span>
-            <span className="tabular-nums font-mono">{Math.round(baseFontScale * 100)}%</span>
+            <span>Масштаб тексту</span>
+            <span className="tabular-nums font-mono">{Math.round(fontScale * 100)}%</span>
           </div>
           <div className="flex flex-wrap gap-1 min-w-0 max-w-full">
-            {([0.95, 1, 1.1, 1.2] as BaseFontScale[]).map((sc) => (
+            {([0.95, 1, 1.15, 1.3, 1.5] as FontScale[]).map((sc) => (
               <Button
                 key={sc}
                 type="button"
                 size="sm"
-                variant={baseFontScale === sc ? 'accent' : 'outline'}
+                variant={fontScale === sc ? 'accent' : 'outline'}
                 className="flex-1"
-                onClick={() => setBaseFontScale(sc)}
+                onClick={() => setFontScale(sc)}
               >
                 {Math.round(sc * 100)}%
               </Button>
@@ -414,61 +314,67 @@ export const HeaderSettingsMenu: React.FC<HeaderSettingsMenuProps> = ({
         </div>
       </div>
 
-      {/* 4. Cognitive Captcha & Hints Tuning */}
-      <div className="settings-section space-y-2.5">
-        <div className="settings-section-title">Когнітивна пауза та підказки</div>
-
-        <div>
-          <div className="flex justify-between text-xs font-bold mb-1">
-            <span>Таймер роздумів</span>
-            <span className="tabular-nums font-mono">{captchaDurationSec} с</span>
+      {/* 4. Cognitive Captcha & Hints Tuning (collapsed for teacher/methodist) */}
+      <details className="settings-section group">
+        <summary className="settings-section-title cursor-pointer select-none flex items-center justify-between gap-2 list-none">
+          <span>🎓 Налаштування для вчителя / методиста</span>
+          <span className="text-[11px] font-bold text-[var(--text-muted)] group-open:rotate-180 transition-transform" aria-hidden="true">
+            ▾
+          </span>
+        </summary>
+        <div className="space-y-2.5 pt-2">
+          <div>
+            <div className="flex justify-between text-xs font-bold mb-1">
+              <span>Таймер роздумів</span>
+              <span className="tabular-nums font-mono">{captchaDurationSec} с</span>
+            </div>
+            <input
+              type="range"
+              min="5"
+              max="45"
+              step="5"
+              value={captchaDurationSec}
+              onChange={(e) => setCaptchaDurationSec(Number(e.target.value))}
+              className="settings-range"
+              aria-label="Тривалість когнітивної паузи"
+            />
           </div>
-          <input
-            type="range"
-            min="5"
-            max="45"
-            step="5"
-            value={captchaDurationSec}
-            onChange={(e) => setCaptchaDurationSec(Number(e.target.value))}
-            className="settings-range"
-            aria-label="Тривалість когнітивної паузи"
-          />
-        </div>
 
-        <div>
-          <div className="flex justify-between text-xs font-bold mb-1">
-            <span>Поріг повторних помилок</span>
-            <span className="tabular-nums font-mono">{captchaErrorThreshold}</span>
+          <div>
+            <div className="flex justify-between text-xs font-bold mb-1">
+              <span>Поріг повторних помилок</span>
+              <span className="tabular-nums font-mono">{captchaErrorThreshold}</span>
+            </div>
+            <input
+              type="range"
+              min="1"
+              max="5"
+              step="1"
+              value={captchaErrorThreshold}
+              onChange={(e) => setCaptchaErrorThreshold(Number(e.target.value))}
+              className="settings-range"
+              aria-label="Поріг повторних помилок"
+            />
           </div>
-          <input
-            type="range"
-            min="1"
-            max="5"
-            step="1"
-            value={captchaErrorThreshold}
-            onChange={(e) => setCaptchaErrorThreshold(Number(e.target.value))}
-            className="settings-range"
-            aria-label="Поріг повторних помилок"
-          />
-        </div>
 
-        <div>
-          <div className="flex justify-between text-xs font-bold mb-1">
-            <span>Циклів до альтернатив</span>
-            <span className="tabular-nums font-mono">{captchaMaxCycles}</span>
+          <div>
+            <div className="flex justify-between text-xs font-bold mb-1">
+              <span>Циклів до альтернатив</span>
+              <span className="tabular-nums font-mono">{captchaMaxCycles}</span>
+            </div>
+            <input
+              type="range"
+              min="1"
+              max="5"
+              step="1"
+              value={captchaMaxCycles}
+              onChange={(e) => setCaptchaMaxCycles(Number(e.target.value))}
+              className="settings-range"
+              aria-label="Кількість циклів до альтернативних пропозицій"
+            />
           </div>
-          <input
-            type="range"
-            min="1"
-            max="5"
-            step="1"
-            value={captchaMaxCycles}
-            onChange={(e) => setCaptchaMaxCycles(Number(e.target.value))}
-            className="settings-range"
-            aria-label="Кількість циклів до альтернативних пропозицій"
-          />
         </div>
-      </div>
+      </details>
 
       {/* 4.5 Animation & Energy Saving Preferences */}
       <div className="settings-section space-y-2">

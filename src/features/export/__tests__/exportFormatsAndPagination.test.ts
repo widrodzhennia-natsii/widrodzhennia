@@ -19,6 +19,9 @@ import { BW_PRINT_PALETTE } from '../exportThemeStyles';
 import {
   groupPdfSlicesIntoRenderBatches,
   planSafePdfPageSlices,
+  resolvePdfRenderProfile,
+  splitExportBodyIntoSections,
+  splitOversizedSectionHtml,
 } from '../pdfPaginationPlanner';
 
 function makeFixtureLesson(longQuizOption = false): ExportLessonEntry {
@@ -659,5 +662,39 @@ describe('Export themes, balanced quiz grid, math formatting, PDF pagination, an
     expect(auditedBooks).toBeGreaterThan(0);
     expect(issues).toEqual([]);
   });
+
+  it('selects low-memory PDF render profiles for Linux Tauri AppImage, Android, and large multi-chapter books', () => {
+    const linuxTauriLarge = resolvePdfRenderProfile(
+      'tauri',
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15',
+      18
+    );
+    expect(linuxTauriLarge.isConstrainedRuntime).toBe(true);
+    expect(linuxTauriLarge.renderScale).toBeLessThanOrEqual(1.25);
+    expect(linuxTauriLarge.maxBatchHeightPx).toBeLessThanOrEqual(1800);
+    expect(linuxTauriLarge.maxStepsPerSubChunk).toBeLessThanOrEqual(6);
+
+    const androidSmall = resolvePdfRenderProfile(
+      'android',
+      'Mozilla/5.0 (Linux; Android 14)',
+      2
+    );
+    expect(androidSmall.isConstrainedRuntime).toBe(true);
+    expect(androidSmall.renderScale).toBeLessThanOrEqual(1.5);
+
+    const desktopSmall = resolvePdfRenderProfile(
+      'web',
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+      2
+    );
+    expect(desktopSmall.isConstrainedRuntime).toBe(false);
+    expect(desktopSmall.renderScale).toBe(2);
+
+    const fallbackSections = splitExportBodyIntoSections('<article class="export-chapter"><h2>Тест</h2></article>');
+    expect(fallbackSections).toHaveLength(1);
+    const fallbackChunks = splitOversizedSectionHtml('<article class="export-chapter"><h2>Тест</h2></article>', 6);
+    expect(fallbackChunks).toHaveLength(1);
+  });
 });
+
 

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ChevronLeft, ChevronRight, ChevronUp, List } from 'lucide-react';
 import { ResolvedDensityMode } from '../../core/state/useLayoutPrefsStore';
 import { stripInlineMarkup } from '../../core/utils/stripInlineMarkup';
 
@@ -210,24 +211,32 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
               type="button"
               onClick={() => setShowAllStepsDrawer((v) => !v)}
               aria-expanded={showAllStepsDrawer}
+              aria-label={`Показати всі кроки уроку (${safeTotal})`}
               title="Показати всі кроки уроку"
-              className="px-1.5 py-0.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text)] hover:border-[var(--accent)] text-[10px] font-bold cursor-pointer leading-none"
+              className="inline-flex items-center justify-center gap-1 min-h-[36px] min-w-[36px] sm:min-h-[26px] sm:min-w-[26px] px-2 py-1 sm:px-1.5 sm:py-0.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text)] hover:border-[var(--accent)] text-[11px] sm:text-[10px] font-bold cursor-pointer leading-none"
             >
-              {showAllStepsDrawer ? '▴' : `☰ ${safeTotal}`}
+              {showAllStepsDrawer ? (
+                <ChevronUp size={15} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+              ) : (
+                <>
+                  <List size={14} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                  <span className="tabular-nums">{safeTotal}</span>
+                </>
+              )}
             </button>
           )}
 
           {onSelectStep && (
-            <div className="inline-flex items-center gap-0.5">
+            <div className="inline-flex items-center gap-1">
               <button
                 type="button"
                 disabled={activeIdx <= 0}
                 onClick={() => onSelectStep(Math.max(0, activeIdx - 1))}
                 aria-label="Попередній етап"
                 title="Попередній етап"
-                className="px-1.5 py-0.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-35 disabled:cursor-not-allowed text-xs font-extrabold cursor-pointer leading-none"
+                className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] sm:min-h-[26px] sm:min-w-[26px] px-2 py-1 sm:px-1.5 sm:py-0.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-35 disabled:cursor-not-allowed text-sm sm:text-xs font-extrabold cursor-pointer leading-none"
               >
-                ‹
+                <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
               </button>
               <button
                 type="button"
@@ -235,9 +244,9 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
                 onClick={() => onSelectStep(Math.min(safeTotal - 1, activeIdx + 1))}
                 aria-label="Наступний етап"
                 title="Наступний етап"
-                className="px-1.5 py-0.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-35 disabled:cursor-not-allowed text-xs font-extrabold cursor-pointer leading-none"
+                className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] sm:min-h-[26px] sm:min-w-[26px] px-2 py-1 sm:px-1.5 sm:py-0.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-35 disabled:cursor-not-allowed text-sm sm:text-xs font-extrabold cursor-pointer leading-none"
               >
-                ›
+                <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
               </button>
             </div>
           )}

@@ -1,6 +1,12 @@
 /* Centralized Responsive Rules (Fluid clamp/auto-fit + Compact Mobile Header & Thumb Zone) */
 
 @layer components {
+@media (max-width: 767px) {
+  .main-container--game-mobile {
+    padding-bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+}
+
 @media (min-width: 768px) {
   .main-container {
     padding-bottom: clamp(16px, 2.4vw, 28px);
@@ -21,7 +27,12 @@
 
 @media (min-width: 1024px) {
   .two-zone-layout {
-    grid-template-columns: 1.1fr 0.9fr;
+    grid-template-columns: minmax(280px, 0.72fr) minmax(0, 1.28fr);
+  }
+
+  .scene-column,
+  .learning-column {
+    order: 0;
   }
 }
 

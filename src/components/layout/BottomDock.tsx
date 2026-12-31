@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, BookText, SlidersHorizontal, User } from 'lucide-react';
 import { ActiveView } from '../../app/appTypes';
 import { useActiveLessonSession } from '../../hooks/useActiveLessonSession';
 import { useLayoutPrefsStore, DensityPreference } from '../../core/state/useLayoutPrefsStore';
@@ -102,7 +103,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         aria-label={canPrev ? 'Попередній крок' : 'Вийти до списку тем'}
         title={canPrev ? 'Попередній крок' : 'До тем'}
       >
-        <span aria-hidden="true">←</span>
+        <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
         <span className="hidden min-[420px]:inline">{canPrev ? 'Назад' : 'Теми'}</span>
       </button>
 
@@ -121,7 +122,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           aria-label={lesson.showLeftPanel ? 'Сховати контекст уроку' : 'Показати контекст уроку'}
           title="Контекст уроку"
         >
-          <span aria-hidden="true">📖</span>
+          <BookText size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
           <span className="hidden min-[380px]:inline">Контекст</span>
         </button>
       )}
@@ -133,7 +134,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         title="Перемкнути режим: Слайди / Каскад / Конспект"
         aria-label={`Режим відображення: ${DENSITY_SHORT_LABELS[densityMode]}`}
       >
-        <span aria-hidden="true">☷</span>
+        <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
         <span>{DENSITY_SHORT_LABELS[densityMode]}</span>
       </button>
 
@@ -152,7 +153,11 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         aria-label={canNext ? 'Наступний крок' : 'Відкрити профіль'}
       >
         <span>{canNext ? 'Далі' : 'Профіль'}</span>
-        <span aria-hidden="true">{canNext ? '→' : '👤'}</span>
+        {canNext ? (
+          <ArrowRight size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+        ) : (
+          <User size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+        )}
       </button>
     </nav>
   );

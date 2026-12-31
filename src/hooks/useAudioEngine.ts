@@ -3,6 +3,7 @@ import { soundEngine } from '../services/soundEngineService';
 import { speechAudio } from '../core/audio/formant-synth';
 import { musicalSynth } from '../core/audio/musical-synth';
 import { useSettingsStore } from '../core/state/useSettingsStore';
+import { applyGlobalAudioMute } from '../core/state/comfort/comfortDomBridge';
 
 export function useAudioEngine() {
   const [isMuted, setIsMuted] = useState(soundEngine.getIsMuted());
@@ -30,10 +31,8 @@ export function useAudioEngine() {
 
   const toggleMute = useCallback(() => {
     const nextMuted = !isMuted;
+    applyGlobalAudioMute(nextMuted);
     setIsMuted(nextMuted);
-    soundEngine.setMuted(nextMuted);
-    speechAudio.setMuted(nextMuted);
-    musicalSynth.setMuted(nextMuted);
     setIsAmbientPlaying(soundEngine.getIsAmbientPlaying());
   }, [isMuted]);
 

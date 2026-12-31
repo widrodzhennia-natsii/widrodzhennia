@@ -13,6 +13,19 @@ import {
 import { renderTextWithLens } from './richtext/textLensHighlighter';
 import { MathFormulaRenderer } from './richtext/MathFormulaRenderer';
 import { unwrapDoubleBracketMarkup } from '../../core/utils/doubleBracketMarkup';
+import { formatLatexToPlainText } from '../../core/utils/formatMathAndNewlines';
+import { createRevealCursor, segmentGraphemes } from './richtext/inlineReveal';
+
+const HIDDEN_TAIL_CLASS = 'invisible select-none';
+
+const TypingCaret: React.FC = () => (
+  <span
+    className="inline-block w-0 overflow-visible font-bold text-[var(--accent)] pointer-events-none"
+    aria-hidden="true"
+  >
+    |
+  </span>
+);
 
 interface RichBlockTextProps {
   text?: string;
@@ -25,6 +38,8 @@ interface RichBlockTextProps {
   resetSignal?: string;
   activeLens?: TextLensMode;
   inline?: boolean;
+  /** Optional visible grapheme budget for flicker-free progressive typewriter reveal. */
+  revealCharCount?: number;
   onWidgetParamChange?: (event: WidgetParamChangeEvent) => void;
 }
 
@@ -39,6 +54,7 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
   resetSignal = '',
   activeLens = 'all',
   inline = false,
+  revealCharCount,
   onWidgetParamChange,
 }) => {
   const openGlossary = useSessionStore((s) => s.openGlossary);
@@ -46,6 +62,8 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
   const safeText = vars ? interpolateVarTemplate(safeRawText, vars) : safeRawText;
   const safeRawCode = normalizeReadableText(codeSnippet).trim();
   const safeCode = vars ? interpolateVarTemplate(safeRawCode, vars) : safeRawCode;
+
+  const revealCursor = createRevealCursor(revealCharCount);
 
   const parts: Array<{ kind: 'text' | 'code' | 'math'; content: string; lang?: string }> = [];
   const pushProseWithBlockMath = (rawChunk: string) => {
@@ -99,80 +117,147 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
 
   if (parts.length === 0) return null;
 
-  const renderLineTokens = (line: string, keyPrefix: string, depth = 0): React.ReactNode => {
+  const renderLeafText = (
+    value: string,
+    key: string,
+    parentHidden: boolean,
+    useLens: boolean
+  ): React.ReactNode => {
+    if (!revealCursor) {
+      return useLens ? renderTextWithLens(value, activeLens, key) : value;
+    }
+    if (parentHidden) {
+      return <span className={HIDDEN_TAIL_CLASS}>{value}</span>;
+    }
+    const seg = revealCursor.takeText(value);
+    if (!seg.hidden) {
+      return useLens ? renderTextWithLens(seg.visible, activeLens, key) : seg.visible;
+    }
+    return (
+      <>
+        {seg.visible &&
+          (useLens ? renderTextWithLens(seg.visible, activeLens, `${key}_v`) : seg.visible)}
+        {seg.showCaret && <TypingCaret />}
+        <span className={HIDDEN_TAIL_CLASS}>
+          {useLens ? renderTextWithLens(seg.hidden, activeLens, `${key}_h`) : seg.hidden}
+        </span>
+      </>
+    );
+  };
+
+  const renderLineTokens = (
+    line: string,
+    keyPrefix: string,
+    depth = 0,
+    parentHidden = false
+  ): React.ReactNode => {
     const tokens = scanInlineTokens(line);
     return tokens.map((tok, i) => {
       const key = `${keyPrefix}_${i}`;
       switch (tok.kind) {
-        case 'code':
+        case 'code': {
+          const started = !revealCursor || (!parentHidden && revealCursor.isReached());
+          const caretBefore = !started && revealCursor && !parentHidden && revealCursor.placeBoundaryCaret();
           return (
-            <code key={key} className="code-inline">
-              {tok.value}
-            </code>
+            <React.Fragment key={key}>
+              {caretBefore && <TypingCaret />}
+              <code className={`code-inline${started ? '' : ` ${HIDDEN_TAIL_CLASS}`}`}>
+                {renderLeafText(tok.value, `${key}_c`, !started, false)}
+              </code>
+            </React.Fragment>
           );
-        case 'bold':
+        }
+        case 'bold': {
+          const started = !revealCursor || (!parentHidden && revealCursor.isReached());
           return (
-            <strong key={key}>
-              {depth < 2 ? renderLineTokens(tok.value, `${key}_b`, depth + 1) : tok.value}
+            <strong key={key} className={started ? undefined : HIDDEN_TAIL_CLASS}>
+              {depth < 2
+                ? renderLineTokens(tok.value, `${key}_b`, depth + 1, !started)
+                : renderLeafText(tok.value, `${key}_b`, !started, false)}
             </strong>
           );
-        case 'italic':
+        }
+        case 'italic': {
+          const started = !revealCursor || (!parentHidden && revealCursor.isReached());
           return (
-            <em key={key}>
-              {depth < 2 ? renderLineTokens(tok.value, `${key}_em`, depth + 1) : tok.value}
+            <em key={key} className={started ? undefined : HIDDEN_TAIL_CLASS}>
+              {depth < 2
+                ? renderLineTokens(tok.value, `${key}_em`, depth + 1, !started)
+                : renderLeafText(tok.value, `${key}_em`, !started, false)}
             </em>
           );
-        case 'syntax':
+        }
+        case 'syntax': {
+          const started = !revealCursor || (!parentHidden && revealCursor.isReached());
           return (
-            <span key={key} className={`sem-${tok.role}`}>
+            <span key={key} className={`sem-${tok.role}${started ? '' : ` ${HIDDEN_TAIL_CLASS}`}`}>
               {depth < 2 && tok.value.includes('[[')
-                ? renderLineTokens(tok.value, `${key}_s`, depth + 1)
-                : tok.value}
+                ? renderLineTokens(tok.value, `${key}_s`, depth + 1, !started)
+                : renderLeafText(tok.value, `${key}_s`, !started, false)}
             </span>
           );
+        }
         case 'ortho': {
           const cleanOrtho = tok.value.includes('[[') || tok.value.includes(']]')
             ? unwrapDoubleBracketMarkup(tok.value)
             : tok.value;
+          const started = !revealCursor || (!parentHidden && revealCursor.isReached());
           return (
             <span
               key={key}
-              className={`ortho-mark cursor-pointer ${activeLens === 'rules' ? 'lens-hl lens-hl-rules' : ''}`}
+              className={`ortho-mark cursor-pointer ${
+                activeLens === 'rules' ? 'lens-hl lens-hl-rules' : ''
+              }${started ? '' : ` ${HIDDEN_TAIL_CLASS}`}`}
               title="Двічі натисніть, щоб відкрити слово у довіднику"
-              onDoubleClick={(e) => {
-                e.stopPropagation();
-                openGlossary(extractBracketOrthoVariants(cleanOrtho).cleaned);
-              }}
+              onDoubleClick={
+                started
+                  ? (e) => {
+                      e.stopPropagation();
+                      openGlossary(extractBracketOrthoVariants(cleanOrtho).cleaned);
+                    }
+                  : undefined
+              }
             >
-              {cleanOrtho}
+              {renderLeafText(cleanOrtho, `${key}_o`, !started, false)}
             </span>
           );
         }
-        case 'morpheme':
-          return (
-            <span
-              key={key}
-              className={`inline-flex items-end gap-0.5 align-baseline ${
-                activeLens === 'rules' ? 'lens-hl lens-hl-rules' : ''
-              }`}
-            >
-              {tok.parts.map((mp, mIdx) => {
-                const cls =
-                  mp.partKind === 'prefix' ||
-                  mp.partKind === 'root' ||
-                  mp.partKind === 'suffix' ||
-                  mp.partKind === 'ending'
-                    ? `morpheme-${mp.partKind}`
-                    : 'morpheme-root';
-                return (
-                  <span key={`${key}_m_${mIdx}`} className={`morpheme-chip ${cls}`}>
-                    {mp.text}
-                  </span>
-                );
-              })}
-            </span>
+        case 'morpheme': {
+          const weight = Math.max(
+            1,
+            tok.parts.reduce((acc, mp) => acc + segmentGraphemes(mp.text).length, 0)
           );
+          const revealed = !revealCursor || (!parentHidden && revealCursor.revealAtomic(weight));
+          const caretBefore =
+            !revealed && revealCursor && !parentHidden && revealCursor.placeBoundaryCaret();
+          return (
+            <React.Fragment key={key}>
+              {caretBefore && <TypingCaret />}
+              <span
+                className={`inline-flex items-end gap-0.5 align-baseline ${
+                  activeLens === 'rules' ? 'lens-hl lens-hl-rules' : ''
+                }${revealed ? '' : ` ${HIDDEN_TAIL_CLASS}`}`}
+              >
+                {tok.parts.map((mp, mIdx) => {
+                  const cls =
+                    mp.partKind === 'prefix' ||
+                    mp.partKind === 'root' ||
+                    mp.partKind === 'suffix' ||
+                    mp.partKind === 'ending'
+                      ? `morpheme-${mp.partKind}`
+                      : 'morpheme-root';
+                  return (
+                    <span key={`${key}_m_${mIdx}`} className={`morpheme-chip ${cls}`}>
+                      {mp.text}
+                    </span>
+                  );
+                })}
+              </span>
+            </React.Fragment>
+          );
+        }
         case 'callout': {
+          const started = !revealCursor || (!parentHidden && revealCursor.isReached());
           const hasSurroundingProse = tokens.some(
             (other, idx) =>
               idx !== i && (other.kind !== 'text' || other.value.trim().length > 0)
@@ -189,9 +274,11 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
                   activeLens === 'facts' && tok.role === 'thesis'
                     ? 'ring-2 ring-[var(--accent)]'
                     : ''
-                }`}
+                }${started ? '' : ` ${HIDDEN_TAIL_CLASS}`}`}
               >
-                {depth < 2 ? renderLineTokens(tok.value, `${key}_c`, depth + 1) : tok.value}
+                {depth < 2
+                  ? renderLineTokens(tok.value, `${key}_c`, depth + 1, !started)
+                  : renderLeafText(tok.value, `${key}_c`, !started, false)}
               </span>
             );
           }
@@ -207,53 +294,82 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
               key={key}
               className={`block my-1.5 ${calloutCls} ${
                 activeLens === 'facts' && tok.role === 'thesis' ? 'ring-2 ring-[var(--accent)]' : ''
-              }`}
+              }${started ? '' : ` ${HIDDEN_TAIL_CLASS}`}`}
             >
               {prefixIcon}
-              {depth < 2 ? renderLineTokens(tok.value, `${key}_c`, depth + 1) : tok.value}
+              {depth < 2
+                ? renderLineTokens(tok.value, `${key}_c`, depth + 1, !started)
+                : renderLeafText(tok.value, `${key}_c`, !started, false)}
             </span>
           );
         }
-        case 'math':
+        case 'math': {
+          const weight = Math.max(1, formatLatexToPlainText(tok.value).length);
+          const revealed = !revealCursor || (!parentHidden && revealCursor.revealAtomic(weight));
+          const caretBefore =
+            !revealed && revealCursor && !parentHidden && revealCursor.placeBoundaryCaret();
           return (
-            <MathFormulaRenderer
-              key={key}
-              latex={tok.value}
-              displayMode={tok.displayMode}
-            />
+            <React.Fragment key={key}>
+              {caretBefore && <TypingCaret />}
+              <MathFormulaRenderer
+                latex={tok.value}
+                displayMode={tok.displayMode}
+                className={revealed ? '' : HIDDEN_TAIL_CLASS}
+              />
+            </React.Fragment>
           );
-        case 'widget':
-          if (tok.widgetType === 'tangle' || tok.widgetType === 'scope_var') {
-            return <InlineTangleNumber key={key} rawArgs={tok.rawArgs} />;
-          }
-          if (tok.widgetType === 'scope_expr' || tok.widgetType === 'calc') {
-            return <InlineScopeExprReadout key={key} rawArgs={tok.rawArgs} />;
-          }
+        }
+        case 'widget': {
+          const isRevealing = Boolean(revealCursor);
+          const revealed = !revealCursor || (!parentHidden && revealCursor.revealAtomic(1));
+          const caretBefore =
+            !revealed && revealCursor && !parentHidden && revealCursor.placeBoundaryCaret();
+          const widgetNode =
+            tok.widgetType === 'tangle' || tok.widgetType === 'scope_var' ? (
+              <InlineTangleNumber rawArgs={tok.rawArgs} />
+            ) : tok.widgetType === 'scope_expr' || tok.widgetType === 'calc' ? (
+              <InlineScopeExprReadout rawArgs={tok.rawArgs} />
+            ) : (
+              <InlineWidgetRenderer
+                widgetType={tok.widgetType}
+                rawArgs={tok.rawArgs}
+                interactive={isRevealing ? false : interactiveWidgets}
+                hideSliders={hideWidgetSliders}
+                resetSignal={resetSignal}
+                instanceKey={key}
+                onWidgetParamChange={onWidgetParamChange}
+                renderRichText={(nestedText) => (
+                  <RichBlockText
+                    text={nestedText}
+                    vars={vars}
+                    interactiveWidgets={false}
+                    resetSignal={resetSignal}
+                    activeLens={activeLens}
+                  />
+                )}
+              />
+            );
           return (
-            <InlineWidgetRenderer
-              key={key}
-              widgetType={tok.widgetType}
-              rawArgs={tok.rawArgs}
-              interactive={interactiveWidgets}
-              hideSliders={hideWidgetSliders}
-              resetSignal={resetSignal}
-              instanceKey={key}
-              onWidgetParamChange={onWidgetParamChange}
-              renderRichText={(nestedText) => (
-                <RichBlockText
-                  text={nestedText}
-                  vars={vars}
-                  interactiveWidgets={false}
-                  resetSignal={resetSignal}
-                  activeLens={activeLens}
-                />
-              )}
-            />
+            <React.Fragment key={key}>
+              {caretBefore && <TypingCaret />}
+              <span
+                className={
+                  isRevealing
+                    ? revealed
+                      ? 'pointer-events-none opacity-100 transition-opacity duration-200'
+                      : 'pointer-events-none opacity-0 select-none'
+                    : undefined
+                }
+              >
+                {widgetNode}
+              </span>
+            </React.Fragment>
           );
+        }
         default:
           return (
             <React.Fragment key={key}>
-              {renderTextWithLens(tok.value, activeLens, key)}
+              {renderLeafText(tok.value, key, parentHidden, true)}
             </React.Fragment>
           );
       }
@@ -261,7 +377,7 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
   };
 
   const handleProseDoubleClick = () => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || revealCursor) return;
     const selected = window.getSelection()?.toString().trim();
     if (selected && selected.length >= 2 && selected.length <= 42) {
       openGlossary(selected);
@@ -273,12 +389,25 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
       <span className={className} onDoubleClick={handleProseDoubleClick}>
         {parts.map((part, idx) => {
           if (part.kind === 'math') {
-            return <MathFormulaRenderer key={`part_${idx}`} latex={part.content} displayMode={false} />;
+            const weight = Math.max(1, formatLatexToPlainText(part.content).length);
+            const revealed = !revealCursor || revealCursor.revealAtomic(weight);
+            return (
+              <MathFormulaRenderer
+                key={`part_${idx}`}
+                latex={part.content}
+                displayMode={false}
+                className={revealed ? '' : HIDDEN_TAIL_CLASS}
+              />
+            );
           }
           if (part.kind === 'code') {
+            const started = !revealCursor || revealCursor.isReached();
             return (
-              <code key={`part_${idx}`} className="code-inline">
-                {part.content}
+              <code
+                key={`part_${idx}`}
+                className={`code-inline${started ? '' : ` ${HIDDEN_TAIL_CLASS}`}`}
+              >
+                {renderLeafText(part.content, `pi_c_${idx}`, !started, false)}
               </code>
             );
           }
@@ -297,20 +426,32 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
     <div className={`space-y-3 ${className}`} onDoubleClick={handleProseDoubleClick}>
       {parts.map((part, idx) => {
         if (part.kind === 'math') {
+          const weight = Math.max(1, formatLatexToPlainText(part.content).length);
+          const revealed = !revealCursor || revealCursor.revealAtomic(weight);
+          const caretBefore = !revealed && revealCursor && revealCursor.placeBoundaryCaret();
           return (
             <div key={`part_${idx}`} className="py-1 text-center overflow-x-auto">
-              <MathFormulaRenderer latex={part.content} displayMode />
+              {caretBefore && <TypingCaret />}
+              <MathFormulaRenderer
+                latex={part.content}
+                displayMode
+                className={revealed ? '' : HIDDEN_TAIL_CLASS}
+              />
             </div>
           );
         }
         if (part.kind === 'code') {
+          const started = !revealCursor || revealCursor.isReached();
           return (
-            <div key={`part_${idx}`} className="code-block-wrapper">
+            <div
+              key={`part_${idx}`}
+              className={`code-block-wrapper${started ? '' : ` ${HIDDEN_TAIL_CLASS}`}`}
+            >
               <div className="code-block-header">
                 <span>{part.lang ? part.lang.toUpperCase() : 'ПРИКЛАД / КОД'}</span>
               </div>
               <pre className="code-block-pre">
-                <code>{part.content}</code>
+                <code>{renderLeafText(part.content, `pb_c_${idx}`, !started, false)}</code>
               </pre>
             </div>
           );
@@ -343,9 +484,17 @@ export const RichBlockText: React.FC<RichBlockTextProps> = ({
               }
               const bulletMatch = line.match(/^[-*•]\s+(.+)$/);
               if (bulletMatch) {
+                const bulletVisible = !revealCursor || revealCursor.isReached();
                 return (
                   <div key={`l_${idx}_${lIdx}`} className="flex items-start gap-2 pl-1">
-                    <span className="text-[var(--accent)] font-bold shrink-0" aria-hidden="true">•</span>
+                    <span
+                      className={`text-[var(--accent)] font-bold shrink-0${
+                        bulletVisible ? '' : ` ${HIDDEN_TAIL_CLASS}`
+                      }`}
+                      aria-hidden="true"
+                    >
+                      •
+                    </span>
                     <div className="flex-1 min-w-0 whitespace-pre-wrap">
                       {renderLineTokens(bulletMatch[1], `p_${idx}_${lIdx}`)}
                     </div>

@@ -298,10 +298,9 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
 
         <div
           ref={containerRef}
-          className="w-full overflow-x-hidden overflow-y-auto border border-[var(--border)] rounded-[var(--radius-md)] my-1"
+          className="w-full overflow-x-hidden border border-[var(--border)] rounded-[var(--radius-md)] my-1"
           style={{
             background: 'var(--color-map-bg)',
-            maxHeight: isMapExpanded ? undefined : '58dvh',
           }}
         >
           <div className="relative w-full min-w-0" style={{ height: `${layout.canvasHeight}px` }}>

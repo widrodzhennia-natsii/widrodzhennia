@@ -1,21 +1,13 @@
 import { StoryBlock } from '../../core/contracts/campaign.contract';
+import { CANONICAL_BLOCK_TYPES } from '../../core/contracts/canonicalBlockTypes';
 import { TextShorthandParser } from '../../core/ingestion/text-shorthand-parser';
 import { stripInlineMarkup } from '../../core/utils/stripInlineMarkup';
 import { Chapter } from '../../curriculum/types';
 import { YamlCurriculumParser } from '../yamlCurriculumParser';
 import { StoredCustomVolume, SubjectOverlay } from './contentTypes';
 
-const CANONICAL_TYPES = new Set([
-  'block_dialogue',
-  'block_anchor_fact',
-  'block_theory_rule',
-  'block_interactive_sandbox',
-  'block_recognition_quiz',
-  'block_notebook_task',
-  'block_boss_challenge',
-  'block_text_marking',
-  'block_logic_review',
-  'block_somatic_pause',
+const CANONICAL_TYPES = new Set<string>([
+  ...CANONICAL_BLOCK_TYPES,
   'task_ref',
   'world_event',
 ]);

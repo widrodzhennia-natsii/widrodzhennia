@@ -96,6 +96,7 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
   // Hidden by default so quiz/task answers are never spoiled inline inside exercises
   const [includeAnswerKeys, setIncludeAnswerKeys] = useState(false);
   const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
+  const [pdfProgressLabel, setPdfProgressLabel] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -111,6 +112,7 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
   const handleExport = async (format: ExportFormat) => {
     if (isExporting) return;
     setExportingFormat(format);
+    setPdfProgressLabel(null);
 
     try {
       const typographyOptions = {
@@ -172,7 +174,12 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
         }
 
         if (format === 'pdf') {
-          await exportHtmlToPdfDownload(html, `${baseName}.pdf`);
+          await exportHtmlToPdfDownload(html, `${baseName}.pdf`, {
+            onProgress: (info) =>
+              setPdfProgressLabel(
+                `${info.currentSection}/${info.totalSections}`
+              ),
+          });
           notify('📥 PDF-файл уроку успішно завантажено', 'success');
           onClose();
           return;
@@ -229,7 +236,12 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
         }
 
         if (format === 'pdf') {
-          await exportHtmlToPdfDownload(html, `${baseName}.pdf`);
+          await exportHtmlToPdfDownload(html, `${baseName}.pdf`, {
+            onProgress: (info) =>
+              setPdfProgressLabel(
+                `${info.currentSection}/${info.totalSections}${info.pagesRendered > 0 ? ` · ${info.pagesRendered} стор.` : ''}`
+              ),
+          });
           notify(`📥 PDF-книгу (${bookInput.lessons.length} тем) успішно завантажено`, 'success');
           onClose();
           return;
@@ -305,7 +317,12 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
         }
 
         if (format === 'pdf') {
-          await exportHtmlToPdfDownload(html, `${baseName}.pdf`);
+          await exportHtmlToPdfDownload(html, `${baseName}.pdf`, {
+            onProgress: (info) =>
+              setPdfProgressLabel(
+                `${info.currentSection}/${info.totalSections}`
+              ),
+          });
           notify('📥 PDF-зошит розв’язків успішно завантажено', 'success');
           onClose();
           return;
@@ -324,6 +341,7 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
       notify('Не вдалося сформувати файл експорту. Спробуйте ще раз або оберіть EPUB / HTML.', 'error');
     } finally {
       setExportingFormat(null);
+      setPdfProgressLabel(null);
     }
   };
 
@@ -584,7 +602,11 @@ export const LessonBookExportModal: React.FC<LessonBookExportModalProps> = ({
               onClick={() => void handleExport('pdf')}
               className="flex-prose-safe"
             >
-              {exportingFormat === 'pdf' ? '⏳ Формується PDF…' : '📥 Завантажити PDF (.pdf)'}
+              {exportingFormat === 'pdf'
+                ? pdfProgressLabel
+                  ? `⏳ Формується PDF (${pdfProgressLabel})…`
+                  : '⏳ Формується PDF…'
+                : '📥 Завантажити PDF (.pdf)'}
             </Button>
             <Button
               type="button"

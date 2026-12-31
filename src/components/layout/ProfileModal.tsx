@@ -633,10 +633,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               📥 Імпорт профілю
             </Button>
           </div>
-
-          <Button type="button" variant="outline" size="sm" onClick={handleOpenAuthorStudio}>
-            🔐 Майстерня уроків
-          </Button>
         </div>
 
         <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">

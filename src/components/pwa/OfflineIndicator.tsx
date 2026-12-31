@@ -23,7 +23,7 @@ export const OfflineIndicator: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-16 md:bottom-4 left-4 z-40 flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] px-3 py-1.5 text-xs font-extrabold text-[var(--color-warning-text)] shadow-lg"
+      className="fixed bottom-[calc(70px+env(safe-area-inset-bottom))] left-2 right-2 sm:right-auto sm:left-4 md:bottom-4 z-30 flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] px-3 py-1.5 text-xs font-extrabold text-[var(--color-warning-text)] shadow-lg"
     >
       <span className="h-2 w-2 rounded-full bg-[var(--color-warning-text)]" aria-hidden="true" />
       <span>Автономний режим — усі уроки й прогрес працюють офлайн</span>

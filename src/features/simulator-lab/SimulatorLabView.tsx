@@ -218,7 +218,7 @@ export const SimulatorLabView: React.FC<SimulatorLabViewProps> = ({ onBack }) =>
               </Suspense>
             </div>
           ) : (
-            <p className="text-xs text-red-600 font-bold">
+            <p className="p-3 rounded-[var(--radius-sm)] border border-[var(--err-border)] bg-[var(--err-bg)] text-xs text-[var(--err-text)] font-bold">
               Не вдалося завантажити рушій {activeItem.engineId}.
             </p>
           )}

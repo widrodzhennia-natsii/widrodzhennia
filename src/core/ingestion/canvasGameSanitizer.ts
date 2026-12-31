@@ -12,7 +12,7 @@
 export const GAME_SANDBOX_CSP_MARKER = 'id="combine-sandbox-csp"';
 export const GAME_OFFLINE_GUARD_MARKER = 'id="combine-offline-guard"';
 
-export const GAME_SANDBOX_CSP_META = `<meta ${GAME_SANDBOX_CSP_MARKER} http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />`;
+export const GAME_SANDBOX_CSP_META = `<meta ${GAME_SANDBOX_CSP_MARKER} http-equiv="Content-Security-Policy" content="default-src 'none'; script-src blob:; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />`;
 
 export const GAME_OFFLINE_RUNTIME_GUARD_SCRIPT = `<script ${GAME_OFFLINE_GUARD_MARKER}>
 (function () {

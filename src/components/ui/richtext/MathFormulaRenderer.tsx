@@ -1,19 +1,102 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { latexToReadableUk } from '../../../core/audio/speechTextBuilder';
 import {
   formatLatexToPlainText,
   prepareLatexForKatex,
 } from '../../../core/utils/formatMathAndNewlines';
 
-let katexLoaderPromise: Promise<typeof import('katex')> | null = null;
-function loadKatex() {
+type KatexModule = typeof import('katex');
+
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' && typeof document !== 'undefined'
+    ? useLayoutEffect
+    : useEffect;
+
+const KATEX_RENDER_OPTIONS = {
+  output: 'htmlAndMathml' as const,
+  throwOnError: false,
+  strict: false,
+  trust: false,
+};
+
+let cachedKatexModule: KatexModule | null = null;
+let isKatexCssReady = false;
+let katexLoaderPromise: Promise<KatexModule> | null = null;
+
+/**
+ * Synchronously returns the cached KaTeX module once both JS and CSS are ready.
+ */
+export function getCachedKatex(): KatexModule | null {
+  return isKatexCssReady ? cachedKatexModule : null;
+}
+
+/**
+ * Returns `true` when both the KaTeX module and its stylesheet are loaded in memory.
+ */
+export function isKatexReady(): boolean {
+  return cachedKatexModule !== null && isKatexCssReady;
+}
+
+/**
+ * Idempotently preloads KaTeX JS and CSS into the module cache.
+ * Deduplicates concurrent calls and allows retrying after a transient failure.
+ */
+export function preloadKatex(): Promise<KatexModule> {
+  if (cachedKatexModule && isKatexCssReady) {
+    return Promise.resolve(cachedKatexModule);
+  }
   if (!katexLoaderPromise) {
     katexLoaderPromise = Promise.all([
       import('katex'),
       import('katex/dist/katex.min.css'),
-    ]).then(([katexMod]) => katexMod);
+    ])
+      .then(([katexMod]) => {
+        cachedKatexModule = katexMod;
+        isKatexCssReady = true;
+        return katexMod;
+      })
+      .catch((err) => {
+        katexLoaderPromise = null;
+        throw err;
+      });
   }
   return katexLoaderPromise;
+}
+
+/**
+ * Synchronously renders LaTeX to an HTML+MathML string if KaTeX is already cached,
+ * or returns `null` when cold.
+ */
+export function renderLatexSync(latex: string, displayMode = false): string | null {
+  const mod = getCachedKatex();
+  if (!mod) return null;
+  const cleanLatex = prepareLatexForKatex(latex);
+  if (!cleanLatex) return null;
+  try {
+    return mod.default.renderToString(cleanLatex, {
+      ...KATEX_RENDER_OPTIONS,
+      displayMode,
+    });
+  } catch {
+    return null;
+  }
+}
+
+function renderIntoElement(
+  el: HTMLElement,
+  mod: KatexModule,
+  cleanLatex: string,
+  displayMode: boolean,
+  plainFallback: string
+): void {
+  try {
+    mod.default.render(cleanLatex, el, {
+      ...KATEX_RENDER_OPTIONS,
+      displayMode,
+    });
+  } catch {
+    el.textContent = plainFallback;
+  }
 }
 
 interface MathFormulaRendererProps {
@@ -24,10 +107,11 @@ interface MathFormulaRendererProps {
 
 /**
  * Offline KaTeX + MathML renderer.
- * Uses DOM ref rendering (`katex.render`) with `trust: false` and `currentColor` inheritance
- * so every fraction, integral, root, and chemical equation adapts cleanly across all 12 WCAG themes.
- * Shows clean Unicode math fallback before KaTeX finishes loading (or on error) so raw `\frac` never flashes.
- * Exposes natural Ukrainian spoken description on `role="math"` so screen readers never read raw `\frac` syntax.
+ * Uses synchronous DOM ref rendering (`katex.render`) inside `useLayoutEffect`
+ * once cached so switching slides never flashes raw Unicode fallbacks before paint,
+ * while avoiding `dangerouslySetInnerHTML`.
+ * Keeps `trust: false` and `currentColor` inheritance across all 12 WCAG themes.
+ * Exposes natural Ukrainian spoken description on `role="math"` for screen readers.
  */
 export const MathFormulaRenderer: React.FC<MathFormulaRendererProps> = ({
   latex,
@@ -39,25 +123,27 @@ export const MathFormulaRenderer: React.FC<MathFormulaRendererProps> = ({
   const plainFallback = formatLatexToPlainText(latex) || cleanLatex;
   const spokenLabel = latexToReadableUk(plainFallback) || plainFallback;
 
-  useEffect(() => {
-    let cancelled = false;
+  useIsomorphicLayoutEffect(() => {
     const el = containerRef.current;
     if (!el || !cleanLatex) return;
 
-    loadKatex()
+    const cached = getCachedKatex();
+    if (cached) {
+      renderIntoElement(el, cached, cleanLatex, displayMode, plainFallback);
+      return;
+    }
+
+    let cancelled = false;
+    preloadKatex()
       .then((mod) => {
         if (cancelled || !containerRef.current) return;
-        try {
-          mod.default.render(cleanLatex, containerRef.current, {
-            displayMode,
-            output: 'htmlAndMathml',
-            throwOnError: false,
-            strict: false,
-            trust: false,
-          });
-        } catch {
-          containerRef.current.textContent = plainFallback;
-        }
+        renderIntoElement(
+          containerRef.current,
+          mod,
+          cleanLatex,
+          displayMode,
+          plainFallback
+        );
       })
       .catch(() => {
         if (!cancelled && containerRef.current) {

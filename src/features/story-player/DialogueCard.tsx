@@ -9,6 +9,7 @@ import { ReadAloudBar } from '../../components/comfort/ReadAloudBar';
 import { stripInlineMarkup } from '../../core/utils/stripInlineMarkup';
 import { VarMap, interpolateVarTemplate } from '../../core/vars/var-engine';
 import { isExternalOrUnsafeUrl } from '../../core/ingestion/canvasGameSanitizer';
+import { segmentGraphemes } from '../../components/ui/richtext/inlineReveal';
 
 interface DialogueCardProps {
   sourceId?: string;
@@ -21,6 +22,13 @@ interface DialogueCardProps {
   isLastStep?: boolean;
   instantReveal?: boolean;
   hideActionRow?: boolean;
+}
+
+function detectReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 export const DialogueCard: React.FC<DialogueCardProps> = ({
@@ -49,18 +57,43 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
     () => stripInlineMarkup(interpolatedText),
     [interpolatedText]
   );
-
-  const [replayNonce, setReplayNonce] = useState(0);
-  const shouldRevealGradually =
-    replayNonce > 0 || (!instantReveal && dialogueRevealWithSound);
-
-  const [displayedText, setDisplayedText] = useState(
-    shouldRevealGradually ? '' : typewriterPlainText
+  const plainGraphemes = useMemo(
+    () => segmentGraphemes(typewriterPlainText),
+    [typewriterPlainText]
   );
-  const [isTyping, setIsTyping] = useState(shouldRevealGradually);
-  const [isComplete, setIsComplete] = useState(!shouldRevealGradually);
+  const totalGraphemes = plainGraphemes.length;
+
+  const [replayState, setReplayState] = useState<{ textKey: string; nonce: number }>({
+    textKey: interpolatedText,
+    nonce: 0,
+  });
+  const activeReplayNonce = replayState.textKey === interpolatedText ? replayState.nonce : 0;
+
+  const prefersReducedMotion = detectReducedMotion();
+  const shouldRevealGradually =
+    !prefersReducedMotion &&
+    (activeReplayNonce > 0 || (!instantReveal && dialogueRevealWithSound));
+
+  // Keyed completion and cursor state prevent a 1-frame stale flash when `text`
+  // changes without remounting DialogueCard via a React `key`.
+  const revealKey = `${interpolatedText}::${instantReveal ? '1' : '0'}::${activeReplayNonce}`;
+  const [completedKey, setCompletedKey] = useState<string | null>(
+    shouldRevealGradually ? null : revealKey
+  );
+  const [typedState, setTypedState] = useState<{ key: string; count: number }>({
+    key: revealKey,
+    count: shouldRevealGradually ? 0 : totalGraphemes,
+  });
   const [resolvedAvatarUrl, setResolvedAvatarUrl] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const isComplete = !shouldRevealGradually || completedKey === revealKey;
+  const isTyping = shouldRevealGradually && !isComplete;
+  const revealedChars = isComplete
+    ? totalGraphemes
+    : typedState.key === revealKey
+    ? typedState.count
+    : 0;
 
   const hasUnsafeAvatarUrl = Boolean(avatar && isExternalOrUnsafeUrl(avatar));
   const isImageAvatar = Boolean(
@@ -82,39 +115,33 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
     }
   }, [avatar, isImageAvatar]);
 
-  useEffect(() => {
-    setReplayNonce(0);
-  }, [typewriterPlainText, instantReveal]);
-
-  // Typewriter effect types clean plain text (never raw {{widget}} or [[tag]] syntax)
-  // Bypassed when instantReveal=true or dialogueRevealWithSound=false unless user explicitly triggers replay.
+  // Progressive reveal drives sound + pacing while RichBlockText keeps one unified DOM tree.
   useEffect(() => {
     if (!shouldRevealGradually) {
       if (timerRef.current) clearTimeout(timerRef.current);
       speechAudio.stop();
-      setDisplayedText(typewriterPlainText);
-      setIsTyping(false);
-      setIsComplete(true);
+      setTypedState({ key: revealKey, count: totalGraphemes });
+      setCompletedKey(revealKey);
       return;
     }
 
-    setDisplayedText('');
-    setIsTyping(true);
-    setIsComplete(false);
+    setTypedState({ key: revealKey, count: 0 });
+    setCompletedKey(null);
 
     let charIdx = 0;
 
     const runTypewriter = () => {
-      if (charIdx < typewriterPlainText.length) {
-        const nextChar = typewriterPlainText.charAt(charIdx);
-        setDisplayedText((prev) => prev + nextChar);
+      if (charIdx < totalGraphemes) {
+        const nextChar = plainGraphemes[charIdx];
+        const nextCount = charIdx + 1;
+        setTypedState({ key: revealKey, count: nextCount });
 
         const isVowel = /[аоуіеиєюяїє]/i.test(nextChar);
         if (dialogueRevealWithSound && (isVowel || charIdx % 2 === 0)) {
           speechAudio.playSyllable(nextChar, speaker, emote);
         }
 
-        charIdx++;
+        charIdx = nextCount;
 
         let delay = typingSpeed;
         if (/[.,;—\-]/.test(nextChar)) {
@@ -127,8 +154,7 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
 
         timerRef.current = setTimeout(runTypewriter, delay);
       } else {
-        setIsTyping(false);
-        setIsComplete(true);
+        setCompletedKey(revealKey);
       }
     };
 
@@ -139,22 +165,22 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
       speechAudio.stop();
     };
   }, [
-    typewriterPlainText,
+    revealKey,
+    plainGraphemes,
+    totalGraphemes,
     typingSpeed,
     speaker,
     emote,
     shouldRevealGradually,
     dialogueRevealWithSound,
-    replayNonce,
   ]);
 
   const handleSkipOrNext = () => {
     if (!isComplete) {
       if (timerRef.current) clearTimeout(timerRef.current);
       speechAudio.stop();
-      setDisplayedText(typewriterPlainText);
-      setIsTyping(false);
-      setIsComplete(true);
+      setTypedState({ key: revealKey, count: totalGraphemes });
+      setCompletedKey(revealKey);
     } else {
       speechAudio.stop();
       onNext();
@@ -165,7 +191,10 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
     if (!dialogueRevealWithSound) {
       setDialogueRevealWithSound(true);
     }
-    setReplayNonce((n) => n + 1);
+    setReplayState((prev) => ({
+      textKey: interpolatedText,
+      nonce: prev.textKey === interpolatedText ? prev.nonce + 1 : 1,
+    }));
   };
 
   const getEmoteIcon = () => {
@@ -235,27 +264,26 @@ export const DialogueCard: React.FC<DialogueCardProps> = ({
           )}
         </div>
 
-        {/* Text Container */}
+        {/* Unified RichBlockText tree: identical DOM during typing and after completion */}
         <div className="space-y-2 flex-prose-safe">
           <div className="reading-focus-item p-3.5 sm:p-4 bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-sm)] shadow-xs">
-            {isComplete ? (
-              <div className="text-sm font-semibold text-[var(--text)] leading-relaxed">
-                <RichBlockText text={interpolatedText} vars={vars} interactiveWidgets={true} />
-              </div>
-            ) : (
-              <div>
-                <span className="sr-only-summary">
-                  {speaker}: {typewriterPlainText}
-                </span>
-                <p
-                  aria-hidden="true"
-                  className="text-sm font-semibold text-[var(--text)] leading-relaxed whitespace-pre-wrap"
-                >
-                  {displayedText}
-                  {isTyping && <span className="font-bold text-[var(--accent)]">|</span>}
-                </p>
-              </div>
-            )}
+            {!isComplete ? (
+              <span key="sr" className="sr-only-summary">
+                {speaker}: {typewriterPlainText}
+              </span>
+            ) : null}
+            <div
+              key="body"
+              aria-hidden={!isComplete || undefined}
+              className="text-sm font-semibold text-[var(--text)] leading-relaxed"
+            >
+              <RichBlockText
+                text={interpolatedText}
+                vars={vars}
+                interactiveWidgets={isComplete}
+                revealCharCount={isComplete ? undefined : revealedChars}
+              />
+            </div>
           </div>
         </div>
       </div>

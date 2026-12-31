@@ -88,18 +88,22 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
               const attrInfo = aggregateSubjectAttribution(subject);
 
               return (
-                <div
+                <article
                   key={subject.id}
                   style={resolveSubjectShelfStyle(subject)}
-                  className="border-2 rounded-[var(--radius-md)] p-4 flex flex-col justify-between transition-all duration-150 hover:shadow-md"
+                  onClick={() => {
+                    if (typeof window !== 'undefined' && window.getSelection()?.toString()) return;
+                    onOpenSubject(subject.id);
+                  }}
+                  className="border-2 rounded-[var(--radius-md)] p-4 flex flex-col justify-between transition-all duration-150 hover:shadow-md hover:border-[var(--accent)] cursor-pointer"
                 >
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="w-11 h-11 rounded-xl bg-[var(--color-surface)] shadow-xs border border-[var(--color-border)] flex items-center justify-center text-2xl shrink-0">
+                      <div className="w-11 h-11 rounded-xl bg-[var(--surface)] shadow-xs border border-[var(--border)] flex items-center justify-center text-2xl shrink-0">
                         {icon}
                       </div>
 
-                      <div className="flex items-center gap-1.5 text-right text-[11px] font-bold text-[var(--color-muted)] leading-snug">
+                      <div className="flex items-center gap-1.5 text-right text-[11px] font-bold text-[var(--text-muted)] leading-snug">
                         <span className="tabular-nums">
                           {chaptersCount > 0 ? `${chaptersCount} тем(и)` : 'Матеріали неповні'}
                         </span>
@@ -111,7 +115,7 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
                           }}
                           aria-label={`Інформація про авторів, ШІ та ліцензію книги «${subject.name}»`}
                           title="Про книгу: автори, участь ШІ, ліцензія та співавторство"
-                          className="min-h-[34px] px-2.5 py-1 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--accent)] hover:bg-[var(--surface-hover)] text-[var(--color-primary-dark)] font-extrabold text-[11px] flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                          className="min-h-[34px] px-2.5 py-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--accent)] hover:bg-[var(--surface-hover)] text-[var(--primary-dark)] font-extrabold text-[11px] flex items-center gap-1 cursor-pointer transition-colors shrink-0"
                         >
                           <span aria-hidden="true">ℹ️</span>
                           <span>Інфо</span>
@@ -120,31 +124,20 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
                     </div>
 
                     <div className="space-y-1">
-                      <div className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--color-primary-dark)]">
-                        Предмет: {subjectCategoryTitle}
+                      <div className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--primary-dark)]">
+                        {isSeparateCourseTitle ? `Предмет: ${subjectCategoryTitle}` : 'Навчальний курс'}
                       </div>
 
-                      {isSeparateCourseTitle ? (
-                        <h3 className="font-extrabold text-sm text-[var(--color-text)] leading-snug">
-                          {subject.name}
-                        </h3>
-                      ) : (
-                        <h3 className="font-extrabold text-sm text-[var(--color-text)] leading-snug">
-                          {subjectCategoryTitle}
-                        </h3>
-                      )}
-
-                      <div className="text-[11px] font-semibold text-[var(--color-muted)]">
-                        {attrInfo.courseAuthorDisplay}
-                        {attrInfo.compactBannerBadge ? ` · ${attrInfo.compactBannerBadge}` : ''}
-                      </div>
+                      <h3 className="font-extrabold text-sm text-[var(--text)] leading-snug">
+                        {isSeparateCourseTitle ? subject.name : subjectCategoryTitle}
+                      </h3>
 
                       <div
                         className="text-[11px] font-bold flex items-center gap-1"
                         style={{
                           color: attrInfo.verification.meta.isWarning
-                            ? 'var(--color-warning-text)'
-                            : 'var(--color-success-text)',
+                            ? 'var(--warn-text)'
+                            : 'var(--ok-text)',
                         }}
                         title={attrInfo.verification.meta.summary}
                       >
@@ -155,17 +148,20 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
                         )}
                       </div>
 
-                      <p className="text-xs text-[var(--color-muted)] line-clamp-2 pt-1 leading-relaxed">
+                      <p className="text-xs text-[var(--text-muted)] line-clamp-2 pt-0.5 leading-relaxed">
                         {subject.description}
                       </p>
                     </div>
                   </div>
 
-                  <div className="pt-3 mt-3 border-t border-[var(--color-border)] flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+                  <div className="pt-3 mt-3 border-t border-[var(--border)] flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
                     <Button
                       variant="primary"
                       size="sm"
-                      onClick={() => onOpenSubject(subject.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenSubject(subject.id);
+                      }}
                       className="flex-1 min-w-[140px] text-xs font-bold"
                     >
                       📖 Відкрити предмет
@@ -174,7 +170,8 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() =>
+                        onClick={(e) => {
+                          e.stopPropagation();
                           setExportSubjectTarget({
                             id: subject.id,
                             title: composeDescriptiveBookTitle({
@@ -183,8 +180,8 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
                               gradeLabel: `${grade.gradeNumber} клас`,
                               isCustom: subject.isCustom,
                             }).bookTitle,
-                          })
-                        }
+                          });
+                        }}
                         className="text-xs font-bold"
                         title="Експортувати всю книгу предмета у PDF, HTML або Markdown"
                       >
@@ -192,7 +189,7 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
                       </Button>
                     )}
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>

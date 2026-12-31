@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { createPortal } from 'react-dom';
 import { Button } from '../../components/ui/Button';
+import { Modal } from '../../components/ui/Modal';
 import { StoredGlossaryTerm, StoredSrsCard, FsrsRating } from '../../core/storage/db';
 import { loadViewDraft, saveViewDraft } from '../../core/storage/viewDraftPersistence';
 import { GlossaryCategory, OfflineGlossaryService } from '../../services/offlineGlossaryService';
@@ -91,6 +91,7 @@ export const OfflineGlossaryModal: React.FC<OfflineGlossaryModalProps> = ({
     savedPrefs.activeTab || initialTab
   );
   const prevInitialTabRef = useRef(initialTab);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState(initialQuery);
   const [subjectFilter, setSubjectFilter] = useState<string>(savedPrefs.subjectFilter || 'all');
   const [categoryFilter, setCategoryFilter] = useState<GlossaryCategory | 'all'>(
@@ -155,13 +156,18 @@ export const OfflineGlossaryModal: React.FC<OfflineGlossaryModalProps> = ({
   }, [isOpen, query, subjectFilter, categoryFilter, contentVersion, activeGradeId]);
 
   useEffect(() => {
-    if (!isOpen) return;
-    const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+    if (!isOpen || activeTab !== 'dictionary') return;
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        searchInputRef.current?.focus({ preventScroll: true });
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
     };
-    window.addEventListener('keydown', onEsc);
-    return () => window.removeEventListener('keydown', onEsc);
-  }, [isOpen, onClose]);
+  }, [isOpen, activeTab]);
 
   const dueCount = useMemo(
     () => srsCards.filter((c) => c.nextReviewAt <= Date.now()).length,
@@ -243,32 +249,17 @@ export const OfflineGlossaryModal: React.FC<OfflineGlossaryModalProps> = ({
     );
   };
 
-  return createPortal(
-    <div
-      className="modal-overlay no-print p-2"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Офлайн-довідник і черга повторень"
-      onClick={onClose}
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="📚 Офлайн-довідник і Фейнман / SRS"
+      maxWidthClass="max-w-2xl"
     >
-      <div
-        style={{ maxWidth: 'min(672px, calc(100vw - 16px))' }}
-        className="modal-content w-full min-w-0 max-h-[calc(100dvh-16px)] flex flex-col gap-3 overflow-hidden p-3 sm:p-5"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)] min-w-0 shrink-0">
-          <div className="min-w-0 flex-1">
-            <h2 className="text-base sm:text-lg font-extrabold text-[var(--primary-dark)] break-words leading-snug">
-              📚 Офлайн-довідник і Фейнман / SRS
-            </h2>
-            <p className="text-[11px] font-semibold text-[var(--text-muted)]">
-              Працює 100% без інтернету · Локальний індекс IndexedDB
-            </p>
-          </div>
-          <Button type="button" variant="outline" size="sm" onClick={onClose} aria-label="Закрити довідник" className="shrink-0">
-            ✕
-          </Button>
-        </div>
+      <div className="flex flex-col gap-3 min-h-0">
+        <p className="text-[11px] font-semibold text-[var(--text-muted)]">
+          Працює 100% без інтернету · Локальний індекс IndexedDB
+        </p>
 
         {/* Mode Switch Tabs */}
         <div className="flex flex-wrap items-center gap-1.5">
@@ -432,12 +423,12 @@ export const OfflineGlossaryModal: React.FC<OfflineGlossaryModalProps> = ({
             {/* Search & Filters */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input
+                ref={searchInputRef}
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Пошук орфограми, формули, терміна..."
                 className="input-field py-2 px-3 text-xs sm:col-span-2"
-                autoFocus
               />
               <select
                 value={subjectFilter}
@@ -672,7 +663,6 @@ export const OfflineGlossaryModal: React.FC<OfflineGlossaryModalProps> = ({
           </div>
         )}
       </div>
-    </div>,
-    document.body
+    </Modal>
   );
 };

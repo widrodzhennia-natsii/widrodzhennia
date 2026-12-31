@@ -41,11 +41,6 @@ const normalizeBaseFontScale = (val: unknown): BaseFontScale => {
   return ALLOWED_BASE_FONT_SCALES.includes(n) ? n : DEFAULT_SETTINGS.baseFontScale;
 };
 
-const applyBaseFontScaleToDom = (scale: BaseFontScale) => {
-  if (typeof document === 'undefined') return;
-  document.documentElement.style.setProperty('--base-font-scale', String(scale));
-};
-
 const loadSettings = (): UiSettingsData => {
   const parsed = readJson<Partial<UiSettingsData> | null>(SETTINGS_STORAGE_KEY, null);
   if (!parsed || typeof parsed !== 'object') return DEFAULT_SETTINGS;
@@ -68,7 +63,6 @@ const initial = loadSettings();
 soundEngine.setVolume(initial.volume);
 speechAudio.setVolume(initial.volume);
 musicalSynth.setVolume(initial.volume);
-applyBaseFontScaleToDom(initial.baseFontScale);
 
 interface SettingsStoreState extends UiSettingsData {
   setTypingSpeedMs: (ms: number) => void;
@@ -151,7 +145,6 @@ export const useSettingsStore = create<SettingsStoreState>((set) => ({
   setBaseFontScale: (scale: BaseFontScale) =>
     set((state) => {
       const safeScale = normalizeBaseFontScale(scale);
-      applyBaseFontScaleToDom(safeScale);
       const next: UiSettingsData = {
         ...pickSettings(state),
         baseFontScale: safeScale,
@@ -174,7 +167,6 @@ export const useSettingsStore = create<SettingsStoreState>((set) => ({
     soundEngine.setVolume(DEFAULT_SETTINGS.volume);
     speechAudio.setVolume(DEFAULT_SETTINGS.volume);
     musicalSynth.setVolume(DEFAULT_SETTINGS.volume);
-    applyBaseFontScaleToDom(DEFAULT_SETTINGS.baseFontScale);
     persistSettings(DEFAULT_SETTINGS);
     set(DEFAULT_SETTINGS);
   },

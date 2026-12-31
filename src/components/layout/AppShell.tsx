@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Header } from './Header';
 import { ProgressBar } from './ProgressBar';
+import { BottomDock } from './BottomDock';
 import { ActiveView } from '../../app/appTypes';
 import { useActiveLessonSession } from '../../hooks/useActiveLessonSession';
 import { useLayoutPrefsStore } from '../../core/state/useLayoutPrefsStore';
@@ -35,6 +36,32 @@ export const AppShell: React.FC<AppShellProps> = ({
   const lesson = useActiveLessonSession();
   const isDocumentExpanded = useLayoutPrefsStore((s) => s.isDocumentExpanded);
   const { openGlossary, selectedSubjectId } = useSessionGlossaryTrigger();
+  const chromeRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = chromeRef.current;
+    if (!el) return;
+
+    const updateHeight = () => {
+      const rect = el.getBoundingClientRect();
+      document.documentElement.style.setProperty('--sticky-chrome-h', `${Math.ceil(rect.height)}px`);
+    };
+
+    updateHeight();
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(updateHeight);
+      observer.observe(el);
+    }
+    window.addEventListener('resize', updateHeight);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', updateHeight);
+      document.documentElement.style.removeProperty('--sticky-chrome-h');
+    };
+  }, [activeView]);
 
   return (
     <div className="app-shell">
@@ -58,7 +85,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         </button>
       </nav>
 
-      <div className="sticky-top-chrome">
+      <div ref={chromeRef} className="sticky-top-chrome">
         <Header
           resources={resources}
           isMuted={isMuted}
@@ -92,12 +119,19 @@ export const AppShell: React.FC<AppShellProps> = ({
         id="main-content"
         tabIndex={-1}
         className={`main-container outline-none ${
+          activeView === 'game' ? 'main-container--game-mobile' : ''
+        } ${
           activeView === 'game' && isDocumentExpanded ? 'main-container--document-expanded' : ''
         }`}
       >
         {children}
       </main>
 
+      <BottomDock
+        activeView={activeView}
+        onBackView={onOpenSelector}
+        onOpenProfile={onOpenProfile}
+      />
       <OfflineIndicator />
       <IrlenTintOverlay />
       <TypingAudioBridge />

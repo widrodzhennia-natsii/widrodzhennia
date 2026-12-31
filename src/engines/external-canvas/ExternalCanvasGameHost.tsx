@@ -19,6 +19,10 @@ import {
   resolveEffectivePaletteMode,
 } from './themeBridge';
 import { sanitizeOfflineHtmlGame } from '../../core/ingestion/canvasGameSanitizer';
+import {
+  externalizeInlineScripts,
+  revokeBlobUrls,
+} from './externalizeInlineScripts';
 import { useComfortStore } from '../../core/state/useComfortStore';
 import {
   clampMaxLength,
@@ -330,6 +334,46 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
     () => enhanceCanvasGameHtmlForViewport(htmlContent),
     [htmlContent]
   );
+
+  const canExternalizeScripts =
+    typeof window !== 'undefined' &&
+    typeof document !== 'undefined' &&
+    typeof URL !== 'undefined' &&
+    typeof URL.createObjectURL === 'function' &&
+    typeof Blob !== 'undefined';
+
+  const [externalizedDoc, setExternalizedDoc] = useState<{
+    source: string;
+    html: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!canExternalizeScripts || !enhancedHtmlContent) {
+      setExternalizedDoc(null);
+      return;
+    }
+
+    let createdUrls: string[] = [];
+    try {
+      const result = externalizeInlineScripts(enhancedHtmlContent);
+      createdUrls = result.blobUrls;
+      setExternalizedDoc({ source: enhancedHtmlContent, html: result.html });
+    } catch {
+      setExternalizedDoc({ source: enhancedHtmlContent, html: enhancedHtmlContent });
+    }
+
+    return () => {
+      revokeBlobUrls(createdUrls);
+    };
+  }, [canExternalizeScripts, enhancedHtmlContent]);
+
+  // Keep SSR markup intact (all markers present) while preventing the browser from
+  // loading un-externalized inline scripts before blob: URLs are generated.
+  const iframeSrcDoc = canExternalizeScripts
+    ? externalizedDoc?.source === enhancedHtmlContent
+      ? externalizedDoc.html
+      : undefined
+    : enhancedHtmlContent;
 
   const postToGame = useCallback((message: HostToGameMessage) => {
     const win = iframeRef.current?.contentWindow;
@@ -684,10 +728,10 @@ export const ExternalCanvasGameHost: React.FC<ExternalCanvasGameHostProps> = ({
           <iframe
             ref={iframeRef}
             title={passport.title}
-            srcDoc={enhancedHtmlContent}
+            srcDoc={iframeSrcDoc}
             sandbox="allow-scripts"
             referrerPolicy="no-referrer"
-            onLoad={sendInit}
+            onLoad={iframeSrcDoc ? sendInit : undefined}
             className={`w-full border-0 block bg-[var(--surface)] ${
               expandedClass(isExpanded, inlineHeightClass)
             }`}

@@ -8,7 +8,6 @@ import { StudentNoteType } from '../../core/storage/db';
 import { useShallow } from 'zustand/react/shallow';
 import { useSessionStore } from '../../core/state/useSessionStore';
 import { ContentLoaderService } from '../../services/contentLoaderService';
-import { useSettingsStore } from '../../core/state/useSettingsStore';
 import { useFeedbackStore } from '../../core/state/useFeedbackStore';
 import { Button } from '../../components/ui/Button';
 import { useSolutionLogStore } from '../../core/state/useSolutionLogStore';
@@ -16,6 +15,7 @@ import {
   resolveDisplayChapterTitle,
   resolveDisplaySubjectTitle,
 } from '../../core/pedagogy/microFeedDisplayLabels';
+import { hasActiveModal } from '../../core/utils/modalStackManager';
 
 const NOTE_TYPES: StudentNoteType[] = ['thought', 'rule', 'question', 'conclusion'];
 
@@ -58,7 +58,6 @@ export const GlobalNotebookDrawer: React.FC<GlobalNotebookDrawerProps> = ({
     }))
   );
 
-  const { typingAudioEnabled, setTypingAudioEnabled } = useSettingsStore();
   const { notify } = useFeedbackStore();
 
   const [draftText, setDraftText] = useState('');
@@ -72,6 +71,9 @@ export const GlobalNotebookDrawer: React.FC<GlobalNotebookDrawerProps> = ({
   const [voiceObjectUrl, setVoiceObjectUrl] = useState<string | null>(null);
   const [oralMemoInput, setOralMemoInput] = useState('');
   const voiceFileRef = useRef<HTMLInputElement>(null);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const clearVoiceUrlRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     return () => {
@@ -80,6 +82,44 @@ export const GlobalNotebookDrawer: React.FC<GlobalNotebookDrawerProps> = ({
       }
     };
   }, [voiceObjectUrl]);
+
+  clearVoiceUrlRef.current = () => {
+    if (voiceObjectUrl) {
+      URL.revokeObjectURL(voiceObjectUrl);
+    }
+    setVoiceObjectUrl(null);
+    setVoiceFileName('');
+  };
+
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined' || typeof window === 'undefined') return;
+
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const rafId = requestAnimationFrame(() => {
+      drawerRef.current?.focus({ preventScroll: true });
+    });
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (e.defaultPrevented || hasActiveModal()) return;
+      e.preventDefault();
+      clearVoiceUrlRef.current();
+      setOpen(false);
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('keydown', handleKeyDown);
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (prev && document.contains(prev)) {
+        prev.focus({ preventScroll: true });
+      }
+    };
+  }, [isOpen, setOpen]);
 
   const currentSubject = selectedSubjectId
     ? ContentLoaderService.getSubjectById(selectedSubjectId, selectedGradeId)
@@ -222,8 +262,12 @@ export const GlobalNotebookDrawer: React.FC<GlobalNotebookDrawerProps> = ({
 
   return (
     <aside
+      ref={drawerRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="false"
       aria-label="Глобальний записничок учня"
-      className="fixed bottom-16 md:bottom-4 right-2 sm:right-4 z-[65] w-[min(430px,calc(100vw-16px))] max-h-[calc(100dvh-80px)] md:max-h-[min(620px,calc(100dvh-24px))] flex flex-col bg-[var(--surface)] border-2 border-[var(--border-hover)] rounded-[var(--radius-md)] shadow-lg overflow-hidden"
+      className="fixed bottom-[calc(70px+env(safe-area-inset-bottom))] md:bottom-4 right-2 sm:right-4 z-[65] w-[min(430px,calc(100vw-16px))] max-h-[calc(100dvh-88px-env(safe-area-inset-bottom))] md:max-h-[min(620px,calc(100dvh-24px))] flex flex-col bg-[var(--surface)] border-2 border-[var(--border-hover)] rounded-[var(--radius-md)] shadow-lg overflow-hidden outline-none"
     >
       {/* Drawer Header */}
       <div className="flex items-center justify-between gap-2 px-3 py-2.5 border-b border-[var(--border)] bg-[var(--surface-alt)] shrink-0">
@@ -241,19 +285,6 @@ export const GlobalNotebookDrawer: React.FC<GlobalNotebookDrawerProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setTypingAudioEnabled(!typingAudioEnabled)}
-            aria-pressed={typingAudioEnabled}
-            className={`px-2 py-1 rounded-[var(--radius-sm)] border text-[11px] font-bold cursor-pointer ${
-              typingAudioEnabled
-                ? 'bg-[var(--hl-bg)] border-[var(--hl-border)] text-[var(--hl-text)]'
-                : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-muted)]'
-            }`}
-            title="Озвучення набору з клавіатури (клацніть для увімкнення/вимкнення)"
-          >
-            {typingAudioEnabled ? '⌨️ Звук ✓' : '⌨️ Тихо'}
-          </button>
           <Button
             type="button"
             variant="outline"
